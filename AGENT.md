@@ -9,8 +9,9 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | File | Use it for |
 | --- | --- |
 | `AGENT.md` | Course rules, stack, sprints, git constraints, and where every other context file lives |
-| `TODO.md` | This team's member split: who owns which requirements and how many marks |
-| `REQUIREMENTS.md` | All functional and non-functional requirements, the MET and DMET curriculum, and the evaluation database seed list |
+| `docs/TODO.md` | This team's member split: who owns which requirements and how many marks |
+| `docs/REQUIREMENTS.md` | All functional and non-functional requirements, the MET and DMET curriculum, and the evaluation database seed list |
+| `docs/DATABASE.md` | MongoDB collections. First collection is `courses` |
 | `README.md` | How to run the project. Graded in Sprint 2; keep it in the required template |
 
 ## After you change the repo
@@ -107,4 +108,5 @@ Bonuses, both subjective and decided by the product manager: 2% for the Scrum Ma
 ## Recent context
 
 - 29 Sep 2026: Root context file is `AGENT.md` (renamed from the project summary). Context map and the post-change update rule were added. No application code yet.
-- 29 Sep 2026: `documents/` was removed. `courseInfo.pdf` and `report1.xlsx` are gone; their useful content already lives in this file. The requirements workbook is now `REQUIREMENTS.md` (functional, non-functional, curriculum, evaluation seed data). Do not look for `documents/` or the xlsx.
+- 29 Sep 2026: `documents/` was removed. `courseInfo.pdf` and `report1.xlsx` are gone; their useful content already lives in this file. The requirements workbook is now `docs/REQUIREMENTS.md` (functional, non-functional, curriculum, evaluation seed data). Do not look for `documents/` or the xlsx.
+- 29 Sep 2026: Context docs live under `docs/`. `TODO.md` and `REQUIREMENTS.md` moved there from the repo root. `docs/DATABASE.md` describes the MongoDB database. The only collection so far is `courses`.
