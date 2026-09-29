@@ -1,0 +1,110 @@
+# University Schedule Management System
+
+`AGENT.md` is the root context file. Read this first. It points at the other context files; open one of those only when the task needs that slice of context.
+
+Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below were taken from the course information sheet. That PDF is not in the repo.
+
+## Context map
+
+| File | Use it for |
+| --- | --- |
+| `AGENT.md` | Course rules, stack, sprints, git constraints, and where every other context file lives |
+| `TODO.md` | This team's member split: who owns which requirements and how many marks |
+| `REQUIREMENTS.md` | All functional and non-functional requirements, the MET and DMET curriculum, and the evaluation database seed list |
+| `README.md` | How to run the project. Graded in Sprint 2; keep it in the required template |
+
+## After you change the repo
+
+When an agent changes the repository, it updates context in the same change, before it stops:
+
+1. If the change is about one specific area (a feature, a member's requirements, setup), update that area's context file from the map above.
+2. If no specific file fits, add a short note to `AGENT.md` under Recent context: what changed, which files, and anything the next agent must not undo.
+3. If a new context file is created, add a row to the context map in this file so later agents can find it.
+
+Do not leave the code ahead of the context. A later agent should be able to read `AGENT.md`, follow one link, and know the current state.
+
+## What we are building
+
+A centralized web app for GUC advising. Students, advisors, coordinators, and administrators set student schedules and replace the paper work advisors and coordinators usually do.
+
+Each sprint must ship a fully working front end, back end, and database with every requirement assigned to that sprint.
+
+## Stack
+
+MERN is required: MongoDB, Express, React, Node. Extra tech is allowed (Next.js, TypeScript). Dropping any of the four is not allowed.
+
+Lab machines are expected to have VS Code, Postman, Node, and Git.
+
+## Sprints
+
+| Sprint | Length | Deadline | What is due |
+| --- | --- | --- | --- |
+| 1 | 2 weeks | 10/10/2026 11:59pm | Sprint 1 requirements, working on `main` |
+| 2 | 4 weeks | 21/11/2026 11:59pm | Remaining requirements, UI/UX grade, `README.md` |
+| 3 | 1 week | 10/12/2026 11:59pm | Five extra features only. Presentation files are not uploaded on this deadline |
+
+Rules that change scope:
+
+- Working ahead is allowed. Later-sprint requirements do not earn extra points if finished early.
+- At most five Sprint 1 requirements may be pushed to Sprint 2.
+- Unfinished Sprint 1 work still has to be done in Sprint 2. Later requirements depend on it.
+- Functional requirements are all or nothing. Full credit only if front end, back end, and database all reflect the change. No partial credit. Not implemented means zero.
+- UI/UX is graded in Sprint 2 only, by the assigned product manager, and is subjective. Book Feedback Week with that product manager.
+
+## Evaluation constraints
+
+- Evaluated the week after the deadline, on one laptop, from one branch. Prefer `main`. Do not stitch the demo from several branches.
+- The team pulls the repo at the start of the evaluation. GitHub timestamps are the submission record.
+- No code or database edits during the evaluation.
+- Every team member must attend. A no-show sprint is a zero unless Dr. Mervat accepts proof of an emergency.
+- The Scrum Master books the appointment when the product manager opens slots.
+
+Complaint emails (Scrum Master to the product manager, before the deadline or the whole team shares one grade):
+
+| Sprint | Complaints deadline |
+| --- | --- |
+| 1 | 6/10/2026 11:59pm |
+| 2 | 16/11/2026 11:59pm |
+| 3 | 04/12/2026 11:59pm |
+
+## Git rules agents must follow
+
+- Feature branches, not person branches. Frequent commits. Merge a few days before the deadline.
+- Use merge pull requests. Do not rebase. Do not force-push. Do not run `git switch -C` (capital C replaces an existing branch).
+- Flow: sync `main` → branch → work → commit → push → PR → review → merge → pull `main`.
+- A working version must stay on `main`.
+- Each member needs at least three meaningful commits per sprint. One-line, punctuation-only, or copy-paste commits do not count. Product managers can test a member individually if commits look empty.
+- Weekly reports go on a `REPORTS` branch, using the CMS scrum meeting template. Commit hashes in the reports are checked against GitHub.
+
+Report dates from the course sheet (report 2 is printed as 8 September 2026, which is before report 1; keep the sheet date until the team confirms it):
+
+| Report | Sprint | Date |
+| --- | --- | --- |
+| 1 | 1 | Thursday 1 October 2026 |
+| 2 | 1 | Thursday 8 September 2026 |
+| 3 | 2 | Thursday 5 November 2026 |
+| 4 | 2 | Thursday 11 November 2026 |
+| 5 | 2 | Thursday 19 November 2026 |
+| 6 | 3 | Thursday 3 December 2026 |
+| 7 | 3 | Thursday 10 December 2026 |
+
+## README.md (Sprint 2, 10 marks)
+
+Short or incomplete files score zero. Required sections and marks: format is Markdown not txt/PDF (0.25), title (0.5), motivation (0.5), build status including known issues (1), code style / naming (0.5), screenshots or a video, at least 5 screenshots (1.5), tech used (0.5), feature list without the Sprint 3 extras (1), at least 5 code snippets (1), installation (0.5), at least 5 API routes (1), at least 5 tests via Postman or Jest (1), how to contribute (0.25), credits including videos used (0.25), license (0.25).
+
+## Sprint 3 extra features (presentation, 5%)
+
+Implement five new features and demo them. Any three members can be picked on the spot to present, so everyone must be able to explain the features and the app.
+
+Presentation grading is subjective. Per the sheet: feature value 5, business value 10, creativity 5, demo and storytelling 10, slides 5, attire 5, delivery and handoff 5, time (5 min setup, 10 min present, 5 min questions) 5. Feature functionality is 10 marks (2 each) and counts inside the 70% project grade, not the 5%.
+
+## Also required
+
+AI chatlogs are a completion check inside the 70%. Submit them for credit. They are not graded for correctness.
+
+Bonuses, both subjective and decided by the product manager: 2% for the Scrum Master, 3% for an exceptional project for the whole team.
+
+## Recent context
+
+- 29 Sep 2026: Root context file is `AGENT.md` (renamed from the project summary). Context map and the post-change update rule were added. No application code yet.
+- 29 Sep 2026: `documents/` was removed. `courseInfo.pdf` and `report1.xlsx` are gone; their useful content already lives in this file. The requirements workbook is now `REQUIREMENTS.md` (functional, non-functional, curriculum, evaluation seed data). Do not look for `documents/` or the xlsx.
