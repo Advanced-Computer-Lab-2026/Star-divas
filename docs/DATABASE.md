@@ -128,3 +128,29 @@ One document per person who can log in. Students keep their academic record on t
 | `inAdvisingSystem` | Advisors only. `false` after a coordinator removes them. Their old actions stay in `scheduleActivity`. |
 
 Credit-hour allowance and bachelor-project eligibility are calculated from semester, GPA, and `academicRecord`. They are not stored fields.
+
+## terms
+
+One document per academic term. Offerings, advising, and whole-schedule swaps use these dates. An action is blocked once its deadline has passed.
+
+```js
+{
+  academicYear: "2026/2027",
+  season: "Winter",
+  termStart: "2026-09-13",
+  termEnd: "2027-01-21",
+  teachingStart: "2026-09-20",
+  teachingEnd: "2027-01-07",
+  advisingDeadline: "2026-09-18",
+  swapDeadline: "2026-09-25"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `academicYear` | Year label, such as `2026/2027`. |
+| `season` | `Winter`, `Spring`, or `Summer`. Together with `academicYear`, this identifies the term. |
+| `termStart`, `termEnd` | The term's own start and end. |
+| `teachingStart`, `teachingEnd` | The teaching period. Calendar sync uses this window. |
+| `advisingDeadline` | After this moment, advising edits and pre-processing slot-change requests are blocked. |
+| `swapDeadline` | After this moment, a normal student cannot submit or complete a whole-schedule swap. |
