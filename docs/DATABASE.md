@@ -41,3 +41,90 @@ One document per course in the catalogue. The curriculum hour columns and the ca
 | `prerequisites` | Course codes that must be completed first. The sheet's three prerequisite columns are entries in this list. `X` means the list is empty. |
 
 `code` is the lookup key for catalogue create, update, delete, and CSV import. Import updates an existing code and creates a new one. It must not insert a second document for a code that already exists.
+
+## users
+
+One document per person who can log in. Students keep their academic record on this document. Advisors, coordinators, and administrators use only the account fields, plus `inAdvisingSystem` for advisors.
+
+```js
+{
+  fullName: "Salma Hassan",
+  email: "salma.hassan@student.guc.edu.eg",
+  passwordHash: "<hash>",
+  role: "advisingStudent",
+  accountStatus: "active",
+  resetOtp: null,
+
+  studentId: "64-12345",
+  faculty: "MET",
+  major: "CS",
+  currentSemester: 7,
+  studyGroup: 1,
+  academicStanding: "good",
+  gpa: 1.2,
+
+  assignedAdvisorId: "<user id>",
+  advisorHistory: [
+    { advisorId: "<user id>", assignedAt: "<date>", unassignedAt: null }
+  ],
+
+  workflowStatus: "notStarted",
+  blockingStep: null,
+  workflowUpdatedAt: null,
+  advisingReason: "probation",
+
+  academicRecord: {
+    completedHours: 90,
+    completed: [
+      { code: "CSEN 102", grade: "A", academicYear: "2022/2023", season: "Winter" }
+    ],
+    current: ["CSEN 701"],
+    remaining: ["CSEN 901"],
+    failed: ["MATH 301"],
+    unattended: []
+  },
+
+  preferences: {
+    ranked: [{ kind: "avoidDay", value: "Thursday", priority: 1 }],
+    note: "",
+    updatedAt: null
+  },
+
+  walletBalance: 0
+}
+```
+
+```js
+{
+  fullName: "Noha Adel",
+  email: "noha.adel@guc.edu.eg",
+  passwordHash: "<hash>",
+  role: "advisor",
+  accountStatus: "active",
+  resetOtp: null,
+  inAdvisingSystem: true
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `email` | Login name, unique. Students end in `@student.guc.edu.eg`. Staff end in `@guc.edu.eg`. |
+| `passwordHash` | Stored hash. There is no sign-up. |
+| `role` | `normalStudent`, `advisingStudent`, `advisor`, `coordinator`, or `administrator`. This is the student type used by the directory filters. |
+| `accountStatus` | `active` or `inactive`. Inactive accounts cannot log in. Deactivating keeps the academic and history data. |
+| `resetOtp` | `{ codeHash, expiresAt }` while a reset is in progress, otherwise `null`. |
+| `studentId` | Students only. Format `xx-xxxxx`, for example `64-12345`. |
+| `currentSemester` | Recommended-plan semester, such as `7`. |
+| `studyGroup` | Standard schedule group number for a normal student. |
+| `academicStanding` | `good` or `probation`. On the GUC scale, probation is a GPA of 3.70 or above. |
+| `assignedAdvisorId` | Current advisor for an advising student. |
+| `advisorHistory` | Earlier assignments. Reassigning an advisor keeps this list. |
+| `workflowStatus` | Calculated by the system from completed actions. Advisors do not edit it. Normal students use Schedule Assigned, Swap Request Open, Swap Completed, Swap Withdrawn, and Swap Expired. Advising students use Not Started, Draft, Ready for Student Review, Change Request Pending, Pending Approval, Awaiting Payment Choice, Deferred to Next Installment, Ready to Process, Processed, and Reopened. |
+| `blockingStep` | The action the workflow is waiting on. |
+| `advisingReason` | `probation`, `moreThanTwoFailed`, `unattendedCourses`, `undeclaredMajor`, or `transfer`. |
+| `academicRecord` | Completed attempts, current codes, remaining codes, failed codes, and unattended codes. A transcript for one year is this list filtered by `academicYear`. Makeup results use season `firstMakeup` or `secondMakeup`. |
+| `preferences` | Ranked scheduling wishes and a note. They never override the academic rules. |
+| `walletBalance` | Current wallet amount. The payment lines themselves belong in `financialRecords`. |
+| `inAdvisingSystem` | Advisors only. `false` after a coordinator removes them. Their old actions stay in `scheduleActivity`. |
+
+Credit-hour allowance and bachelor-project eligibility are calculated from semester, GPA, and `academicRecord`. They are not stored fields.
