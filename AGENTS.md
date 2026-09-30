@@ -8,7 +8,7 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 
 | File | Use it for |
 | --- | --- |
-| `AGENT.md` | Course rules, stack, sprints, git constraints, and where every other context file lives |
+| `AGENTS.md` | Course rules, stack, sprints, git constraints, and where every other context file lives |
 | `docs/TODO.md` | This team's member split: who owns which requirements and how many marks |
 | `docs/REQUIREMENTS.md` | All functional and non-functional requirements, the MET and DMET curriculum, and the evaluation database seed list |
 | `docs/DATABASE.md` | MongoDB collections. So far: `courses`, `users`, `terms`, `courseOfferings`, `scheduleTemplates`, `schedules`, `scheduleSwapRequests`, `slotChangeRequests`, `mandatoryCourseRemovalRequests`, `extraHoursRequests`, `financialRecords`, `graduationPlans`, `exitExamRequests`, `notifications`, `scheduleActivity` |
