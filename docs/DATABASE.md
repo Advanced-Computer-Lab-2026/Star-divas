@@ -2,6 +2,53 @@
 
 MongoDB database for the University Schedule Management System. Each section is one collection. Course catalogue data comes from `docs/REQUIREMENTS.md` (catalogue requirements 18–21 and 128, plus the MET and DMET curriculum).
 
+## Standardized Enums and Formats
+
+Canonical values used across MongoDB collections, Mongoose models, and API endpoints. Database enums use camelCase; UI presentation labels map directly to these codes.
+
+### User & Academic Enums
+- **User Roles (`UserRole`)**: `normalStudent`, `advisingStudent`, `advisor`, `coordinator`, `administrator` (requirement 1)
+- **Account Status (`AccountStatus`)**: `active`, `inactive` (requirements 1, 10)
+- **Academic Standing (`AcademicStanding`)**: `good` ("Good Academic Standing"), `probation` ("Probation", GPA $\ge$ 3.70 on GUC scale; requirement 59)
+- **Advising Reason (`AdvisingReason`)**: `probation`, `moreThanTwoFailed`, `unattendedCourses`, `undeclaredMajor`, `transfer` (requirement 59)
+- **Faculties & Majors**: Faculty `MET`; Majors `CS`, `DMET`
+
+### Term & Course Enums
+- **Term Seasons (`Season`)**: `Winter`, `Spring`, `Summer` (transcript makeups: `firstMakeup`, `secondMakeup`; requirements 16, 55)
+- **Course Types (`CourseType`)**: `core`, `elective`, `huma` (requirement 18)
+- **Slot Component Types (`SlotType`)**: `lecture`, `tutorial`, `lab` (requirements 22, 40)
+- **Timetable Days**: `Saturday`, `Sunday`, `Monday`, `Tuesday`, `Wednesday`, `Thursday`
+
+### Workflow & Schedule Enums
+- **Workflow Status (Normal Students)**: `scheduleAssigned`, `swapRequestOpen`, `swapCompleted`, `swapWithdrawn`, `swapExpired` (requirement 6)
+- **Workflow Status (Advising Students)**: `notStarted`, `draft`, `readyForStudentReview`, `changeRequestPending`, `pendingApproval`, `awaitingPaymentChoice`, `deferredToNextInstallment`, `readyToProcess`, `processed`, `reopened` (requirement 6)
+- **Schedule Status (`ScheduleStatus`)**: `draft`, `readyForStudentReview`, `processed`, `reopened` (requirements 31, 80–82)
+- **Schedule Activity Actions (`ActivityAction`)**: `processSchedule`, `reopenSchedule`, `readyForReview`, `assignAdvisor`, `removeAdvisor` (requirements 12, 123)
+
+### Requests & Decisions
+- **Swap Request Status**: `open`, `completed`, `withdrawn`, `expired` (requirement 38)
+- **Slot Change Request Status**: `pending`, `approved`, `rejected`, `withdrawn` (requirement 41)
+- **Mandatory Removal Reason**: `firstMakeup`, `secondMakeup`, `completed157Hours`, `restrictedCoursePair` (requirement 64)
+- **Request Status (Mandatory Removal / Exit Exam)**: `pending`, `approved`, `rejected` (requirements 69, 109)
+- **Graduation Plan Status**: `privateDraft`, `submitted`, `accepted`, `rejected` (requirements 106, 107, 113)
+
+### Financial Enums & Rates
+- **Settlement Options**: `wallet`, `gateway`, `installment` (requirements 90–92)
+- **Settlement Statuses**: `awaitingPaymentChoice`, `paid`, `deferredToNextInstallment`, `failed`, `cancelled`, `refunded` (requirements 90, 95)
+- **Financial Record Types**: `payment`, `deferredCharge`, `refund`, `walletCredit`, `walletDebit` (requirements 89, 102)
+- **Financial Record Statuses**: `paid`, `deferred`, `refunded`, `cancelled`, `failed` (requirements 95, 102)
+- **Currency & Fixed Rates**: Currency `EGP`; Repeated course: `1000` EGP/hour; New course: `800` EGP/hour (requirement 83)
+
+### Notifications
+- **Notification Categories**: `schedule`, `swap`, `financial`, `academic`, `system`
+- **Notification Types**: `swapUpdate`, `slotChangeDecision`, `scheduleReady`, `scheduleProcessed`, `scheduleReopened`, `extraHoursDecision`, `paymentConfirmed`, `graduationPlanDecision`, `exitExamDecision`, `deadlineReminder`, `probationWarning` (requirements 117–121)
+
+### Format Patterns
+- **Student ID**: `^\d{2}-\d{4,5}$` (e.g. `64-12345` or `64-1234`; requirement 50)
+- **Student Email**: `^[a-z0-9.]+@student\.guc\.edu\.eg$` (requirement 1)
+- **Staff Email**: `^[a-z0-9.]+@guc\.edu\.eg$` (requirement 1)
+- **Academic Year**: `^\d{4}/\d{4}$` (e.g. `2026/2027`; requirement 16)
+
 ## courses
 
 One document per course in the catalogue. The curriculum hour columns and the catalogue fields live on the same document.
