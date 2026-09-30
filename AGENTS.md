@@ -1,6 +1,6 @@
 # University Schedule Management System
 
-`AGENT.md` is the root context file. Read this first. It points at the other context files; open one of those only when the task needs that slice of context.
+`AGENTS.md` is the root context file. Read this first. It points at the other context files; open one of those only when the task needs that slice of context.
 
 Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below were taken from the course information sheet. That PDF is not in the repo.
 
@@ -19,10 +19,10 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 When an agent changes the repository, it updates context in the same change, before it stops:
 
 1. If the change is about one specific area (a feature, a member's requirements, setup), update that area's context file from the map above.
-2. If no specific file fits, add a short note to `AGENT.md` under Recent context: what changed, which files, and anything the next agent must not undo.
+2. If no specific file fits, add a short note to `AGENTS.md` under Recent context: what changed, which files, and anything the next agent must not undo.
 3. If a new context file is created, add a row to the context map in this file so later agents can find it.
 
-Do not leave the code ahead of the context. A later agent should be able to read `AGENT.md`, follow one link, and know the current state.
+Do not leave the code ahead of the context. A later agent should be able to read `AGENTS.md`, follow one link, and know the current state.
 
 ## What we are building
 
@@ -107,7 +107,7 @@ Bonuses, both subjective and decided by the product manager: 2% for the Scrum Ma
 
 ## Recent context
 
-- 29 Sep 2026: Root context file is `AGENT.md` (renamed from the project summary). Context map and the post-change update rule were added. No application code yet.
+- 29 Sep 2026: Root context file is `AGENTS.md` (renamed from the project summary). Context map and the post-change update rule were added. No application code yet.
 - 29 Sep 2026: `documents/` was removed. `courseInfo.pdf` and `report1.xlsx` are gone; their useful content already lives in this file. The requirements workbook is now `docs/REQUIREMENTS.md` (functional, non-functional, curriculum, evaluation seed data). Do not look for `documents/` or the xlsx.
 - 29 Sep 2026: Context docs live under `docs/`. `TODO.md` and `REQUIREMENTS.md` moved there from the repo root. `docs/DATABASE.md` describes the MongoDB database. The only collection so far is `courses`.
 - 29 Sep 2026: `users` was added to `docs/DATABASE.md`. Student IDs are `xx-xxxxx` (example `64-12345`). Collections so far: `courses`, `users`.
