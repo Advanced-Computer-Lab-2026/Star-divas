@@ -310,3 +310,117 @@ One document per student weekly schedule per academic term (requirements 30–33
 | `assignedSlots.room` | Room or lab location (e.g. `C6.201`). |
 
 Compound unique lookup index is `{ studentId: 1, academicYear: 1, season: 1 }`.
+
+## scheduleSwapRequests
+
+One document per normal student whole-schedule swap request (requirements 34–39). A normal student can submit one active request by choosing desired groups for their term. Requesters remain anonymous to other students browsing open requests. Completing a swap atomically exchanges both students' group assignments and slots.
+
+```js
+{
+  requesterStudentId: "64-12345",
+  academicYear: "2026/2027",
+  season: "Winter",
+  currentGroup: 1,
+  desiredGroups: [2, 3],
+  registeredCourseCodes: ["CSEN 701", "CSEN 702", "CSEN 703"],
+  status: "open",
+  matchedWithStudentId: null,
+  completedAt: null,
+  submittedAt: "2026-09-14T09:00:00Z",
+  expiresAt: "2026-09-25T23:59:59Z"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `requesterStudentId` | Reference to `users.studentId`. Anonymous when other students view open requests (requirement 36). |
+| `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
+| `season` | `Winter`, `Spring`, or `Summer`. |
+| `currentGroup` | Group number auto-populated from the requester's processed schedule (requirement 35). |
+| `desiredGroups` | Destination study group numbers selected by the requester. |
+| `registeredCourseCodes` | Current course codes of the student. Used to enforce exact subject match (requirements 34 and 36). |
+| `status` | `open`, `completed`, `withdrawn`, or `expired` (requirement 38). |
+| `matchedWithStudentId` | Reference to `users.studentId` of the student who completed the swap; `null` while open. |
+| `completedAt` | Timestamp when the swap was completed. |
+| `submittedAt` | Timestamp of submission. |
+| `expiresAt` | Expiration timestamp matching `terms.swapDeadline`. |
+
+A student may have at most one active (`status: "open"`) request per term. All uncompleted requests expire after `terms.swapDeadline`.
+
+## slotChangeRequests
+
+One document per advising-student slot-change request (requirements 40–48). Available while an advising schedule is `readyForStudentReview` and before `terms.advisingDeadline`. The student requests changing one assigned slot and can include an optional preference note. Advisors and Coordinators review alternative slots against capacity and timetable clashes. Approval atomically updates both slot capacities and the student's schedule.
+
+```js
+{
+  studentId: "64-12345",
+  advisorId: "noha.adel@guc.edu.eg",
+  academicYear: "2026/2027",
+  season: "Winter",
+  courseCode: "CSEN 102",
+  componentType: "tutorial",
+  currentSlotId: "CSEN102-W26-T1",
+  preferenceNote: "Prefer Tuesday morning slot due to commute",
+  status: "pending",
+  approvedSlotId: null,
+  responseNote: null,
+  resolvedBy: null,
+  submittedAt: "2026-09-16T14:30:00Z",
+  resolvedAt: null
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `studentId` | Reference to `users.studentId`. |
+| `advisorId` | Reference to assigned advisor's email or ID (`users.assignedAdvisorId`). Enables direct Advisor filtering (requirements 43 and 45). |
+| `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
+| `season` | `Winter`, `Spring`, or `Summer`. |
+| `courseCode` | Reference to `courses.code` (e.g. `CSEN 102`). |
+| `componentType` | Component type being changed: `lecture`, `tutorial`, or `lab` (requirement 40). |
+| `currentSlotId` | Reference to `courseOfferings.slots.slotId` currently assigned to the student. |
+| `preferenceNote` | Optional note from the student mentioning desired day or group (requirement 40). |
+| `status` | `pending`, `approved`, `rejected`, or `withdrawn` (requirement 41). |
+| `approvedSlotId` | Reference to the replacement `slotId` chosen by the Advisor upon approval (requirements 41 and 48). |
+| `responseNote` | Optional note provided by the Advisor/Coordinator when resolving the request (requirement 48). |
+| `resolvedBy` | GUC email or ID of the staff member who approved or rejected the request. |
+| `submittedAt` | Submission timestamp. |
+| `resolvedAt` | Decision timestamp. |
+
+A schedule cannot be processed while any slot-change request for the student remains `pending` (requirement 81).
+
+## mandatoryCourseRemovalRequests
+
+One document per mandatory course removal or deferral request submitted by an Advisor (requirements 64–69). Failed and unattended courses are mandatory unless an approved removal applies (requirement 61). Coordinators approve or reject with a response note, which unflags the course from the student's mandatory list.
+
+```js
+{
+  studentId: "64-12345",
+  advisorId: "noha.adel@guc.edu.eg",
+  academicYear: "2026/2027",
+  season: "Winter",
+  courseCode: "MATH 301",
+  reason: "secondMakeup",
+  explanation: "Eligible for second makeup exam since student has only one failed course",
+  status: "pending",
+  coordinatorNote: null,
+  resolvedBy: null,
+  submittedAt: "2026-09-14T11:00:00Z",
+  resolvedAt: null
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `studentId` | Reference to `users.studentId`. |
+| `advisorId` | Reference to the submitting advisor (`users.email` or ID). |
+| `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
+| `season` | `Winter`, `Spring`, or `Summer`. |
+| `courseCode` | Reference to `courses.code` (e.g. `MATH 301`). |
+| `reason` | Reason category: `firstMakeup`, `secondMakeup`, `completed157Hours`, or `restrictedCoursePair` (requirement 64). |
+| `explanation` | Justification text provided by the Advisor. |
+| `status` | `pending`, `approved`, or `rejected`. |
+| `coordinatorNote` | Response note provided by the Coordinator upon resolution (requirement 69). |
+| `resolvedBy` | GUC email or ID of the Coordinator who resolved the request. |
+| `submittedAt` | Submission timestamp. |
+| `resolvedAt` | Decision timestamp. |
