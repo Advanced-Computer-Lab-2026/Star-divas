@@ -424,3 +424,103 @@ One document per mandatory course removal or deferral request submitted by an Ad
 | `resolvedBy` | GUC email or ID of the Coordinator who resolved the request. |
 | `submittedAt` | Submission timestamp. |
 | `resolvedAt` | Decision timestamp. |
+
+## extraHoursRequests
+
+One document per extra credit hours request submitted by an Advisor (requirements 83–88, 90–96). Non-probation students may request extra hours up to 34 total hours. Hours cost EGP 1,000 for repeated courses and EGP 800 for new courses. Coordinators approve or reject; upon approval, students choose to pay now (wallet/gateway) or defer to the next installment.
+
+```js
+{
+  studentId: "64-12345",
+  advisorId: "noha.adel@guc.edu.eg",
+  academicYear: "2026/2027",
+  season: "Winter",
+  requestedHours: 4,
+  courses: [
+    {
+      code: "MATH 301",
+      creditHours: 2,
+      isRepeat: true,
+      pricePerHour: 1000,
+      subtotal: 2000
+    },
+    {
+      code: "CSEN 901",
+      creditHours: 2,
+      isRepeat: false,
+      pricePerHour: 800,
+      subtotal: 1600
+    }
+  ],
+  totalCost: 3600,
+  coordinatorDecision: "pending",
+  coordinatorNote: null,
+  settlementOption: null,
+  settlementStatus: null,
+  submittedAt: "2026-09-15T10:00:00Z",
+  resolvedAt: null
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `studentId` | Reference to `users.studentId`. |
+| `advisorId` | Reference to the submitting advisor (`users.email` or ID). |
+| `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
+| `season` | `Winter`, `Spring`, or `Summer`. |
+| `requestedHours` | Total extra credit hours requested. |
+| `courses` | Itemized list of courses included in the extra hours request. |
+| `courses.code` | Course code from `courses.code`. |
+| `courses.creditHours` | Credit hours for this course. |
+| `courses.isRepeat` | `true` if course was previously failed/taken; `false` if new course. |
+| `courses.pricePerHour` | EGP 1,000 for repeated courses; EGP 800 for new courses (requirement 83). |
+| `courses.subtotal` | Calculated subtotal (`creditHours * pricePerHour`). |
+| `totalCost` | Total charge for the extra hours. |
+| `coordinatorDecision` | `pending`, `approved`, `rejected`, or `withdrawn` (requirements 87 and 96). |
+| `coordinatorNote` | Response note provided by Coordinator. |
+| `settlementOption` | Chosen settlement: `wallet`, `gateway`, `installment`, or `null` until chosen (requirements 90–92). |
+| `settlementStatus` | `awaitingPaymentChoice`, `paid`, `deferredToNextInstallment`, `failed`, `cancelled`, or `refunded` (requirements 90 and 95). |
+| `submittedAt` | Submission timestamp. |
+| `resolvedAt` | Coordinator approval or rejection timestamp. |
+
+Coordinator approval alone does not activate extra hours; hours and courses are applied to the usable schedule only after payment or installment confirmation (requirements 87, 91, and 92).
+
+## financialRecords
+
+One document per financial transaction, payment attempt, deferred charge, or refund (requirements 89–94, 97–102, 127). Directly tracks extra-hours settlement, student wallet ledger history, third-party payment references, and installment charges.
+
+```js
+{
+  studentId: "64-12345",
+  extraHoursRequestId: "<request_id>",
+  recordType: "payment",
+  amount: 3600,
+  currency: "EGP",
+  settlementOption: "wallet",
+  status: "paid",
+  referenceNumber: "TXN-9842104",
+  installmentPeriod: null,
+  resultingWalletBalance: 1400,
+  reversalReason: null,
+  receiptUrl: "/receipts/TXN-9842104.pdf",
+  createdAt: "2026-09-16T10:15:00Z"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `studentId` | Reference to `users.studentId`. |
+| `extraHoursRequestId` | Reference to the originating `extraHoursRequests` document. |
+| `recordType` | `payment`, `deferredCharge`, `refund`, `walletCredit`, or `walletDebit` (requirements 89 and 102). |
+| `amount` | Transaction amount (requirement 83). |
+| `currency` | Always `EGP` per the GUC tuition fee schedule (requirement 83). |
+| `settlementOption` | `wallet`, `gateway`, or `installment` (requirements 90–92). |
+| `status` | `paid`, `deferred`, `refunded`, `cancelled`, or `failed` (requirements 93, 94, 95, and 102). |
+| `referenceNumber` | Unique transaction or deferred-charge reference code (e.g. `TXN-9842104` or `DEF-2026-01`). |
+| `installmentPeriod` | Name of the installment (e.g. `Spring 2027 Installment`) when deferred; `null` if paid directly (requirement 94). |
+| `resultingWalletBalance` | Student's wallet balance after this transaction (for ledger integrity, requirement 89). |
+| `reversalReason` | Explanation when an administrator/coordinator refunds a payment or cancels a deferred charge (requirement 102). |
+| `receiptUrl` | Path or URL to the downloadable PDF receipt or deferred confirmation (requirement 94). |
+| `createdAt` | Transaction timestamp. |
+
+Unique lookup index is `{ referenceNumber: 1 }`. A paid transaction cannot be refunded more than once (requirement 102).
