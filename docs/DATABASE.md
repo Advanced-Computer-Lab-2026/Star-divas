@@ -154,3 +154,57 @@ One document per academic term. Offerings, advising, and whole-schedule swaps us
 | `teachingStart`, `teachingEnd` | The teaching period. Calendar sync uses this window. |
 | `advisingDeadline` | After this moment, advising edits and pre-processing slot-change requests are blocked. |
 | `swapDeadline` | After this moment, a normal student cannot submit or complete a whole-schedule swap. |
+
+## courseOfferings
+
+One document per course offered in an academic term (requirements 22–27). It defines instructors, eligible cohorts, publication status, and scheduled lecture, tutorial, and lab slots with seat capacities.
+
+```js
+{
+  academicYear: "2026/2027",
+  season: "Winter",
+  courseCode: "CSEN 102",
+  isPublished: false,
+  instructors: ["Dr. Mervat", "Dr. Ahmed"],
+  eligibleCohorts: [
+    { major: "CS", semester: 1 },
+    { major: "DMET", semester: 1 }
+  ],
+  slots: [
+    {
+      slotId: "CSEN102-W26-L1",
+      type: "lecture",
+      groupNumber: 1,
+      day: "Sunday",
+      startTime: "08:30",
+      endTime: "10:00",
+      room: "C6.201",
+      maxCapacity: 60,
+      assignedCount: 45,
+      remainingCapacity: 15
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
+| `season` | `Winter`, `Spring`, or `Summer`. Along with `academicYear` and `courseCode`, identifies the offering. |
+| `courseCode` | Reference to `courses.code` (e.g. `CSEN 102`). |
+| `isPublished` | `true` or `false`. Only published offerings can be used in schedule generation, graduation planning, or slot-change requests. Duplicated offerings are created as unpublished drafts. |
+| `instructors` | Instructor names or emails assigned to this offering. |
+| `eligibleCohorts` | Cohort combinations eligible for this offering (`major` and `semester`). |
+| `slots` | List of lecture, tutorial, and lab groups for this offering. |
+| `slots.slotId` | Unique identifier for the specific slot. |
+| `slots.type` | `lecture`, `tutorial`, or `lab`. |
+| `slots.groupNumber` | Group identifier for the slot (e.g. `1`, `2`). |
+| `slots.day` | Day of the week (`Sunday` through `Thursday`). |
+| `slots.startTime`, `slots.endTime` | Slot timing in 24-hour format (e.g. `08:30`, `10:00`). |
+| `slots.room` | Room or lab location (e.g. `C6.201`). |
+| `slots.maxCapacity` | Total available seats for the slot. |
+| `slots.assignedCount` | Number of students currently enrolled in the slot. |
+| `slots.remainingCapacity` | Calculated by the system (`maxCapacity - assignedCount`). Updated atomically during registration and swaps. |
+
+Compound unique lookup index is `{ academicYear: 1, season: 1, courseCode: 1 }`. An offering or slot cannot be deleted if `assignedCount > 0`, and unpublishing is blocked if it would invalidate active schedules.
+
