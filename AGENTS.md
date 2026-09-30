@@ -32,9 +32,7 @@ Each sprint must ship a fully working front end, back end, and database with eve
 
 ## Stack
 
-MERN is required: MongoDB, Express, React, Node. Extra tech is allowed (Next.js, TypeScript). Dropping any of the four is not allowed.
-
-Lab machines are expected to have VS Code, Postman, Node, and Git.
+ MongoDB, React, Next.js Node, TypeScript. 
 
 ## Sprints
 
