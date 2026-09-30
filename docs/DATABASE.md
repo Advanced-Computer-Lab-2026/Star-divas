@@ -208,3 +208,105 @@ One document per course offered in an academic term (requirements 22–27). It d
 
 Compound unique lookup index is `{ academicYear: 1, season: 1, courseCode: 1 }`. An offering or slot cannot be deleted if `assignedCount > 0`, and unpublishing is blocked if it would invalidate active schedules.
 
+## scheduleTemplates
+
+One document per standard schedule template created by Coordinators for normal students (requirements 28–30). Each template binds an academic term, major, semester, and study group to a fixed set of lecture, tutorial, and lab slots from published course offerings.
+
+```js
+{
+  academicYear: "2026/2027",
+  season: "Winter",
+  faculty: "MET",
+  major: "CS",
+  semester: 7,
+  studyGroup: 1,
+  isPublished: true,
+  slots: [
+    {
+      courseCode: "CSEN 701",
+      slotId: "CSEN701-W26-L1",
+      type: "lecture",
+      day: "Sunday",
+      startTime: "08:30",
+      endTime: "10:00",
+      room: "C6.201"
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
+| `season` | `Winter`, `Spring`, or `Summer`. |
+| `faculty` | Faculty owning the curriculum (e.g. `MET`). |
+| `major` | `CS` or `DMET`. |
+| `semester` | Cohort semester level (e.g. `1` through `10`). |
+| `studyGroup` | Group number (e.g. `1`, `2`, `3`). |
+| `isPublished` | `true` or `false`. A student's processed schedule can only be created from a published template (requirement 30). |
+| `slots` | Weekly timetable slots comprising this group's schedule. |
+| `slots.courseCode` | Reference to `courses.code`. |
+| `slots.slotId` | Reference to the slot's `slotId` in `courseOfferings.slots`. |
+| `slots.type` | `lecture`, `tutorial`, or `lab`. |
+| `slots.day` | Day of the week (`Sunday` through `Thursday`). |
+| `slots.startTime`, `slots.endTime` | Slot timing in 24-hour format (e.g. `08:30`, `10:00`). |
+| `slots.room` | Room or lab location (e.g. `C6.201`). |
+
+Compound unique lookup index is `{ academicYear: 1, season: 1, major: 1, semester: 1, studyGroup: 1 }`.
+
+## schedules
+
+One document per student weekly schedule per academic term (requirements 30–33, 48, 60, 62, 74, 76–82). Normal students receive an automatically processed schedule from their group template. Advising students follow a managed workflow (`draft` → `readyForStudentReview` → `processed` → `reopened`). Reopening increments `version` and requires `reopenReason`.
+
+```js
+{
+  studentId: "64-12345",
+  academicYear: "2026/2027",
+  season: "Winter",
+  studentType: "advisingStudent",
+  studyGroup: null,
+  status: "readyForStudentReview",
+  version: 1,
+  reopenReason: null,
+  totalCreditHours: 18,
+  hasBachelorProject: false,
+  validationStatus: {
+    isValid: true,
+    issues: []
+  },
+  assignedSlots: [
+    {
+      courseCode: "CSEN 102",
+      slotId: "CSEN102-W26-L1",
+      type: "lecture",
+      day: "Sunday",
+      startTime: "08:30",
+      endTime: "10:00",
+      room: "C6.201"
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `studentId` | Reference to `users.studentId` (e.g. `64-12345`). |
+| `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
+| `season` | `Winter`, `Spring`, or `Summer`. |
+| `studentType` | `normalStudent` or `advisingStudent`. |
+| `studyGroup` | Group number for normal students; `null` for advising students. |
+| `status` | `draft`, `readyForStudentReview`, `processed`, or `reopened`. Normal students are directly `processed`. |
+| `version` | Version counter starting at 1. Incremented each time a processed schedule is reopened (requirements 82 and 123). |
+| `reopenReason` | Mandatory explanation recorded when an Advisor or Coordinator reopens a processed schedule (requirement 82). |
+| `totalCreditHours` | Calculated sum of credit hours of all assigned courses. |
+| `hasBachelorProject` | `true` if the bachelor project is included (requirement 60). |
+| `validationStatus` | System validation record (requirement 79). Contains `isValid` (boolean) and `issues` (list of strings or objects detailing timetable clashes, missing slots, prerequisite errors, or capacity limits). A draft cannot transition to `readyForStudentReview` while `isValid` is `false`. |
+| `assignedSlots` | Weekly timetable slots assigned to the student. |
+| `assignedSlots.courseCode` | Reference to `courses.code`. |
+| `assignedSlots.slotId` | Reference to the offering's `slotId` in `courseOfferings.slots`. |
+| `assignedSlots.type` | `lecture`, `tutorial`, or `lab`. |
+| `assignedSlots.day` | Day of the week (`Sunday` through `Thursday`). |
+| `assignedSlots.startTime`, `assignedSlots.endTime` | Slot timing in 24-hour format (e.g. `08:30`, `10:00`). |
+| `assignedSlots.room` | Room or lab location (e.g. `C6.201`). |
+
+Compound unique lookup index is `{ studentId: 1, academicYear: 1, season: 1 }`.

@@ -11,7 +11,7 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `AGENT.md` | Course rules, stack, sprints, git constraints, and where every other context file lives |
 | `docs/TODO.md` | This team's member split: who owns which requirements and how many marks |
 | `docs/REQUIREMENTS.md` | All functional and non-functional requirements, the MET and DMET curriculum, and the evaluation database seed list |
-| `docs/DATABASE.md` | MongoDB collections. So far: `courses`, `users`, `terms`, `courseOfferings` |
+| `docs/DATABASE.md` | MongoDB collections. So far: `courses`, `users`, `terms`, `courseOfferings`, `scheduleTemplates`, `schedules` |
 | `README.md` | How to run the project. Graded in Sprint 2; keep it in the required template |
 
 ## After you change the repo
@@ -113,3 +113,5 @@ Bonuses, both subjective and decided by the product manager: 2% for the Scrum Ma
 - 29 Sep 2026: `users` was added to `docs/DATABASE.md`. Student IDs are `xx-xxxxx` (example `64-12345`). Collections so far: `courses`, `users`.
 - 29 Sep 2026: `terms` was added to `docs/DATABASE.md`. Collections so far: `courses`, `users`, `terms`.
 - 30 Sep 2026: `courseOfferings` was added to `docs/DATABASE.md`. Collections so far: `courses`, `users`, `terms`, `courseOfferings`.
+- 30 Sep 2026: `scheduleTemplates` was added to `docs/DATABASE.md`. Collections so far: `courses`, `users`, `terms`, `courseOfferings`, `scheduleTemplates`.
+- 30 Sep 2026: `schedules` was added to `docs/DATABASE.md`. Collections so far: `courses`, `users`, `terms`, `courseOfferings`, `scheduleTemplates`, `schedules`.
