@@ -573,3 +573,114 @@ One document per graduation plan created by an Advisor for a graduating advising
 | `updatedAt` | Last edit timestamp. |
 
 `privateDraft` is visible only to the creating Advisor (requirement 106). Once submitted or accepted, the plan is locked against direct edits or deletion (requirements 104 and 105).
+
+## exitExamRequests
+
+One document per exit-exam request submitted by an Advisor for an advising student who has exactly one remaining failed course preventing graduation (requirements 108–109, 115). Coordinators approve or reject with a response note. Approval allows the course to be represented by an exit exam in the student's graduation plan.
+
+```js
+{
+  studentId: "64-12345",
+  advisorId: "noha.adel@guc.edu.eg",
+  academicYear: "2026/2027",
+  season: "Winter",
+  courseCode: "MATH 301",
+  reason: "Course not offered in final graduation term; no valid placement remaining",
+  status: "pending",
+  coordinatorNote: null,
+  resolvedBy: null,
+  submittedAt: "2026-09-14T12:30:00Z",
+  resolvedAt: null
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `studentId` | Reference to `users.studentId`. |
+| `advisorId` | Reference to the submitting advisor (`users.email` or ID). |
+| `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
+| `season` | `Winter`, `Spring`, or `Summer`. |
+| `courseCode` | Course code of the single remaining failed course (requirement 108). |
+| `reason` | Justification explaining why the course cannot be repeated prior to graduation. |
+| `status` | `pending`, `approved`, or `rejected` (requirement 109). |
+| `coordinatorNote` | Decision response note provided by Coordinator (requirements 109 and 115). |
+| `resolvedBy` | GUC email or ID of the Coordinator who resolved the request. |
+| `submittedAt` | Timestamp when submitted by Advisor. |
+| `resolvedAt` | Timestamp when decided by Coordinator. |
+
+## notifications
+
+One document per in-app notification for users across all roles (requirements 5, 117–121). Powers unread alerts, category filters, and direct 1-click navigation links to relevant screens.
+
+```js
+{
+  recipientId: "<user_id>",
+  recipientEmail: "salma.hassan@student.guc.edu.eg",
+  recipientRole: "advisingStudent",
+  title: "Slot Change Approved",
+  message: "Your tutorial slot change for CSEN 102 was approved.",
+  category: "schedule",
+  relatedEntity: {
+    entityType: "slotChangeRequest",
+    entityId: "<request_id>"
+  },
+  actionUrl: "/student/schedule",
+  isRead: false,
+  createdAt: "2026-09-16T12:00:00Z",
+  readAt: null
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `recipientId` | Reference to `users._id` of the recipient. |
+| `recipientEmail` | GUC email of the recipient (`users.email`). |
+| `recipientRole` | `normalStudent`, `advisingStudent`, `advisor`, `coordinator`, or `administrator` (requirement 117). |
+| `title` | Short summary title of the notification. |
+| `message` | Detailed body text of the alert. |
+| `category` | `schedule`, `swap`, `financial`, `academic`, or `system`. Used for UI icon badges and category filter tabs. |
+| `relatedEntity` | Optional backend reference to the affected document (`entityType` and `entityId`). |
+| `actionUrl` | Optional frontend URL route to navigate the user to when clicked. |
+| `isRead` | `false` when new; set to `true` when marked as read (requirement 5). |
+| `createdAt` | Notification creation timestamp. |
+| `readAt` | Timestamp when marked as read. |
+
+Index on `{ recipientId: 1, isRead: 1, createdAt: -1 }` for unread badge counts and chronological feeds.
+
+## scheduleActivity
+
+One document per recorded schedule lifecycle or advisor event (requirements 12, 123–126). Automatically logs schedule status transitions (`draft` → `readyForStudentReview` → `processed` → `reopened`), version changes, reopening reasons, and advisor assignment updates. Entries are immutable and retained even if an advisor account is removed.
+
+```js
+{
+  studentId: "64-12345",
+  action: "reopenSchedule",
+  scheduleVersion: 1,
+  previousStatus: "processed",
+  newStatus: "draft",
+  staffId: "<user_id>",
+  staffName: "Noha Adel",
+  staffEmail: "noha.adel@guc.edu.eg",
+  staffRole: "advisor",
+  reopeningReason: "Student requested slot realignment with elective offering",
+  timestamp: "2026-09-17T09:20:00Z"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `studentId` | Reference to `users.studentId`. |
+| `action` | Action type: `processSchedule`, `reopenSchedule`, `readyForReview`, `assignAdvisor`, or `removeAdvisor` (requirements 12 and 123). |
+| `scheduleVersion` | Schedule version at the time of the action. |
+| `previousStatus` | Schedule status prior to this action (`draft`, `readyForStudentReview`, `processed`). |
+| `newStatus` | Resulting schedule status after this action. |
+| `staffId` | Reference to `users._id` of the staff member performing the action. |
+| `staffName` | Full name of the staff member (snapshot for historical audit). |
+| `staffEmail` | GUC email of the staff member. |
+| `staffRole` | Staff member's role (`advisor`, `coordinator`, `administrator`). |
+| `reopeningReason` | Explanation recorded when a processed schedule is reopened (requirements 82 and 123); `null` for other actions. |
+| `timestamp` | ISO timestamp when the event was automatically recorded. |
+
+Indexes on `{ studentId: 1, timestamp: -1 }` for student advising history views and `{ action: 1, timestamp: -1 }` for global filtered audits.
+
+
