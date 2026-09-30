@@ -524,3 +524,52 @@ One document per financial transaction, payment attempt, deferred charge, or ref
 | `createdAt` | Transaction timestamp. |
 
 Unique lookup index is `{ referenceNumber: 1 }`. A paid transaction cannot be refunded more than once (requirement 102).
+
+## graduationPlans
+
+One document per graduation plan created by an Advisor for a graduating advising student (requirements 103–107, 110–114). Maps every remaining course across future terms within credit hour limits. Private drafts are visible only to the creating Advisor; submitted plans are read-only while awaiting Coordinator review; accepted plans become visible to the student.
+
+```js
+{
+  studentId: "64-12345",
+  advisorId: "noha.adel@guc.edu.eg",
+  status: "privateDraft",
+  terms: [
+    {
+      academicYear: "2026/2027",
+      season: "Winter",
+      courses: ["CSEN 701", "CSEN 702", "CSEN 703"],
+      termHours: 14
+    },
+    {
+      academicYear: "2026/2027",
+      season: "Spring",
+      courses: ["CSEN 901", "HUMA 1001"],
+      termHours: 8
+    }
+  ],
+  coveredByExitExam: "MATH 301",
+  coordinatorNote: null,
+  submittedAt: null,
+  reviewedAt: null,
+  updatedAt: "2026-09-14T15:00:00Z"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `studentId` | Reference to `users.studentId`. |
+| `advisorId` | Creating advisor's email or ID (`users.email`). |
+| `status` | `privateDraft`, `submitted`, `accepted`, or `rejected` (requirements 106, 107, 113). |
+| `terms` | Planned term roadmaps covering all remaining courses. |
+| `terms.academicYear` | Future academic year (e.g. `2026/2027`). |
+| `terms.season` | Future term season (`Winter`, `Spring`, or `Summer`). |
+| `terms.courses` | Course codes assigned to this term. |
+| `terms.termHours` | Total planned credit hours for this term (must respect standard or approved limits, requirement 103). |
+| `coveredByExitExam` | Course code replaced by an approved exit exam (requirements 103 and 107); `null` if none. |
+| `coordinatorNote` | Acceptance or rejection note provided by the Coordinator (requirement 113). |
+| `submittedAt` | Timestamp when submitted by Advisor. |
+| `reviewedAt` | Timestamp when accepted or rejected by Coordinator. |
+| `updatedAt` | Last edit timestamp. |
+
+`privateDraft` is visible only to the creating Advisor (requirement 106). Once submitted or accepted, the plan is locked against direct edits or deletion (requirements 104 and 105).
