@@ -13,6 +13,9 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/REQUIREMENTS.md` | All functional and non-functional requirements, the MET and DMET curriculum, and the evaluation database seed list |
 | `docs/DATABASE.md` | MongoDB collections. So far: `courses`, `users`, `terms`, `courseOfferings`, `scheduleTemplates`, `schedules`, `scheduleSwapRequests`, `slotChangeRequests`, `mandatoryCourseRemovalRequests`, `extraHoursRequests`, `financialRecords`, `graduationPlans`, `exitExamRequests`, `notifications`, `scheduleActivity` |
 | `README.md` | How to run the project. Graded in Sprint 2; keep it in the required template |
+| `sd-website/ARCHITECTURE.md` | Application architecture, installed stack, layer boundaries, folder placement, and verification |
+
+Before implementing significant application functionality, read [sd-website/ARCHITECTURE.md](sd-website/ARCHITECTURE.md) and the existing project specification Markdown files. Follow the documented layer boundaries when deciding where new code belongs.
 
 ## After you change the repo
 
@@ -32,7 +35,11 @@ Each sprint must ship a fully working front end, back end, and database with eve
 
 ## Stack
 
- MongoDB, React, Next.js Node, TypeScript. 
+- Frontend: Next.js 16.3.8 (App Router), React / React DOM 19.2.8, TypeScript ^5 (installed 5.9.3), Tailwind CSS / @tailwindcss/postcss ^4 (installed 4.3.3).
+- Backend: Next.js Route Handlers on Node.js; MongoDB with Mongoose ^9.10.3 (installed 9.10.3).
+- Validation: Zod ^4.6.5 (installed 4.6.5).
+- Tooling: npm with package-lock.json; ESLint ^9 (installed 9.39.5), eslint-config-next 16.3.8; React Compiler enabled with babel-plugin-react-compiler 1.0.0.
+- Versions checked against sd-website/package.json and installed packages on 1 Oct 2026. Node.js and npm are not pinned; the MongoDB server version is unspecified.
 
 ## Sprints
 
