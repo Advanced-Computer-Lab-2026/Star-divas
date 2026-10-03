@@ -171,8 +171,8 @@ One document per person who can log in. Students keep their academic record on t
 | `advisingReason` | `probation`, `moreThanTwoFailed`, `unattendedCourses`, `undeclaredMajor`, or `transfer`. |
 | `academicRecord` | Completed attempts, current codes, remaining codes, failed codes, and unattended codes. A transcript for one year is this list filtered by `academicYear`. Makeup results use season `firstMakeup` or `secondMakeup`. |
 | `preferences` | Ranked scheduling wishes and a note. They never override the academic rules. |
-| `walletBalance` | Current wallet amount. The payment lines themselves belong in `financialRecords`. |
-| `inAdvisingSystem` | Advisors only. `false` after a coordinator removes them. Their old actions stay in `scheduleActivity`. |
+| `walletBalance` | Current wallet amount. The payment lines themselves belong in `financial_records`. |
+| `inAdvisingSystem` | Advisors only. `false` after a coordinator removes them. Their old actions stay in `schedule_activity`. |
 
 Credit-hour allowance and bachelor-project eligibility are calculated from semester, GPA, and `academicRecord`. They are not stored fields.
 
@@ -202,7 +202,7 @@ One document per academic term. Offerings, advising, and whole-schedule swaps us
 | `advisingDeadline` | After this moment, advising edits and pre-processing slot-change requests are blocked. |
 | `swapDeadline` | After this moment, a normal student cannot submit or complete a whole-schedule swap. |
 
-## courseOfferings
+## course_offerings
 
 One document per course offered in an academic term (requirements 22–27). It defines instructors, eligible cohorts, publication status, and scheduled lecture, tutorial, and lab slots with seat capacities.
 
@@ -255,7 +255,7 @@ One document per course offered in an academic term (requirements 22–27). It d
 
 Compound unique lookup index is `{ academicYear: 1, season: 1, courseCode: 1 }`. An offering or slot cannot be deleted if `assignedCount > 0`, and unpublishing is blocked if it would invalidate active schedules.
 
-## scheduleTemplates
+## schedule_templates
 
 One document per standard schedule template created by Coordinators for normal students (requirements 28–30). Each template binds an academic term, major, semester, and study group to a fixed set of lecture, tutorial, and lab slots from published course offerings.
 
@@ -293,7 +293,7 @@ One document per standard schedule template created by Coordinators for normal s
 | `isPublished` | `true` or `false`. A student's processed schedule can only be created from a published template (requirement 30). |
 | `slots` | Weekly timetable slots comprising this group's schedule. |
 | `slots.courseCode` | Reference to `courses.code`. |
-| `slots.slotId` | Reference to the slot's `slotId` in `courseOfferings.slots`. |
+| `slots.slotId` | Reference to the slot's `slotId` in `course_offerings.slots`. |
 | `slots.type` | `lecture`, `tutorial`, or `lab`. |
 | `slots.day` | Day of the week (`Sunday` through `Thursday`). |
 | `slots.startTime`, `slots.endTime` | Slot timing in 24-hour format (e.g. `08:30`, `10:00`). |
@@ -350,7 +350,7 @@ One document per student weekly schedule per academic term (requirements 30–33
 | `validationStatus` | System validation record (requirement 79). Contains `isValid` (boolean) and `issues` (list of strings or objects detailing timetable clashes, missing slots, prerequisite errors, or capacity limits). A draft cannot transition to `readyForStudentReview` while `isValid` is `false`. |
 | `assignedSlots` | Weekly timetable slots assigned to the student. |
 | `assignedSlots.courseCode` | Reference to `courses.code`. |
-| `assignedSlots.slotId` | Reference to the offering's `slotId` in `courseOfferings.slots`. |
+| `assignedSlots.slotId` | Reference to the offering's `slotId` in `course_offerings.slots`. |
 | `assignedSlots.type` | `lecture`, `tutorial`, or `lab`. |
 | `assignedSlots.day` | Day of the week (`Sunday` through `Thursday`). |
 | `assignedSlots.startTime`, `assignedSlots.endTime` | Slot timing in 24-hour format (e.g. `08:30`, `10:00`). |
@@ -358,7 +358,7 @@ One document per student weekly schedule per academic term (requirements 30–33
 
 Compound unique lookup index is `{ studentId: 1, academicYear: 1, season: 1 }`.
 
-## scheduleSwapRequests
+## schedule_swap_requests
 
 One document per normal student whole-schedule swap request (requirements 34–39). A normal student can submit one active request by choosing desired groups for their term. Requesters remain anonymous to other students browsing open requests. Completing a swap atomically exchanges both students' group assignments and slots.
 
@@ -394,7 +394,7 @@ One document per normal student whole-schedule swap request (requirements 34–3
 
 A student may have at most one active (`status: "open"`) request per term. All uncompleted requests expire after `terms.swapDeadline`.
 
-## slotChangeRequests
+## slot_change_requests
 
 One document per advising-student slot-change request (requirements 40–48). Available while an advising schedule is `readyForStudentReview` and before `terms.advisingDeadline`. The student requests changing one assigned slot and can include an optional preference note. Advisors and Coordinators review alternative slots against capacity and timetable clashes. Approval atomically updates both slot capacities and the student's schedule.
 
@@ -425,7 +425,7 @@ One document per advising-student slot-change request (requirements 40–48). Av
 | `season` | `Winter`, `Spring`, or `Summer`. |
 | `courseCode` | Reference to `courses.code` (e.g. `CSEN 102`). |
 | `componentType` | Component type being changed: `lecture`, `tutorial`, or `lab` (requirement 40). |
-| `currentSlotId` | Reference to `courseOfferings.slots.slotId` currently assigned to the student. |
+| `currentSlotId` | Reference to `course_offerings.slots.slotId` currently assigned to the student. |
 | `preferenceNote` | Optional note from the student mentioning desired day or group (requirement 40). |
 | `status` | `pending`, `approved`, `rejected`, or `withdrawn` (requirement 41). |
 | `approvedSlotId` | Reference to the replacement `slotId` chosen by the Advisor upon approval (requirements 41 and 48). |
@@ -436,7 +436,7 @@ One document per advising-student slot-change request (requirements 40–48). Av
 
 A schedule cannot be processed while any slot-change request for the student remains `pending` (requirement 81).
 
-## mandatoryCourseRemovalRequests
+## mandatory_course_removal_requests
 
 One document per mandatory course removal or deferral request submitted by an Advisor (requirements 64–69). Failed and unattended courses are mandatory unless an approved removal applies (requirement 61). Coordinators approve or reject with a response note, which unflags the course from the student's mandatory list.
 
@@ -472,7 +472,7 @@ One document per mandatory course removal or deferral request submitted by an Ad
 | `submittedAt` | Submission timestamp. |
 | `resolvedAt` | Decision timestamp. |
 
-## extraHoursRequests
+## extra_hours_requests
 
 One document per extra credit hours request submitted by an Advisor (requirements 83–88, 90–96). Non-probation students may request extra hours up to 34 total hours. Hours cost EGP 1,000 for repeated courses and EGP 800 for new courses. Coordinators approve or reject; upon approval, students choose to pay now (wallet/gateway) or defer to the next installment.
 
@@ -532,7 +532,7 @@ One document per extra credit hours request submitted by an Advisor (requirement
 
 Coordinator approval alone does not activate extra hours; hours and courses are applied to the usable schedule only after payment or installment confirmation (requirements 87, 91, and 92).
 
-## financialRecords
+## financial_records
 
 One document per financial transaction, payment attempt, deferred charge, or refund (requirements 89–94, 97–102, 127). Directly tracks extra-hours settlement, student wallet ledger history, third-party payment references, and installment charges.
 
@@ -557,7 +557,7 @@ One document per financial transaction, payment attempt, deferred charge, or ref
 | Field | Meaning |
 | --- | --- |
 | `studentId` | Reference to `users.studentId`. |
-| `extraHoursRequestId` | Reference to the originating `extraHoursRequests` document. |
+| `extraHoursRequestId` | Reference to the originating `extra_hours_requests` document. |
 | `recordType` | `payment`, `deferredCharge`, `refund`, `walletCredit`, or `walletDebit` (requirements 89 and 102). |
 | `amount` | Transaction amount (requirement 83). |
 | `currency` | Always `EGP` per the GUC tuition fee schedule (requirement 83). |
@@ -572,7 +572,7 @@ One document per financial transaction, payment attempt, deferred charge, or ref
 
 Unique lookup index is `{ referenceNumber: 1 }`. A paid transaction cannot be refunded more than once (requirement 102).
 
-## graduationPlans
+## graduation_plans
 
 One document per graduation plan created by an Advisor for a graduating advising student (requirements 103–107, 110–114). Maps every remaining course across future terms within credit hour limits. Private drafts are visible only to the creating Advisor; submitted plans are read-only while awaiting Coordinator review; accepted plans become visible to the student.
 
@@ -621,7 +621,7 @@ One document per graduation plan created by an Advisor for a graduating advising
 
 `privateDraft` is visible only to the creating Advisor (requirement 106). Once submitted or accepted, the plan is locked against direct edits or deletion (requirements 104 and 105).
 
-## exitExamRequests
+## exit_exam_requests
 
 One document per exit-exam request submitted by an Advisor for an advising student who has exactly one remaining failed course preventing graduation (requirements 108–109, 115). Coordinators approve or reject with a response note. Approval allows the course to be represented by an exit exam in the student's graduation plan.
 
@@ -668,7 +668,7 @@ One document per in-app notification for users across all roles (requirements 5,
   message: "Your tutorial slot change for CSEN 102 was approved.",
   category: "schedule",
   relatedEntity: {
-    entityType: "slotChangeRequest",
+    entityType: "slot_change_request",
     entityId: "<request_id>"
   },
   actionUrl: "/student/schedule",
@@ -694,7 +694,7 @@ One document per in-app notification for users across all roles (requirements 5,
 
 Index on `{ recipientId: 1, isRead: 1, createdAt: -1 }` for unread badge counts and chronological feeds.
 
-## scheduleActivity
+## schedule_activity
 
 One document per recorded schedule lifecycle or advisor event (requirements 12, 123–126). Automatically logs schedule status transitions (`draft` → `readyForStudentReview` → `processed` → `reopened`), version changes, reopening reasons, and advisor assignment updates. Entries are immutable and retained even if an advisor account is removed.
 
