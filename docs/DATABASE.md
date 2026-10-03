@@ -64,7 +64,6 @@ One document per course in the catalogue. The curriculum hour columns and the ca
   creditHours: null,
   courseType: "core",
   faculty: "MET",
-  majors: ["CS", "DMET"],
   placements: [
     { major: "CS", semester: 1 },
     { major: "DMET", semester: 1 }
@@ -82,7 +81,6 @@ One document per course in the catalogue. The curriculum hour columns and the ca
 | `creditHours` | Catalogue credit hours (requirements 18 and 128). The curriculum sheet does not give this number, so leave it empty until a real value exists. |
 | `courseType` | `core`, `elective`, or `huma`. |
 | `faculty` | Faculty that owns the course. Curriculum courses are MET. |
-| `majors` | Majors that include the course, such as `CS`, `DMET`, or both. |
 | `placements` | Recommended semester for each major. A course can sit in different semesters per major. `DMET 502` is semester 5 for DMET and semester 7 for CS. |
 | `offeringSeasons` | Seasons the course is offered, such as Winter, Spring, or Summer. The curriculum sheet does not fill this. |
 | `prerequisites` | Course codes that must be completed first. The sheet's three prerequisite columns are entries in this list. `X` means the list is empty. |
@@ -164,8 +162,8 @@ One document per person who can log in. Students keep their academic record on t
 | `currentSemester` | Recommended-plan semester, such as `7`. |
 | `studyGroup` | Standard schedule group number for a normal student. |
 | `academicStanding` | `good` or `probation`. On the GUC scale, probation is a GPA of 3.70 or above. |
-| `assignedAdvisorId` | Current advisor for an advising student. |
-| `advisorHistory` | Earlier assignments. Reassigning an advisor keeps this list. |
+| `assignedAdvisorId` | Current advisor for an advising student (Reference to `users._id`, `mongoose.Schema.Types.ObjectId`, ref: `users`). |
+| `advisorHistory` | Earlier assignments. Reassigning an advisor keeps this list with `advisorId` referencing `users._id` (`mongoose.Schema.Types.ObjectId`, ref: `users`). |
 | `workflowStatus` | Calculated by the system from completed actions. Advisors do not edit it. Normal students use Schedule Assigned, Swap Request Open, Swap Completed, Swap Withdrawn, and Swap Expired. Advising students use Not Started, Draft, Ready for Student Review, Change Request Pending, Pending Approval, Awaiting Payment Choice, Deferred to Next Installment, Ready to Process, Processed, and Reopened. |
 | `blockingStep` | The action the workflow is waiting on. |
 | `advisingReason` | `probation`, `moreThanTwoFailed`, `unattendedCourses`, `undeclaredMajor`, or `transfer`. |
@@ -209,7 +207,9 @@ One document per course offered in an academic term (requirements 22–27). It d
 ```js
 {
   academicYear: "2026/2027",
+  term: "<term_id>",
   season: "Winter",
+  courseId: "<course_id>",
   courseCode: "CSEN 102",
   isPublished: false,
   instructors: ["Dr. Mervat", "Dr. Ahmed"],
@@ -237,7 +237,9 @@ One document per course offered in an academic term (requirements 22–27). It d
 | Field | Meaning |
 | --- | --- |
 | `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
-| `season` | `Winter`, `Spring`, or `Summer`. Along with `academicYear` and `courseCode`, identifies the offering. |
+| `term` | Reference to `terms._id` (`mongoose.Schema.Types.ObjectId`, ref: `terms`). Uniquely identifies the academic term. |
+| `season` | Optional denormalized season (`Winter`, `Spring`, or `Summer`) matching `terms.season` for direct filtering without population. |
+| `courseId` | Reference to `courses._id` (`mongoose.Schema.Types.ObjectId`, ref: `courses`). Uniquely links the offering to its catalogue course. |
 | `courseCode` | Reference to `courses.code` (e.g. `CSEN 102`). |
 | `isPublished` | `true` or `false`. Only published offerings can be used in schedule generation, graduation planning, or slot-change requests. Duplicated offerings are created as unpublished drafts. |
 | `instructors` | Instructor names or emails assigned to this offering. |
@@ -253,7 +255,7 @@ One document per course offered in an academic term (requirements 22–27). It d
 | `slots.assignedCount` | Number of students currently enrolled in the slot. |
 | `slots.remainingCapacity` | Calculated by the system (`maxCapacity - assignedCount`). Updated atomically during registration and swaps. |
 
-Compound unique lookup index is `{ academicYear: 1, season: 1, courseCode: 1 }`. An offering or slot cannot be deleted if `assignedCount > 0`, and unpublishing is blocked if it would invalidate active schedules.
+Compound unique lookup index is `{ term: 1, courseCode: 1 }` (along with `{ academicYear: 1, season: 1, courseCode: 1 }`). An offering or slot cannot be deleted if `assignedCount > 0`, and unpublishing is blocked if it would invalidate active schedules.
 
 ## schedule_templates
 
@@ -262,6 +264,7 @@ One document per standard schedule template created by Coordinators for normal s
 ```js
 {
   academicYear: "2026/2027",
+  term: "<term_id>",
   season: "Winter",
   faculty: "MET",
   major: "CS",
@@ -285,7 +288,8 @@ One document per standard schedule template created by Coordinators for normal s
 | Field | Meaning |
 | --- | --- |
 | `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
-| `season` | `Winter`, `Spring`, or `Summer`. |
+| `term` | Reference to `terms._id` (`mongoose.Schema.Types.ObjectId`, ref: `terms`). Uniquely identifies the academic term. |
+| `season` | Optional denormalized season (`Winter`, `Spring`, or `Summer`) matching `terms.season` for direct filtering without population. |
 | `faculty` | Faculty owning the curriculum (e.g. `MET`). |
 | `major` | `CS` or `DMET`. |
 | `semester` | Cohort semester level (e.g. `1` through `10`). |
@@ -299,7 +303,7 @@ One document per standard schedule template created by Coordinators for normal s
 | `slots.startTime`, `slots.endTime` | Slot timing in 24-hour format (e.g. `08:30`, `10:00`). |
 | `slots.room` | Room or lab location (e.g. `C6.201`). |
 
-Compound unique lookup index is `{ academicYear: 1, season: 1, major: 1, semester: 1, studyGroup: 1 }`.
+Compound unique lookup index is `{ term: 1, major: 1, semester: 1, studyGroup: 1 }` (along with `{ academicYear: 1, season: 1, major: 1, semester: 1, studyGroup: 1 }`).
 
 ## schedules
 
@@ -309,6 +313,7 @@ One document per student weekly schedule per academic term (requirements 30–33
 {
   studentId: "64-12345",
   academicYear: "2026/2027",
+  term: "<term_id>",
   season: "Winter",
   studentType: "advisingStudent",
   studyGroup: null,
@@ -339,7 +344,8 @@ One document per student weekly schedule per academic term (requirements 30–33
 | --- | --- |
 | `studentId` | Reference to `users.studentId` (e.g. `64-12345`). |
 | `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
-| `season` | `Winter`, `Spring`, or `Summer`. |
+| `term` | Reference to `terms._id` (`mongoose.Schema.Types.ObjectId`, ref: `terms`). Uniquely identifies the academic term. |
+| `season` | Optional denormalized season (`Winter`, `Spring`, or `Summer`) matching `terms.season` for direct filtering without population. |
 | `studentType` | `normalStudent` or `advisingStudent`. |
 | `studyGroup` | Group number for normal students; `null` for advising students. |
 | `status` | `draft`, `readyForStudentReview`, `processed`, or `reopened`. Normal students are directly `processed`. |
@@ -356,7 +362,7 @@ One document per student weekly schedule per academic term (requirements 30–33
 | `assignedSlots.startTime`, `assignedSlots.endTime` | Slot timing in 24-hour format (e.g. `08:30`, `10:00`). |
 | `assignedSlots.room` | Room or lab location (e.g. `C6.201`). |
 
-Compound unique lookup index is `{ studentId: 1, academicYear: 1, season: 1 }`.
+Compound unique lookup index is `{ studentId: 1, term: 1 }` (along with `{ studentId: 1, academicYear: 1, season: 1 }`).
 
 ## schedule_swap_requests
 
@@ -365,32 +371,36 @@ One document per normal student whole-schedule swap request (requirements 34–3
 ```js
 {
   requesterStudentId: "64-12345",
+  requesterScheduleId: "<schedule_id>",
   academicYear: "2026/2027",
+  term: "<term_id>",
   season: "Winter",
   currentGroup: 1,
   desiredGroups: [2, 3],
   registeredCourseCodes: ["CSEN 701", "CSEN 702", "CSEN 703"],
   status: "open",
   matchedWithStudentId: null,
+  matchedScheduleId: null,
   completedAt: null,
-  submittedAt: "2026-09-14T09:00:00Z",
-  expiresAt: "2026-09-25T23:59:59Z"
+  submittedAt: "2026-09-14T09:00:00Z"
 }
 ```
 
 | Field | Meaning |
 | --- | --- |
 | `requesterStudentId` | Reference to `users.studentId`. Anonymous when other students view open requests (requirement 36). |
+| `requesterScheduleId` | Reference to `schedules._id` (`mongoose.Schema.Types.ObjectId`, ref: `schedules`) of the requester's processed schedule (requirement 35). |
 | `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
-| `season` | `Winter`, `Spring`, or `Summer`. |
+| `term` | Reference to `terms._id` (`mongoose.Schema.Types.ObjectId`, ref: `terms`). Uniquely identifies the academic term. |
+| `season` | Optional denormalized season (`Winter`, `Spring`, or `Summer`) matching `terms.season` for direct filtering without population. |
 | `currentGroup` | Group number auto-populated from the requester's processed schedule (requirement 35). |
 | `desiredGroups` | Destination study group numbers selected by the requester. |
 | `registeredCourseCodes` | Current course codes of the student. Used to enforce exact subject match (requirements 34 and 36). |
 | `status` | `open`, `completed`, `withdrawn`, or `expired` (requirement 38). |
 | `matchedWithStudentId` | Reference to `users.studentId` of the student who completed the swap; `null` while open. |
+| `matchedScheduleId` | Reference to `schedules._id` (`mongoose.Schema.Types.ObjectId`, ref: `schedules`) of the accepting student's processed schedule; `null` while open (requirement 37). |
 | `completedAt` | Timestamp when the swap was completed. |
 | `submittedAt` | Timestamp of submission. |
-| `expiresAt` | Expiration timestamp matching `terms.swapDeadline`. |
 
 A student may have at most one active (`status: "open"`) request per term. All uncompleted requests expire after `terms.swapDeadline`.
 
@@ -401,9 +411,11 @@ One document per advising-student slot-change request (requirements 40–48). Av
 ```js
 {
   studentId: "64-12345",
-  advisorId: "noha.adel@guc.edu.eg",
+  advisorId: "<user_id>",
   academicYear: "2026/2027",
+  term: "<term_id>",
   season: "Winter",
+  courseOfferingId: "<offering_id>",
   courseCode: "CSEN 102",
   componentType: "tutorial",
   currentSlotId: "CSEN102-W26-T1",
@@ -420,9 +432,12 @@ One document per advising-student slot-change request (requirements 40–48). Av
 | Field | Meaning |
 | --- | --- |
 | `studentId` | Reference to `users.studentId`. |
-| `advisorId` | Reference to assigned advisor's email or ID (`users.assignedAdvisorId`). Enables direct Advisor filtering (requirements 43 and 45). |
+| `advisorId` | Reference to `users._id` of the student's assigned advisor (`mongoose.Schema.Types.ObjectId`, ref: `users`). Enables direct Advisor filtering (requirements 43 and 45). |
 | `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
-| `season` | `Winter`, `Spring`, or `Summer`. |
+| `term` | Reference to `terms._id` (`mongoose.Schema.Types.ObjectId`, ref: `terms`). Uniquely identifies the academic term. |
+| `season` | Optional denormalized season (`Winter`, `Spring`, or `Summer`) matching `terms.season` for direct filtering without population. |
+| `courseOfferingId` | Reference to `course_offerings._id` (`mongoose.Schema.Types.ObjectId`, ref: `course_offerings`) defining available alternative slots (requirement 47). |
+| `courseId` | Reference to `courses._id` (`mongoose.Schema.Types.ObjectId`, ref: `courses`). |
 | `courseCode` | Reference to `courses.code` (e.g. `CSEN 102`). |
 | `componentType` | Component type being changed: `lecture`, `tutorial`, or `lab` (requirement 40). |
 | `currentSlotId` | Reference to `course_offerings.slots.slotId` currently assigned to the student. |
@@ -430,7 +445,7 @@ One document per advising-student slot-change request (requirements 40–48). Av
 | `status` | `pending`, `approved`, `rejected`, or `withdrawn` (requirement 41). |
 | `approvedSlotId` | Reference to the replacement `slotId` chosen by the Advisor upon approval (requirements 41 and 48). |
 | `responseNote` | Optional note provided by the Advisor/Coordinator when resolving the request (requirement 48). |
-| `resolvedBy` | GUC email or ID of the staff member who approved or rejected the request. |
+| `resolvedBy` | Reference to `users._id` of the staff member who approved or rejected the request (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` while pending. |
 | `submittedAt` | Submission timestamp. |
 | `resolvedAt` | Decision timestamp. |
 
@@ -443,9 +458,11 @@ One document per mandatory course removal or deferral request submitted by an Ad
 ```js
 {
   studentId: "64-12345",
-  advisorId: "noha.adel@guc.edu.eg",
+  advisorId: "<user_id>",
   academicYear: "2026/2027",
+  term: "<term_id>",
   season: "Winter",
+  courseId: "<course_id>",
   courseCode: "MATH 301",
   reason: "secondMakeup",
   explanation: "Eligible for second makeup exam since student has only one failed course",
@@ -460,15 +477,17 @@ One document per mandatory course removal or deferral request submitted by an Ad
 | Field | Meaning |
 | --- | --- |
 | `studentId` | Reference to `users.studentId`. |
-| `advisorId` | Reference to the submitting advisor (`users.email` or ID). |
+| `advisorId` | Reference to `users._id` of the submitting advisor (`mongoose.Schema.Types.ObjectId`, ref: `users`). |
 | `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
-| `season` | `Winter`, `Spring`, or `Summer`. |
+| `term` | Reference to `terms._id` (`mongoose.Schema.Types.ObjectId`, ref: `terms`). Uniquely identifies the academic term. |
+| `season` | Optional denormalized season (`Winter`, `Spring`, or `Summer`) matching `terms.season` for direct filtering without population. |
+| `courseId` | Reference to `courses._id` (`mongoose.Schema.Types.ObjectId`, ref: `courses`). |
 | `courseCode` | Reference to `courses.code` (e.g. `MATH 301`). |
 | `reason` | Reason category: `firstMakeup`, `secondMakeup`, `completed157Hours`, or `restrictedCoursePair` (requirement 64). |
 | `explanation` | Justification text provided by the Advisor. |
 | `status` | `pending`, `approved`, or `rejected`. |
 | `coordinatorNote` | Response note provided by the Coordinator upon resolution (requirement 69). |
-| `resolvedBy` | GUC email or ID of the Coordinator who resolved the request. |
+| `resolvedBy` | Reference to `users._id` of the Coordinator who resolved the request (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` while pending. |
 | `submittedAt` | Submission timestamp. |
 | `resolvedAt` | Decision timestamp. |
 
@@ -479,12 +498,14 @@ One document per extra credit hours request submitted by an Advisor (requirement
 ```js
 {
   studentId: "64-12345",
-  advisorId: "noha.adel@guc.edu.eg",
+  advisorId: "<user_id>",
   academicYear: "2026/2027",
+  term: "<term_id>",
   season: "Winter",
   requestedHours: 4,
   courses: [
     {
+      courseId: "<course_id>",
       code: "MATH 301",
       creditHours: 2,
       isRepeat: true,
@@ -492,6 +513,7 @@ One document per extra credit hours request submitted by an Advisor (requirement
       subtotal: 2000
     },
     {
+      courseId: "<course_id>",
       code: "CSEN 901",
       creditHours: 2,
       isRepeat: false,
@@ -504,6 +526,8 @@ One document per extra credit hours request submitted by an Advisor (requirement
   coordinatorNote: null,
   settlementOption: null,
   settlementStatus: null,
+  financialRecordId: null,
+  resolvedBy: null,
   submittedAt: "2026-09-15T10:00:00Z",
   resolvedAt: null
 }
@@ -512,11 +536,13 @@ One document per extra credit hours request submitted by an Advisor (requirement
 | Field | Meaning |
 | --- | --- |
 | `studentId` | Reference to `users.studentId`. |
-| `advisorId` | Reference to the submitting advisor (`users.email` or ID). |
+| `advisorId` | Reference to `users._id` of the submitting advisor (`mongoose.Schema.Types.ObjectId`, ref: `users`). |
 | `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
-| `season` | `Winter`, `Spring`, or `Summer`. |
+| `term` | Reference to `terms._id` (`mongoose.Schema.Types.ObjectId`, ref: `terms`). Uniquely identifies the academic term. |
+| `season` | Optional denormalized season (`Winter`, `Spring`, or `Summer`) matching `terms.season` for direct filtering without population. |
 | `requestedHours` | Total extra credit hours requested. |
 | `courses` | Itemized list of courses included in the extra hours request. |
+| `courses.courseId` | Reference to `courses._id` (`mongoose.Schema.Types.ObjectId`, ref: `courses`). |
 | `courses.code` | Course code from `courses.code`. |
 | `courses.creditHours` | Credit hours for this course. |
 | `courses.isRepeat` | `true` if course was previously failed/taken; `false` if new course. |
@@ -527,6 +553,8 @@ One document per extra credit hours request submitted by an Advisor (requirement
 | `coordinatorNote` | Response note provided by Coordinator. |
 | `settlementOption` | Chosen settlement: `wallet`, `gateway`, `installment`, or `null` until chosen (requirements 90–92). |
 | `settlementStatus` | `awaitingPaymentChoice`, `paid`, `deferredToNextInstallment`, `failed`, `cancelled`, or `refunded` (requirements 90 and 95). |
+| `financialRecordId` | Reference to `financial_records._id` (`mongoose.Schema.Types.ObjectId`, ref: `financial_records`) created upon payment or installment confirmation; `null` until settled (requirements 90 and 94). |
+| `resolvedBy` | Reference to `users._id` of the Coordinator who approved or rejected the request (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` while pending. |
 | `submittedAt` | Submission timestamp. |
 | `resolvedAt` | Coordinator approval or rejection timestamp. |
 
@@ -540,6 +568,7 @@ One document per financial transaction, payment attempt, deferred charge, or ref
 {
   studentId: "64-12345",
   extraHoursRequestId: "<request_id>",
+  term: "<term_id>",
   recordType: "payment",
   amount: 3600,
   currency: "EGP",
@@ -549,6 +578,7 @@ One document per financial transaction, payment attempt, deferred charge, or ref
   installmentPeriod: null,
   resultingWalletBalance: 1400,
   reversalReason: null,
+  reversedBy: null,
   receiptUrl: "/receipts/TXN-9842104.pdf",
   createdAt: "2026-09-16T10:15:00Z"
 }
@@ -557,7 +587,8 @@ One document per financial transaction, payment attempt, deferred charge, or ref
 | Field | Meaning |
 | --- | --- |
 | `studentId` | Reference to `users.studentId`. |
-| `extraHoursRequestId` | Reference to the originating `extra_hours_requests` document. |
+| `extraHoursRequestId` | Reference to `extra_hours_requests._id` (`mongoose.Schema.Types.ObjectId`, ref: `extra_hours_requests`). |
+| `term` | Optional reference to `terms._id` (`mongoose.Schema.Types.ObjectId`, ref: `terms`). |
 | `recordType` | `payment`, `deferredCharge`, `refund`, `walletCredit`, or `walletDebit` (requirements 89 and 102). |
 | `amount` | Transaction amount (requirement 83). |
 | `currency` | Always `EGP` per the GUC tuition fee schedule (requirement 83). |
@@ -567,6 +598,7 @@ One document per financial transaction, payment attempt, deferred charge, or ref
 | `installmentPeriod` | Name of the installment (e.g. `Spring 2027 Installment`) when deferred; `null` if paid directly (requirement 94). |
 | `resultingWalletBalance` | Student's wallet balance after this transaction (for ledger integrity, requirement 89). |
 | `reversalReason` | Explanation when an administrator/coordinator refunds a payment or cancels a deferred charge (requirement 102). |
+| `reversedBy` | Reference to `users._id` of the administrator or coordinator who refunded or cancelled the transaction (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` if not reversed (requirement 102). |
 | `receiptUrl` | Path or URL to the downloadable PDF receipt or deferred confirmation (requirement 94). |
 | `createdAt` | Transaction timestamp. |
 
@@ -579,24 +611,27 @@ One document per graduation plan created by an Advisor for a graduating advising
 ```js
 {
   studentId: "64-12345",
-  advisorId: "noha.adel@guc.edu.eg",
+  advisorId: "<user_id>",
   status: "privateDraft",
   terms: [
     {
+      term: "<term_id>",
       academicYear: "2026/2027",
       season: "Winter",
       courses: ["CSEN 701", "CSEN 702", "CSEN 703"],
       termHours: 14
     },
     {
+      term: "<term_id>",
       academicYear: "2026/2027",
       season: "Spring",
       courses: ["CSEN 901", "HUMA 1001"],
       termHours: 8
     }
   ],
-  coveredByExitExam: "MATH 301",
+  exitExamRequestId: "<request_id>",
   coordinatorNote: null,
+  reviewedBy: null,
   submittedAt: null,
   reviewedAt: null,
   updatedAt: "2026-09-14T15:00:00Z"
@@ -606,15 +641,17 @@ One document per graduation plan created by an Advisor for a graduating advising
 | Field | Meaning |
 | --- | --- |
 | `studentId` | Reference to `users.studentId`. |
-| `advisorId` | Creating advisor's email or ID (`users.email`). |
+| `advisorId` | Reference to `users._id` of the creating advisor (`mongoose.Schema.Types.ObjectId`, ref: `users`). |
 | `status` | `privateDraft`, `submitted`, `accepted`, or `rejected` (requirements 106, 107, 113). |
 | `terms` | Planned term roadmaps covering all remaining courses. |
+| `terms.term` | Optional reference to `terms._id` (`mongoose.Schema.Types.ObjectId`, ref: `terms`) when targeting an existing configured term. |
 | `terms.academicYear` | Future academic year (e.g. `2026/2027`). |
 | `terms.season` | Future term season (`Winter`, `Spring`, or `Summer`). |
 | `terms.courses` | Course codes assigned to this term. |
 | `terms.termHours` | Total planned credit hours for this term (must respect standard or approved limits, requirement 103). |
-| `coveredByExitExam` | Course code replaced by an approved exit exam (requirements 103 and 107); `null` if none. |
+| `exitExamRequestId` | Reference to `exit_exam_requests._id` (`mongoose.Schema.Types.ObjectId`, ref: `exit_exam_requests`) for the approved exit exam; `null` if none (requirement 107). |
 | `coordinatorNote` | Acceptance or rejection note provided by the Coordinator (requirement 113). |
+| `reviewedBy` | Reference to `users._id` of the Coordinator who reviewed the plan (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` while awaiting review. |
 | `submittedAt` | Timestamp when submitted by Advisor. |
 | `reviewedAt` | Timestamp when accepted or rejected by Coordinator. |
 | `updatedAt` | Last edit timestamp. |
@@ -628,9 +665,11 @@ One document per exit-exam request submitted by an Advisor for an advising stude
 ```js
 {
   studentId: "64-12345",
-  advisorId: "noha.adel@guc.edu.eg",
+  advisorId: "<user_id>",
   academicYear: "2026/2027",
+  term: "<term_id>",
   season: "Winter",
+  courseId: "<course_id>",
   courseCode: "MATH 301",
   reason: "Course not offered in final graduation term; no valid placement remaining",
   status: "pending",
@@ -644,14 +683,16 @@ One document per exit-exam request submitted by an Advisor for an advising stude
 | Field | Meaning |
 | --- | --- |
 | `studentId` | Reference to `users.studentId`. |
-| `advisorId` | Reference to the submitting advisor (`users.email` or ID). |
+| `advisorId` | Reference to `users._id` of the submitting advisor (`mongoose.Schema.Types.ObjectId`, ref: `users`). |
 | `academicYear` | Term year, matching `terms.academicYear` (e.g. `2026/2027`). |
-| `season` | `Winter`, `Spring`, or `Summer`. |
+| `term` | Reference to `terms._id` (`mongoose.Schema.Types.ObjectId`, ref: `terms`). Uniquely identifies the academic term. |
+| `season` | Optional denormalized season (`Winter`, `Spring`, or `Summer`) matching `terms.season` for direct filtering without population. |
+| `courseId` | Reference to `courses._id` (`mongoose.Schema.Types.ObjectId`, ref: `courses`). |
 | `courseCode` | Course code of the single remaining failed course (requirement 108). |
 | `reason` | Justification explaining why the course cannot be repeated prior to graduation. |
 | `status` | `pending`, `approved`, or `rejected` (requirement 109). |
 | `coordinatorNote` | Decision response note provided by Coordinator (requirements 109 and 115). |
-| `resolvedBy` | GUC email or ID of the Coordinator who resolved the request. |
+| `resolvedBy` | Reference to `users._id` of the Coordinator who resolved the request (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` while pending. |
 | `submittedAt` | Timestamp when submitted by Advisor. |
 | `resolvedAt` | Timestamp when decided by Coordinator. |
 
@@ -680,13 +721,13 @@ One document per in-app notification for users across all roles (requirements 5,
 
 | Field | Meaning |
 | --- | --- |
-| `recipientId` | Reference to `users._id` of the recipient. |
+| `recipientId` | Reference to `users._id` of the recipient (`mongoose.Schema.Types.ObjectId`, ref: `users`). |
 | `recipientEmail` | GUC email of the recipient (`users.email`). |
 | `recipientRole` | `normalStudent`, `advisingStudent`, `advisor`, `coordinator`, or `administrator` (requirement 117). |
 | `title` | Short summary title of the notification. |
 | `message` | Detailed body text of the alert. |
 | `category` | `schedule`, `swap`, `financial`, `academic`, or `system`. Used for UI icon badges and category filter tabs. |
-| `relatedEntity` | Optional backend reference to the affected document (`entityType` and `entityId`). |
+| `relatedEntity` | Optional backend reference to the affected document (`entityType` and `entityId` as `mongoose.Schema.Types.ObjectId`). |
 | `actionUrl` | Optional frontend URL route to navigate the user to when clicked. |
 | `isRead` | `false` when new; set to `true` when marked as read (requirement 5). |
 | `createdAt` | Notification creation timestamp. |
@@ -701,6 +742,7 @@ One document per recorded schedule lifecycle or advisor event (requirements 12, 
 ```js
 {
   studentId: "64-12345",
+  scheduleId: "<schedule_id>",
   action: "reopenSchedule",
   scheduleVersion: 1,
   previousStatus: "processed",
@@ -717,11 +759,12 @@ One document per recorded schedule lifecycle or advisor event (requirements 12, 
 | Field | Meaning |
 | --- | --- |
 | `studentId` | Reference to `users.studentId`. |
+| `scheduleId` | Reference to `schedules._id` (`mongoose.Schema.Types.ObjectId`, ref: `schedules`). |
 | `action` | Action type: `processSchedule`, `reopenSchedule`, `readyForReview`, `assignAdvisor`, or `removeAdvisor` (requirements 12 and 123). |
 | `scheduleVersion` | Schedule version at the time of the action. |
 | `previousStatus` | Schedule status prior to this action (`draft`, `readyForStudentReview`, `processed`). |
 | `newStatus` | Resulting schedule status after this action. |
-| `staffId` | Reference to `users._id` of the staff member performing the action. |
+| `staffId` | Reference to `users._id` of the staff member performing the action (`mongoose.Schema.Types.ObjectId`, ref: `users`). |
 | `staffName` | Full name of the staff member (snapshot for historical audit). |
 | `staffEmail` | GUC email of the staff member. |
 | `staffRole` | Staff member's role (`advisor`, `coordinator`, `administrator`). |
