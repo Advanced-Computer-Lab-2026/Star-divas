@@ -1,0 +1,84 @@
+// src/repositories/courseOffering.repository.ts
+import { connectToDatabase } from "@/lib/db";
+import { CourseOffering, type ICourseOfferingDocument } from "@/models/CourseOffering";
+import type { ICourseOffering } from "@/types/courseOffering.types";
+import { Types } from "mongoose";
+
+/**
+ * Repository owning all database operations for CourseOfferings.
+ */
+export class CourseOfferingRepository {
+  /**
+   * Insert a new course offering document into MongoDB.
+   */
+  async create(data: Partial<ICourseOffering>): Promise<ICourseOfferingDocument> {
+    await connectToDatabase();
+    const offering = new CourseOffering(data);
+    return await offering.save();
+  }
+
+  /**
+   * Find a single course offering by its MongoDB _id.
+   */
+  async findById(id: string): Promise<ICourseOfferingDocument | null> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
+    return await CourseOffering.findById(id).exec();
+  }
+
+  /**
+   * Find an offering by term and course code (compound unique key).
+   */
+  async findByTermAndCourse(
+    termId: string,
+    courseCode: string
+  ): Promise<ICourseOfferingDocument | null> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(termId)) {
+      return null;
+    }
+    return await CourseOffering.findOne({
+      term: new Types.ObjectId(termId),
+      courseCode: courseCode.trim(),
+    }).exec();
+  }
+
+  /**
+   * Find all course offerings in a given academic term.
+   */
+  async findByTerm(
+    termId: string,
+    filter?: { isPublished?: boolean }
+  ): Promise<ICourseOfferingDocument[]> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(termId)) {
+      return [];
+    }
+    const query: Record<string, unknown> = {
+      term: new Types.ObjectId(termId),
+    };
+    if (filter?.isPublished !== undefined) {
+      query.isPublished = filter.isPublished;
+    }
+    return await CourseOffering.find(query).sort({ courseCode: 1 }).exec();
+  }
+
+  /**
+   * Check if an offering already exists for a course in a term.
+   */
+  async exists(termId: string, courseCode: string): Promise<boolean> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(termId)) {
+      return false;
+    }
+    const count = await CourseOffering.countDocuments({
+      term: new Types.ObjectId(termId),
+      courseCode: courseCode.trim(),
+    }).exec();
+    return count > 0;
+  }
+}
+
+export const courseOfferingRepository = new CourseOfferingRepository();
