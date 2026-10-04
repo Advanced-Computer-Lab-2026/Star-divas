@@ -1,4 +1,4 @@
-// sd-website/src/constants/financial.ts
+// src/constants/financial.ts
 
 /**
  * Financial settlement options, transaction record types, rates, and statuses.

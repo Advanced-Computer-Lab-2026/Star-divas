@@ -1,4 +1,4 @@
-// sd-website/src/constants/academic.ts
+// src/constants/academic.ts
 
 /**
  * Academic terms, course classifications, timetable slots, and days.

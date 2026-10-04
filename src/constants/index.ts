@@ -1,4 +1,4 @@
-// sd-website/src/constants/index.ts
+// src/constants/index.ts
 
 export * from "./users";
 export * from "./academic";

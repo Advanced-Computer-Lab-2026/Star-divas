@@ -1,4 +1,4 @@
-// sd-website/src/constants/notifications.ts
+// src/constants/notifications.ts
 
 /**
  * In-app notification categories and alert event types.

@@ -1,6 +1,6 @@
 # Application architecture
 
-The Next.js application root is `sd-website/`. This guide defines the intended layer boundaries; the application currently contains the starter page and layout. Architecture folders contain documentation only, not implemented features.
+The Next.js application root is the repository root. This guide defines the intended layer boundaries; the application currently contains the starter page and layout. Architecture folders contain documentation only, not implemented features.
 
 Before significant application work, read [root instructions](../AGENTS.md), [requirements](REQUIREMENTS.md), [database specifications](DATABASE.md), and [team assignments](TODO.md). These remain the project specifications. Folder README examples do not authorize new features or change those specifications.
 
@@ -78,7 +78,7 @@ Models -> Mongoose / MongoDB
 
 ## Where does this code go?
 
-All paths are relative to sd-website.
+All paths are relative to the repository root.
 
 | Code | Location |
 | --- | --- |
@@ -137,4 +137,4 @@ No existing application layer conflicts were found in the starter code. Authenti
 
 ## Verification
 
-From sd-website, run npm run lint. For a TypeScript check with generated App Router types, run node node_modules/next/dist/bin/next typegen, then node node_modules/typescript/bin/tsc --noEmit --incremental false. The production build command is npm run build; the existing layout uses next/font/google, which may require network access during a build.
+From the repository root, run npm run lint. For a TypeScript check with generated App Router types, run node node_modules/next/dist/bin/next typegen, then node node_modules/typescript/bin/tsc --noEmit --incremental false. The production build command is npm run build; the existing layout uses next/font/google, which may require network access during a build.

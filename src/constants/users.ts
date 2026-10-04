@@ -1,4 +1,4 @@
-// sd-website/src/constants/users.ts
+// src/constants/users.ts
 
 /**
  * Standard user, account, and academic demographic constants.
