@@ -13,9 +13,9 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/REQUIREMENTS.md` | All functional and non-functional requirements, the MET and DMET curriculum, and the evaluation database seed list |
 | `docs/DATABASE.md` | MongoDB collections. So far: `courses`, `users`, `terms`, `course_offerings`, `schedule_templates`, `schedules`, `schedule_swap_requests`, `slot_change_requests`, `mandatory_course_removal_requests`, `extra_hours_requests`, `financial_records`, `graduation_plans`, `exit_exam_requests`, `notifications`, `schedule_activity` |
 | `README.md` | How to run the project. Graded in Sprint 2; keep it in the required template |
-| `sd-website/ARCHITECTURE.md` | Application architecture, installed stack, layer boundaries, folder placement, and verification |
+| `docs/ARCHITECTURE.md` | Application architecture, installed stack, layer boundaries, folder placement, and verification |
 
-Before implementing significant application functionality, read [sd-website/ARCHITECTURE.md](sd-website/ARCHITECTURE.md) and the existing project specification Markdown files. Follow the documented layer boundaries when deciding where new code belongs.
+Before implementing significant application functionality, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the existing project specification Markdown files. Follow the documented layer boundaries when deciding where new code belongs.
 
 ## After you change the repo
 
@@ -40,6 +40,7 @@ Each sprint must ship a fully working front end, back end, and database with eve
 - Validation: Zod ^4.6.5 (installed 4.6.5).
 - Tooling: npm with package-lock.json; ESLint ^9 (installed 9.39.5), eslint-config-next 16.3.8; React Compiler enabled with babel-plugin-react-compiler 1.0.0.
 - Versions checked against sd-website/package.json and installed packages on 1 Oct 2026. Node.js and npm are not pinned; the MongoDB server version is unspecified.
+- Before writing Next.js code, read the docs shipped with this install at `sd-website/node_modules/next/dist/docs/`. They match Next.js 16.3.8.
 
 ## Sprints
 
@@ -136,3 +137,4 @@ Bonuses, both subjective and decided by the product manager: 2% for the Scrum Ma
 - 3 Oct 2026: Updated `course_offerings` in `docs/DATABASE.md` to include `term` referencing `terms._id` (`mongoose.Schema.Types.ObjectId`, ref: `'terms'`) alongside `academicYear` per requirement 22.
 - 3 Oct 2026: Standardized cross-collection references across `docs/DATABASE.md` with explicit `mongoose.Schema.Types.ObjectId` fields and refs: `term` in `schedule_templates`, `schedules`, `schedule_swap_requests`, `slot_change_requests`, `mandatory_course_removal_requests`, `extra_hours_requests`, `exit_exam_requests`, `graduation_plans.terms`, and `financial_records`; `advisorId` / `staffId` / `resolvedBy` / `reversedBy` referencing `users._id`; `courseId` in `course_offerings`; `courseOfferingId` in `slot_change_requests`; `requesterScheduleId` and `matchedScheduleId` in `schedule_swap_requests`; `financialRecordId` in `extra_hours_requests`; `exitExamRequestId` in `graduation_plans`; and `scheduleId` in `schedule_activity`.
 - 3 Oct 2026: Added explicit `courseId` references (`mongoose.Schema.Types.ObjectId`, ref: `'courses'`) to `exit_exam_requests`, `mandatory_course_removal_requests`, `extra_hours_requests.courses`, and `slot_change_requests`. Removed Category 1 redundant fields (`courses.majors`, `schedule_swap_requests.expiresAt`, `slot_change_requests.componentType`, `graduation_plans.coveredByExitExam`).
+- 4 Oct 2026: `sd-website/ARCHITECTURE.md` moved to `docs/ARCHITECTURE.md`. `sd-website/AGENTS.md` and `sd-website/CLAUDE.md` were removed on purpose. Next.js docs for agents live at `sd-website/node_modules/next/dist/docs/`, pointed to from this file. If `next dev` recreates the nested `AGENTS.md` or `CLAUDE.md`, do not treat them as project context and do not move course rules back into them.

@@ -2,7 +2,7 @@
 
 The Next.js application root is `sd-website/`. This guide defines the intended layer boundaries; the application currently contains the starter page and layout. Architecture folders contain documentation only, not implemented features.
 
-Before significant application work, read [root instructions](../AGENTS.md), [requirements](../docs/REQUIREMENTS.md), [database specifications](../docs/DATABASE.md), and [team assignments](../docs/TODO.md). These remain the project specifications. Folder README examples do not authorize new features or change those specifications.
+Before significant application work, read [root instructions](../AGENTS.md), [requirements](REQUIREMENTS.md), [database specifications](DATABASE.md), and [team assignments](TODO.md). These remain the project specifications. Folder README examples do not authorize new features or change those specifications.
 
 ## Technology stack
 
