@@ -14,6 +14,7 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/DATABASE.md` | MongoDB collections. So far: `courses`, `users`, `terms`, `course_offerings`, `schedule_templates`, `schedules`, `schedule_swap_requests`, `slot_change_requests`, `mandatory_course_removal_requests`, `extra_hours_requests`, `financial_records`, `graduation_plans`, `exit_exam_requests`, `notifications`, `schedule_activity` |
 | `README.md` | How to run the project. Graded in Sprint 2; keep it in the required template |
 | `docs/ARCHITECTURE.md` | Application architecture, installed stack, layer boundaries, folder placement, and verification |
+| `docs/DESIGN.md` | UI design system: color, type, and the exact spacing used on the schedule screen |
 
 Before implementing significant application functionality, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the existing project specification Markdown files. Follow the documented layer boundaries when deciding where new code belongs.
 
@@ -139,3 +140,4 @@ Bonuses, both subjective and decided by the product manager: 2% for the Scrum Ma
 - 3 Oct 2026: Added explicit `courseId` references (`mongoose.Schema.Types.ObjectId`, ref: `'courses'`) to `exit_exam_requests`, `mandatory_course_removal_requests`, `extra_hours_requests.courses`, and `slot_change_requests`. Removed Category 1 redundant fields (`courses.majors`, `schedule_swap_requests.expiresAt`, `slot_change_requests.componentType`, `graduation_plans.coveredByExitExam`).
 - 4 Oct 2026: `sd-website/ARCHITECTURE.md` moved to `docs/ARCHITECTURE.md`. `sd-website/AGENTS.md` and `sd-website/CLAUDE.md` were removed on purpose. Next.js docs for agents live at `node_modules/next/dist/docs/`, pointed to from this file.
 - 4 Oct 2026: The Next.js app moved from `sd-website/` to the repository root (`package.json`, `src/`, `public/`, and the Next config). `next.config.ts` sets `agentRules: false` so `next dev` does not rewrite this file. Do not recreate `sd-website/`. The root `README.md` stays the course README.
+- 5 Oct 2026: `docs/DESIGN.md` is the UI design system, moved out of `design-samples/airtable/`. Major bands use 40px of vertical padding. Do not put a product brand name back into that file.
