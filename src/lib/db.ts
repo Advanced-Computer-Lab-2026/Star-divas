@@ -22,12 +22,17 @@ const cached: MongooseCache = global.mongooseCache ?? { conn: null, promise: nul
 global.mongooseCache = cached;
 
 export async function connectToDatabase() {
+
+    console.log("Trying to connect to DB:");
     if (cached.conn) {
         return cached.conn;
     }
 
     if (!cached.promise) {
-        cached.promise = mongoose.connect(MONGODB_URI!);
+        cached.promise = mongoose.connect(MONGODB_URI!).catch((err) => {
+            cached.promise = null;
+            throw err;
+        });
     }
 
     cached.conn = await cached.promise;

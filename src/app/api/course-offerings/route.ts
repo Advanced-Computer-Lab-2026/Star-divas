@@ -19,6 +19,7 @@ export async function POST(request: Request) {
     let body: unknown;
     try {
       body = await request.json();
+      console.log("Received course offering:", body);
     } catch {
       return NextResponse.json(
         { error: "Invalid JSON payload in request body" },
@@ -56,8 +57,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 422 });
     }
 
-    const message = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Error creating course offering:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -100,7 +101,7 @@ export async function GET(request: Request) {
       { status: 200 }
     );
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Error fetching course offerings:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

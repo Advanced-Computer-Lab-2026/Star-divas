@@ -7,6 +7,11 @@ import type {
   ISlot,
 } from "@/types/courseOffering.types";
 import type { ICourseOfferingDocument } from "@/models/CourseOffering";
+import {
+  validateTimeFormat,
+  timeToMinutes as parseTimeToMinutes,
+  checkSlotCollisions,
+} from "@/utils/slot.utils";
 
 export class OfferingConflictError extends Error {
   constructor(message: string) {
@@ -103,13 +108,35 @@ export class CourseOfferingService {
     for (let i = 0; i < input.slots.length; i++) {
       const slot = input.slots[i];
 
+      // Time format validation
+      const startErr = validateTimeFormat(slot.startTime);
+      if (startErr) {
+        throw new SlotValidationError(
+          `Slot ${i + 1} (${slot.type} Group ${slot.groupNumber}): Invalid startTime - ${startErr}`
+        );
+      }
+      const endErr = validateTimeFormat(slot.endTime);
+      if (endErr) {
+        throw new SlotValidationError(
+          `Slot ${i + 1} (${slot.type} Group ${slot.groupNumber}): Invalid endTime - ${endErr}`
+        );
+      }
+
       // Time order validation: startTime must be strictly before endTime
-      const startMin = this.timeToMinutes(slot.startTime);
-      const endMin = this.timeToMinutes(slot.endTime);
+      const startMin = parseTimeToMinutes(slot.startTime);
+      const endMin = parseTimeToMinutes(slot.endTime);
       if (startMin >= endMin) {
         throw new SlotValidationError(
           `Slot ${i + 1} (${slot.type} Group ${slot.groupNumber}): startTime (${slot.startTime}) must be earlier than endTime (${slot.endTime}).`
         );
+      }
+
+      // Collision checks with previously prepared slots in this offering
+      const collisionResult = checkSlotCollisions(slot, preparedSlots);
+      if (collisionResult.hasConflict) {
+        const message =
+          collisionResult.groupConflict?.message || collisionResult.roomConflict?.message;
+        throw new SlotValidationError(`Slot ${i + 1} conflict: ${message}`);
       }
 
       // Slot ID auto-generation or formatting

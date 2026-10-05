@@ -45,7 +45,7 @@ export async function GET(_request: Request, context: RouteContext) {
       return NextResponse.json({ error: error.message }, { status: 404 });
     }
 
-    const message = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Error fetching course offering details:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
