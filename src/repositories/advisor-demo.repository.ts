@@ -231,8 +231,8 @@ export class AdvisorDemoRepository implements AdvisorRepositoryPort {
     for (const entry of student.advisorHistory) {
       if (!entry.unassignedAt) entry.unassignedAt = now;
     }
-    student.advisorHistory.push({ advisorId: summary(advisor), assignedAt: now, unassignedAt: null });
-    student.assignedAdvisorId = summary(advisor);
+    student.advisorHistory.push({ advisorId: advisor, assignedAt: now, unassignedAt: null });
+    student.assignedAdvisorId = advisor;
     return { studentId, advisor: summary(advisor) };
   }
 

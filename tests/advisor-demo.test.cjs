@@ -53,9 +53,35 @@ test("opt-in coordinator demo uses mutable in-memory fixtures without MongoDB or
   assert.equal(options.emailConfigured, false);
   assert.equal(options.advisors.length, 3);
 
+  const advisorLookup = await advisors.GET(localRequest("/api/advisors?email=ADVISOR.THREE%40GUC.EDU.EG"));
+  assert.equal(advisorLookup.status, 200);
+  const lookupResult = (await advisorLookup.json()).data;
+  assert.equal(lookupResult.fullName, "Demo Advisor Three");
+  assert.equal(lookupResult.inAdvisingSystem, false);
+
   const directoryResponse = await students.GET(localRequest("/api/advising-students?page=1&pageSize=20"));
   assert.equal(directoryResponse.status, 200);
-  assert.equal((await directoryResponse.json()).data.total, 3);
+  const directory = (await directoryResponse.json()).data;
+  assert.equal(directory.total, 3);
+  assert.equal(directory.students[0].assignedAdvisorId.fullName, "Demo Advisor One");
+  assert.equal(directory.students[0].workflowStatus, "draft");
+  assert.equal(directory.students[0].blockingStep, "advisorReview");
+  assert.ok(directory.students[0].workflowUpdatedAt);
+
+  for (const search of ["64-00001", "Demo Student One", "student.one@student.guc.edu.eg"]) {
+    const response = await students.GET(localRequest(`/api/advising-students?search=${encodeURIComponent(search)}`));
+    const result = (await response.json()).data;
+    assert.equal(result.total, 1, `search by ${search}`);
+    assert.equal(result.students[0].studentId, "64-00001");
+  }
+
+  const filteredResponse = await students.GET(localRequest(
+    "/api/advising-students?advisorId=200000000000000000000001&major=CS&advisingReason=probation" +
+    "&term=300000000000000000000001&scheduleStatus=draft&pendingRequestType=slotChange",
+  ));
+  const filteredDirectory = (await filteredResponse.json()).data;
+  assert.equal(filteredDirectory.total, 1);
+  assert.equal(filteredDirectory.students[0].studentId, "64-00001");
 
   const membershipResponse = await advisors.PATCH(localRequest("/api/advisors", "PATCH", {
     email: "advisor.three@guc.edu.eg",
@@ -78,9 +104,45 @@ test("opt-in coordinator demo uses mutable in-memory fixtures without MongoDB or
   assert.equal(student.assignedAdvisorId.email, "advisor.three@guc.edu.eg");
   assert.equal(student.advisorHistory.length, 1);
 
+  const previousStudentResponse = await studentDetails.GET(
+    localRequest("/api/advising-students/64-00001"),
+    { params: Promise.resolve({ studentId: "64-00001" }) },
+  );
+  const previousStudent = (await previousStudentResponse.json()).data;
+  const previousAcademicRecord = JSON.stringify(previousStudent.academicRecord);
+  const reassignmentResponse = await studentDetails.PATCH(
+    localRequest("/api/advising-students/64-00001", "PATCH", { advisorId: "200000000000000000000002" }),
+    { params: Promise.resolve({ studentId: "64-00001" }) },
+  );
+  assert.equal(reassignmentResponse.status, 200);
+  const reassignedResponse = await studentDetails.GET(
+    localRequest("/api/advising-students/64-00001"),
+    { params: Promise.resolve({ studentId: "64-00001" }) },
+  );
+  const reassigned = (await reassignedResponse.json()).data;
+  assert.equal(reassigned.assignedAdvisorId.email, "advisor.two@guc.edu.eg");
+  assert.equal(reassigned.advisorHistory.length, 2);
+  assert.ok(reassigned.advisorHistory[0].unassignedAt);
+  assert.equal(reassigned.advisorHistory[1].unassignedAt, null);
+  assert.equal(JSON.stringify(reassigned.academicRecord), previousAcademicRecord);
+
+  const removalResponse = await advisors.PATCH(localRequest("/api/advisors", "PATCH", {
+    email: "advisor.two@guc.edu.eg",
+    inAdvisingSystem: false,
+  }));
+  assert.equal(removalResponse.status, 200);
+  const removedStudentResponse = await studentDetails.GET(
+    localRequest("/api/advising-students/64-00001"),
+    { params: Promise.resolve({ studentId: "64-00001" }) },
+  );
+  const removedStudent = (await removedStudentResponse.json()).data;
+  assert.equal(removedStudent.assignedAdvisorId.inAdvisingSystem, false);
+  assert.equal(removedStudent.advisorHistory.length, 2);
+
   const emailsResponse = await emails.GET(localRequest("/api/advisors/emails"));
-  const [emailEvent] = (await emailsResponse.json()).data;
-  assert.equal(emailEvent.status, "pending");
-  assert.match(emailEvent.lastError, /no email was sent/);
+  const emailEvents = (await emailsResponse.json()).data;
+  assert.equal(emailEvents.length, 2);
+  assert.ok(emailEvents.every(event => event.status === "pending"));
+  assert.ok(emailEvents.every(event => /no email was sent/.test(event.lastError)));
   assert.equal(connectionAttempts, 0);
 });

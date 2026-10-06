@@ -25,6 +25,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
   const [lookup, setLookup] = useState<AdvisorSummary | null>(null);
   const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
+  const [emailError, setEmailError] = useState("");
   const [busy, setBusy] = useState(false);
   const [emails, setEmails] = useState<EmailEvent[]>([]);
   const lookupVersion = useRef(0);
@@ -46,7 +47,8 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
     if (!coordinator || options?.actor.role !== "coordinator") return;
     const controller = new AbortController();
     advisorRequest<EmailEvent[]>("/api/advisors/emails", { signal: controller.signal })
-      .then(setEmails).catch(() => { /* Main API error is displayed above. */ });
+      .then(events => { setEmails(events); setEmailError(""); })
+      .catch(reason => { if (!controller.signal.aborted) setEmailError(reason instanceof Error ? reason.message : "Unable to load notification emails"); });
     return () => controller.abort();
   }, [coordinator, options?.actor.role, refresh]);
 
@@ -129,8 +131,9 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
         <div><p className="font-medium">{lookup.fullName}</p><p className="text-sm text-muted">{lookup.email}</p>
           <p className="mt-xs text-sm">{lookup.inAdvisingSystem ? "In advising system" : "Outside advising system"} · {displayLabel(lookup.accountStatus)} account</p></div>
       </div>}
-      {canManage && !options?.emailConfigured && <p className="mt-md text-sm text-signature-coral">Email delivery is not configured. Membership changes will queue notification emails for later delivery.</p>}
+      {canManage && !options.demoMode && !options.emailConfigured && <p className="mt-md text-sm text-signature-coral">Email delivery is not configured. Membership changes will queue notification emails for later delivery.</p>}
       {actionError && <p role="alert" className="mt-md text-sm text-signature-coral">{actionError}</p>}
+      {emailError && <p role="alert" className="mt-md text-sm text-signature-coral">Notification email status could not be loaded: {emailError}</p>}
       {message && <p role="status" className="mt-md text-sm text-success">{message}</p>}
       {canManage && <div className="mt-lg">
         <h3 className="font-medium">Advisor directory</h3>
