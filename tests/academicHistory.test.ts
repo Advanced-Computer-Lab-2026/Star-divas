@@ -1,0 +1,348 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { PDFDocument } from "pdf-lib";
+import { Types } from "mongoose";
+import {
+  buildCourseMap,
+  buildMandatoryCandidates,
+  groupTranscriptBySeason,
+} from "@/utils/academicHistory.utils";
+import { createTranscriptPdf } from "@/utils/transcriptPdf";
+import { updatePreferencesSchema } from "@/validators/academicHistory.validator";
+import {
+  AcademicAuthorizationError,
+  AcademicDeadlineError,
+  AcademicHistoryService,
+  AcademicNotFoundError,
+} from "@/services/academicHistory.service";
+import type { IUserDocument } from "@/models/User";
+import type {
+  CompletedCourseAttempt,
+  CourseCatalogueRecord,
+  TranscriptResponse,
+} from "@/types/academicHistory.types";
+
+const courses: CourseCatalogueRecord[] = [
+  {
+    code: "CSEN 601",
+    title: "Computer System Architecture",
+    creditHours: 4,
+    prerequisites: ["CSIS 402"],
+    offeringSeasons: ["Winter", "Spring"],
+  },
+  {
+    code: "MATH 501",
+    title: "Discrete Mathematics",
+    creditHours: 4,
+    prerequisites: [],
+    offeringSeasons: ["Spring"],
+  },
+];
+
+const attempts: CompletedCourseAttempt[] = [
+  {
+    code: "CSEN 601",
+    grade: "B",
+    academicYear: "2025/2026",
+    season: "Winter",
+  },
+  {
+    code: "MATH 501",
+    grade: "C",
+    academicYear: "2024/2025",
+    season: "secondMakeup",
+  },
+];
+
+test("groups transcript entries by selected academic year and season", () => {
+  const grouped = groupTranscriptBySeason(
+    attempts,
+    "2025/2026",
+    buildCourseMap(courses)
+  );
+  assert.equal(grouped.Winter.length, 1);
+  assert.equal(grouped.Winter[0].title, "Computer System Architecture");
+  assert.equal(grouped.secondMakeup.length, 0);
+});
+
+test("deduplicates mandatory candidates while retaining every reason", () => {
+  const candidates = buildMandatoryCandidates(
+    ["CSEN 601"],
+    ["CSEN 601", "MATH 501"],
+    [],
+    buildCourseMap(courses)
+  );
+  assert.deepEqual(candidates[0].reasons, ["failed", "unattended"]);
+  assert.equal(candidates.length, 2);
+});
+
+test("excludes approved mandatory-course removals", () => {
+  const candidates = buildMandatoryCandidates(
+    ["CSEN 601"],
+    ["MATH 501"],
+    ["CSEN 601"],
+    buildCourseMap(courses)
+  );
+  assert.deepEqual(
+    candidates.map((candidate) => candidate.code),
+    ["MATH 501"]
+  );
+});
+
+test("accepts every required scheduling preference kind in priority order", () => {
+  const parsed = updatePreferencesSchema.safeParse({
+    termId: "6701a2b3c4d5e6f7a8b9c0d1",
+    note: "Ranked preferences",
+    ranked: [
+      { kind: "preferDay", value: "Sunday", priority: 1 },
+      { kind: "avoidDay", value: "Thursday", priority: 2 },
+      {
+        kind: "preferTimeRange",
+        value: { startTime: "08:15", endTime: "09:45" },
+        priority: 3,
+      },
+      {
+        kind: "avoidTimeRange",
+        value: { startTime: "15:45", endTime: "17:15" },
+        priority: 4,
+      },
+      {
+        kind: "preferGroup",
+        value: { courseCode: "CSEN 601", groupNumber: 2 },
+        priority: 5,
+      },
+      { kind: "dayOff", value: "Saturday", priority: 6 },
+    ],
+  });
+  assert.equal(parsed.success, true);
+});
+
+test("rejects duplicate priorities and reversed time ranges", () => {
+  const parsed = updatePreferencesSchema.safeParse({
+    termId: "6701a2b3c4d5e6f7a8b9c0d1",
+    ranked: [
+      { kind: "preferDay", value: "Sunday", priority: 1 },
+      {
+        kind: "avoidTimeRange",
+        value: { startTime: "17:15", endTime: "15:45" },
+        priority: 1,
+      },
+    ],
+  });
+  assert.equal(parsed.success, false);
+});
+
+test("creates a valid PDF from the transcript DTO", async () => {
+  const transcript: TranscriptResponse = {
+    student: {
+      studentId: "64-12345",
+      fullName: "Mariam Hassan",
+      major: "CS",
+    },
+    academicYear: "2025/2026",
+    attendedYears: ["2025/2026"],
+    seasons: groupTranscriptBySeason(
+      attempts,
+      "2025/2026",
+      buildCourseMap(courses)
+    ),
+  };
+  const pdf = await createTranscriptPdf(transcript);
+  assert.equal(Buffer.from(pdf.subarray(0, 4)).toString(), "%PDF");
+  assert.ok(pdf.length > 500);
+  const parsed = await PDFDocument.load(pdf);
+  assert.equal(parsed.getTitle(), "Transcript 64-12345 2025/2026");
+  assert.equal(
+    parsed.getSubject(),
+    "Mariam Hassan academic transcript for 2025/2026"
+  );
+});
+
+const advisingActor = {
+  _id: "6701a2b3c4d5e6f7a8b9c201",
+  fullName: "Student One",
+  email: "student.one@student.guc.edu.eg",
+  role: "advisingStudent",
+  accountStatus: "active",
+  studentId: "64-11111",
+} as unknown as IUserDocument;
+
+const otherStudent = {
+  ...advisingActor,
+  _id: "6701a2b3c4d5e6f7a8b9c202",
+  fullName: "Student Two",
+  email: "student.two@student.guc.edu.eg",
+  studentId: "64-22222",
+} as unknown as IUserDocument;
+
+test("prevents an advising student from reading another student's history", async () => {
+  const service = new AcademicHistoryService(
+    {
+      findByStudentId: async () => otherStudent,
+    } as never,
+    {} as never,
+    {} as never,
+    {} as never
+  );
+
+  await assert.rejects(
+    service.getAcademicHistory("64-22222", advisingActor),
+    AcademicAuthorizationError
+  );
+});
+
+test("rejects preference updates after the advising deadline", async () => {
+  const service = new AcademicHistoryService(
+    {} as never,
+    {} as never,
+    {
+      findById: async () => ({
+        advisingDeadline: new Date("2026-01-01T00:00:00.000Z"),
+      }),
+    } as never,
+    {} as never
+  );
+
+  await assert.rejects(
+    service.updatePreferences(
+      "64-11111",
+      {
+        termId: "6701a2b3c4d5e6f7a8b9c0d1",
+        ranked: [],
+        note: "",
+      },
+      advisingActor,
+      new Date("2026-10-06T00:00:00.000Z")
+    ),
+    AcademicDeadlineError
+  );
+});
+
+test("does not return preferences from a different academic term", async () => {
+  const storedTerm = new Types.ObjectId("6701a2b3c4d5e6f7a8b9c0d1");
+  const requestedTerm = new Types.ObjectId("6701a2b3c4d5e6f7a8b9c0d2");
+  const target = {
+    ...otherStudent,
+    major: "CS",
+    gpa: 2.7,
+    currentSemester: 7,
+    academicRecord: {
+      completedHours: 90,
+      completed: [],
+      current: [],
+      remaining: [],
+      failed: [],
+      unattended: [],
+    },
+    preferences: {
+      term: storedTerm,
+      ranked: [{ kind: "dayOff", value: "Thursday", priority: 1 }],
+      note: "Old term",
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+    },
+  } as unknown as IUserDocument;
+  const advisor = {
+    ...advisingActor,
+    role: "advisor",
+    studentId: undefined,
+  } as unknown as IUserDocument;
+  const service = new AcademicHistoryService(
+    {
+      findByStudentId: async () => target,
+    } as never,
+    {} as never,
+    {
+      findById: async () => ({
+        _id: requestedTerm,
+        advisingDeadline: new Date("2027-01-01T00:00:00.000Z"),
+      }),
+    } as never,
+    {} as never
+  );
+
+  const preferences = await service.getPreferences(
+    "64-22222",
+    advisor,
+    requestedTerm.toString()
+  );
+  assert.deepEqual(preferences.ranked, []);
+  assert.equal(preferences.note, "");
+  assert.equal(preferences.updatedAt, null);
+});
+
+test("rejects an explicitly requested preference term that does not exist", async () => {
+  const requestedTerm = "6701a2b3c4d5e6f7a8b9c0d2";
+  const target = {
+    ...otherStudent,
+    major: "CS",
+    gpa: 2.7,
+    currentSemester: 7,
+    academicRecord: {
+      completedHours: 90,
+      completed: [],
+      current: [],
+      remaining: [],
+      failed: [],
+      unattended: [],
+    },
+  } as unknown as IUserDocument;
+  const advisor = {
+    ...advisingActor,
+    role: "advisor",
+    studentId: undefined,
+  } as unknown as IUserDocument;
+  const service = new AcademicHistoryService(
+    {
+      findByStudentId: async () => target,
+    } as never,
+    {} as never,
+    { findById: async () => null } as never,
+    {} as never
+  );
+
+  await assert.rejects(
+    service.getPreferences("64-22222", advisor, requestedTerm),
+    AcademicNotFoundError
+  );
+});
+
+test("does not apply removals from every term when no advising term exists", async () => {
+  let queriedRemovals = false;
+  const target = {
+    ...otherStudent,
+    major: "CS",
+    gpa: 2.7,
+    currentSemester: 7,
+    assignedAdvisorId: null,
+    academicRecord: {
+      completedHours: 90,
+      completed: [],
+      current: [],
+      remaining: [],
+      failed: ["CSEN 601"],
+      unattended: [],
+    },
+  } as unknown as IUserDocument;
+  const advisor = {
+    ...advisingActor,
+    role: "advisor",
+    studentId: undefined,
+  } as unknown as IUserDocument;
+  const service = new AcademicHistoryService(
+    {
+      findByStudentId: async () => target,
+    } as never,
+    { findByCodes: async () => [] } as never,
+    { findAdvisingTerm: async () => null } as never,
+    {
+      findApprovedCourseCodes: async () => {
+        queriedRemovals = true;
+        return [];
+      },
+    } as never
+  );
+
+  const history = await service.getAcademicHistory("64-22222", advisor);
+  assert.equal(queriedRemovals, false);
+  assert.equal(history.mandatoryCandidates.length, 1);
+});

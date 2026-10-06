@@ -114,6 +114,37 @@ AI chatlogs are a completion check inside the 70%. Submit them for credit. They 
 
 Bonuses, both subjective and decided by the product manager: 2% for the Scrum Master, 3% for an exceptional project for the whole team.
 
+## Academic History implementation report (6 Oct 2026)
+
+Requirements 54–58 and 61 are implemented as a full vertical slice:
+
+- **Requirement 54 — Academic history:** `/student/academic-history` and `/advising/students/[studentId]/academic-history` show the assigned Advisor, major, GPA, completed hours, current semester, completed courses with grades, current courses, and remaining courses enriched with catalogue credit hours, prerequisites, and offering seasons. Student access is self-only; Advisors and Coordinators can read advising students.
+- **Requirements 55–56 — Transcript and PDF:** Academic-year selection groups results into Winter, Spring, Summer, first makeup, and second makeup. `GET /api/students/[studentId]/transcript` returns the selected year, while the protected Node route at `/transcript/pdf` generates a real downloadable PDF with `pdf-lib` from the same transcript DTO.
+- **Requirement 57 — Scheduling preferences:** `/student/preferences` supports preferred/avoided days, preferred/avoided time ranges, preferred groups, desired days off, optional notes, adding/removing entries, and keyboard-accessible priority ordering. Zod and the Mongoose model enforce valid values and unique continuous priorities. Only the owning Advising Student can write, and writes at or after `terms.advisingDeadline` are rejected.
+- **Requirement 58 — Staff preference view:** Advisors and Coordinators receive a read-only, priority-ordered view with the note, last update, and empty state. The panel appears on advising details and `/advising/students/[studentId]/schedule`, ready to remain beside the full draft editor when later schedule-building requirements land. Preferences are scoped to their academic term and never override academic rules.
+- **Requirement 61 — Mandatory candidates:** Staff views union failed and unattended courses, preserve both reasons when applicable, enrich the catalogue data, and exclude only approved mandatory-course removals for the applicable advising term.
+
+Implementation structure:
+
+- Added shared Mongoose models for `users`, `courses`, `terms`, and `mandatory_course_removal_requests`; the User model retains shared profile, advisor-history, workflow, wallet, academic-record, and term-scoped preference fields.
+- Added repositories, Zod schemas, typed DTOs, pure academic-history utilities, `AcademicHistoryService`, and four protected student API surfaces for history, transcripts, PDF downloads, and preferences.
+- Added a signed HMAC session-token verifier for the Login feature to use when issuing the `guc_session` cookie. Development demo identity headers and mock fallbacks are disabled in production. `/api/auth/logout` clears the cookie securely.
+- Made `TopNav` role/path-aware for Admin, Student, and Advising pages, with a full-screen mobile sheet and no dead Academic History links.
+- Added guarded, idempotent-style seed support in `scripts/seed-academic-history.mjs` for ten advising students, relevant catalogue rows, staff, open/past terms, multi-year and makeup transcripts, preferences, failed/unattended records, and an approved removal. Running it requires both `MONGODB_URI` and `ACADEMIC_SEED_CONFIRM=academic-history`.
+- Updated `docs/DATABASE.md`, `docs/ARCHITECTURE.md`, `.env.example`, package scripts, and dependencies. `plan.md` was deliberately not retained in the repository.
+- All Academic History UI follows `docs/DESIGN.md`: shared CSS/design tokens, Haas/system typography, 40px section rhythm, 1280px maximum width, flat hairline cards, minimum touch targets, responsive layouts, active states without hover-only behavior, and role-appropriate navigation.
+
+Verification completed:
+
+- `npm test`: 11 focused tests covering transcript grouping, mandatory-course deduplication and removal scoping, all preference kinds, ranking validation, PDF generation/metadata, student ownership, deadlines, unknown terms, and cross-term preference isolation.
+- `npm run lint`: passed.
+- Next.js route type generation and `tsc --noEmit --incremental false`: passed.
+- `npm run build`: passed, including every new dynamic page and Route Handler.
+- `npm audit --omit=dev`: zero runtime vulnerabilities.
+- Browser smoke tests passed for student history, student preferences, staff history/mandatory candidates, and the staff schedule preference workspace.
+
+External integration note: the Login requirement still owns credential verification and issuing the signed session cookie, while later draft-schedule requirements own the full course/slot editor. Academic History provides the secure session integration seam and reusable staff preference panel for those features.
+
 ## Recent context
 
 - 29 Sep 2026: Root context file is `AGENTS.md` (renamed from the project summary). Context map and the post-change update rule were added. No application code yet.
@@ -155,4 +186,5 @@ Bonuses, both subjective and decided by the product manager: 2% for the Scrum Ma
 - 5 Oct 2026: Wired `CreateOfferingCard` into `src/app/admin/course-offerings/page.tsx` with conditional toggle state (`isCreating`) referencing `docs/admin-course-offerings-ui.jpg`, featuring jitter-free CSS grid-rows collapse/expand transitions and button opacity transforms on open and cancel. Fixed connection caching in `src/lib/db.ts` to clear rejected promises on connection failure.
 - 6 Oct 2026: Aligned Course Offerings page and UI primitives strictly with `docs/DESIGN.md`: updated `CreateSomethingButton` to 16px font, 16×24px padding (`px-6 py-4`), 12px radius (`rounded-lg`), min 48px touch target; eliminated all `hover:` classes across UI components per the global no-hover policy; configured Haas Grotesk with documented system fallbacks in `src/app/globals.css` and removed unused Geist imports from `src/app/layout.tsx`; promoted all 12px `text-xs` typography to 14px `text-sm` (body/caption) and button text to 16px `text-base`; scaled down heavy `font-semibold` / `font-bold` weights to `font-normal` / `font-medium` (400-500); replaced reserved `rounded-xs` (2px) on slot badges and presets with `rounded-sm` (6px); removed small decorative signature color accents on slot badges in favor of neutral surfaces; added dedicated semantic error tokens (`--error`, `--error-border`, `--error-surface`) in `globals.css` and `src/constants/design.ts`, replacing incorrect usage of `signature-coral`; added documented 64px `TopNav` in `src/components/navigation/topNav.tsx` integrated in `layout.tsx`; adjusted vertical section spacing in course offerings page to the 40px `py-section` token; removed unsupported card shadows (`shadow-xs` / `shadow-sm`) in favor of flat cards and hairline borders; updated boilerplate page metadata in `layout.tsx` and created `src/app/admin/course-offerings/layout.tsx`.
 - 6 Oct 2026: Implemented UI for Requirement 23 on `/admin/course-offerings` referencing `docs/admin-course-offerings-ui.jpg` and `docs/DESIGN.md`. Added academic term filter dropdown with dummy terms in `src/data/mockCourseOfferings.ts` and publication status filter pills; split layout into two side-by-side sections (`OfferingSummaryCard` on the left displaying course code, instructors, cohorts, and capacity with radio selection indicator; `OfferingDetailsCard` on the right displaying full offering details, professors, term, cohorts, capacity metrics, and timetable slots table); connected live fetching to `GET /api/course-offerings?term=...` with automatic fallback to mock data; wired creation callback to update list and select newly created offerings.
-
+- 6 Oct 2026: Implemented Academic History Requirements 54–58 and 61 across frontend, backend, database models, PDF generation, authorization, term-scoped preferences and removals, seed data, and tests. See the detailed implementation report above.
+
