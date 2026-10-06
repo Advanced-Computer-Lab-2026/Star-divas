@@ -8,7 +8,7 @@ import { CreateSomethingButton } from "@/components/ui/createSomethingButton";
 import { AdvisorSelect, advisorRequest, displayLabel, secondaryButton } from "./advisorUi";
 import type { AdvisorActor, AdvisorSummary, AdvisorTerm, AdvisingStudentPage } from "@/types/advisor.types";
 
-interface Options { actor: AdvisorActor; advisors: AdvisorSummary[]; terms: AdvisorTerm[]; emailConfigured: boolean }
+interface Options { actor: AdvisorActor; advisors: AdvisorSummary[]; terms: AdvisorTerm[]; emailConfigured: boolean; demoMode?: boolean }
 interface EmailEvent { _id: string; recipientEmail: string; added: boolean; status: string; lastError: string | null; createdAt: string }
 const initialFilters = { search: "", advisorId: "", major: "", advisingReason: "", term: "", scheduleStatus: "", pendingRequestType: "" };
 
@@ -109,21 +109,25 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
       {options && <p className="mt-md text-sm">Local demo using {options.actor.fullName} · {options.actor.email}</p>}
     </header>
 
+    {options?.demoMode && <p role="status" className="mb-lg rounded-md bg-signature-cream p-md text-sm">
+      Local-only demo data: changes stay in this development server&apos;s memory, reset when it restarts, and never reach MongoDB or send email.
+    </p>}
     {error && <div role="alert" className="mb-lg rounded-md bg-signature-cream p-md text-body">{error}</div>}
 
     {coordinator && <section className="mb-lg rounded-lg border border-hairline bg-surface-soft p-lg" aria-labelledby="membership-heading">
       <h2 id="membership-heading" className="text-xl font-medium">Add or remove an advisor</h2>
-      <p className="mt-xs text-sm text-muted">Look up an existing advisor using their GUC staff email. Previous advising activity stays preserved.</p>
+      <p className="mt-xs text-sm text-muted">Enter an existing advisor&apos;s GUC staff email and find them before adding or removing them. Previous advising activity stays preserved.</p>
       <form onSubmit={lookupAdvisor} className="mt-md flex flex-col items-end gap-md sm:flex-row">
         <TextField label="Advisor GUC email" type="email" placeholder="name@guc.edu.eg" required value={email} disabled={busy}
           onChange={event => { lookupVersion.current += 1; setEmail(event.target.value); setLookup(null); setMessage(""); }} />
         <button className={`${secondaryButton} shrink-0`} disabled={busy || !canManage}>Find advisor</button>
+        <CreateSomethingButton label={lookup?.inAdvisingSystem ? "Remove advisor" : "Add advisor"}
+          isLoading={busy && !!lookup} disabled={!canManage || !lookup || busy}
+          onClick={changeMembership} />
       </form>
       {lookup && <div className="mt-md flex flex-wrap items-center justify-between gap-md rounded-md bg-canvas p-md">
         <div><p className="font-medium">{lookup.fullName}</p><p className="text-sm text-muted">{lookup.email}</p>
           <p className="mt-xs text-sm">{lookup.inAdvisingSystem ? "In advising system" : "Outside advising system"} · {displayLabel(lookup.accountStatus)} account</p></div>
-        <CreateSomethingButton label={lookup.inAdvisingSystem ? "Remove advisor" : "Add advisor"} showIcon={!lookup.inAdvisingSystem}
-          isLoading={busy} disabled={!canManage} onClick={changeMembership} />
       </div>}
       {canManage && !options?.emailConfigured && <p className="mt-md text-sm text-signature-coral">Email delivery is not configured. Membership changes will queue notification emails for later delivery.</p>}
       {actionError && <p role="alert" className="mt-md text-sm text-signature-coral">{actionError}</p>}

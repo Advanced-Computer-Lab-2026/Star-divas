@@ -1,4 +1,5 @@
-import { advisorRepository, type AdvisorRepository } from "@/repositories/advisor.repository";
+import { advisorRepository, type AdvisorRepositoryPort } from "@/repositories/advisor.repository";
+import { advisorDemoRepository } from "@/repositories/advisor-demo.repository";
 import { advisorEmailConfigured, sendAdvisorMembershipEmail } from "@/lib/advisor-email";
 import { AdvisorError } from "@/services/advisor.errors";
 import type { AdvisorActor } from "@/types/advisor.types";
@@ -11,7 +12,7 @@ export function requireAdvisorRole(actor: AdvisorActor, coordinatorOnly = false)
 }
 
 export class AdvisorService {
-  constructor(private readonly repository: AdvisorRepository = advisorRepository) {}
+  constructor(private readonly repository: AdvisorRepositoryPort = advisorRepository, private readonly localDemo = false) {}
 
   async localWorkspaceActor(role: AdvisorActor["role"]): Promise<AdvisorActor> {
     const user = await this.repository.findWorkspaceUser(role);
@@ -22,7 +23,11 @@ export class AdvisorService {
   async options(actor: AdvisorActor) {
     requireAdvisorRole(actor);
     const [advisors, terms] = await Promise.all([this.repository.listAdvisors(), this.repository.listTerms()]);
-    return { actor, advisors, terms, emailConfigured: actor.role === "coordinator" && advisorEmailConfigured() };
+    return {
+      actor, advisors, terms,
+      emailConfigured: !this.localDemo && actor.role === "coordinator" && advisorEmailConfigured(),
+      demoMode: this.localDemo,
+    };
   }
 
   async lookup(actor: AdvisorActor, email: string) {
@@ -36,7 +41,7 @@ export class AdvisorService {
     requireAdvisorRole(actor, true);
     const result = await this.repository.setMembership(email, added, actor);
     if (!result) throw new AdvisorError("Membership update failed", 500);
-    const emailStatus = await this.deliverEmail(actor, result.emailId);
+    const emailStatus = this.localDemo ? "pending" : await this.deliverEmail(actor, result.emailId);
     return { ...result, emailStatus };
   }
 
@@ -64,6 +69,7 @@ export class AdvisorService {
 
   async deliverEmail(actor: AdvisorActor, id: string) {
     requireAdvisorRole(actor, true);
+    if (this.localDemo) return "pending";
     const event = await this.repository.claimEmail(id);
     if (!event) return "unchanged";
     try {
@@ -81,3 +87,4 @@ export class AdvisorService {
 }
 
 export const advisorService = new AdvisorService();
+export const advisorDemoService = new AdvisorService(advisorDemoRepository, true);

@@ -8,7 +8,7 @@ import { CreateSomethingButton } from "@/components/ui/createSomethingButton";
 
 export function AdvisingStudentDetailsView({ studentId }: { studentId: string }) {
   const [student, setStudent] = useState<AdvisingStudentDetails | null>(null);
-  const [options, setOptions] = useState<{ actor: AdvisorActor; advisors: AdvisorSummary[] } | null>(null);
+  const [options, setOptions] = useState<{ actor: AdvisorActor; advisors: AdvisorSummary[]; demoMode?: boolean } | null>(null);
   const [advisorId, setAdvisorId] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -45,6 +45,9 @@ export function AdvisingStudentDetailsView({ studentId }: { studentId: string })
       {student && <p className="mt-xs text-sm">{student.email}</p>}
       {options && <p className="mt-md text-sm">Local demo using {options.actor.fullName} · {options.actor.email}</p>}
     </header>
+    {options?.demoMode && <p role="status" className="mt-lg rounded-md bg-signature-cream p-md text-sm">
+      Local-only demo data: changes stay in this development server&apos;s memory, reset when it restarts, and never reach MongoDB or send email.
+    </p>}
     {error && <p role="alert" className="mt-lg rounded-md bg-signature-cream p-md text-body">{error}</p>}
     {message && <p role="status" className="mt-lg text-success">{message}</p>}
     {!student && !error && <p className="mt-lg text-muted">Loading student details…</p>}

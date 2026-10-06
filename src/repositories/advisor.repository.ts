@@ -164,4 +164,18 @@ export class AdvisorRepository {
   }
 }
 
+export interface AdvisorRepositoryPort {
+  findWorkspaceUser(role: AdvisorActor["role"]): Promise<{ _id: { toString(): string } | string; fullName: string; email: string } | null>;
+  listTerms(): Promise<unknown[]>;
+  findStudent(studentId: string): Promise<unknown | null>;
+  setMembership(email: string, added: boolean, actor: AdvisorActor): Promise<{ advisor: unknown; emailId: string } | null>;
+  assignAdvisor(studentId: string, advisorId: string, actor: AdvisorActor): Promise<unknown>;
+  listEmails(): Promise<unknown[]>;
+  claimEmail(id: string): Promise<{ recipientEmail: string; recipientName: string; added: boolean } | null>;
+  finishEmail(id: string, providerId: string | null, error: string | null): Promise<void>;
+  findAdvisorByEmail(email: string): Promise<unknown | null>;
+  listAdvisors(): Promise<unknown[]>;
+  listAdvisingStudents(input: AdvisingStudentQuery): Promise<unknown>;
+}
+
 export const advisorRepository = new AdvisorRepository();

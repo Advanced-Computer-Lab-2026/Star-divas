@@ -3,8 +3,8 @@ import { AdvisorError } from "@/services/advisor.errors";
 import type { AdvisorActor } from "@/types/advisor.types";
 import type { AdvisorService } from "@/services/advisor.service";
 
-// Direct-page development demo explicitly requested by the user. This is not
-// authentication: it selects a real workspace user and is disabled in production.
+// Direct-page development workspaces are local-only, not authentication.
+// Demo mode uses in-memory fixtures; otherwise it selects an existing database user.
 export async function advisorResponse(request: Request, work: (service: AdvisorService, actor: AdvisorActor) => Promise<unknown>) {
   try {
     if (process.env.NODE_ENV !== "development") throw new AdvisorError("Direct advisor workspace access is available only in local development", 403);
@@ -15,10 +15,13 @@ export async function advisorResponse(request: Request, work: (service: AdvisorS
     }
     const workspace = request.headers.get("x-advising-workspace") ?? "advisor";
     if (workspace !== "advisor" && workspace !== "coordinator") throw new AdvisorError("Invalid advising workspace", 400);
-    if (!process.env.MONGODB_URI) throw new AdvisorError("Configure MONGODB_URI in root .env.local", 503);
-    const { advisorService } = await import("@/services/advisor.service");
-    const actor = await advisorService.localWorkspaceActor(workspace);
-    return Response.json({ data: await work(advisorService, actor) }, { headers: { "Cache-Control": "no-store" } });
+    const { advisorDemoService, advisorService } = await import("@/services/advisor.service");
+    const service = process.env.ADVISOR_DEMO_MODE === "1" ? advisorDemoService : advisorService;
+    if (service === advisorService && !process.env.MONGODB_URI) {
+      throw new AdvisorError("Configure MONGODB_URI in root .env.local", 503);
+    }
+    const actor = await service.localWorkspaceActor(workspace);
+    return Response.json({ data: await work(service, actor) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof AdvisorError) return Response.json({ error: error.message }, { status: error.status });
     if (error instanceof ZodError) return Response.json({ error: error.issues.map(issue => issue.message).join("; ") }, { status: 400 });

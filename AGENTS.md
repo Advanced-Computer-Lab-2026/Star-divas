@@ -162,6 +162,8 @@ Owner: TODO member 6. Requirements 11–14 and 50–53, 16 marks, Sprint 1.
 
 ### Current additions — 6 October 2026
 
+- The coordinator advisor membership action is now visible before lookup; it remains disabled until an existing advisor is found by GUC email, then adds or removes that advisor as appropriate. The instructions explain this flow.
+- An opt-in coordinator test workspace is available by setting `ADVISOR_DEMO_MODE=1` in root `.env.local` and restarting `npm.cmd run dev`. It uses the fixed in-memory demo coordinator, advisors, terms, and students in `src/repositories/advisor-demo.repository.ts`; assignment and membership changes last only until the dev server restarts. API access still requires development mode and localhost. Demo requests bypass MongoDB and never send email; `ADVISOR_DEMO_MODE=0` (the `.env.example` default) keeps the existing database-backed workspace.
 - `src/models/User.ts`: Mongoose model for the existing `users` collection. Includes account and academic fields, advisor membership, current assignment, timestamped assignment history, and `advisorRevision` (numeric concurrency counter, default 0). Password hashes and reset OTPs are excluded from ordinary queries. Coordinate shared model changes with login/profile owners.
 - `src/models/AdvisorEmail.ts`: durable `advisor_emails` outbox collection with `advisorId`, `recipientEmail`, `recipientName`, `added`, `staffId`, delivery `status` (`pending`, `sending`, `sent`), `attempts`, `lockedAt`, `providerId`, `lastError`, timestamps and a status/date index.
 - `src/types/advisor.types.ts`: shared advisor/actor, student directory/detail, pagination and academic-term contracts.
