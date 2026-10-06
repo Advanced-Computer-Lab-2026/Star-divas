@@ -1,6 +1,6 @@
 /**
  * File overview: Applies Student Schedule access rules and combines repository
- * data into the weekly timetable and registered-course response.
+ * data into the weekly timetable, registered-course, and slot-detail response.
  */
 import type {
   RegisteredCourse,
@@ -16,7 +16,7 @@ export class ScheduleUnavailableError extends Error {}
 export class ScheduleTermError extends Error {}
 export class ScheduleDataError extends Error {}
 
-/** Requirements 31–32 reader: never assigns slots or changes workflow/capacity. */
+/** Requirements 31–33 reader: never assigns slots or changes workflow/capacity. */
 export class ScheduleService {
   constructor(private readonly repository: ScheduleReadRepository) {}
 
@@ -70,7 +70,8 @@ export class ScheduleService {
       }
     }
 
-    const courseCodes = [...new Set(schedule.assignedSlots.map((slot) => slot.courseCode))]
+    const orderedSlots = sortScheduleSlots(schedule.assignedSlots);
+    const courseCodes = [...new Set(orderedSlots.map((slot) => slot.courseCode))]
       .sort((left, right) => left.localeCompare(right));
     const courses = await this.repository.findCourses(courseCodes);
     let registeredCourses: RegisteredCourse[] | undefined;
@@ -89,6 +90,19 @@ export class ScheduleService {
           courseCode,
           courseName: course.title,
           creditHours: course.creditHours,
+          // Requirement 33 uses the persisted schedule snapshot. Keeping this
+          // assembly in the service prevents the browser from inventing links
+          // between catalogue courses and assigned meetings.
+          assignedSlots: orderedSlots
+            .filter((slot) => slot.courseCode === courseCode)
+            .map((slot) => ({
+              slotId: slot.slotId,
+              type: slot.type,
+              day: slot.day,
+              startTime: slot.startTime,
+              endTime: slot.endTime,
+              room: slot.room,
+            })),
         };
       });
       totalRegisteredCreditHours = registeredCourses.reduce(
@@ -105,7 +119,7 @@ export class ScheduleService {
     return {
       id: schedule.id, student, term, studyGroup: schedule.studyGroup,
       status: schedule.status, version: schedule.version, isStaffView: !isStudent,
-      slots: sortScheduleSlots(schedule.assignedSlots).map((slot) => ({
+      slots: orderedSlots.map((slot) => ({
         ...slot, courseName: courses.get(slot.courseCode)?.title || "Course name unavailable",
       })),
       daysOff: getDaysOff(schedule.assignedSlots),

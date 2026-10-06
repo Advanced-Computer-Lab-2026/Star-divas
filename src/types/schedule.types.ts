@@ -1,6 +1,6 @@
 /**
  * File overview: Defines the shared Student Schedule data contracts used by the
- * database, service, API, and UI layers for requirements 31 and 32.
+ * database, service, API, and UI layers for requirements 31 through 33.
  */
 import type { AccountStatus, ScheduleStatus, TermSeason, TimetableDay, UserRole } from "@/constants";
 import type { IScheduleSlot } from "@/types/slot.types";
@@ -33,11 +33,15 @@ export interface ScheduleCourse {
   creditHours: number | null;
 }
 
-/** Student-facing registered-course row for requirement 32. */
+/** One assigned meeting shown after a student selects a registered course. */
+export type RegisteredCourseSlot = Omit<IScheduleSlot, "courseCode">;
+
+/** Student-facing registered-course row and assigned meetings for requirements 32–33. */
 export interface RegisteredCourse {
   courseCode: string;
   courseName: string;
   creditHours: number;
+  assignedSlots: RegisteredCourseSlot[];
 }
 
 /** Persistence read contract; IDs are serialized at the repository boundary. */
