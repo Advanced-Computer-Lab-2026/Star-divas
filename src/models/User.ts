@@ -32,6 +32,7 @@ export interface IUserDocument extends Document {
   academicStanding?: (typeof ACADEMIC_STANDINGS)[number];
   gpa?: number;
   assignedAdvisorId?: mongoose.Types.ObjectId | null;
+  advisorRevision: number;
   advisorHistory?: Array<{
     advisorId: mongoose.Types.ObjectId;
     assignedAt: Date;
@@ -166,6 +167,7 @@ const UserSchema = new Schema<IUserDocument>(
       updatedAt: { type: Date, default: null },
     },
     inAdvisingSystem: { type: Boolean, default: false },
+    advisorRevision: { type: Number, default: 0 },
     walletBalance: { type: Number, min: 0, default: 0 },
   },
   { timestamps: true, collection: "users" }
