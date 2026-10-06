@@ -55,12 +55,18 @@ test("advisors cannot mutate membership or assign students", async () => {
   await assert.rejects(() => service.assign(advisor, "64-12345", advisor2), { status: 403 });
 });
 
-test("membership is rejected before writes when email is not configured", async t => {
+test("membership remains usable without email configuration and notification stays pending", async t => {
   const prior = process.env.RESEND_API_KEY;
   delete process.env.RESEND_API_KEY;
   t.after(() => { if (prior !== undefined) process.env.RESEND_API_KEY = prior; });
-  const service = new AdvisorService({ setMembership: () => assert.fail("Must not mutate") });
-  await assert.rejects(() => service.membership(coordinator, "noha@guc.edu.eg", true), { status: 503 });
+  let pending = false;
+  const service = new AdvisorService({
+    setMembership: async () => ({ advisor: { email: "noha@guc.edu.eg" }, emailId: advisor2 }),
+    claimEmail: async () => ({ recipientEmail: "noha@guc.edu.eg", recipientName: "Noha", added: true }),
+    finishEmail: async (_id, providerId, error) => { assert.equal(providerId, null); pending = !!error; },
+  });
+  assert.equal((await service.membership(coordinator, "noha@guc.edu.eg", true)).emailStatus, "pending");
+  assert.equal(pending, true);
 });
 
 test("provider failure retains the committed membership and a pending email", async t => {

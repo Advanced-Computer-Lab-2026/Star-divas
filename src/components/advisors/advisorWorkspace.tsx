@@ -106,7 +106,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
       <p className="mb-xs text-sm">{coordinator ? "Coordinator workspace" : "Advisor workspace"}</p>
       <h1 className="text-3xl font-medium">{coordinator ? "Manage advisors" : "Advising students"}</h1>
       <p className="mt-xs text-sm">{coordinator ? "Manage advisor membership and assign the right advisor to each student." : "Find any advising student and review their academic and advising details."}</p>
-      {options && <p className="mt-md text-sm">{options.actor.fullName} · {options.actor.email}</p>}
+      {options && <p className="mt-md text-sm">Local demo using {options.actor.fullName} · {options.actor.email}</p>}
     </header>
 
     {error && <div role="alert" className="mb-lg rounded-md bg-signature-cream p-md text-body">{error}</div>}
@@ -115,7 +115,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
       <h2 id="membership-heading" className="text-xl font-medium">Add or remove an advisor</h2>
       <p className="mt-xs text-sm text-muted">Look up an existing advisor using their GUC staff email. Previous advising activity stays preserved.</p>
       <form onSubmit={lookupAdvisor} className="mt-md flex flex-col items-end gap-md sm:flex-row">
-        <TextField label="Advisor GUC email" type="email" placeholder="name@guc.edu.eg" required value={email}
+        <TextField label="Advisor GUC email" type="email" placeholder="name@guc.edu.eg" required value={email} disabled={busy}
           onChange={event => { lookupVersion.current += 1; setEmail(event.target.value); setLookup(null); setMessage(""); }} />
         <button className={`${secondaryButton} shrink-0`} disabled={busy || !canManage}>Find advisor</button>
       </form>
@@ -123,9 +123,9 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
         <div><p className="font-medium">{lookup.fullName}</p><p className="text-sm text-muted">{lookup.email}</p>
           <p className="mt-xs text-sm">{lookup.inAdvisingSystem ? "In advising system" : "Outside advising system"} · {displayLabel(lookup.accountStatus)} account</p></div>
         <CreateSomethingButton label={lookup.inAdvisingSystem ? "Remove advisor" : "Add advisor"} showIcon={!lookup.inAdvisingSystem}
-          isLoading={busy} disabled={!canManage || !options?.emailConfigured} onClick={changeMembership} />
+          isLoading={busy} disabled={!canManage} onClick={changeMembership} />
       </div>}
-      {canManage && !options?.emailConfigured && <p className="mt-md text-sm text-signature-coral">Email delivery must be configured before membership changes are available.</p>}
+      {canManage && !options?.emailConfigured && <p className="mt-md text-sm text-signature-coral">Email delivery is not configured. Membership changes will queue notification emails for later delivery.</p>}
       {actionError && <p role="alert" className="mt-md text-sm text-signature-coral">{actionError}</p>}
       {message && <p role="status" className="mt-md text-sm text-success">{message}</p>}
       {canManage && <div className="mt-lg">
@@ -198,7 +198,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
               <td className="px-md py-md">{displayLabel(student.workflowStatus)}</td>
               <td className="px-md py-md">{displayLabel(student.blockingStep)}</td>
               <td className="px-md py-md">{student.workflowUpdatedAt ? new Date(student.workflowUpdatedAt).toLocaleString("en-GB", { timeZone: "Africa/Cairo" }) : "—"}</td>
-              <td className="px-md py-md"><Link className="whitespace-nowrap text-link underline" href={`/advisor/students/${encodeURIComponent(student.studentId)}`}>Open student<span className="sr-only"> {student.fullName}</span></Link></td>
+              <td className="px-md py-md"><Link className="whitespace-nowrap text-link underline" href={`/advisor/students/${encodeURIComponent(student.studentId)}${coordinator ? "?workspace=coordinator" : ""}`}>Open student<span className="sr-only"> {student.fullName}</span></Link></td>
             </tr>)}</tbody>
           </table>
         </div>}

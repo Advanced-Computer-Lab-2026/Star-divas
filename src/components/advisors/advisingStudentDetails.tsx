@@ -43,6 +43,7 @@ export function AdvisingStudentDetailsView({ studentId }: { studentId: string })
       <p className="mb-xs text-sm">Advising student · {studentId}</p>
       <h1 className="text-3xl font-medium">{student?.fullName || "Student details"}</h1>
       {student && <p className="mt-xs text-sm">{student.email}</p>}
+      {options && <p className="mt-md text-sm">Local demo using {options.actor.fullName} · {options.actor.email}</p>}
     </header>
     {error && <p role="alert" className="mt-lg rounded-md bg-signature-cream p-md text-body">{error}</p>}
     {message && <p role="status" className="mt-lg text-success">{message}</p>}

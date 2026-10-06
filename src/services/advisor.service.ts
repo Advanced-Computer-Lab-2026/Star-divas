@@ -13,6 +13,12 @@ export function requireAdvisorRole(actor: AdvisorActor, coordinatorOnly = false)
 export class AdvisorService {
   constructor(private readonly repository: AdvisorRepository = advisorRepository) {}
 
+  async localWorkspaceActor(role: AdvisorActor["role"]): Promise<AdvisorActor> {
+    const user = await this.repository.findWorkspaceUser(role);
+    if (!user) throw new AdvisorError(`No active ${role === "advisor" ? "in-system advisor" : "coordinator"} exists in the database`, 409);
+    return { _id: String(user._id), fullName: user.fullName, email: user.email, role };
+  }
+
   async options(actor: AdvisorActor) {
     requireAdvisorRole(actor);
     const [advisors, terms] = await Promise.all([this.repository.listAdvisors(), this.repository.listTerms()]);
@@ -28,7 +34,6 @@ export class AdvisorService {
 
   async membership(actor: AdvisorActor, email: string, added: boolean) {
     requireAdvisorRole(actor, true);
-    if (!advisorEmailConfigured()) throw new AdvisorError("Configure advisor email delivery before adding or removing an advisor", 503);
     const result = await this.repository.setMembership(email, added, actor);
     if (!result) throw new AdvisorError("Membership update failed", 500);
     const emailStatus = await this.deliverEmail(actor, result.emailId);

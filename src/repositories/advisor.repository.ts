@@ -11,6 +11,12 @@ const directoryFields = "fullName email studentId major currentSemester assigned
 const advisorFields = "fullName email inAdvisingSystem accountStatus";
 
 export class AdvisorRepository {
+  async findWorkspaceUser(role: AdvisorActor["role"]) {
+    await connectToDatabase();
+    return User.findOne({ role, accountStatus: "active", ...(role === "advisor" ? { inAdvisingSystem: true } : {}) })
+      .select("fullName email role").sort({ fullName: 1, _id: 1 }).lean().exec();
+  }
+
   async listTerms() {
     const connection = await connectToDatabase();
     return connection.connection.collection("terms").find({}, {

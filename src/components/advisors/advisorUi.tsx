@@ -21,10 +21,10 @@ export function AdvisorSelect({ label, children, ...props }: SelectHTMLAttribute
 }
 
 export async function advisorRequest<T>(url: string, options?: RequestInit): Promise<T> {
+  const workspace = window.location.pathname.startsWith("/coordinator/") || new URLSearchParams(window.location.search).get("workspace") === "coordinator" ? "coordinator" : "advisor";
   const response = await fetch(url, { ...options, cache: "no-store", headers: {
-    "Content-Type": "application/json", ...options?.headers,
+    "Content-Type": "application/json", "X-Advising-Workspace": workspace, ...options?.headers,
   } });
-  if (response.status === 404) throw new Error("Advisor data APIs are not connected yet.");
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error || "Unable to complete the request");
   return payload.data as T;
