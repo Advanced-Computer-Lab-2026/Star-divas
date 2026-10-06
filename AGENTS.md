@@ -116,6 +116,8 @@ Bonuses, both subjective and decided by the product manager: 2% for the Scrum Ma
 
 ## Recent context
 
+- 6 Oct 2026: Added member 6 advisor pages, models, validators, repositories, services, email support and tests. See Advisor implementation context below for current files, behavior and verification. Advisor data actions still need HTTP endpoint wiring.
+
 - 29 Sep 2026: Root context file is `AGENTS.md` (renamed from the project summary). Context map and the post-change update rule were added. No application code yet.
 - 29 Sep 2026: `documents/` was removed. `courseInfo.pdf` and `report1.xlsx` are gone; their useful content already lives in this file. The requirements workbook is now `docs/REQUIREMENTS.md` (functional, non-functional, curriculum, evaluation seed data). Do not look for `documents/` or the xlsx.
 - 29 Sep 2026: Context docs live under `docs/`. `TODO.md` and `REQUIREMENTS.md` moved there from the repo root. `docs/DATABASE.md` describes the MongoDB database. The only collection so far is `courses`.
@@ -153,4 +155,36 @@ Bonuses, both subjective and decided by the product manager: 2% for the Scrum Ma
 - 5 Oct 2026: Implemented `CreateOfferingCard` in `src/components/course-offerings/createOfferingCard.tsx` covering all Requirement 22 requirements: term & academic year selection, catalogue course lookup, publication status switch, assigned faculty tags, eligible cohort groups (major/semester), embedded slot schedule builder, and submission validation with default `fetch` to `POST /api/course-offerings`.
 - 5 Oct 2026: Hardened error handling in course offering routes (`src/app/api/course-offerings/route.ts` and `[id]/route.ts`) to prevent information leakage: unexpected 500 exceptions now log to `console.error` server-side and return generic `"Internal server error"`, while `CreateOfferingCard` sanitizes server errors and cleanly formats validation messages.
 - 5 Oct 2026: Wired `CreateOfferingCard` into `src/app/admin/course-offerings/page.tsx` with conditional toggle state (`isCreating`) referencing `docs/admin-course-offerings-ui.jpg`, featuring jitter-free CSS grid-rows collapse/expand transitions and button opacity transforms on open and cancel. Fixed connection caching in `src/lib/db.ts` to clear rejected promises on connection failure.
-
+
+## Advisor implementation context
+
+Owner: TODO member 6. Requirements 11–14 and 50–53, 16 marks, Sprint 1.
+
+### Current additions — 6 October 2026
+
+- `src/models/User.ts`: Mongoose model for the existing `users` collection. Includes account and academic fields, advisor membership, current assignment, timestamped assignment history, and `advisorRevision` (numeric concurrency counter, default 0). Password hashes and reset OTPs are excluded from ordinary queries. Coordinate shared model changes with login/profile owners.
+- `src/models/AdvisorEmail.ts`: durable `advisor_emails` outbox collection with `advisorId`, `recipientEmail`, `recipientName`, `added`, `staffId`, delivery `status` (`pending`, `sending`, `sent`), `attempts`, `lockedAt`, `providerId`, `lastError`, timestamps and a status/date index.
+- `src/types/advisor.types.ts`: shared advisor/actor, student directory/detail, pagination and academic-term contracts.
+- `src/validators/advisor.validator.ts`: GUC staff-email normalization/validation, membership and assignment inputs, student and outbox IDs, bounded pagination and combined directory filters. Schedule/request filtering requires a selected term. Uses the existing constants and canonical student-ID regex.
+- `src/repositories/advisor.repository.ts`: advisor email lookup/listing, academic-term options, projected student details with populated advisor history, all-advising-student search/filter/pagination, transactional membership changes with email creation, transactional assignment/reassignment with activity records, and email claiming/status updates.
+- Membership changes preserve accounts and prior schedules, requests, plans and activity. Student assignments to an advisor outside the advising system remain visible for deliberate coordinator reassignment. Reassignment closes open history entries and appends the new advisor without changing academic or workflow data. Assignment touches the advisor revision to serialize against concurrent membership changes. Mutations require MongoDB transaction support (Atlas or another replica set).
+- Student-level assignment and membership activity entries in `schedule_activity` use `scheduleId: null`, advisor references and staff snapshots. Assignment entries include `previousAdvisorId`. Audit consumers must support these student-level records.
+- Directory search covers all advising students and treats search text literally. Combined filters intersect results. Pending extra-hours uses `coordinatorDecision: pending`; other request types use `status: pending`. Graduation-plan review uses `status: submitted` and `terms.term`. Schedule/request filters are scoped to the selected term. Workflow status reflects the workflow owner's persisted calculation and is read-only.
+- `src/services/advisor.service.ts` and `src/services/advisor.errors.ts`: advisor feature workflows, coordinator-only mutations/email administration, advisor/coordinator read permissions and controlled errors. Caller-provided actor context supports permissions and audit records. Membership changes require email configuration; transient delivery failures leave committed changes with a retryable pending email.
+- `src/lib/advisor-email.ts`: Resend HTTP email delivery with event-based idempotency headers and a 15-second timeout. Provider acceptance is distinct from inbox delivery; idempotency retention is finite. References: https://resend.com/docs/api-reference/emails/send-email and https://resend.com/changelog/idempotency-keys.
+- `src/components/advisors/advisorUi.tsx`: labeled select, response/error helper, readable status labels and secondary-button styling using existing design tokens. Missing feature endpoints display "Advisor data APIs are not connected yet."
+- `src/components/advisors/advisorWorkspace.tsx`: themed advisor-management controls, advisor directory, notification status/retry controls, all-student search, combinable/clearable filters, My assigned students, term selection, pagination, loading/error/empty states and student links. Uses existing TextField/CreateSomethingButton and Tailwind design tokens. Assignments to advisors outside the system are flagged; workflow dates use Africa/Cairo.
+- `src/components/advisors/advisingStudentDetails.tsx`: academic/advising overview, coordinator assignment form, academic course lists/completed attempts and advisor history.
+- Pages: `src/app/coordinator/advisors/page.tsx`, `src/app/advisor/students/page.tsx`, and `src/app/advisor/students/[studentId]/page.tsx`.
+- `.env.example`: database and advisor email configuration placeholders only. Email support requires `RESEND_API_KEY` and a verified `ADVISOR_EMAIL_FROM` sender.
+- `tests/register-typescript.cjs`: test-process loader using the installed TypeScript compiler and project import alias. `tests/advisors.test.cjs`: 12 mocked tests for advisor input rules, roles, all-student visibility, combined filters, history preservation, membership behavior and email handling. A dummy test URI permits importing the existing DB helper without connecting. `tests/advisors-http.test.mjs`: one HTTP test checking all three page shells, enabled with `ADVISOR_TEST_BASE_URL`.
+
+### Current status and verification
+
+The advisor page shells and domain code are present. Advisor HTTP endpoints are not implemented, so database-backed page actions are not connected and the eight requirements are not yet complete end to end. Login belongs to the login teammate; this feature contains no login implementation. Actual MongoDB transaction behavior and inbox delivery still need verification with the team's configured services.
+
+Passed checks for the current code: Next.js route type generation, full TypeScript checking, repository-wide ESLint, 12 mocked advisor tests and the HTTP test for all three page shells.
+
+Verification commands: `node node_modules/next/dist/bin/next typegen`; `node node_modules/typescript/bin/tsc --noEmit --incremental false`; `npm.cmd run lint`; `node --test tests/advisors.test.cjs`. For page HTTP checks, set `ADVISOR_TEST_BASE_URL` to a running development server origin and run `node --test tests/advisors-http.test.mjs`.
+
+Requirements 50–53 permit viewing all advising students; viewing does not grant edit rights. Advisor lookup uses pre-existing GUC identities. `inAdvisingSystem` is separate from `accountStatus`. No dependencies were added, and no live database writes, real emails, commits or pushes were performed during implementation.
