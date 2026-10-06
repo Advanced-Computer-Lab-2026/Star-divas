@@ -38,15 +38,15 @@ export interface CreateSomethingButtonProps
 
 const SIZE_STYLES: Record<CreateButtonSize, { button: string; icon: string }> = {
     sm: {
-        button: "px-3 py-1.5 text-xs rounded-sm gap-1.5",
-        icon: "w-3.5 h-3.5",
+        button: "px-6 py-4 text-base rounded-lg gap-2.5 min-h-[48px]",
+        icon: "w-4 h-4",
     },
     md: {
-        button: "px-4 py-2 text-sm rounded-md gap-2",
+        button: "px-6 py-4 text-base rounded-lg gap-2.5 min-h-[48px]",
         icon: "w-4 h-4",
     },
     lg: {
-        button: "px-6 py-3 text-base rounded-lg gap-2.5",
+        button: "px-6 py-4 text-base rounded-lg gap-2.5 min-h-[48px]",
         icon: "w-4 h-4",
     },
 };
@@ -100,10 +100,11 @@ function SpinnerIcon({ className = "w-4 h-4 animate-spin" }: { className?: strin
  * 
  * Configured with:
  * - Background: `bg-primary` (#181d26)
- * - Text: `text-on-primary` (#ffffff)
+ * - Text: `text-on-primary` (#ffffff, 16px / text-base, font-medium)
  * - Corners: `rounded-lg` (12px)
+ * - Padding: 16px vertical × 24px horizontal (`px-6 py-4`, min 48px touch target)
  * - Active state: `active:bg-primary-active` (#0d1218)
- * - Default size: `md` (compact 14px typography with sleek 8px 16px padding)
+ * - No hover state per DESIGN.md no-hover policy
  */
 export default function CreateSomethingButton({
     label = "Create",
@@ -129,8 +130,7 @@ export default function CreateSomethingButton({
         bg-primary text-on-primary
         font-medium leading-none
         cursor-pointer select-none
-        transition-all duration-150 ease-in-out
-        hover:opacity-95
+        transition-colors duration-150 ease-in-out
         active:bg-primary-active
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border focus-visible:ring-offset-2
         disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none

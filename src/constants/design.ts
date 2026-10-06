@@ -29,6 +29,9 @@ export const COLORS = {
   infoBorder: "#458fff",
   success: "#006400",
   successBorder: "#39bf45",
+  error: "#b91c1c",
+  errorBorder: "#ef4444",
+  errorSurface: "#fef2f2",
   pricingInk: "#1d1f25",
 } as const;
 

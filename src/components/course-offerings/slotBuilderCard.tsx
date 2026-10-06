@@ -64,12 +64,6 @@ export interface SlotBuilderCardProps {
     className?: string;
 }
 
-const TYPE_BADGE_STYLES: Record<SlotType, string> = {
-    lecture: "bg-signature-peach text-ink",
-    tutorial: "bg-signature-yellow text-ink",
-    lab: "bg-signature-mint text-ink",
-};
-
 const COMMON_GUC_TIME_SLOTS = [
     { label: "Slot 1 (08:15 - 09:45)", start: "08:15", end: "09:45" },
     { label: "Slot 2 (10:00 - 11:30)", start: "10:00", end: "11:30" },
@@ -78,7 +72,6 @@ const COMMON_GUC_TIME_SLOTS = [
     { label: "Slot 5 (15:45 - 17:15)", start: "15:45", end: "17:15" },
 ];
 
-
 /**
  * Reusable Slot Builder Card (Requirement 22 & 23).
  * Used inside course offering creation to configure lecture, tutorial, and lab slots.
@@ -86,7 +79,7 @@ const COMMON_GUC_TIME_SLOTS = [
  * - Comprehensive time validation (hours <= 23, minutes <= 59, start < end)
  * - Group schedule collision detection (same group at overlapping day/time)
  * - Room conflict detection (same room booked at overlapping day/time)
- * - Type selection (Lecture, Tutorial, Lab) with signature pastel badges
+ * - Type selection (Lecture, Tutorial, Lab) with neutral badge styling
  * - Standard GUC time presets
  */
 export default function SlotBuilderCard({
@@ -221,7 +214,7 @@ export default function SlotBuilderCard({
             }}
             className={`
         bg-canvas border border-hairline rounded-md p-5
-        text-left shadow-xs transition-all duration-150
+        text-left transition-colors duration-150
         ${className}
       `.trim().replace(/\s+/g, " ")}
         >
@@ -231,13 +224,7 @@ export default function SlotBuilderCard({
                     <span className="text-sm font-medium text-ink">
                         {initialData ? "Edit Slot" : "Configure New Slot"}
                     </span>
-                    <span
-                        className={`
-              inline-flex items-center px-2 py-0.5
-              text-xs font-medium rounded-xs capitalize
-              ${TYPE_BADGE_STYLES[type]}
-            `}
-                    >
+                    <span className="inline-flex items-center px-2.5 py-1 text-sm font-medium text-ink bg-surface-soft border border-hairline rounded-sm capitalize select-none">
                         {type}
                     </span>
                 </div>
@@ -246,7 +233,7 @@ export default function SlotBuilderCard({
                     <button
                         type="button"
                         onClick={onCancel}
-                        className="text-xs text-muted hover:text-ink transition-colors cursor-pointer"
+                        className="text-sm font-medium text-muted active:text-ink transition-colors cursor-pointer"
                     >
                         Cancel
                     </button>
@@ -286,7 +273,7 @@ export default function SlotBuilderCard({
 
                 {/* Quick Time Preset Buttons */}
                 <div>
-                    <span className="block text-xs font-medium text-ink mb-1.5">
+                    <span className="block text-sm font-medium text-ink mb-1.5">
                         Standard GUC Time Slots
                     </span>
                     <div className="flex flex-wrap gap-1.5">
@@ -298,10 +285,10 @@ export default function SlotBuilderCard({
                                     type="button"
                                     onClick={() => handleQuickTimeSelect(slot.start, slot.end)}
                                     className={`
-                    px-2.5 py-1 text-xs rounded-xs border transition-colors cursor-pointer
+                    px-3 py-1.5 text-sm rounded-sm border transition-colors cursor-pointer
                     ${isSelected
                                             ? "bg-primary text-on-primary border-primary font-medium"
-                                            : "bg-canvas text-body border-hairline hover:bg-surface-soft hover:border-border-strong"
+                                            : "bg-canvas text-body border-hairline active:bg-surface-soft"
                                         }
                   `}
                                 >
@@ -354,7 +341,7 @@ export default function SlotBuilderCard({
             <div className="flex items-center justify-end gap-2.5 mt-5 pt-3 border-t border-hairline">
                 <CreateSomethingButton
                     type="submit"
-                    size="sm"
+                    size="md"
                     label={initialData ? "Update Slot" : "Add Slot to Offering"}
                 />
             </div>

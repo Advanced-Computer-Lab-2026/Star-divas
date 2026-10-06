@@ -58,6 +58,7 @@ export class CourseOfferingService {
 
     return {
       id: doc._id.toString(),
+      _id: doc._id.toString(),
       academicYear: doc.academicYear,
       term: doc.term.toString(),
       season: doc.season,
@@ -66,6 +67,7 @@ export class CourseOfferingService {
       isPublished: doc.isPublished,
       instructors: doc.instructors,
       eligibleCohorts: doc.eligibleCohorts,
+      slots,
       totalSlots: slots.length,
       totalCapacity,
       totalAssigned,
