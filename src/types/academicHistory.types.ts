@@ -108,6 +108,8 @@ export interface MandatoryCourseCandidate extends RemainingCourse {
   reasons: Array<"failed" | "unattended">;
 }
 
+export type CourseHistorySection = "current" | "completed" | "remaining";
+
 export interface AcademicHistoryResponse {
   student: {
     studentId: string;
@@ -122,6 +124,14 @@ export interface AcademicHistoryResponse {
   current: EnrichedCourse[];
   remaining: RemainingCourse[];
   mandatoryCandidates: MandatoryCourseCandidate[];
+  counts: Record<CourseHistorySection, number>;
+  pagination: {
+    section: CourseHistorySection;
+    page: number;
+    pageSize: number;
+    totalItems: number;
+    totalPages: number;
+  };
 }
 
 export type TranscriptSeasonGroups = Record<

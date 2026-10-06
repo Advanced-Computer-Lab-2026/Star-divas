@@ -17,6 +17,9 @@ export async function GET(request: Request, context: RouteContext) {
     const url = new URL(request.url);
     const query = academicHistoryQuerySchema.safeParse({
       termId: url.searchParams.get("termId") ?? undefined,
+      section: url.searchParams.get("section") ?? undefined,
+      page: url.searchParams.get("page") ?? undefined,
+      pageSize: url.searchParams.get("pageSize") ?? undefined,
     });
     if (!params.success || !query.success) {
       return NextResponse.json(
@@ -35,7 +38,10 @@ export async function GET(request: Request, context: RouteContext) {
     const data = await academicHistoryService.getAcademicHistory(
       params.data.studentId,
       actor,
-      query.data.termId
+      query.data.termId,
+      query.data.page,
+      query.data.pageSize,
+      query.data.section
     );
     return NextResponse.json({ success: true, data });
   } catch (error) {

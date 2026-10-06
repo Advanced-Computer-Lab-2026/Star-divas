@@ -5,7 +5,7 @@ import { academicHistoryService } from "@/services/academicHistory.service";
 import { createTranscriptPdf } from "@/utils/transcriptPdf";
 import {
   academicStudentParamSchema,
-  transcriptQuerySchema,
+  transcriptPdfQuerySchema,
 } from "@/validators/academicHistory.validator";
 
 export const runtime = "nodejs";
@@ -18,7 +18,7 @@ export async function GET(request: Request, context: RouteContext) {
   try {
     const params = academicStudentParamSchema.safeParse(await context.params);
     const url = new URL(request.url);
-    const query = transcriptQuerySchema.safeParse({
+    const query = transcriptPdfQuerySchema.safeParse({
       academicYear: url.searchParams.get("academicYear"),
     });
     if (!params.success || !query.success) {

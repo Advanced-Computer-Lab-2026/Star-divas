@@ -19,6 +19,7 @@ import {
 import type {
   AcademicHistoryResponse,
   CourseCatalogueRecord,
+  CourseHistorySection,
   PreferencesResponse,
   RankedPreference,
   TranscriptResponse,
@@ -105,7 +106,10 @@ export class AcademicHistoryService {
   async getAcademicHistory(
     studentId: string,
     actor: IUserDocument | null,
-    termId?: string
+    termId?: string,
+    requestedPage = 1,
+    pageSize = 10,
+    section: CourseHistorySection = "current"
   ): Promise<AcademicHistoryResponse> {
     const { actor: authorizedActor, target } = await this.targetForRead(
       studentId,
@@ -114,12 +118,36 @@ export class AcademicHistoryService {
     const { studentId: id, major, gpa, currentSemester, record } =
       requireStudentFields(target);
 
+    const counts = {
+      current: record.current.length,
+      completed: record.completed.length,
+      remaining: record.remaining.length,
+    };
+    const totalItems = counts[section];
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    const page = Math.min(requestedPage, totalPages);
+    const start = (page - 1) * pageSize;
+    const completedPage =
+      section === "completed"
+        ? record.completed.slice(start, start + pageSize)
+        : [];
+    const currentPage =
+      section === "current"
+        ? record.current.slice(start, start + pageSize)
+        : [];
+    const remainingPage =
+      section === "remaining"
+        ? record.remaining.slice(start, start + pageSize)
+        : [];
+    const mayViewMandatory =
+      authorizedActor.role === "advisor" ||
+      authorizedActor.role === "coordinator";
     const allCodes = [
-      ...record.completed.map((attempt) => attempt.code),
-      ...record.current,
-      ...record.remaining,
-      ...record.failed,
-      ...record.unattended,
+      ...completedPage.map((attempt) => attempt.code),
+      ...currentPage,
+      ...remainingPage,
+      ...(mayViewMandatory ? record.failed : []),
+      ...(mayViewMandatory ? record.unattended : []),
     ];
     const courseDocs = await this.courses.findByCodes(allCodes);
     const courseMap = buildCourseMap(
@@ -130,9 +158,6 @@ export class AcademicHistoryService {
       ? await this.users.findById(target.assignedAdvisorId)
       : null;
 
-    const mayViewMandatory =
-      authorizedActor.role === "advisor" ||
-      authorizedActor.role === "coordinator";
     const mandatoryTermId =
       termId ??
       (mayViewMandatory
@@ -154,11 +179,11 @@ export class AcademicHistoryService {
           ? { fullName: advisor.fullName, email: advisor.email }
           : null,
       },
-      completed: record.completed.map((attempt) =>
+      completed: completedPage.map((attempt) =>
         enrichCompletedCourse(attempt, courseMap)
       ),
-      current: record.current.map((code) => enrichCourse(code, courseMap)),
-      remaining: record.remaining.map((code) =>
+      current: currentPage.map((code) => enrichCourse(code, courseMap)),
+      remaining: remainingPage.map((code) =>
         enrichRemainingCourse(code, courseMap)
       ),
       mandatoryCandidates: mayViewMandatory
@@ -169,12 +194,20 @@ export class AcademicHistoryService {
             courseMap
           )
         : [],
+      counts,
+      pagination: {
+        section,
+        page,
+        pageSize,
+        totalItems,
+        totalPages,
+      },
     };
   }
 
   async getTranscript(
     studentId: string,
-    academicYear: string,
+    requestedAcademicYear: string | undefined,
     actor: IUserDocument | null
   ): Promise<TranscriptResponse> {
     const { target } = await this.targetForRead(studentId, actor);
@@ -182,8 +215,9 @@ export class AcademicHistoryService {
     const attendedYears = [
       ...new Set(record.completed.map((attempt) => attempt.academicYear)),
     ].sort((a, b) => b.localeCompare(a));
+    const academicYear = requestedAcademicYear ?? attendedYears[0];
 
-    if (!attendedYears.includes(academicYear)) {
+    if (!academicYear || !attendedYears.includes(academicYear)) {
       throw new AcademicNotFoundError(
         "No transcript exists for that academic year"
       );

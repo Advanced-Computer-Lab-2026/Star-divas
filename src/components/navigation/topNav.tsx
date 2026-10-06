@@ -17,6 +17,7 @@ const ADMIN_LINKS = [
 
 const STUDENT_LINKS = [
     { label: "Academic History", href: "/student/academic-history" },
+    { label: "Transcript", href: "/student/transcript" },
     { label: "Preferences", href: "/student/preferences" },
 ];
 
@@ -45,6 +46,10 @@ export default function TopNav({ className = "" }: TopNavProps) {
                       {
                         label: "Academic History",
                         href: `/advising/students/${studentId}/academic-history`,
+                      },
+                      {
+                        label: "Transcript",
+                        href: `/advising/students/${studentId}/transcript`,
                       },
                       {
                         label: "Schedule Workspace",

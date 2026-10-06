@@ -346,3 +346,63 @@ test("does not apply removals from every term when no advising term exists", asy
   assert.equal(queriedRemovals, false);
   assert.equal(history.mandatoryCandidates.length, 1);
 });
+
+test("paginates the requested course-history section on the server", async () => {
+  const target = {
+    ...otherStudent,
+    major: "CS",
+    gpa: 2.7,
+    currentSemester: 7,
+    assignedAdvisorId: null,
+    academicRecord: {
+      completedHours: 90,
+      completed: Array.from({ length: 12 }, (_, index) => ({
+        code: `CSEN ${300 + index}`,
+        grade: "B",
+        academicYear: "2025/2026",
+        season: "Winter",
+      })),
+      current: ["CSEN 704"],
+      remaining: ["CSEN 901"],
+      failed: [],
+      unattended: [],
+    },
+  } as unknown as IUserDocument;
+  const advisor = {
+    ...advisingActor,
+    role: "advisor",
+    studentId: undefined,
+  } as unknown as IUserDocument;
+  const service = new AcademicHistoryService(
+    {
+      findByStudentId: async () => target,
+    } as never,
+    { findByCodes: async () => [] } as never,
+    { findAdvisingTerm: async () => null } as never,
+    {} as never
+  );
+
+  const history = await service.getAcademicHistory(
+    "64-22222",
+    advisor,
+    undefined,
+    2,
+    10,
+    "completed"
+  );
+  assert.equal(history.completed.length, 2);
+  assert.equal(history.current.length, 0);
+  assert.equal(history.remaining.length, 0);
+  assert.deepEqual(history.counts, {
+    current: 1,
+    completed: 12,
+    remaining: 1,
+  });
+  assert.deepEqual(history.pagination, {
+    section: "completed",
+    page: 2,
+    pageSize: 10,
+    totalItems: 12,
+    totalPages: 2,
+  });
+});

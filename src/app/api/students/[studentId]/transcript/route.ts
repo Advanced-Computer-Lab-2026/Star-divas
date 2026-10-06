@@ -16,7 +16,7 @@ export async function GET(request: Request, context: RouteContext) {
     const params = academicStudentParamSchema.safeParse(await context.params);
     const url = new URL(request.url);
     const query = transcriptQuerySchema.safeParse({
-      academicYear: url.searchParams.get("academicYear"),
+      academicYear: url.searchParams.get("academicYear") ?? undefined,
     });
     if (!params.success || !query.success) {
       return NextResponse.json(

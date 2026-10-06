@@ -1,30 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import DropDown from "@/components/ui/dropDown";
-import CreateSomethingButton from "@/components/ui/createSomethingButton";
 import {
   DEMO_ADVISOR_EMAIL,
   DEMO_STUDENT_EMAIL,
-  MOCK_ACADEMIC_HISTORY,
+  getMockAcademicHistory,
   MOCK_PREFERENCES,
-  MOCK_TRANSCRIPTS,
 } from "@/data/mockAcademicHistory";
 import type {
   AcademicHistoryResponse,
+  CourseHistorySection,
   EnrichedCourse,
   PreferencesResponse,
   RankedPreference,
-  TranscriptResponse,
 } from "@/types/academicHistory.types";
-
-const SEASONS = [
-  ["Winter", "Winter"],
-  ["Spring", "Spring"],
-  ["Summer", "Summer"],
-  ["firstMakeup", "First makeup"],
-  ["secondMakeup", "Second makeup"],
-] as const;
 
 const ALLOW_DEMO_FALLBACK = process.env.NODE_ENV === "development";
 
@@ -154,21 +143,19 @@ export default function AcademicHistoryView({
   studentId: string;
   staffView?: boolean;
 }) {
+  const [activeSection, setActiveSection] =
+    useState<CourseHistorySection>("current");
+  const [page, setPage] = useState(1);
   const [history, setHistory] = useState<AcademicHistoryResponse | null>(
-    ALLOW_DEMO_FALLBACK ? MOCK_ACADEMIC_HISTORY : null
-  );
-  const [transcript, setTranscript] = useState<TranscriptResponse | null>(
-    ALLOW_DEMO_FALLBACK ? MOCK_TRANSCRIPTS["2025/2026"] : null
+    ALLOW_DEMO_FALLBACK
+      ? getMockAcademicHistory("current", 1)
+      : null
   );
   const [preferences, setPreferences] = useState<PreferencesResponse | null>(
     ALLOW_DEMO_FALLBACK ? MOCK_PREFERENCES : null
   );
-  const [selectedYear, setSelectedYear] = useState("2025/2026");
   const [usingFallback, setUsingFallback] = useState(false);
   const [loadError, setLoadError] = useState("");
-  const [transcriptError, setTranscriptError] = useState("");
-  const [pdfMessage, setPdfMessage] = useState("");
-  const [isDownloading, setIsDownloading] = useState(false);
   const demoHeaders = useMemo(
     () =>
       process.env.NODE_ENV === "development"
@@ -183,10 +170,11 @@ export default function AcademicHistoryView({
 
   useEffect(() => {
     let cancelled = false;
+    const historyUrl =
+      `/api/students/${encodeURIComponent(studentId)}/academic-history` +
+      `?section=${activeSection}&page=${page}&pageSize=10`;
     Promise.all([
-      fetch(`/api/students/${encodeURIComponent(studentId)}/academic-history`, {
-        headers: demoHeaders,
-      }).then((response) =>
+      fetch(historyUrl, { headers: demoHeaders }).then((response) =>
         response.ok ? response.json() : Promise.reject()
       ),
       staffView
@@ -199,13 +187,19 @@ export default function AcademicHistoryView({
     ])
       .then(([historyResult, preferenceResult]) => {
         if (cancelled) return;
-        if (historyResult?.data) setHistory(historyResult.data);
+        if (historyResult?.data) {
+          setHistory(historyResult.data);
+          if (historyResult.data.pagination.page !== page) {
+            setPage(historyResult.data.pagination.page);
+          }
+        }
         if (preferenceResult?.data) setPreferences(preferenceResult.data);
         setUsingFallback(false);
       })
       .catch(() => {
         if (cancelled) return;
         if (ALLOW_DEMO_FALLBACK) {
+          setHistory(getMockAcademicHistory(activeSection, page));
           setUsingFallback(true);
         } else {
           setLoadError("Academic records could not be loaded.");
@@ -214,68 +208,7 @@ export default function AcademicHistoryView({
     return () => {
       cancelled = true;
     };
-  }, [demoHeaders, staffView, studentId]);
-
-  const attendedYears = useMemo(
-    () =>
-      [...new Set((history?.completed ?? []).map((course) => course.academicYear))].sort((a, b) =>
-        b.localeCompare(a)
-      ),
-    [history]
-  );
-
-  const effectiveYear = attendedYears.includes(selectedYear)
-    ? selectedYear
-    : (attendedYears[0] ?? selectedYear);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(
-      `/api/students/${encodeURIComponent(studentId)}/transcript?academicYear=${encodeURIComponent(effectiveYear)}`,
-      { headers: demoHeaders }
-    )
-      .then((response) => (response.ok ? response.json() : Promise.reject()))
-      .then((result) => {
-        if (!cancelled && result?.data) {
-          setTranscript(result.data);
-          setTranscriptError("");
-        }
-      })
-      .catch(() => {
-        if (cancelled) return;
-        if (ALLOW_DEMO_FALLBACK && MOCK_TRANSCRIPTS[effectiveYear]) {
-          setTranscript(MOCK_TRANSCRIPTS[effectiveYear]);
-        } else {
-          setTranscriptError("Transcript results could not be loaded.");
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [demoHeaders, effectiveYear, studentId]);
-
-  const downloadPdf = async () => {
-    setIsDownloading(true);
-    setPdfMessage("");
-    try {
-      const response = await fetch(
-        `/api/students/${encodeURIComponent(studentId)}/transcript/pdf?academicYear=${encodeURIComponent(effectiveYear)}`,
-        { headers: demoHeaders }
-      );
-      if (!response.ok) throw new Error("Download failed");
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `transcript-${studentId}-${effectiveYear.replace("/", "-")}.pdf`;
-      anchor.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      setPdfMessage("PDF download requires a live academic database session.");
-    } finally {
-      setIsDownloading(false);
-    }
-  };
+  }, [activeSection, demoHeaders, page, staffView, studentId]);
 
   if (!history) {
     return (
@@ -331,77 +264,195 @@ export default function AcademicHistoryView({
         </section>
 
         <div className="space-y-section">
-          <section className="space-y-3">
-            <SectionHeading title="Current courses" count={history.current.length} description="Courses registered in the current term." />
-            {history.current.length === 0 ? (
-              <EmptyMessage>No current courses are recorded.</EmptyMessage>
-            ) : (
-              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                {history.current.map((course) => <CourseCard key={course.code} course={course} />)}
-              </div>
-            )}
-          </section>
-
-          <section className="space-y-3">
-            <SectionHeading title="Completed courses" count={history.completed.length} description="Passed and attempted courses across attended years." />
-            {history.completed.length === 0 ? (
-              <EmptyMessage>No completed courses are recorded.</EmptyMessage>
-            ) : (
-              <div className="overflow-x-auto rounded-md border border-hairline">
-              <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-                <thead className="bg-surface-soft text-muted">
-                  <tr>
-                    {["Course", "Title", "Year", "Season", "Grade", "Hours"].map((heading) => (
-                      <th key={heading} className="px-4 py-3 font-medium">{heading}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  {history.completed.map((course) => (
-                    <tr key={`${course.code}-${course.academicYear}-${course.season}`}>
-                      <td className="px-4 py-3 font-medium text-ink">{course.code}</td>
-                      <td className="px-4 py-3 text-body">{course.title}</td>
-                      <td className="px-4 py-3 text-body">{course.academicYear}</td>
-                      <td className="px-4 py-3 text-body">{course.season}</td>
-                      <td className="px-4 py-3 font-medium text-ink">{course.grade}</td>
-                      <td className="px-4 py-3 text-body">{course.creditHours ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
-            )}
-          </section>
-
-          <section className="space-y-3">
-            <SectionHeading title="Remaining courses" count={history.remaining.length} description="Outstanding catalogue requirements and when they are offered." />
-            {history.remaining.length === 0 ? (
-              <EmptyMessage>No remaining courses are recorded.</EmptyMessage>
-            ) : (
-              <div className="grid gap-3 md:grid-cols-2">
-              {history.remaining.map((course) => (
-                <article key={course.code} className="rounded-md border border-hairline bg-canvas p-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-sm font-medium text-ink">{course.code}</p>
-                      <p className="mt-1 text-sm text-body">{course.title}</p>
-                    </div>
-                    <span className="shrink-0 text-sm text-muted">{course.creditHours ?? "—"} hours</span>
-                  </div>
-                  <dl className="mt-4 grid gap-3 border-t border-hairline pt-4 sm:grid-cols-2">
-                    <div>
-                      <dt className="text-sm font-medium text-ink">Prerequisites</dt>
-                      <dd className="mt-1 text-sm text-body">{course.prerequisites.join(", ") || "None"}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-sm font-medium text-ink">Offering seasons</dt>
-                      <dd className="mt-1 text-sm text-body">{course.offeringSeasons.join(", ") || "Not scheduled"}</dd>
-                    </div>
-                  </dl>
-                </article>
+          <section aria-label="Course history sections" className="space-y-4">
+            <div
+              className="flex flex-wrap gap-2 rounded-md border border-hairline bg-surface-soft p-2"
+              role="tablist"
+            >
+              {(
+                [
+                  ["current", "Current"],
+                  ["completed", "Completed"],
+                  ["remaining", "Remaining"],
+                ] as const
+              ).map(([section, label]) => (
+                <button
+                  key={section}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeSection === section}
+                  onClick={() => {
+                    setActiveSection(section);
+                    setPage(1);
+                    setLoadError("");
+                  }}
+                  className={`min-h-11 rounded-sm border px-4 py-2 text-sm font-medium active:bg-surface-strong ${
+                    activeSection === section
+                      ? "border-border-strong bg-canvas text-ink"
+                      : "border-transparent bg-surface-soft text-muted"
+                  }`}
+                >
+                  {label} ({history.counts[section]})
+                </button>
               ))}
+            </div>
+
+            {activeSection === "current" ? (
+              <div className="space-y-3">
+                <SectionHeading
+                  title="Current courses"
+                  count={history.counts.current}
+                  description="Courses registered in the current term."
+                />
+                {history.current.length === 0 ? (
+                  <EmptyMessage>No current courses are recorded.</EmptyMessage>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                    {history.current.map((course) => (
+                      <CourseCard key={course.code} course={course} />
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
+            ) : null}
+
+            {activeSection === "completed" ? (
+              <div className="space-y-3">
+                <SectionHeading
+                  title="Completed courses"
+                  count={history.counts.completed}
+                  description="Passed and attempted courses across attended years."
+                />
+                {history.completed.length === 0 ? (
+                  <EmptyMessage>No completed courses are recorded.</EmptyMessage>
+                ) : (
+                  <div className="overflow-x-auto rounded-md border border-hairline">
+                    <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+                      <thead className="bg-surface-soft text-muted">
+                        <tr>
+                          {["Course", "Title", "Year", "Season", "Grade", "Hours"].map(
+                            (heading) => (
+                              <th key={heading} className="px-4 py-3 font-medium">
+                                {heading}
+                              </th>
+                            )
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-hairline">
+                        {history.completed.map((course, index) => (
+                          <tr
+                            key={`${course.code}-${course.academicYear}-${course.season}-${index}`}
+                          >
+                            <td className="px-4 py-3 font-medium text-ink">
+                              {course.code}
+                            </td>
+                            <td className="px-4 py-3 text-body">{course.title}</td>
+                            <td className="px-4 py-3 text-body">
+                              {course.academicYear}
+                            </td>
+                            <td className="px-4 py-3 text-body">{course.season}</td>
+                            <td className="px-4 py-3 font-medium text-ink">
+                              {course.grade}
+                            </td>
+                            <td className="px-4 py-3 text-body">
+                              {course.creditHours ?? "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {activeSection === "remaining" ? (
+              <div className="space-y-3">
+                <SectionHeading
+                  title="Remaining courses"
+                  count={history.counts.remaining}
+                  description="Outstanding catalogue requirements and when they are offered."
+                />
+                {history.remaining.length === 0 ? (
+                  <EmptyMessage>No remaining courses are recorded.</EmptyMessage>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {history.remaining.map((course) => (
+                      <article
+                        key={course.code}
+                        className="rounded-md border border-hairline bg-canvas p-4"
+                      >
+                        <div className="flex items-start justify-between gap-4">
+                          <div>
+                            <p className="text-sm font-medium text-ink">
+                              {course.code}
+                            </p>
+                            <p className="mt-1 text-sm text-body">{course.title}</p>
+                          </div>
+                          <span className="shrink-0 text-sm text-muted">
+                            {course.creditHours ?? "—"} hours
+                          </span>
+                        </div>
+                        <dl className="mt-4 grid gap-3 border-t border-hairline pt-4 sm:grid-cols-2">
+                          <div>
+                            <dt className="text-sm font-medium text-ink">
+                              Prerequisites
+                            </dt>
+                            <dd className="mt-1 text-sm text-body">
+                              {course.prerequisites.join(", ") || "None"}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-sm font-medium text-ink">
+                              Offering seasons
+                            </dt>
+                            <dd className="mt-1 text-sm text-body">
+                              {course.offeringSeasons.join(", ") ||
+                                "Not scheduled"}
+                            </dd>
+                          </div>
+                        </dl>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {history.pagination.totalPages > 1 ? (
+              <nav
+                aria-label={`${activeSection} course pages`}
+                className="flex items-center justify-between border-t border-hairline pt-4"
+              >
+                <button
+                  type="button"
+                  disabled={history.pagination.page <= 1}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  className="min-h-11 rounded-lg border border-hairline bg-canvas px-4 text-sm font-medium text-ink active:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <p className="text-sm text-muted">
+                  Page {history.pagination.page} of{" "}
+                  {history.pagination.totalPages}
+                </p>
+                <button
+                  type="button"
+                  disabled={
+                    history.pagination.page >= history.pagination.totalPages
+                  }
+                  onClick={() =>
+                    setPage((current) =>
+                      Math.min(history.pagination.totalPages, current + 1)
+                    )
+                  }
+                  className="min-h-11 rounded-lg border border-hairline bg-canvas px-4 text-sm font-medium text-ink active:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </nav>
+            ) : null}
           </section>
 
           {staffView ? (
@@ -424,82 +475,6 @@ export default function AcademicHistoryView({
               )}
             </section>
           ) : null}
-
-          <section aria-labelledby="transcript-heading" className="space-y-3">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h2 id="transcript-heading" className="text-2xl font-normal text-ink">Transcript</h2>
-                <p className="mt-1 text-sm text-body">Select an attended year to see every regular and makeup season.</p>
-              </div>
-              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-end">
-                <div className="w-full sm:w-56">
-                  <DropDown
-                    label="Academic year"
-                    value={effectiveYear}
-                    options={(transcript?.attendedYears.length ? transcript.attendedYears : attendedYears).map((year) => ({ label: year, value: year }))}
-                    onChange={(event) => {
-                      setSelectedYear(event.target.value);
-                      setTranscriptError("");
-                    }}
-                  />
-                </div>
-                <CreateSomethingButton
-                  label="Download PDF"
-                  showIcon={false}
-                  isLoading={isDownloading}
-                  disabled={
-                    transcript?.academicYear !== effectiveYear
-                  }
-                  onClick={downloadPdf}
-                />
-              </div>
-            </div>
-            {pdfMessage ? (
-              <p role="status" className="text-sm text-error">
-                {pdfMessage}
-              </p>
-            ) : null}
-            {transcript?.academicYear !== effectiveYear && !transcriptError ? (
-              <p role="status" className="text-sm text-muted">
-                Loading transcript…
-              </p>
-            ) : transcriptError ? (
-              <p role="alert" className="text-sm text-error">
-                {transcriptError}
-              </p>
-            ) : null}
-            <div className="grid gap-3 lg:grid-cols-2">
-              {SEASONS.map(([key, label]) => {
-                const courses =
-                  transcript?.academicYear === effectiveYear
-                    ? transcript.seasons[key]
-                    : [];
-                return (
-                  <article key={key} className="rounded-md border border-hairline bg-canvas">
-                    <div className="flex items-center justify-between border-b border-hairline bg-surface-soft px-4 py-3">
-                      <h3 className="text-base font-medium text-ink">{label}</h3>
-                      <span className="text-sm text-muted">{courses.length} results</span>
-                    </div>
-                    {courses.length === 0 ? (
-                      <p className="p-4 text-sm text-muted">No results for this season.</p>
-                    ) : (
-                      <ul className="divide-y divide-hairline">
-                        {courses.map((course) => (
-                          <li key={`${course.code}-${course.grade}`} className="flex items-center justify-between gap-4 px-4 py-3">
-                            <div>
-                              <p className="text-sm font-medium text-ink">{course.code}</p>
-                              <p className="mt-1 text-sm text-body">{course.title}</p>
-                            </div>
-                            <span className="text-sm font-medium text-ink">{course.grade}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          </section>
 
           {staffView && preferences ? (
             <ReadOnlyPreferences preferences={preferences} />

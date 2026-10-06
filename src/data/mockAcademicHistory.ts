@@ -1,5 +1,6 @@
 import type {
   AcademicHistoryResponse,
+  CourseHistorySection,
   PreferencesResponse,
   TranscriptResponse,
 } from "@/types/academicHistory.types";
@@ -29,6 +30,11 @@ export const MOCK_ACADEMIC_HISTORY: AcademicHistoryResponse = {
     { code: "CSEN 601", title: "Computer System Architecture", creditHours: 4, grade: "F", academicYear: "2025/2026", season: "firstMakeup" },
     { code: "CSEN 501", title: "Data Base I", creditHours: 4, grade: "C+", academicYear: "2024/2025", season: "Summer" },
     { code: "MATH 501", title: "Mathematics V (Discrete Math)", creditHours: 4, grade: "F", academicYear: "2024/2025", season: "secondMakeup" },
+    { code: "CSEN 301", title: "Data Structures and Algorithms", creditHours: 4, grade: "B", academicYear: "2024/2025", season: "Spring" },
+    { code: "CSEN 403", title: "Concepts of Programming Languages", creditHours: 4, grade: "B+", academicYear: "2024/2025", season: "Winter" },
+    { code: "CSIS 402", title: "Computer Organization and System Programming", creditHours: 4, grade: "C", academicYear: "2024/2025", season: "Winter" },
+    { code: "MATH 401", title: "Probability and Statistics", creditHours: 4, grade: "B-", academicYear: "2023/2024", season: "Spring" },
+    { code: "COMM 401", title: "Signal and System Theory", creditHours: 4, grade: "C+", academicYear: "2023/2024", season: "Spring" },
   ],
   current: [
     { code: "CSEN 704", title: "Advanced Computer Lab", creditHours: 4 },
@@ -38,12 +44,57 @@ export const MOCK_ACADEMIC_HISTORY: AcademicHistoryResponse = {
     { code: "CSEN 702", title: "Microprocessors", creditHours: 4, prerequisites: ["CSEN 601"], offeringSeasons: ["Spring"] },
     { code: "CSEN 901", title: "Artificial Intelligence", creditHours: 4, prerequisites: ["CSEN 301"], offeringSeasons: ["Winter", "Spring"] },
     { code: "HUMA 1001", title: "Project Management", creditHours: 2, prerequisites: [], offeringSeasons: ["Winter", "Spring"] },
+    { code: "CSEN 903", title: "Advanced Computer Lab", creditHours: 4, prerequisites: [], offeringSeasons: ["Winter"] },
+    { code: "CSEN 1001", title: "Computer and Network Security", creditHours: 4, prerequisites: [], offeringSeasons: ["Spring"] },
+    { code: "CSEN 1002", title: "Advanced Computer Lab", creditHours: 4, prerequisites: [], offeringSeasons: ["Spring"] },
+    { code: "CSEN 1003", title: "Compiler", creditHours: 4, prerequisites: ["CSEN 502"], offeringSeasons: ["Spring"] },
+    { code: "CSEN ELEC 1", title: "Computer Science Elective I", creditHours: 4, prerequisites: [], offeringSeasons: ["Winter", "Spring"] },
+    { code: "CSEN ELEC 2", title: "Computer Science Elective II", creditHours: 4, prerequisites: [], offeringSeasons: ["Winter", "Spring"] },
+    { code: "DMET ELEC 1", title: "Media Engineering Elective", creditHours: 4, prerequisites: [], offeringSeasons: ["Summer"] },
+    { code: "CSEN 604", title: "Data Bases II", creditHours: 4, prerequisites: ["CSEN 501"], offeringSeasons: ["Spring"] },
   ],
   mandatoryCandidates: [
     { code: "CSEN 601", title: "Computer System Architecture", creditHours: 4, prerequisites: ["CSIS 402"], offeringSeasons: ["Winter", "Spring"], reasons: ["failed"] },
     { code: "MATH 501", title: "Mathematics V (Discrete Math)", creditHours: 4, prerequisites: [], offeringSeasons: ["Spring"], reasons: ["unattended"] },
   ],
+  counts: { current: 2, completed: 11, remaining: 11 },
+  pagination: {
+    section: "current",
+    page: 1,
+    pageSize: 10,
+    totalItems: 2,
+    totalPages: 1,
+  },
 };
+
+export function getMockAcademicHistory(
+  section: CourseHistorySection,
+  requestedPage: number,
+  pageSize = 10
+): AcademicHistoryResponse {
+  const source = MOCK_ACADEMIC_HISTORY[section];
+  const totalItems = source.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+  const start = (page - 1) * pageSize;
+
+  return {
+    ...MOCK_ACADEMIC_HISTORY,
+    current:
+      section === "current" ? MOCK_ACADEMIC_HISTORY.current.slice(start, start + pageSize) : [],
+    completed:
+      section === "completed" ? MOCK_ACADEMIC_HISTORY.completed.slice(start, start + pageSize) : [],
+    remaining:
+      section === "remaining" ? MOCK_ACADEMIC_HISTORY.remaining.slice(start, start + pageSize) : [],
+    pagination: {
+      section,
+      page,
+      pageSize,
+      totalItems,
+      totalPages,
+    },
+  };
+}
 
 const emptySeasons = () => ({
   Winter: [],
@@ -57,7 +108,7 @@ export const MOCK_TRANSCRIPTS: Record<string, TranscriptResponse> = {
   "2025/2026": {
     student: { studentId: DEMO_STUDENT_ID, fullName: "Mariam Hassan", major: "CS" },
     academicYear: "2025/2026",
-    attendedYears: ["2025/2026", "2024/2025"],
+    attendedYears: ["2025/2026", "2024/2025", "2023/2024"],
     seasons: {
       ...emptySeasons(),
       Winter: [{ code: "CSEN 701", title: "Embedded System Architecture", creditHours: 4, grade: "B", academicYear: "2025/2026", season: "Winter" }],
@@ -71,11 +122,28 @@ export const MOCK_TRANSCRIPTS: Record<string, TranscriptResponse> = {
   "2024/2025": {
     student: { studentId: DEMO_STUDENT_ID, fullName: "Mariam Hassan", major: "CS" },
     academicYear: "2024/2025",
-    attendedYears: ["2025/2026", "2024/2025"],
+    attendedYears: ["2025/2026", "2024/2025", "2023/2024"],
     seasons: {
       ...emptySeasons(),
+      Winter: [
+        { code: "CSEN 403", title: "Concepts of Programming Languages", creditHours: 4, grade: "B+", academicYear: "2024/2025", season: "Winter" },
+        { code: "CSIS 402", title: "Computer Organization and System Programming", creditHours: 4, grade: "C", academicYear: "2024/2025", season: "Winter" },
+      ],
+      Spring: [{ code: "CSEN 301", title: "Data Structures and Algorithms", creditHours: 4, grade: "B", academicYear: "2024/2025", season: "Spring" }],
       Summer: [{ code: "CSEN 501", title: "Data Base I", creditHours: 4, grade: "C+", academicYear: "2024/2025", season: "Summer" }],
       secondMakeup: [{ code: "MATH 501", title: "Mathematics V (Discrete Math)", creditHours: 4, grade: "F", academicYear: "2024/2025", season: "secondMakeup" }],
+    },
+  },
+  "2023/2024": {
+    student: { studentId: DEMO_STUDENT_ID, fullName: "Mariam Hassan", major: "CS" },
+    academicYear: "2023/2024",
+    attendedYears: ["2025/2026", "2024/2025", "2023/2024"],
+    seasons: {
+      ...emptySeasons(),
+      Spring: [
+        { code: "MATH 401", title: "Probability and Statistics", creditHours: 4, grade: "B-", academicYear: "2023/2024", season: "Spring" },
+        { code: "COMM 401", title: "Signal and System Theory", creditHours: 4, grade: "C+", academicYear: "2023/2024", season: "Spring" },
+      ],
     },
   },
 };

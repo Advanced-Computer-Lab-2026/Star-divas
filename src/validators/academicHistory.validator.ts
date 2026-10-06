@@ -15,9 +15,25 @@ export const academicHistoryQuerySchema = z.object({
     .string()
     .regex(objectIdRegex, "termId must be a valid ObjectId")
     .optional(),
+  section: z
+    .enum(["current", "completed", "remaining"])
+    .optional()
+    .default("current"),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  pageSize: z.coerce.number().int().min(1).max(25).optional().default(10),
 });
 
 export const transcriptQuerySchema = z.object({
+  academicYear: z
+    .string()
+    .regex(
+      FORMAT_PATTERNS.ACADEMIC_YEAR,
+      "academicYear must use YYYY/YYYY"
+    )
+    .optional(),
+});
+
+export const transcriptPdfQuerySchema = z.object({
   academicYear: z
     .string()
     .regex(
