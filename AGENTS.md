@@ -147,6 +147,7 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 7 Oct 2026: Fixed a local hydration warning from newline differences in shared `TopNav` class attributes by making navigation class strings single-line; this preserves the existing styles. Confirmed the coordinator advisor page still renders on localhost.
 - 29 Sep 2026: Root context file is `AGENTS.md` (renamed from the project summary). Context map and the post-change update rule were added. No application code yet.
 - 29 Sep 2026: `documents/` was removed. `courseInfo.pdf` and `report1.xlsx` are gone; their useful content already lives in this file. The requirements workbook is now `docs/REQUIREMENTS.md` (functional, non-functional, curriculum, evaluation seed data). Do not look for `documents/` or the xlsx.
 - 29 Sep 2026: Context docs live under `docs/`. `TODO.md` and `REQUIREMENTS.md` moved there from the repo root. `docs/DATABASE.md` describes the MongoDB database. The only collection so far is `courses`.

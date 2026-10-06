@@ -80,6 +80,7 @@ export class AdvisorRepository {
         if (String(student.assignedAdvisorId) === advisorId) throw new AdvisorError("Student is already assigned to this advisor", 409);
         const now = new Date();
         const previousAdvisorId = student.assignedAdvisorId;
+        student.advisorHistory ??= [];
         const openHistory = student.advisorHistory.filter(entry => !entry.unassignedAt);
         for (const entry of openHistory) entry.unassignedAt = now;
         student.advisorHistory.push({ advisorId: advisor._id, assignedAt: now, unassignedAt: null });

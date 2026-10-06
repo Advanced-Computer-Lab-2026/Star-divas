@@ -113,11 +113,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
                                 <Link
                                     key={link.href}
                                     href={link.href}
-                                    className={`
-                    text-sm font-normal transition-colors
-                    active:text-ink
-                    ${isActive ? "text-ink font-medium" : "text-muted active:text-ink"}
-                  `}
+                                    className={`text-sm font-normal transition-colors active:text-ink ${isActive ? "text-ink font-medium" : "text-muted active:text-ink"}`}
                                 >
                                     {link.label}
                                 </Link>
@@ -138,11 +134,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
                         <button
                             type="button"
                             onClick={signOut}
-                            className="
-                px-4 py-2 text-sm font-medium text-ink bg-canvas
-                border border-hairline rounded-lg
-                active:bg-surface-soft cursor-pointer
-              "
+                            className="px-4 py-2 text-sm font-medium text-ink bg-canvas border border-hairline rounded-lg active:bg-surface-soft cursor-pointer"
                         >
                             Sign Out
                         </button>
@@ -154,11 +146,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
                         onClick={() => setIsMobileMenuOpen((prev) => !prev)}
                         aria-label="Toggle navigation menu"
                         aria-expanded={isMobileMenuOpen}
-                        className="
-              md:hidden w-10 h-10 flex items-center justify-center
-              text-ink bg-canvas border border-hairline rounded-sm
-              active:bg-surface-soft cursor-pointer
-            "
+                        className="md:hidden w-10 h-10 flex items-center justify-center text-ink bg-canvas border border-hairline rounded-sm active:bg-surface-soft cursor-pointer"
                     >
                         <svg
                             className="w-5 h-5"
@@ -192,11 +180,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
                                     key={link.href}
                                     href={link.href}
                                     onClick={() => setIsMobileMenuOpen(false)}
-                                    className={`
-                    min-h-11 px-3 py-3 rounded-sm text-sm font-normal
-                    active:bg-surface-soft
-                    ${isActive ? "text-ink font-medium bg-surface-soft" : "text-muted"}
-                  `}
+                                    className={`min-h-11 px-3 py-3 rounded-sm text-sm font-normal active:bg-surface-soft ${isActive ? "text-ink font-medium bg-surface-soft" : "text-muted"}`}
                                 >
                                     {link.label}
                                 </Link>
@@ -209,10 +193,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
                         <button
                             type="button"
                             onClick={signOut}
-                            className="
-                px-3 py-1.5 text-sm font-medium text-ink bg-canvas
-                border border-hairline rounded-lg active:bg-surface-soft
-              "
+                            className="px-3 py-1.5 text-sm font-medium text-ink bg-canvas border border-hairline rounded-lg active:bg-surface-soft"
                         >
                             Sign Out
                         </button>
