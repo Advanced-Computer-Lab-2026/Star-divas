@@ -1,3 +1,7 @@
+/**
+ * File overview: Renders the accessible six-day weekly timetable and empty-day
+ * states from the schedule's assigned meeting slots.
+ */
 import { SPACING, TIMETABLE_DAYS } from "@/constants";
 import type { WeeklyScheduleSlot } from "@/types/schedule.types";
 import { getDaysOff, sortScheduleSlots } from "@/utils/schedule.utils";

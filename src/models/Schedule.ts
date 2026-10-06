@@ -1,3 +1,7 @@
+/**
+ * File overview: Defines the Mongoose schema for persisted student schedules
+ * and their assigned meeting slots.
+ */
 import mongoose, { Schema } from "mongoose";
 import { FORMAT_PATTERNS, SCHEDULE_STATUSES, SLOT_TYPES, TERM_SEASONS, TIMETABLE_DAYS } from "@/constants";
 

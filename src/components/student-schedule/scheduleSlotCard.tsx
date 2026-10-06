@@ -1,3 +1,7 @@
+/**
+ * File overview: Renders one scheduled lecture, tutorial, or lab with its time,
+ * room, instructor, and visual type treatment.
+ */
 import type { SlotType } from "@/constants";
 import type { WeeklyScheduleSlot } from "@/types/schedule.types";
 

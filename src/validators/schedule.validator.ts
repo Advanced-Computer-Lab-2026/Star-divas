@@ -1,3 +1,7 @@
+/**
+ * File overview: Validates the optional student and term query parameters
+ * accepted by the weekly Student Schedule API.
+ */
 import { z } from "zod";
 import { FORMAT_PATTERNS } from "@/constants";
 

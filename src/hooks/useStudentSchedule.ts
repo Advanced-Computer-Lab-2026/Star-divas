@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * File overview: Fetches Student Schedule data on the client and manages its
+ * loading, error, cancellation, refresh, and window-focus behavior.
+ */
 import { useEffect, useState } from "react";
 import type { ScheduleQuery, WeeklySchedule } from "@/types/schedule.types";
 

@@ -1,3 +1,7 @@
+/**
+ * File overview: Supplies a development-only visual preview with fictional data
+ * so the Student Schedule UI can be reviewed without authentication or MongoDB.
+ */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SPACING } from "@/constants";
@@ -11,6 +15,12 @@ export default function SchedulePreviewPage() {
     id: "sample-only", student: { studentId: "00-00000", fullName: "Sample student", role: "normalStudent" },
     term: { id: "sample-term", season: "Winter", academicYear: "2026/2027" },
     studyGroup: 1, status: "processed", version: 1, isStaffView: false, daysOff: [],
+    registeredCourses: [
+      { courseCode: "CSEN 701", courseName: "Embedded System Architecture", creditHours: 4 },
+      { courseCode: "CSEN 703", courseName: "Analysis and Design of Algorithms", creditHours: 4 },
+      { courseCode: "CSEN 704", courseName: "Advanced Computer Lab", creditHours: 4 },
+    ],
+    totalRegisteredCreditHours: 12,
     slots: [
       { courseCode: "CSEN 701", courseName: "Embedded System Architecture", slotId: "sample-1", type: "lecture", day: "Saturday", startTime: "08:15", endTime: "09:45", room: "H12" },
       { courseCode: "CSEN 704", courseName: "Advanced Computer Lab", slotId: "sample-2", type: "lab", day: "Sunday", startTime: "10:00", endTime: "11:30", room: "C3.201" },

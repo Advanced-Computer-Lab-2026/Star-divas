@@ -1,3 +1,7 @@
+/**
+ * File overview: Provides the staff-facing schedule page for a selected student;
+ * the API service remains responsible for authorizing access.
+ */
 import type { Metadata } from "next";
 import StudentScheduleScreen from "@/components/student-schedule/studentScheduleScreen";
 

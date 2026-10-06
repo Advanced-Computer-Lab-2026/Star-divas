@@ -1,3 +1,7 @@
+/**
+ * File overview: Isolates the authentication handoff that will obtain the
+ * trusted signed-in user from requirement 1 for Student Schedule requests.
+ */
 import type { ScheduleViewer } from "@/types/schedule.types";
 
 /**

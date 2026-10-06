@@ -15,6 +15,7 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `README.md` | How to run the project. Graded in Sprint 2; keep it in the required template |
 | `docs/ARCHITECTURE.md` | Application architecture, installed stack, layer boundaries, folder placement, and verification |
 | `docs/DESIGN.md` | UI design system: color, type, and the exact spacing used on the schedule screen. Use `src/constants/design.ts` and `src/app/globals.css` rather than hardcoding colors |
+| `docs/STUDENT-SCHEDULE.md` | Student Schedule implementation, API/data contracts, verification, shared-file changes, and colleague handoff for requirements 31 onward |
 
 Before implementing significant application functionality, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the existing project specification Markdown files. Follow the documented layer boundaries when deciding where new code belongs.
 
@@ -155,4 +156,8 @@ Bonuses, both subjective and decided by the product manager: 2% for the Scrum Ma
 - 5 Oct 2026: Wired `CreateOfferingCard` into `src/app/admin/course-offerings/page.tsx` with conditional toggle state (`isCreating`) referencing `docs/admin-course-offerings-ui.jpg`, featuring jitter-free CSS grid-rows collapse/expand transitions and button opacity transforms on open and cancel. Fixed connection caching in `src/lib/db.ts` to clear rejected promises on connection failure.
 
 - 6 Oct 2026: Implemented the requirement 31 Student Schedule reader: weekly timetable components and student/staff pages, a private read API, schedule model/repository/service, access and workflow visibility rules, and verification support. Authentication is isolated in `src/lib/schedule-session.ts` and currently denies access until the login owner connects it; real MongoDB integration remains unverified. No schedule-writing requirements were implemented. See [docs/STUDENT-SCHEDULE.md](docs/STUDENT-SCHEDULE.md) for the complete file-by-file explanation, request flow, API/data contracts, UI behavior, verification results, remaining work, and exact colleague handoff.
-
+
+- 7 Oct 2026: Connected the Student Schedule backend to the configured Atlas database through the shared `src/lib/db.ts` helper and added `GET /api/health/database`. Live read-only verification reached `aclmongodb` and confirmed all documented collections; `users`, `terms`, `courses`, and `schedules` currently have zero documents. Authentication still returns 401 before schedule reads until requirement 1 is integrated. See [docs/STUDENT-SCHEDULE.md](docs/STUDENT-SCHEDULE.md) for the connection contract, API behavior, verification, and remaining data/authentication handoff.
+
+- 7 Oct 2026: Implemented Student Schedule requirement 32 on top of the requirement 31 reader. Student responses now include unique registered courses, canonical catalogue credit hours, and a server-calculated total that must match `schedules.totalCreditHours`; incomplete or inconsistent academic data returns 409. Added the registered-course UI and preserved staff draft behavior. See [docs/STUDENT-SCHEDULE.md](docs/STUDENT-SCHEDULE.md) for every shared-file change and the exact data-owner handoff.
+
