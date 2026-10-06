@@ -48,6 +48,8 @@
 @theme {
   --font-sans: "Haas Groot Disp", "Haas", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
   --font-display: "Haas Groot Disp", "Haas", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  --text-display-md: 32px;
+  --text-display-md--line-height: 1.2;
 
   --color-canvas: var(--canvas);
   --color-surface-soft: var(--surface-soft);

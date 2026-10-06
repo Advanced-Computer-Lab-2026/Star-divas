@@ -2,17 +2,23 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 export interface TopNavProps {
     className?: string;
 }
 
-const NAV_LINKS = [
+const ADMIN_LINKS = [
     { label: "Course Offerings", href: "/admin/course-offerings" },
     { label: "Schedules", href: "/admin/schedules" },
     { label: "Terms", href: "/admin/terms" },
     { label: "Requests", href: "/admin/requests" },
+];
+
+const STUDENT_LINKS = [
+    { label: "Academic History", href: "/student/academic-history" },
+    { label: "Transcript", href: "/student/transcript" },
+    { label: "Preferences", href: "/student/preferences" },
 ];
 
 /**
@@ -27,7 +33,48 @@ const NAV_LINKS = [
  */
 export default function TopNav({ className = "" }: TopNavProps) {
     const pathname = usePathname();
+    const router = useRouter();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const isAdmin = pathname.startsWith("/admin");
+    const isAdvising = pathname.startsWith("/advising");
+    const studentId = pathname.match(/^\/advising\/students\/([^/]+)/)?.[1];
+    const navLinks = isAdmin
+        ? ADMIN_LINKS
+        : isAdvising
+          ? studentId
+              ? [
+                      {
+                        label: "Academic History",
+                        href: `/advising/students/${studentId}/academic-history`,
+                      },
+                      {
+                        label: "Transcript",
+                        href: `/advising/students/${studentId}/transcript`,
+                      },
+                      {
+                        label: "Schedule Workspace",
+                        href: `/advising/students/${studentId}/schedule`,
+                      },
+                ]
+              : []
+          : STUDENT_LINKS;
+    const portalLabel = isAdmin
+        ? "Admin Portal"
+        : isAdvising
+          ? "Advising Portal"
+          : "Student Portal";
+    const homeHref = isAdmin
+        ? "/admin/course-offerings"
+        : isAdvising
+          ? studentId
+            ? `/advising/students/${studentId}/academic-history`
+            : "/"
+          : "/student/academic-history";
+    const signOut = async () => {
+        await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+        router.push("/");
+        router.refresh();
+    };
 
     return (
         <header
@@ -43,7 +90,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
                 <div className="flex items-center">
                     {/* Wordmark */}
                     <Link
-                        href="/admin/course-offerings"
+                        href={homeHref}
                         className="flex items-center gap-2 font-medium text-base text-ink tracking-tight shrink-0 active:opacity-75"
                     >
                         <span className="w-7 h-7 rounded-sm bg-primary text-on-primary flex items-center justify-center text-sm font-medium">
@@ -57,7 +104,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
 
                     {/* Desktop Navigation Links (24px gap between links per DESIGN.md) */}
                     <nav className="hidden md:flex items-center gap-6" aria-label="Main Navigation">
-                        {NAV_LINKS.map((link) => {
+                        {navLinks.map((link) => {
                             const isActive =
                                 pathname === link.href ||
                                 (link.href !== "/" && pathname?.startsWith(link.href));
@@ -83,13 +130,14 @@ export default function TopNav({ className = "" }: TopNavProps) {
                 <div className="flex items-center gap-4">
                     {/* Role / Status Badge */}
                     <span className="hidden sm:inline-flex items-center px-2.5 py-1 text-sm font-normal text-muted bg-surface-soft border border-hairline rounded-sm">
-                        Admin Portal
+                        {portalLabel}
                     </span>
 
                     {/* Sign Out / Action Outline Button */}
                     <div className="hidden sm:block">
                         <button
                             type="button"
+                            onClick={signOut}
                             className="
                 px-4 py-2 text-sm font-medium text-ink bg-canvas
                 border border-hairline rounded-lg
@@ -132,9 +180,9 @@ export default function TopNav({ className = "" }: TopNavProps) {
 
             {/* Mobile Navigation Sheet */}
             {isMobileMenuOpen ? (
-                <div className="md:hidden bg-canvas border-b border-hairline px-4 py-4 space-y-3 shadow-none">
+                <div className="fixed inset-x-0 bottom-0 top-16 md:hidden bg-canvas border-b border-hairline px-4 py-4 space-y-3 shadow-none">
                     <nav className="flex flex-col space-y-2">
-                        {NAV_LINKS.map((link) => {
+                        {navLinks.map((link) => {
                             const isActive =
                                 pathname === link.href ||
                                 (link.href !== "/" && pathname?.startsWith(link.href));
@@ -145,7 +193,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
                                     href={link.href}
                                     onClick={() => setIsMobileMenuOpen(false)}
                                     className={`
-                    px-3 py-2 rounded-sm text-sm font-normal
+                    min-h-11 px-3 py-3 rounded-sm text-sm font-normal
                     active:bg-surface-soft
                     ${isActive ? "text-ink font-medium bg-surface-soft" : "text-muted"}
                   `}
@@ -157,9 +205,10 @@ export default function TopNav({ className = "" }: TopNavProps) {
                     </nav>
 
                     <div className="pt-3 border-t border-hairline flex items-center justify-between">
-                        <span className="text-sm text-muted">Admin Portal</span>
+                        <span className="text-sm text-muted">{portalLabel}</span>
                         <button
                             type="button"
+                            onClick={signOut}
                             className="
                 px-3 py-1.5 text-sm font-medium text-ink bg-canvas
                 border border-hairline rounded-lg active:bg-surface-soft

@@ -1,6 +1,6 @@
 # Application architecture
 
-The Next.js application root is the repository root. This guide defines the intended layer boundaries; the application currently contains the starter page and layout. Architecture folders contain documentation only, not implemented features.
+The Next.js application root is the repository root. This guide defines the intended layer boundaries. Implemented vertical slices currently include Course Offerings and Academic History; folder README examples remain documentation only and do not define additional features.
 
 Before significant application work, read [root instructions](../AGENTS.md), [requirements](REQUIREMENTS.md), [database specifications](DATABASE.md), and [team assignments](TODO.md). These remain the project specifications. Folder README examples do not authorize new features or change those specifications.
 
@@ -20,7 +20,7 @@ Versions below were checked against package.json and installed packages on 1 Oct
 | Lint configuration | eslint-config-next | 16.3.8 | 16.3.8 |
 | Compiler | babel-plugin-react-compiler | 1.0.0 | 1.0.0 |
 
-Backend: Next.js Route Handlers using the Node.js runtime. No separate backend server is introduced. Database: MongoDB, with Mongoose installed but no connection helper or models implemented. The MongoDB server version is not established by package.json.
+Backend: Next.js Route Handlers using the Node.js runtime. No separate backend server is introduced. Database: MongoDB through the cached Mongoose connection helper in `src/lib/db.ts`. Implemented models include course offerings plus the shared user, course, term, and mandatory-course-removal records required by Academic History. The MongoDB server version is not established by package.json.
 
 Package manager: npm, with package-lock.json. Local tools are Node.js 20.19.6 and npm 10.8.2; these versions are not pinned by package.json. The @types/node declaration is a type package, not a runtime pin.
 
@@ -133,7 +133,7 @@ Do not silently resolve these while implementing features:
 - Timetable days: database standardized enums include Saturday, while the schedules assignedSlots.day description says Sunday through Thursday.
 - UI/UX sprint differences are already recorded in the requirements and root instructions.
 
-No existing application layer conflicts were found in the starter code. Authentication design, connection lifecycle implementation, and feature-specific contracts remain future implementation work.
+The signed-session verifier in `src/lib/auth.ts` is ready for the Login feature to issue the `guc_session` cookie. Development-only demo identity headers are disabled in production. The Login feature still owns credential verification and session issuance.
 
 ## Verification
 
