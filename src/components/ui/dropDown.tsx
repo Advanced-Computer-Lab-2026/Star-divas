@@ -284,7 +284,7 @@ export default function DropDown({
                     id={`${dropdownId}-label`}
                     htmlFor={`${dropdownId}-trigger`}
                     onClick={() => triggerRef.current?.focus()}
-                    className="mb-1.5 text-xs font-medium text-ink select-none cursor-pointer"
+                    className="mb-1.5 text-sm font-medium text-ink select-none cursor-pointer"
                 >
                     {label}
                 </label>
@@ -313,15 +313,15 @@ export default function DropDown({
           flex items-center justify-between
           bg-canvas text-sm text-left
           rounded-sm border
-          transition-all duration-150 ease-out
+          transition-colors duration-150 ease-out
           focus:outline-none
           disabled:bg-surface-soft disabled:text-muted disabled:cursor-not-allowed
           ${
               error
-                  ? "border-signature-coral focus:border-signature-coral focus:ring-1 focus:ring-signature-coral"
+                  ? "border-error focus:border-error focus:ring-1 focus:ring-error"
                   : isOpen
                   ? "border-info-border ring-1 ring-info-border"
-                  : "border-hairline hover:border-border-strong focus:border-info-border focus:ring-1 focus:ring-info-border"
+                  : "border-hairline focus:border-info-border focus:ring-1 focus:ring-info-border"
           }
           ${className}
         `.trim().replace(/\s+/g, " ")}
@@ -363,8 +363,7 @@ export default function DropDown({
                     className="
             w-full max-h-60 overflow-y-auto
             bg-canvas border border-hairline rounded-sm
-            shadow-sm py-1
-            focus:outline-none
+            py-1 focus:outline-none
           "
                 >
                     {parsedOptions.length === 0 ? (
@@ -395,8 +394,8 @@ export default function DropDown({
                             : isSelected
                             ? "bg-surface-strong text-ink font-medium"
                             : isHighlighted
-                            ? "bg-surface-strong/70 text-ink"
-                            : "text-ink hover:bg-surface-strong/70"
+                            ? "bg-surface-soft text-ink"
+                            : "text-ink active:bg-surface-soft"
                     }
                   `}
                                 >
@@ -413,9 +412,9 @@ export default function DropDown({
             </div>
 
             {error ? (
-                <p className="mt-1 text-xs text-signature-coral">{error}</p>
+                <p className="mt-1 text-sm text-error">{error}</p>
             ) : helperText ? (
-                <p className="mt-1 text-xs text-muted">{helperText}</p>
+                <p className="mt-1 text-sm text-muted">{helperText}</p>
             ) : null}
         </div>
     );

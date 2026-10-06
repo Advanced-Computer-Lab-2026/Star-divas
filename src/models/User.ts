@@ -1,58 +1,187 @@
-import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
+import mongoose, { Schema, type Document, type Model } from "mongoose";
 import {
-  USER_ROLES, ACCOUNT_STATUSES, ACADEMIC_STANDINGS, ADVISING_REASONS,
-  FACULTIES, MAJORS, WORKFLOW_STATUSES_ADVISING, WORKFLOW_STATUSES_NORMAL,
+  ACADEMIC_STANDINGS,
+  ACCOUNT_STATUSES,
+  ADVISING_REASONS,
+  FACULTIES,
+  FORMAT_PATTERNS,
+  MAJORS,
+  PREFERENCE_KINDS,
+  TRANSCRIPT_SEASONS,
+  USER_ROLES,
+  WORKFLOW_STATUSES_ADVISING,
+  WORKFLOW_STATUSES_NORMAL,
 } from "@/constants";
+import type {
+  AcademicRecord,
+  SchedulingPreferences,
+} from "@/types/academicHistory.types";
 
-// Shared users collection. Coordinate changes with login/profile owners.
-const advisorHistorySchema = new Schema({
-  advisorId: { type: Schema.Types.ObjectId, ref: "users", required: true },
-  assignedAt: { type: Date, required: true },
-  unassignedAt: { type: Date, default: null },
-}, { _id: false });
+export interface IUserDocument extends Document {
+  fullName: string;
+  email: string;
+  passwordHash: string;
+  role: (typeof USER_ROLES)[number];
+  accountStatus: (typeof ACCOUNT_STATUSES)[number];
+  resetOtp?: { codeHash: string; expiresAt: Date } | null;
+  studentId?: string;
+  faculty?: (typeof FACULTIES)[number];
+  major?: (typeof MAJORS)[number];
+  currentSemester?: number;
+  studyGroup?: number;
+  academicStanding?: (typeof ACADEMIC_STANDINGS)[number];
+  gpa?: number;
+  assignedAdvisorId?: mongoose.Types.ObjectId | null;
+  advisorRevision: number;
+  advisorHistory?: Array<{
+    advisorId: mongoose.Types.ObjectId;
+    assignedAt: Date;
+    unassignedAt: Date | null;
+  }>;
+  workflowStatus?:
+    | (typeof WORKFLOW_STATUSES_NORMAL)[number]
+    | (typeof WORKFLOW_STATUSES_ADVISING)[number];
+  blockingStep?: string | null;
+  workflowUpdatedAt?: Date | null;
+  advisingReason?: (typeof ADVISING_REASONS)[number];
+  academicRecord?: AcademicRecord;
+  preferences?: SchedulingPreferences;
+  inAdvisingSystem?: boolean;
+  walletBalance?: number;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
 
-const completedAttemptSchema = new Schema({
-  code: { type: String, required: true },
-  grade: { type: String, required: true },
-  academicYear: { type: String, required: true },
-  season: { type: String, required: true },
-}, { _id: false });
-
-const userSchema = new Schema({
-  fullName: { type: String, required: true, trim: true },
-  email: { type: String, required: true, unique: true, trim: true, lowercase: true },
-  passwordHash: { type: String, required: true, select: false },
-  role: { type: String, enum: USER_ROLES, required: true },
-  accountStatus: { type: String, enum: ACCOUNT_STATUSES, default: "active" },
-  resetOtp: { type: new Schema({ codeHash: String, expiresAt: Date }, { _id: false }), default: null, select: false },
-  studentId: { type: String, unique: true, sparse: true },
-  faculty: { type: String, enum: FACULTIES },
-  major: { type: String, enum: MAJORS },
-  currentSemester: Number,
-  studyGroup: Number,
-  academicStanding: { type: String, enum: ACADEMIC_STANDINGS },
-  gpa: Number,
-  assignedAdvisorId: { type: Schema.Types.ObjectId, ref: "users", default: null },
-  advisorHistory: { type: [advisorHistorySchema], default: [] },
-  workflowStatus: { type: String, enum: [...WORKFLOW_STATUSES_NORMAL, ...WORKFLOW_STATUSES_ADVISING] },
-  blockingStep: { type: String, default: null },
-  workflowUpdatedAt: { type: Date, default: null },
-  advisingReason: { type: String, enum: ADVISING_REASONS },
-  academicRecord: {
-    completedHours: Number,
-    completed: [completedAttemptSchema],
-    current: [String], remaining: [String], failed: [String], unattended: [String],
+const CompletedCourseSchema = new Schema(
+  {
+    code: { type: String, required: true, trim: true },
+    grade: { type: String, required: true, trim: true },
+    academicYear: {
+      type: String,
+      required: true,
+      match: FORMAT_PATTERNS.ACADEMIC_YEAR,
+    },
+    season: { type: String, enum: TRANSCRIPT_SEASONS, required: true },
   },
-  preferences: {
-    ranked: [new Schema({ kind: String, value: String, priority: Number }, { _id: false })],
-    note: String, updatedAt: Date,
+  { _id: false }
+);
+
+const PreferenceSchema = new Schema(
+  {
+    kind: { type: String, enum: PREFERENCE_KINDS, required: true },
+    value: { type: Schema.Types.Mixed, required: true },
+    priority: { type: Number, required: true, min: 1 },
   },
-  walletBalance: { type: Number, default: 0 },
-  inAdvisingSystem: { type: Boolean, default: false },
-  advisorRevision: { type: Number, default: 0 },
-}, { collection: "users", timestamps: true });
+  { _id: false }
+);
 
-userSchema.index({ role: 1, assignedAdvisorId: 1 });
+const UserSchema = new Schema<IUserDocument>(
+  {
+    fullName: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true },
+    passwordHash: { type: String, required: true },
+    role: { type: String, enum: USER_ROLES, required: true },
+    accountStatus: {
+      type: String,
+      enum: ACCOUNT_STATUSES,
+      required: true,
+      default: "active",
+    },
+    resetOtp: {
+      type: new Schema(
+        {
+          codeHash: { type: String, required: true },
+          expiresAt: { type: Date, required: true },
+        },
+        { _id: false }
+      ),
+      default: null,
+    },
+    studentId: {
+      type: String,
+      trim: true,
+      match: FORMAT_PATTERNS.STUDENT_ID,
+    },
+    faculty: { type: String, enum: FACULTIES },
+    major: { type: String, enum: MAJORS },
+    currentSemester: { type: Number, min: 1, max: 10 },
+    studyGroup: { type: Number, min: 1 },
+    academicStanding: { type: String, enum: ACADEMIC_STANDINGS },
+    gpa: { type: Number, min: 0, max: 5 },
+    assignedAdvisorId: {
+      type: Schema.Types.ObjectId,
+      ref: "users",
+      default: null,
+    },
+    advisorHistory: {
+      type: [
+        new Schema(
+          {
+            advisorId: {
+              type: Schema.Types.ObjectId,
+              ref: "users",
+              required: true,
+            },
+            assignedAt: { type: Date, required: true },
+            unassignedAt: { type: Date, default: null },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
+    workflowStatus: {
+      type: String,
+      enum: [...WORKFLOW_STATUSES_NORMAL, ...WORKFLOW_STATUSES_ADVISING],
+    },
+    blockingStep: { type: String, default: null },
+    workflowUpdatedAt: { type: Date, default: null },
+    advisingReason: { type: String, enum: ADVISING_REASONS },
+    academicRecord: {
+      completedHours: { type: Number, min: 0, default: 0 },
+      completed: { type: [CompletedCourseSchema], default: [] },
+      current: { type: [String], default: [] },
+      remaining: { type: [String], default: [] },
+      failed: { type: [String], default: [] },
+      unattended: { type: [String], default: [] },
+    },
+    preferences: {
+      term: { type: Schema.Types.ObjectId, ref: "terms", default: null },
+      ranked: {
+        type: [PreferenceSchema],
+        default: [],
+        validate: {
+          validator: (items: Array<{ priority: number }>) => {
+            const priorities = items
+              .map((item) => item.priority)
+              .sort((a, b) => a - b);
+            return (
+              new Set(priorities).size === priorities.length &&
+              priorities.every((priority, index) => priority === index + 1)
+            );
+          },
+          message: "Preference priorities must be unique and continuous",
+        },
+      },
+      note: { type: String, trim: true, maxlength: 1000, default: "" },
+      updatedAt: { type: Date, default: null },
+    },
+    inAdvisingSystem: { type: Boolean, default: false },
+    advisorRevision: { type: Number, default: 0 },
+    walletBalance: { type: Number, min: 0, default: 0 },
+  },
+  { timestamps: true, collection: "users" }
+);
 
-export type UserRecord = InferSchemaType<typeof userSchema>;
-export const User: Model<UserRecord> = (mongoose.models.users as Model<UserRecord> | undefined) ?? mongoose.model<UserRecord>("users", userSchema);
+UserSchema.index({ email: 1 }, { unique: true });
+UserSchema.index(
+  { studentId: 1 },
+  { unique: true, partialFilterExpression: { studentId: { $type: "string" } } }
+);
+UserSchema.index({ role: 1, assignedAdvisorId: 1 });
+
+export const User: Model<IUserDocument> =
+  (mongoose.models.users as Model<IUserDocument>) ||
+  mongoose.model<IUserDocument>("users", UserSchema, "users");
+
+export default User;

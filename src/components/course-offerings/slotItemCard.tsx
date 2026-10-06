@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import type { SlotFormData } from "./slotBuilderCard";
-import type { SlotType } from "@/constants";
 
 export interface SlotItemCardProps {
     slot: SlotFormData;
@@ -12,24 +11,15 @@ export interface SlotItemCardProps {
     className?: string;
 }
 
-const TYPE_STYLES: Record<SlotType, { badge: string; border: string }> = {
-    lecture: {
-        badge: "bg-signature-peach text-ink",
-        border: "border-signature-peach/50",
-    },
-    tutorial: {
-        badge: "bg-signature-yellow text-ink",
-        border: "border-signature-yellow/50",
-    },
-    lab: {
-        badge: "bg-signature-mint text-ink",
-        border: "border-signature-mint/50",
-    },
-};
-
 /**
  * Visual card displaying a configured slot (Requirement 22 & 23).
- * Clickable to edit, with graceful delete transition and pastel tags.
+ * Clickable to edit, conforming to docs/DESIGN.md:
+ * - Neutral surface: bg-canvas with border-hairline (#dddddd)
+ * - 14px typography (body-md / caption)
+ * - No signature colors on small badges (neutral bg-surface-soft with border-hairline)
+ * - rounded-sm (6px) radius for inline badge and card
+ * - Flat card with no shadows
+ * - Default and active/pressed states only (no hover)
  */
 export default function SlotItemCard({
     slot,
@@ -39,7 +29,6 @@ export default function SlotItemCard({
     className = "",
 }: SlotItemCardProps) {
     const [isRemoving, setIsRemoving] = useState(false);
-    const style = TYPE_STYLES[slot.type] ?? TYPE_STYLES.lecture;
 
     const handleRemoveClick = (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -62,10 +51,9 @@ export default function SlotItemCard({
                 }
             }}
             className={`
-        group relative flex items-center justify-between
-        p-3.5 bg-canvas border rounded-sm cursor-pointer select-none
-        transition-all duration-200 ease-out
-        ${style.border}
+        relative flex items-center justify-between
+        p-3.5 bg-canvas border border-hairline rounded-sm cursor-pointer select-none
+        transition-colors duration-150 ease-out
         ${
             isRemoving
                 ? "opacity-0 -translate-y-1 scale-95"
@@ -73,25 +61,20 @@ export default function SlotItemCard({
         }
         ${
             isSelected
-                ? "ring-2 ring-primary border-primary bg-surface-soft/60 shadow-xs"
-                : "hover:border-border-strong hover:bg-surface-soft/30 hover:shadow-xs"
+                ? "ring-1 ring-info-border border-info-border bg-surface-soft"
+                : "active:bg-surface-soft"
         }
         ${className}
       `.trim().replace(/\s+/g, " ")}
         >
             <div className="flex items-center gap-3">
-                {/* Type Badge */}
-                <span
-                    className={`
-            px-2.5 py-1 text-xs font-medium rounded-xs capitalize select-none shrink-0
-            ${style.badge}
-          `}
-                >
+                {/* Neutral Type Badge (14px, rounded-sm, neutral surface) */}
+                <span className="px-2.5 py-1 text-sm font-medium text-ink bg-surface-soft border border-hairline rounded-sm capitalize select-none shrink-0">
                     {slot.type}
                 </span>
 
-                {/* Slot Details */}
-                <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-xs text-body">
+                {/* Slot Details (14px body text, modest weights) */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-sm text-body">
                     <span className="font-medium text-ink">Group {slot.groupNumber}</span>
                     <span className="text-muted">
                         {slot.day}, {slot.startTime} – {slot.endTime}
@@ -102,9 +85,9 @@ export default function SlotItemCard({
             </div>
 
             {/* Actions: Edit Hint & Remove (✕) Button */}
-            <div className="flex items-center gap-2.5 ml-2 shrink-0">
-                <span className="text-[11px] text-muted/60 opacity-0 group-hover:opacity-100 transition-opacity">
-                    Click to edit
+            <div className="flex items-center gap-3 ml-2 shrink-0">
+                <span className="text-sm text-muted">
+                    Edit
                 </span>
 
                 {onRemove ? (
@@ -113,9 +96,9 @@ export default function SlotItemCard({
                         onClick={handleRemoveClick}
                         aria-label={`Remove slot Group ${slot.groupNumber}`}
                         className="
-              w-6 h-6 flex items-center justify-center
-              text-muted hover:text-signature-coral hover:bg-signature-coral/10
-              rounded-full text-xs font-bold transition-all duration-150 cursor-pointer
+              w-7 h-7 flex items-center justify-center
+              text-muted active:text-error active:bg-surface-strong
+              rounded-sm text-sm font-medium transition-colors duration-150 cursor-pointer
             "
                     >
                         ✕

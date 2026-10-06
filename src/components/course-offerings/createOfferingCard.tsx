@@ -319,15 +319,15 @@ export default function CreateOfferingCard({
         <div
             className={`
         flex flex-col w-full max-w-3xl bg-canvas border border-hairline
-        rounded-lg p-6 shadow-xs text-left transition-all duration-200
+        rounded-lg p-6 text-left transition-colors duration-200
         ${className}
       `.trim().replace(/\s+/g, " ")}
         >
             {/* Header: Title + Publication Switch */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-5 border-b border-hairline gap-3">
                 <div>
-                    <h2 className="text-base font-medium text-ink">Create Course Offering</h2>
-                    <p className="text-xs text-muted mt-0.5">
+                    <h2 className="text-xl font-normal text-ink">Create Course Offering</h2>
+                    <p className="text-sm text-muted mt-1">
                         Configure a catalogue course for an academic term with instructors, cohorts, and timetable slots (Requirement 22).
                     </p>
                 </div>
@@ -338,11 +338,11 @@ export default function CreateOfferingCard({
                         type="button"
                         onClick={() => setIsPublished((prev) => !prev)}
                         className={`
-              inline-flex items-center gap-2 px-3 py-1.5 rounded-sm border text-xs font-medium
-              transition-all duration-150 cursor-pointer
+              inline-flex items-center gap-2 px-3.5 py-2 rounded-sm border text-sm font-medium
+              transition-colors duration-150 cursor-pointer active:bg-surface-strong
               ${isPublished
                                 ? "bg-success/10 text-success border-success-border/40"
-                                : "bg-surface-soft text-muted border-hairline hover:bg-surface-strong/60 hover:text-ink"
+                                : "bg-surface-soft text-muted border-hairline active:text-ink"
                             }
             `}
                     >
@@ -357,7 +357,7 @@ export default function CreateOfferingCard({
 
             {/* SECTION 1: Academic Term & Course Information */}
             <div className="mb-6">
-                <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">
+                <h3 className="text-sm font-medium text-muted uppercase tracking-wider mb-3">
                     1. Term & Course Identification
                 </h3>
 
@@ -475,14 +475,14 @@ export default function CreateOfferingCard({
 
             {/* SECTION 2: Instructors & Eligible Cohorts */}
             <div className="mb-6 pt-5 border-t border-hairline">
-                <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">
+                <h3 className="text-sm font-medium text-muted uppercase tracking-wider mb-3">
                     2. Assigned Faculty & Eligible Cohorts
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     {/* Instructors Column */}
                     <div className="flex flex-col">
-                        <label className="text-xs font-medium text-ink mb-1.5 select-none">
+                        <label className="text-sm font-medium text-ink mb-1.5 select-none">
                             Assigned Instructors
                         </label>
 
@@ -504,17 +504,17 @@ export default function CreateOfferingCard({
                   border border-hairline rounded-sm
                   placeholder:text-muted/60 focus:outline-none
                   focus:border-info-border focus:ring-1 focus:ring-info-border
-                  transition-all duration-150
+                  transition-colors duration-150
                 "
                             />
                             <button
                                 type="button"
                                 onClick={handleAddInstructor}
                                 className="
-                  h-11 px-3.5 text-xs font-medium text-ink
-                  bg-surface-soft hover:bg-surface-strong/70
+                  h-11 px-4 text-sm font-medium text-ink
+                  bg-surface-soft active:bg-surface-strong
                   border border-hairline rounded-sm
-                  transition-all duration-150 cursor-pointer
+                  transition-colors duration-150 cursor-pointer
                 "
                             >
                                 Add
@@ -522,11 +522,11 @@ export default function CreateOfferingCard({
                         </div>
 
                         {formErrors.instructors ? (
-                            <span className="mt-1 text-xs text-signature-coral">
+                            <span className="mt-1 text-sm text-error">
                                 {formErrors.instructors}
                             </span>
                         ) : (
-                            <span className="mt-1 text-xs text-muted">
+                            <span className="mt-1 text-sm text-muted">
                                 Press Enter or click Add to append instructor
                             </span>
                         )}
@@ -534,22 +534,22 @@ export default function CreateOfferingCard({
                         {/* Instructor Tags */}
                         <div className="flex flex-wrap gap-1.5 mt-2.5 min-h-[32px]">
                             {instructors.length === 0 ? (
-                                <span className="text-xs text-muted/70 italic">No instructors added yet</span>
+                                <span className="text-sm text-muted/70 italic">No instructors added yet</span>
                             ) : (
                                 instructors.map((ins) => (
                                     <span
                                         key={ins}
                                         className="
-                      inline-flex items-center gap-1.5 px-2.5 py-1
+                      inline-flex items-center gap-1.5 px-3 py-1.5
                       bg-surface-soft border border-hairline rounded-sm
-                      text-xs text-ink
+                      text-sm text-ink
                     "
                                     >
                                         <span>{ins}</span>
                                         <button
                                             type="button"
                                             onClick={() => handleRemoveInstructor(ins)}
-                                            className="text-muted hover:text-signature-coral transition-colors cursor-pointer text-xs leading-none"
+                                            className="text-muted active:text-error transition-colors cursor-pointer text-sm leading-none"
                                             title="Remove instructor"
                                         >
                                             ×
@@ -562,7 +562,7 @@ export default function CreateOfferingCard({
 
                     {/* Eligible Cohorts Column */}
                     <div className="flex flex-col">
-                        <label className="text-xs font-medium text-ink mb-1.5 select-none">
+                        <label className="text-sm font-medium text-ink mb-1.5 select-none">
                             Eligible Major & Semester Cohorts
                         </label>
 
@@ -591,10 +591,10 @@ export default function CreateOfferingCard({
                                 type="button"
                                 onClick={handleAddCohort}
                                 className="
-                  h-11 px-3 text-xs font-medium text-ink
-                  bg-surface-soft hover:bg-surface-strong/70
+                  h-11 px-4 text-sm font-medium text-ink
+                  bg-surface-soft active:bg-surface-strong
                   border border-hairline rounded-sm
-                  transition-all duration-150 cursor-pointer
+                  transition-colors duration-150 cursor-pointer
                 "
                             >
                                 + Add
@@ -602,11 +602,11 @@ export default function CreateOfferingCard({
                         </div>
 
                         {formErrors.cohorts ? (
-                            <span className="mt-1 text-xs text-signature-coral">
+                            <span className="mt-1 text-sm text-error">
                                 {formErrors.cohorts}
                             </span>
                         ) : (
-                            <span className="mt-1 text-xs text-muted">
+                            <span className="mt-1 text-sm text-muted">
                                 Major & semester groups eligible for this offering
                             </span>
                         )}
@@ -614,22 +614,22 @@ export default function CreateOfferingCard({
                         {/* Cohort Badges */}
                         <div className="flex flex-wrap gap-1.5 mt-2.5 min-h-[32px]">
                             {eligibleCohorts.length === 0 ? (
-                                <span className="text-xs text-muted/70 italic">No cohorts added yet</span>
+                                <span className="text-sm text-muted/70 italic">No cohorts added yet</span>
                             ) : (
                                 eligibleCohorts.map((cohort, idx) => (
                                     <span
                                         key={`${cohort.major}-${cohort.semester}-${idx}`}
                                         className="
-                      inline-flex items-center gap-1.5 px-2.5 py-1
+                      inline-flex items-center gap-1.5 px-3 py-1.5
                       bg-surface-soft border border-hairline rounded-sm
-                      text-xs text-ink font-medium
+                      text-sm text-ink font-medium
                     "
                                     >
                                         <span>{cohort.major} • Sem {cohort.semester}</span>
                                         <button
                                             type="button"
                                             onClick={() => handleRemoveCohort(idx)}
-                                            className="text-muted hover:text-signature-coral transition-colors cursor-pointer text-xs leading-none"
+                                            className="text-muted active:text-error transition-colors cursor-pointer text-sm leading-none"
                                             title="Remove cohort"
                                         >
                                             ×
@@ -646,10 +646,10 @@ export default function CreateOfferingCard({
             <div className="mb-6 pt-5 border-t border-hairline">
                 <div className="flex items-center justify-between mb-3">
                     <div>
-                        <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">
+                        <h3 className="text-sm font-medium text-muted uppercase tracking-wider">
                             3. Lecture, Tutorial & Lab Slots
                         </h3>
-                        <p className="text-xs text-muted mt-0.5">
+                        <p className="text-sm text-muted mt-1">
                             {slots.length === 0
                                 ? "No slots added yet. Configure at least one slot to create offering."
                                 : `${slots.length} slot${slots.length > 1 ? "s" : ""} configured (${totalCapacity} total capacity). Click any slot to edit.`}
@@ -657,14 +657,14 @@ export default function CreateOfferingCard({
                     </div>
 
                     {slots.length > 0 ? (
-                        <div className="text-xs font-medium px-2.5 py-1 bg-surface-soft border border-hairline rounded-sm text-ink">
-                            Total Capacity: <span className="font-semibold">{totalCapacity}</span>
+                        <div className="text-sm font-medium px-3 py-1 bg-surface-soft border border-hairline rounded-sm text-ink">
+                            Total Capacity: <span className="font-medium">{totalCapacity}</span>
                         </div>
                     ) : null}
                 </div>
 
                 {formErrors.slots ? (
-                    <div className="p-2.5 mb-3 bg-signature-coral/10 border border-signature-coral/30 rounded-sm text-xs text-signature-coral">
+                    <div className="p-3.5 mb-3 bg-error-surface border border-error-border/40 rounded-sm text-sm text-error">
                         {formErrors.slots}
                     </div>
                 ) : null}
@@ -716,14 +716,14 @@ export default function CreateOfferingCard({
                                 setIsAddingNew(true);
                             }}
                             className="
-                inline-flex items-center gap-1.5
-                text-xs font-medium text-ink hover:text-primary
-                bg-surface-soft hover:bg-surface-strong/70
-                border border-hairline rounded-sm px-3 py-2
-                transition-all duration-150 ease-out cursor-pointer
+                inline-flex items-center gap-2
+                text-sm font-medium text-ink
+                bg-surface-soft active:bg-surface-strong
+                border border-hairline rounded-sm px-4 py-2.5
+                transition-colors duration-150 ease-out cursor-pointer
               "
                         >
-                            <span className="text-sm leading-none font-bold">+</span>
+                            <span className="text-base leading-none font-medium">+</span>
                             <span>Add another slot</span>
                         </button>
                     </div>
@@ -732,13 +732,13 @@ export default function CreateOfferingCard({
 
             {/* Error & Success Feedback Banners */}
             {formErrors.api ? (
-                <div className="p-3 mb-4 bg-signature-coral/10 border border-signature-coral/30 rounded-sm text-xs text-signature-coral">
+                <div className="p-3.5 mb-4 bg-error-surface border border-error-border/40 rounded-sm text-sm text-error">
                     {formErrors.api}
                 </div>
             ) : null}
 
             {submitSuccess ? (
-                <div className="p-3 mb-4 bg-success/10 border border-success-border/40 rounded-sm text-xs text-success flex items-center gap-2">
+                <div className="p-3.5 mb-4 bg-success/10 border border-success-border/40 rounded-sm text-sm text-success flex items-center gap-2">
                     <span>✓ Course offering created successfully!</span>
                 </div>
             ) : null}
@@ -751,12 +751,12 @@ export default function CreateOfferingCard({
                             type="button"
                             onClick={onCancel}
                             disabled={isSubmitting}
-                            className="text-xs text-muted hover:text-ink transition-colors cursor-pointer"
+                            className="text-sm font-medium text-muted active:text-ink transition-colors cursor-pointer"
                         >
                             Cancel
                         </button>
                     ) : (
-                        <span className="text-xs text-muted">
+                        <span className="text-sm text-muted">
                             Requirement 22 • Ready for scheduling
                         </span>
                     )}
