@@ -50,7 +50,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                 {label ? (
                     <label
                         htmlFor={inputId}
-                        className="mb-1.5 text-xs font-medium text-ink select-none"
+                        className="mb-1.5 text-sm font-medium text-ink select-none"
                     >
                         {label}
                     </label>
@@ -69,7 +69,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
             focus:outline-none
             disabled:bg-surface-soft disabled:text-muted disabled:cursor-not-allowed
             ${error
-                            ? "border-signature-coral focus:border-signature-coral focus:ring-1 focus:ring-signature-coral"
+                            ? "border-error focus:border-error focus:ring-1 focus:ring-error"
                             : "border-hairline focus:border-info-border focus:ring-1 focus:ring-info-border"
                         }
             ${className}
@@ -78,9 +78,9 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                 />
 
                 {error ? (
-                    <p className="mt-1 text-xs text-signature-coral">{error}</p>
+                    <p className="mt-1 text-sm text-error">{error}</p>
                 ) : helperText ? (
-                    <p className="mt-1 text-xs text-muted">{helperText}</p>
+                    <p className="mt-1 text-sm text-muted">{helperText}</p>
                 ) : null}
             </div>
         );

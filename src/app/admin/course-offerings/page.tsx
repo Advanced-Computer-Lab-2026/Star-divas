@@ -8,7 +8,7 @@ export default function CourseOfferingsPage() {
     const [isCreating, setIsCreating] = useState(false);
 
     return (
-        <main className="min-h-screen bg-canvas text-ink py-8 px-4 sm:px-6 lg:px-8">
+        <main className="min-h-screen bg-canvas text-ink py-section px-4 sm:px-6">
             <div className="max-w-4xl mx-auto space-y-6">
                 {/* Page Header adhering to docs/DESIGN.md & docs/admin-course-offerings-ui.jpg */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-hairline">
