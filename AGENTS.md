@@ -198,3 +198,5 @@ External integration note: the Login requirement still owns credential verificat
   - `CreateSomethingButton` has a single size, and its spinner now spins.
 
   Do not reintroduce `hover:` styles, `text-xs`, hand-rolled buttons/alerts/selects, or `sm:px-6` gutters. Run `bash .cursor/skills/ui-design-audit/scripts/audit.sh` (expected: 0 findings) and see `.cursor/skills/ui-design-audit/reference.md` for the rules.
+
+- 7 Oct 2026: Normalized the shared `DropDown` list's multiline class attribute to a single line to prevent server/client hydration whitespace differences on Windows; styling and behavior are unchanged.

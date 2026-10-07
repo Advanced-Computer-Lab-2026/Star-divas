@@ -360,11 +360,7 @@ export default function DropDown({
                     id={`${dropdownId}-list`}
                     role="listbox"
                     tabIndex={-1}
-                    className="
-            w-full max-h-60 overflow-y-auto
-            bg-canvas border border-hairline rounded-sm
-            py-1 focus:outline-none
-          "
+                    className="w-full max-h-60 overflow-y-auto bg-canvas border border-hairline rounded-sm py-1 focus:outline-none"
                 >
                     {parsedOptions.length === 0 ? (
                         <li className="px-4 py-3 text-sm text-muted select-none">
