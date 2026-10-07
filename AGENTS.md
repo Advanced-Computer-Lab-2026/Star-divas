@@ -16,6 +16,7 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/ARCHITECTURE.md` | Application architecture, installed stack, layer boundaries, folder placement, and verification |
 | `docs/DESIGN.md` | UI design system: color, type, and the exact spacing used on the schedule screen. Use `src/constants/design.ts` and `src/app/globals.css` rather than hardcoding colors |
 | `.cursor/skills/ui-design-audit/` | UI consistency audit: `SKILL.md` workflow, `reference.md` rules and shared primitives, `scripts/audit.sh` drift scan. Use it before and after UI work |
+| `.cursor/skills/backend-design-audit/` | Backend consistency audit against `docs/ARCHITECTURE.md` and `docs/DATABASE.md`: `SKILL.md` workflow, `reference.md` layer rules, API contract conventions and feature slice map, `scripts/audit.sh` drift scan. Use it before and after backend work |
 
 Before implementing significant application functionality, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the existing project specification Markdown files. Follow the documented layer boundaries when deciding where new code belongs.
 
@@ -201,3 +202,4 @@ External integration note: the Login requirement still owns credential verificat
 
 - 7 Oct 2026: Normalized the shared `DropDown` list's multiline class attribute to a single line to prevent server/client hydration whitespace differences on Windows; styling and behavior are unchanged.
 - 7 Oct 2026: Requirement 6 Coordinator student list (`/coordinator/students`) aligned with the design system: shared `PageHeader`/`SectionHeading`, the standard table pattern, `Alert`/`EmptyState` for loading, empty, and error states, and the student ID shown under the name as in the Advisors table. New `src/components/shared/workflowStatusBadge.tsx` holds the one label/tone map for workflow statuses and is used by both student tables. `formatCairoDateTime` now prints "6 Oct 2026, 12:15" (no seconds). The page has no mock fallback, so it needs MongoDB and a signed-in Coordinator to show data.
+- 7 Oct 2026: Added the `backend-design-audit` skill in `.cursor/skills/backend-design-audit/`. Its `reference.md` separates rules taken from `docs/ARCHITECTURE.md` and `docs/DATABASE.md` from repo majority conventions that the docs don't cover: the `{ success: true, data }` envelope, `NextResponse.json`, `details` for validation errors, camelCase `<feature>.<layer>.ts` files, and class + singleton services and repositories. The first scan reported 73 leads and no code was changed.
