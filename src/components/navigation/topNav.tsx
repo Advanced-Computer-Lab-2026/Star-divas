@@ -3,6 +3,9 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import IconButton, { MenuIcon } from "@/components/ui/iconButton";
+import SecondaryButton from "@/components/ui/secondaryButton";
+import StatusBadge from "@/components/ui/statusBadge";
 
 export interface TopNavProps {
     className?: string;
@@ -27,7 +30,7 @@ const STUDENT_LINKS = [
  * - Background: canvas (#ffffff) with hairline border-b (#dddddd)
  * - Typography: body-md (14px, 400 font-normal)
  * - Gaps: 32px (24px + 8px extra) after wordmark, 24px between links, 16px between right actions
- * - Max width: 1280px centered with 24px gutters
+ * - Max width: 1280px centered; 16px gutters below 768px, 24px from 768px
  * - No hover states (default and active/pressed only)
  * - Responsive: collapsible hamburger on mobile (< 768px)
  */
@@ -36,7 +39,9 @@ export default function TopNav({ className = "" }: TopNavProps) {
     const router = useRouter();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const isAdmin = pathname.startsWith("/admin");
-    const isAdvising = pathname.startsWith("/advising");
+    const isCoordinator = pathname.startsWith("/coordinator");
+    const isAdvising =
+        isCoordinator || pathname.startsWith("/advising") || pathname.startsWith("/advisor");
     const studentId = pathname.match(/^\/advising\/students\/([^/]+)/)?.[1];
     const navLinks = isAdmin
         ? ADMIN_LINKS
@@ -60,15 +65,19 @@ export default function TopNav({ className = "" }: TopNavProps) {
           : STUDENT_LINKS;
     const portalLabel = isAdmin
         ? "Admin Portal"
-        : isAdvising
-          ? "Advising Portal"
-          : "Student Portal";
+        : isCoordinator
+          ? "Coordinator Portal"
+          : isAdvising
+            ? "Advising Portal"
+            : "Student Portal";
     const homeHref = isAdmin
         ? "/admin/course-offerings"
         : isAdvising
           ? studentId
             ? `/advising/students/${studentId}/academic-history`
-            : "/"
+            : isCoordinator
+              ? "/coordinator/advisors"
+              : "/advisor/students"
           : "/student/academic-history";
     const signOut = async () => {
         await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
@@ -85,13 +94,13 @@ export default function TopNav({ className = "" }: TopNavProps) {
         ${className}
       `.trim().replace(/\s+/g, " ")}
         >
-            <div className="max-w-[1280px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between">
+            <div className="max-w-[1280px] mx-auto h-full px-4 md:px-6 flex items-center justify-between">
                 {/* Left Cluster: Wordmark + Primary Navigation */}
                 <div className="flex items-center">
                     {/* Wordmark */}
                     <Link
                         href={homeHref}
-                        className="flex items-center gap-2 font-medium text-base text-ink tracking-tight shrink-0 active:opacity-75"
+                        className="flex items-center gap-2 font-medium text-base text-ink shrink-0 active:opacity-75"
                     >
                         <span className="w-7 h-7 rounded-sm bg-primary text-on-primary flex items-center justify-center text-sm font-medium">
                             G
@@ -124,51 +133,29 @@ export default function TopNav({ className = "" }: TopNavProps) {
 
                 {/* Right Cluster: Actions (16px gap between actions per DESIGN.md) */}
                 <div className="flex items-center gap-4">
-                    {/* Role / Status Badge */}
-                    <span className="hidden sm:inline-flex items-center px-2.5 py-1 text-sm font-normal text-muted bg-surface-soft border border-hairline rounded-sm">
-                        {portalLabel}
-                    </span>
-
-                    {/* Sign Out / Action Outline Button */}
-                    <div className="hidden sm:block">
-                        <button
-                            type="button"
-                            onClick={signOut}
-                            className="px-4 py-2 text-sm font-medium text-ink bg-canvas border border-hairline rounded-lg active:bg-surface-soft cursor-pointer"
-                        >
+                    <div className="hidden md:flex items-center gap-4">
+                        <StatusBadge>{portalLabel}</StatusBadge>
+                        <SecondaryButton size="sm" onClick={signOut}>
                             Sign Out
-                        </button>
+                        </SecondaryButton>
                     </div>
 
                     {/* Mobile Hamburger Button (< 768px) */}
-                    <button
-                        type="button"
-                        onClick={() => setIsMobileMenuOpen((prev) => !prev)}
-                        aria-label="Toggle navigation menu"
-                        aria-expanded={isMobileMenuOpen}
-                        className="md:hidden w-10 h-10 flex items-center justify-center text-ink bg-canvas border border-hairline rounded-sm active:bg-surface-soft cursor-pointer"
-                    >
-                        <svg
-                            className="w-5 h-5"
-                            viewBox="0 0 20 20"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
+                    <div className="md:hidden">
+                        <IconButton
+                            label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+                            onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+                            aria-expanded={isMobileMenuOpen}
                         >
-                            {isMobileMenuOpen ? (
-                                <path d="M5 5L15 15M15 5L5 15" />
-                            ) : (
-                                <path d="M3 6h14M3 10h14M3 14h14" />
-                            )}
-                        </svg>
-                    </button>
+                            <MenuIcon open={isMobileMenuOpen} />
+                        </IconButton>
+                    </div>
                 </div>
             </div>
 
             {/* Mobile Navigation Sheet */}
             {isMobileMenuOpen ? (
-                <div className="fixed inset-x-0 bottom-0 top-16 md:hidden bg-canvas border-b border-hairline px-4 py-4 space-y-3 shadow-none">
+                <div className="fixed inset-x-0 bottom-0 top-16 md:hidden bg-canvas border-b border-hairline px-4 py-4 space-y-3">
                     <nav className="flex flex-col space-y-2">
                         {navLinks.map((link) => {
                             const isActive =
@@ -180,7 +167,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
                                     key={link.href}
                                     href={link.href}
                                     onClick={() => setIsMobileMenuOpen(false)}
-                                    className={`min-h-11 px-3 py-3 rounded-sm text-sm font-normal active:bg-surface-soft ${isActive ? "text-ink font-medium bg-surface-soft" : "text-muted"}`}
+                                    className={`flex min-h-11 items-center px-4 py-3 rounded-sm text-sm font-normal active:bg-surface-soft ${isActive ? "text-ink font-medium bg-surface-soft" : "text-muted"}`}
                                 >
                                     {link.label}
                                 </Link>
@@ -188,15 +175,11 @@ export default function TopNav({ className = "" }: TopNavProps) {
                         })}
                     </nav>
 
-                    <div className="pt-3 border-t border-hairline flex items-center justify-between">
+                    <div className="pt-4 border-t border-hairline flex items-center justify-between">
                         <span className="text-sm text-muted">{portalLabel}</span>
-                        <button
-                            type="button"
-                            onClick={signOut}
-                            className="px-3 py-1.5 text-sm font-medium text-ink bg-canvas border border-hairline rounded-lg active:bg-surface-soft"
-                        >
+                        <SecondaryButton size="sm" onClick={signOut}>
                             Sign Out
-                        </button>
+                        </SecondaryButton>
                     </div>
                 </div>
             ) : null}
