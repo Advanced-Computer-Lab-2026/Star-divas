@@ -6,7 +6,7 @@ export function displayLabel(value?: string | null) {
 }
 
 export function formatCairoDateTime(value: string) {
-  return new Date(value).toLocaleString("en-GB", { timeZone: "Africa/Cairo" });
+  return new Date(value).toLocaleString("en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" });
 }
 
 export function formatCairoDate(value: string) {

@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatCairoDateTime } from "@/components/advisors/advisorUi";
 import Alert from "@/components/ui/alert";
+import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
-import StatusBadge, { type StatusBadgeTone } from "@/components/ui/statusBadge";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
+import SectionHeading from "@/components/shared/sectionHeading";
+import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 
 type WorkflowStatus =
   | "scheduleAssigned"
@@ -38,54 +41,7 @@ type Student = {
   lastUpdatedAt: string | null;
 };
 
-const statusLabels: Record<WorkflowStatus, string> = {
-  scheduleAssigned: "Schedule Assigned",
-  swapRequestOpen: "Swap Request Open",
-  swapCompleted: "Swap Completed",
-  swapWithdrawn: "Swap Withdrawn",
-  swapExpired: "Swap Expired",
-  notStarted: "Not Started",
-  draft: "Draft",
-  readyForStudentReview: "Ready for Student Review",
-  changeRequestPending: "Change Request Pending",
-  pendingApproval: "Pending Approval",
-  awaitingPaymentChoice: "Awaiting Payment Choice",
-  deferredToNextInstallment: "Deferred to Next Installment",
-  readyToProcess: "Ready to Process",
-  processed: "Processed",
-  reopened: "Reopened",
-};
-
-const statusTone: Record<WorkflowStatus, StatusBadgeTone> = {
-  scheduleAssigned: "success",
-  swapRequestOpen: "info",
-  swapCompleted: "success",
-  swapWithdrawn: "neutral",
-  swapExpired: "error",
-  notStarted: "neutral",
-  draft: "default",
-  readyForStudentReview: "info",
-  changeRequestPending: "default",
-  pendingApproval: "default",
-  awaitingPaymentChoice: "default",
-  deferredToNextInstallment: "neutral",
-  readyToProcess: "success",
-  processed: "success",
-  reopened: "error",
-};
-
-function formatUpdatedAt(value: string | null) {
-  if (!value) return "No workflow activity";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "No workflow activity";
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
+const COLUMNS = ["Student", "Type / major", "Semester", "Assigned advisor", "Workflow status", "Blocking step", "Last update"];
 
 export default function CoordinatorStudentsPage() {
   const [students, setStudents] = useState<Student[]>([]);
@@ -122,77 +78,81 @@ export default function CoordinatorStudentsPage() {
     };
   }, [reloadKey]);
 
+  function retry() {
+    setLoading(true);
+    setError(null);
+    setReloadKey((key) => key + 1);
+  }
+
   return (
     <PageShell>
       <PageHeader
-        kicker="Student directory"
+        kicker="Coordinator workspace"
         title="Scheduling workflows"
         description="Current schedule progress and the next action for every GUC student."
-        actions={(
-          <div className="border-l border-hairline pl-4">
-            <p className="text-sm text-muted">Students listed</p>
-            <p className="mt-1 text-title-lg font-medium tabular-nums text-ink">{loading || error ? "—" : students.length}</p>
-          </div>
-        )}
       />
 
-      <section aria-label="Student workflow records" className="mt-8">
+      <section aria-labelledby="students-heading" className="space-y-4 py-section">
+        <SectionHeading
+          id="students-heading"
+          title="All students"
+          count={loading || error ? undefined : students.length}
+          description="Workflow status is derived from schedule and request activity."
+        />
+
         {error ? (
-          <Alert tone="error" className="flex flex-wrap items-center justify-between gap-4">
-            <span>{error}</span>
-            <SecondaryButton size="sm" onClick={() => { setLoading(true); setError(null); setReloadKey((key) => key + 1); }}>Retry</SecondaryButton>
+          <Alert tone="error">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <span>{error}</span>
+              <SecondaryButton size="sm" onClick={retry}>Retry</SecondaryButton>
+            </div>
           </Alert>
+        ) : loading ? (
+          <Alert>Loading student workflows…</Alert>
+        ) : students.length === 0 ? (
+          <EmptyState>No students found.</EmptyState>
         ) : (
-          <div className="overflow-x-auto border-y border-hairline">
-            <table className="w-full min-w-[1120px] border-collapse text-left">
-              <thead className="bg-surface-soft text-sm text-muted">
-                  <tr>
-                    <th className="px-5 py-3.5 font-medium">Student</th>
-                    <th className="px-4 py-3.5 font-medium">Student ID</th>
-                    <th className="px-4 py-3.5 font-medium">Type / major</th>
-                    <th className="px-4 py-3.5 font-medium">Semester</th>
-                    <th className="px-4 py-3.5 font-medium">Assigned advisor</th>
-                    <th className="px-4 py-3.5 font-medium">Workflow status</th>
-                    <th className="px-4 py-3.5 font-medium">Blocking step</th>
-                    <th className="px-5 py-3.5 font-medium">Last updated</th>
-                  </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline text-sm">
-                  {loading ? (
-                    <tr><td className="px-5 py-12 text-center text-muted" colSpan={8}>Loading student workflows…</td></tr>
-                  ) : students.length === 0 ? (
-                    <tr><td className="px-5 py-12 text-center text-muted" colSpan={8}>No students found.</td></tr>
-                  ) : students.map((student) => (
-                    <tr key={student.studentId} className="align-top">
-                      <td className="px-5 py-4">
-                        <p className="font-medium text-ink">{student.fullName}</p>
-                        <p className="mt-1 text-sm text-muted">{student.email}</p>
-                      </td>
-                      <td className="px-4 py-4 font-mono text-sm text-body">{student.studentId}</td>
-                      <td className="px-4 py-4">
-                        <p className="font-medium text-body">{student.studentType === "normalStudent" ? "Normal" : "Advising"}</p>
-                        <p className="mt-1 text-sm text-muted">{student.major ?? "—"}</p>
-                      </td>
-                      <td className="px-4 py-4 text-body">{student.currentSemester ?? "—"}</td>
-                      <td className="px-4 py-4">
-                        {student.assignedAdvisorName ? (
-                          <><p className="font-medium text-body">{student.assignedAdvisorName}</p><p className="mt-1 text-sm text-muted">{student.assignedAdvisorEmail}</p></>
-                        ) : <span className="text-muted">—</span>}
-                      </td>
-                      <td className="px-4 py-4">
-                        <StatusBadge tone={statusTone[student.workflowStatus]}>
-                          {statusLabels[student.workflowStatus]}
-                        </StatusBadge>
-                      </td>
-                      <td className="max-w-[220px] px-4 py-4 leading-5 text-body">{student.blockingStep ?? <span className="text-muted">No action pending</span>}</td>
-                      <td className="whitespace-nowrap px-5 py-4 text-sm text-muted">{formatUpdatedAt(student.lastUpdatedAt)}</td>
-                    </tr>
+          <div className="overflow-x-auto rounded-md border border-hairline">
+            <table className="w-full min-w-[960px] border-collapse text-left text-sm">
+              <thead className="bg-surface-soft text-muted">
+                <tr>
+                  {COLUMNS.map((heading) => (
+                    <th key={heading} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">{heading}</th>
                   ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {students.map((student) => (
+                  <tr key={student.studentId} className="align-top">
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-ink">{student.fullName}</p>
+                      <p className="mt-1 whitespace-nowrap text-muted">{student.studentId}</p>
+                      <p className="mt-1 text-muted">{student.email}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="text-body">{student.studentType === "normalStudent" ? "Normal" : "Advising"}</p>
+                      <p className="mt-1 text-muted">{student.major ?? "Undeclared"}</p>
+                    </td>
+                    <td className="px-4 py-3 text-body">{student.currentSemester ?? "—"}</td>
+                    <td className="px-4 py-3">
+                      {student.assignedAdvisorName ? (
+                        <>
+                          <p className="text-body">{student.assignedAdvisorName}</p>
+                          <p className="mt-1 text-muted">{student.assignedAdvisorEmail}</p>
+                        </>
+                      ) : (
+                        <span className="text-muted">{student.studentType === "advisingStudent" ? "Unassigned" : "—"}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3"><WorkflowStatusBadge status={student.workflowStatus} /></td>
+                    <td className="min-w-40 px-4 py-3 text-body">{student.blockingStep ?? "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-body">{student.lastUpdatedAt ? formatCairoDateTime(student.lastUpdatedAt) : "—"}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         )}
-        <p className="mt-3 text-sm text-muted">Workflow status is derived from schedule and request activity.</p>
       </section>
     </PageShell>
   );
