@@ -4,6 +4,11 @@ import React, { useState, useEffect, useMemo } from "react";
 import CreateOfferingCard from "@/components/course-offerings/createOfferingCard";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
+import EmptyState from "@/components/ui/emptyState";
+import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
+import SecondaryButton from "@/components/ui/secondaryButton";
+import PageHeader from "@/components/shared/pageHeader";
+import PageShell from "@/components/shared/pageShell";
 import OfferingSummaryCard from "@/components/course-offerings/offeringSummaryCard";
 import OfferingDetailsCard from "@/components/course-offerings/offeringDetailsCard";
 import {
@@ -11,6 +16,12 @@ import {
     DUMMY_OFFERINGS_BY_TERM,
 } from "@/data/mockCourseOfferings";
 import type { ICourseOffering, CreateCourseOfferingInput } from "@/types/courseOffering.types";
+
+const STATUS_FILTERS = [
+    ["all", "All statuses"],
+    ["published", "Published"],
+    ["draft", "Draft"],
+] as const;
 
 function getOfferingId(offering: ICourseOffering | { id?: string; _id?: unknown } | null | undefined): string {
     if (!offering) return "";
@@ -128,38 +139,33 @@ export default function CourseOfferingsPage() {
     };
 
     return (
-        <main className="min-h-screen bg-canvas text-ink py-section px-4 sm:px-6">
-            <div className="max-w-[1280px] mx-auto space-y-6">
-                {/* 1. Page Header: Title + Create CTA Button */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-hairline">
-                    <div>
-                        <h1 className="text-2xl font-normal text-ink tracking-tight">
-                            Course Offerings & Slots
-                        </h1>
-                        <p className="text-sm text-body mt-1">
-                            Manage term deliveries, assigned faculty, and timetable slots.
-                        </p>
-                    </div>
+        <PageShell>
+                <PageHeader
+                    kicker="Admin"
+                    title="Course offerings & slots"
+                    description="Manage term deliveries, assigned faculty, and timetable slots."
+                    actions={
+                        <div
+                            inert={isCreating}
+                            className={`
+                                transition-all
+                                ${isCreating
+                                    ? "opacity-0 pointer-events-none scale-95 duration-150 ease-out"
+                                    : "opacity-100 pointer-events-auto scale-100 duration-400 ease-in-out delay-150"
+                                }
+                            `}
+                        >
+                            <CreateSomethingButton
+                                label="Create course offering"
+                                onClick={() => setIsCreating(true)}
+                            />
+                        </div>
+                    }
+                />
 
-                    <div
-                        className={`
-                            transition-all self-start sm:self-auto
-                            ${isCreating
-                                ? "opacity-0 pointer-events-none scale-95 duration-150 ease-out"
-                                : "opacity-100 pointer-events-auto scale-100 duration-400 ease-in-out delay-150"
-                            }
-                        `}
-                    >
-                        <CreateSomethingButton
-                            label="Create Course Offering"
-                            size="md"
-                            onClick={() => setIsCreating(true)}
-                        />
-                    </div>
-                </div>
-
-                {/* 2. Smooth Animated Create Course Offering Form Card (Requirement 22) */}
+                {/* Animated create form; collapses to zero height when closed */}
                 <div
+                    inert={!isCreating}
                     className={`
                         grid transition-all
                         ${isCreating
@@ -171,7 +177,7 @@ export default function CourseOfferingsPage() {
                     <div className="overflow-hidden">
                         <div
                             className={`
-                                pt-2 pb-6 transition-opacity
+                                pt-section transition-opacity
                                 ${isCreating ? "opacity-100 duration-500" : "opacity-0 duration-500"}
                             `}
                         >
@@ -184,14 +190,15 @@ export default function CourseOfferingsPage() {
                     </div>
                 </div>
 
-                {/* 3. Filter Bar: Academic Term Dropdown & Publication Status Filter */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-surface-soft border border-hairline rounded-md">
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full sm:w-auto">
+                <div className="space-y-6 pt-section">
+                {/* Filter bar: academic term and publication status */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 bg-surface-soft border border-hairline rounded-md">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full lg:w-auto">
                         <div className="w-full sm:w-80">
                             <DropDown
-                                placeholder="Select Academic Term"
+                                placeholder="Select academic term"
                                 options={DUMMY_TERMS.map((t) => ({
-                                    label: `Academic Term: ${t.name}`,
+                                    label: `Academic term: ${t.name}`,
                                     value: t.id,
                                 }))}
                                 value={selectedTermId}
@@ -199,85 +206,51 @@ export default function CourseOfferingsPage() {
                             />
                         </div>
 
-                        {/* Status Filter Buttons */}
-                        <div className="flex items-center gap-1.5 pt-1 sm:pt-0">
-                            <button
-                                type="button"
-                                onClick={() => setStatusFilter("all")}
-                                className={`
-                                    px-3 py-1.5 text-sm rounded-sm border transition-colors cursor-pointer
-                                    ${statusFilter === "all"
-                                        ? "bg-canvas text-ink border-border-strong font-medium"
-                                        : "bg-transparent text-muted border-transparent active:bg-surface-strong"
-                                    }
-                                `}
-                            >
-                                All Statuses
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setStatusFilter("published")}
-                                className={`
-                                    px-3 py-1.5 text-sm rounded-sm border transition-colors cursor-pointer
-                                    ${statusFilter === "published"
-                                        ? "bg-canvas text-success border-success-border/50 font-medium"
-                                        : "bg-transparent text-muted border-transparent active:bg-surface-strong"
-                                    }
-                                `}
-                            >
-                                Published
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setStatusFilter("draft")}
-                                className={`
-                                    px-3 py-1.5 text-sm rounded-sm border transition-colors cursor-pointer
-                                    ${statusFilter === "draft"
-                                        ? "bg-canvas text-ink border-border-strong font-medium"
-                                        : "bg-transparent text-muted border-transparent active:bg-surface-strong"
-                                    }
-                                `}
-                            >
-                                Draft
-                            </button>
-                        </div>
+                        <ChipGroup framed={false} role="group" aria-label="Publication status">
+                            {STATUS_FILTERS.map(([value, label]) => (
+                                <FilterChip
+                                    key={value}
+                                    selected={statusFilter === value}
+                                    aria-pressed={statusFilter === value}
+                                    onClick={() => setStatusFilter(value)}
+                                >
+                                    {label}
+                                </FilterChip>
+                            ))}
+                        </ChipGroup>
                     </div>
 
-                    {/* Offerings Count indicator */}
-                    <div className="text-sm text-muted">
+                    <div className="whitespace-nowrap text-sm text-muted">
                         Showing <span className="font-medium text-ink">{filteredOfferings.length}</span> {filteredOfferings.length === 1 ? "course offering" : "course offerings"}
                     </div>
                 </div>
 
-                {/* 4. Split Two-Column Section (Requirement 23) */}
+                {/* Split view: offering list and selected offering details */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    {/* LEFT SECTION: Course Offering Summaries List */}
                     <section
-                        aria-label="Course Offerings List"
+                        aria-labelledby="term-offerings-heading"
                         className="lg:col-span-5 flex flex-col space-y-3"
                     >
-                        <div className="flex items-center justify-between px-1">
-                            <h2 className="text-sm font-medium text-muted uppercase tracking-wider">
+                        <div className="flex items-baseline justify-between gap-2">
+                            <h2 id="term-offerings-heading" className="text-title-md font-normal text-ink">
                                 Term course offerings
                             </h2>
-                            <span className="text-xs text-muted">
+                            <span className="text-sm text-muted">
                                 {currentTerm?.season} {currentTerm?.year}
                             </span>
                         </div>
 
                         {filteredOfferings.length === 0 ? (
-                            <div className="p-8 text-center bg-canvas border border-hairline rounded-md text-sm text-muted">
+                            <EmptyState
+                                align="center"
+                                action={
+                                    <SecondaryButton size="sm" onClick={() => setIsCreating(true)}>
+                                        Create the first offering for this term
+                                    </SecondaryButton>
+                                }
+                            >
                                 No course offerings found for {currentTerm?.name}.
-                                <div className="mt-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsCreating(true)}
-                                        className="text-sm font-medium text-link active:text-link-active cursor-pointer"
-                                    >
-                                        + Create first offering for this term
-                                    </button>
-                                </div>
-                            </div>
+                            </EmptyState>
                         ) : (
                             <div className="space-y-3">
                                 {filteredOfferings.map((offering, idx) => {
@@ -301,10 +274,9 @@ export default function CourseOfferingsPage() {
                         )}
                     </section>
 
-                    {/* RIGHT SECTION: Expanded Offering Details & Timetable Slots */}
                     <section
-                        aria-label="Selected Course Offering Details"
-                        className="lg:col-span-7 sticky top-20"
+                        aria-label="Selected course offering details"
+                        className="lg:col-span-7 lg:sticky lg:top-20"
                     >
                         <OfferingDetailsCard
                             offering={selectedOffering}
@@ -312,7 +284,7 @@ export default function CourseOfferingsPage() {
                         />
                     </section>
                 </div>
-            </div>
-        </main>
+                </div>
+        </PageShell>
     );
 }

@@ -1,0 +1,89 @@
+import React from "react";
+import { cx } from "@/utils/classNames";
+
+export type IconButtonSize = "md" | "sm";
+export type IconButtonTone = "default" | "danger";
+
+export interface IconButtonProps
+    extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> {
+    /** Accessible name; icon buttons have no visible text. */
+    label: string;
+    /**
+     * - `md`: `button-icon-circular` (40px, hairline outline)
+     * - `sm`: 32px borderless variant for controls nested inside tags
+     */
+    size?: IconButtonSize;
+    tone?: IconButtonTone;
+}
+
+const SIZE_STYLES: Record<IconButtonSize, string> = {
+    md: "h-10 w-10 border border-hairline bg-canvas",
+    sm: "h-8 w-8 border border-transparent bg-transparent",
+};
+
+const TONE_STYLES: Record<IconButtonTone, string> = {
+    default: "text-ink active:bg-surface-soft",
+    danger: "text-muted active:bg-error-surface active:text-error",
+};
+
+export default function IconButton({
+    label,
+    size = "md",
+    tone = "default",
+    className,
+    type = "button",
+    children,
+    ...restProps
+}: IconButtonProps) {
+    return (
+        <button
+            type={type}
+            aria-label={label}
+            title={label}
+            className={cx(
+                "inline-flex shrink-0 items-center justify-center rounded-full",
+                "cursor-pointer select-none transition-colors duration-150",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border",
+                "disabled:cursor-not-allowed disabled:text-border-strong",
+                SIZE_STYLES[size],
+                TONE_STYLES[tone],
+                className
+            )}
+            {...restProps}
+        >
+            {children}
+        </button>
+    );
+}
+
+export function CloseIcon({ className = "h-4 w-4" }: { className?: string }) {
+    return (
+        <svg className={className} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 4l8 8M12 4l-8 8" />
+        </svg>
+    );
+}
+
+export function ArrowIcon({
+    direction,
+    className = "h-4 w-4",
+}: {
+    direction: "up" | "down";
+    className?: string;
+}) {
+    return (
+        <svg className={className} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {direction === "up" ? <path d="M8 13V3M4 7l4-4 4 4" /> : <path d="M8 3v10M4 9l4 4 4-4" />}
+        </svg>
+    );
+}
+
+export function MenuIcon({ open, className = "h-5 w-5" }: { open: boolean; className?: string }) {
+    return (
+        <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+            {open ? <path d="M5 5L15 15M15 5L5 15" /> : <path d="M3 6h14M3 10h14M3 14h14" />}
+        </svg>
+    );
+}
+
+export { IconButton };

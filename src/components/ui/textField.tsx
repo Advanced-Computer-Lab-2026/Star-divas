@@ -14,7 +14,7 @@ export interface TextFieldProps
 
     /**
      * Optional validation error message.
-     * When present, highlights the input border in signature coral.
+     * When present, highlights the input border with the `error-border` token.
      */
     error?: string;
 }
@@ -23,7 +23,7 @@ export interface TextFieldProps
  * Standard Text Field Component strictly adhering to docs/DESIGN.md:
  * - Background: `bg-canvas` (#ffffff)
  * - Text color: `text-ink` (#181d26, 14px / text-sm)
- * - Placeholder: `placeholder:text-muted/60` (soft muted ink per mockup)
+ * - Placeholder: `placeholder:text-border-strong` (soft muted ink per mockup)
  * - Border: 1px hairline `border-hairline` (#dddddd)
  * - Corner radius: `rounded-sm` (6px)
  * - Height: 44px (`h-11`) with `px-4 py-3`
@@ -50,7 +50,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                 {label ? (
                     <label
                         htmlFor={inputId}
-                        className="mb-1.5 text-sm font-medium text-ink select-none"
+                        className="mb-2 text-sm font-medium text-ink select-none"
                     >
                         {label}
                     </label>
@@ -65,11 +65,11 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
             bg-canvas text-ink text-sm
             rounded-sm border
             transition-all duration-150 ease-in-out
-            placeholder:text-muted/60
+            placeholder:text-border-strong
             focus:outline-none
             disabled:bg-surface-soft disabled:text-muted disabled:cursor-not-allowed
             ${error
-                            ? "border-error focus:border-error focus:ring-1 focus:ring-error"
+                            ? "border-error-border focus:border-error-border focus:ring-1 focus:ring-error-border"
                             : "border-hairline focus:border-info-border focus:ring-1 focus:ring-info-border"
                         }
             ${className}

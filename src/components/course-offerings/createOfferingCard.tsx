@@ -1,11 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import SlotBuilderCard, { SlotFormData } from "@/components/course-offerings/slotBuilderCard";
 import SlotItemCard from "@/components/course-offerings/slotItemCard";
+import Alert from "@/components/ui/alert";
 import TextField from "@/components/ui/textField";
 import DropDown from "@/components/ui/dropDown";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
+import IconButton, { CloseIcon } from "@/components/ui/iconButton";
+import SecondaryButton from "@/components/ui/secondaryButton";
+import StatusBadge from "@/components/ui/statusBadge";
+import { cx } from "@/utils/classNames";
 import {
     MAJORS,
     Major,
@@ -47,6 +52,25 @@ export interface CreateOfferingCardProps {
      * Additional CSS classes for outer container.
      */
     className?: string;
+}
+
+function RemovableTag({
+    label,
+    removeLabel,
+    onRemove,
+}: {
+    label: string;
+    removeLabel: string;
+    onRemove: () => void;
+}) {
+    return (
+        <span className="inline-flex items-center gap-1 rounded-sm border border-hairline bg-surface-soft py-1 pl-3 pr-1 text-sm text-ink">
+            <span>{label}</span>
+            <IconButton size="sm" tone="danger" label={removeLabel} onClick={onRemove}>
+                <CloseIcon className="h-3 w-3" />
+            </IconButton>
+        </span>
+    );
 }
 
 const DEFAULT_TERMS = [
@@ -100,6 +124,7 @@ export default function CreateOfferingCard({
         initialData?.instructors ?? []
     );
     const [newInstructorInput, setNewInstructorInput] = useState<string>("");
+    const instructorInputId = useId();
 
     // Eligible Cohorts management
     const [eligibleCohorts, setEligibleCohorts] = useState<IEligibleCohort[]>(
@@ -317,48 +342,39 @@ export default function CreateOfferingCard({
 
     return (
         <div
-            className={`
-        flex flex-col w-full max-w-3xl bg-canvas border border-hairline
-        rounded-lg p-6 text-left transition-colors duration-200
-        ${className}
-      `.trim().replace(/\s+/g, " ")}
+            className={cx(
+                "flex flex-col w-full bg-canvas border border-hairline rounded-md p-6 text-left",
+                className
+            )}
         >
             {/* Header: Title + Publication Switch */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-5 border-b border-hairline gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-6 border-b border-hairline gap-3">
                 <div>
-                    <h2 className="text-xl font-normal text-ink">Create Course Offering</h2>
-                    <p className="text-sm text-muted mt-1">
-                        Configure a catalogue course for an academic term with instructors, cohorts, and timetable slots (Requirement 22).
+                    <h2 className="text-title-md font-normal text-ink">Create course offering</h2>
+                    <p className="text-sm text-body mt-1">
+                        Configure a catalogue course for an academic term with instructors, cohorts, and timetable slots.
                     </p>
                 </div>
 
-                {/* Publication Status Toggle */}
-                <div className="flex items-center gap-2 self-start sm:self-auto">
-                    <button
-                        type="button"
-                        onClick={() => setIsPublished((prev) => !prev)}
-                        className={`
-              inline-flex items-center gap-2 px-3.5 py-2 rounded-sm border text-sm font-medium
-              transition-colors duration-150 cursor-pointer active:bg-surface-strong
-              ${isPublished
-                                ? "bg-success/10 text-success border-success-border/40"
-                                : "bg-surface-soft text-muted border-hairline active:text-ink"
-                            }
-            `}
-                    >
-                        <span
-                            className={`w-2 h-2 rounded-full ${isPublished ? "bg-success" : "bg-muted"
-                                }`}
-                        />
-                        <span>{isPublished ? "Published Offering" : "Draft (Unpublished)"}</span>
-                    </button>
-                </div>
+                <SecondaryButton
+                    size="sm"
+                    role="switch"
+                    aria-checked={isPublished}
+                    onClick={() => setIsPublished((prev) => !prev)}
+                    className={cx("self-start sm:self-auto", isPublished && "border-success-border text-success")}
+                >
+                    <span
+                        className={cx("h-2 w-2 rounded-full", isPublished ? "bg-success" : "bg-muted")}
+                        aria-hidden="true"
+                    />
+                    {isPublished ? "Published" : "Draft (unpublished)"}
+                </SecondaryButton>
             </div>
 
             {/* SECTION 1: Academic Term & Course Information */}
             <div className="mb-6">
-                <h3 className="text-sm font-medium text-muted uppercase tracking-wider mb-3">
-                    1. Term & Course Identification
+                <h3 className="text-base font-medium text-ink mb-3">
+                    1. Term & course identification
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -474,51 +490,36 @@ export default function CreateOfferingCard({
             </div>
 
             {/* SECTION 2: Instructors & Eligible Cohorts */}
-            <div className="mb-6 pt-5 border-t border-hairline">
-                <h3 className="text-sm font-medium text-muted uppercase tracking-wider mb-3">
-                    2. Assigned Faculty & Eligible Cohorts
+            <div className="mb-6 pt-6 border-t border-hairline">
+                <h3 className="text-base font-medium text-ink mb-3">
+                    2. Assigned faculty & eligible cohorts
                 </h3>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Instructors Column */}
                     <div className="flex flex-col">
-                        <label className="text-sm font-medium text-ink mb-1.5 select-none">
-                            Assigned Instructors
+                        <label htmlFor={instructorInputId} className="text-sm font-medium text-ink mb-2 select-none">
+                            Assigned instructors
                         </label>
 
-                        {/* Input Row */}
                         <div className="flex gap-2">
-                            <input
-                                type="text"
-                                placeholder="e.g. Dr. Slim Abdennadher"
-                                value={newInstructorInput}
-                                onChange={(e) => setNewInstructorInput(e.target.value)}
-                                onKeyDown={(e) => {
-                                    if (e.key === "Enter") {
-                                        e.preventDefault();
-                                        handleAddInstructor();
-                                    }
-                                }}
-                                className="
-                  h-11 flex-1 px-3 text-sm text-ink bg-canvas
-                  border border-hairline rounded-sm
-                  placeholder:text-muted/60 focus:outline-none
-                  focus:border-info-border focus:ring-1 focus:ring-info-border
-                  transition-colors duration-150
-                "
-                            />
-                            <button
-                                type="button"
-                                onClick={handleAddInstructor}
-                                className="
-                  h-11 px-4 text-sm font-medium text-ink
-                  bg-surface-soft active:bg-surface-strong
-                  border border-hairline rounded-sm
-                  transition-colors duration-150 cursor-pointer
-                "
-                            >
+                            <div className="flex-1">
+                                <TextField
+                                    id={instructorInputId}
+                                    placeholder="e.g. Dr. Slim Abdennadher"
+                                    value={newInstructorInput}
+                                    onChange={(e) => setNewInstructorInput(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            handleAddInstructor();
+                                        }
+                                    }}
+                                />
+                            </div>
+                            <SecondaryButton size="sm" onClick={handleAddInstructor}>
                                 Add
-                            </button>
+                            </SecondaryButton>
                         </div>
 
                         {formErrors.instructors ? (
@@ -531,30 +532,17 @@ export default function CreateOfferingCard({
                             </span>
                         )}
 
-                        {/* Instructor Tags */}
-                        <div className="flex flex-wrap gap-1.5 mt-2.5 min-h-[32px]">
+                        <div className="flex flex-wrap gap-2 mt-3">
                             {instructors.length === 0 ? (
-                                <span className="text-sm text-muted/70 italic">No instructors added yet</span>
+                                <span className="text-sm text-muted">No instructors added yet</span>
                             ) : (
                                 instructors.map((ins) => (
-                                    <span
+                                    <RemovableTag
                                         key={ins}
-                                        className="
-                      inline-flex items-center gap-1.5 px-3 py-1.5
-                      bg-surface-soft border border-hairline rounded-sm
-                      text-sm text-ink
-                    "
-                                    >
-                                        <span>{ins}</span>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleRemoveInstructor(ins)}
-                                            className="text-muted active:text-error transition-colors cursor-pointer text-sm leading-none"
-                                            title="Remove instructor"
-                                        >
-                                            ×
-                                        </button>
-                                    </span>
+                                        label={ins}
+                                        removeLabel={`Remove instructor ${ins}`}
+                                        onRemove={() => handleRemoveInstructor(ins)}
+                                    />
                                 ))
                             )}
                         </div>
@@ -562,9 +550,9 @@ export default function CreateOfferingCard({
 
                     {/* Eligible Cohorts Column */}
                     <div className="flex flex-col">
-                        <label className="text-sm font-medium text-ink mb-1.5 select-none">
-                            Eligible Major & Semester Cohorts
-                        </label>
+                        <span className="text-sm font-medium text-ink mb-2 select-none">
+                            Eligible major & semester cohorts
+                        </span>
 
                         {/* Add Cohort Controls */}
                         <div className="flex gap-2">
@@ -587,18 +575,9 @@ export default function CreateOfferingCard({
                                     onChange={(e) => setCohortSemester(parseInt(e.target.value, 10))}
                                 />
                             </div>
-                            <button
-                                type="button"
-                                onClick={handleAddCohort}
-                                className="
-                  h-11 px-4 text-sm font-medium text-ink
-                  bg-surface-soft active:bg-surface-strong
-                  border border-hairline rounded-sm
-                  transition-colors duration-150 cursor-pointer
-                "
-                            >
-                                + Add
-                            </button>
+                            <SecondaryButton size="sm" onClick={handleAddCohort}>
+                                Add
+                            </SecondaryButton>
                         </div>
 
                         {formErrors.cohorts ? (
@@ -611,30 +590,17 @@ export default function CreateOfferingCard({
                             </span>
                         )}
 
-                        {/* Cohort Badges */}
-                        <div className="flex flex-wrap gap-1.5 mt-2.5 min-h-[32px]">
+                        <div className="flex flex-wrap gap-2 mt-3">
                             {eligibleCohorts.length === 0 ? (
-                                <span className="text-sm text-muted/70 italic">No cohorts added yet</span>
+                                <span className="text-sm text-muted">No cohorts added yet</span>
                             ) : (
                                 eligibleCohorts.map((cohort, idx) => (
-                                    <span
+                                    <RemovableTag
                                         key={`${cohort.major}-${cohort.semester}-${idx}`}
-                                        className="
-                      inline-flex items-center gap-1.5 px-3 py-1.5
-                      bg-surface-soft border border-hairline rounded-sm
-                      text-sm text-ink font-medium
-                    "
-                                    >
-                                        <span>{cohort.major} • Sem {cohort.semester}</span>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleRemoveCohort(idx)}
-                                            className="text-muted active:text-error transition-colors cursor-pointer text-sm leading-none"
-                                            title="Remove cohort"
-                                        >
-                                            ×
-                                        </button>
-                                    </span>
+                                        label={`${cohort.major} · Sem ${cohort.semester}`}
+                                        removeLabel={`Remove cohort ${cohort.major} semester ${cohort.semester}`}
+                                        onRemove={() => handleRemoveCohort(idx)}
+                                    />
                                 ))
                             )}
                         </div>
@@ -643,11 +609,11 @@ export default function CreateOfferingCard({
             </div>
 
             {/* SECTION 3: Timetable Slots Configuration */}
-            <div className="mb-6 pt-5 border-t border-hairline">
-                <div className="flex items-center justify-between mb-3">
+            <div className="mb-6 pt-6 border-t border-hairline">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                     <div>
-                        <h3 className="text-sm font-medium text-muted uppercase tracking-wider">
-                            3. Lecture, Tutorial & Lab Slots
+                        <h3 className="text-base font-medium text-ink">
+                            3. Lecture, tutorial & lab slots
                         </h3>
                         <p className="text-sm text-muted mt-1">
                             {slots.length === 0
@@ -657,20 +623,15 @@ export default function CreateOfferingCard({
                     </div>
 
                     {slots.length > 0 ? (
-                        <div className="text-sm font-medium px-3 py-1 bg-surface-soft border border-hairline rounded-sm text-ink">
-                            Total Capacity: <span className="font-medium">{totalCapacity}</span>
-                        </div>
+                        <StatusBadge tone="default">Total capacity: {totalCapacity}</StatusBadge>
                     ) : null}
                 </div>
 
                 {formErrors.slots ? (
-                    <div className="p-3.5 mb-3 bg-error-surface border border-error-border/40 rounded-sm text-sm text-error">
-                        {formErrors.slots}
-                    </div>
+                    <Alert tone="error" className="mb-3">{formErrors.slots}</Alert>
                 ) : null}
 
-                {/* List of Configured Slots */}
-                <div className="space-y-2 mb-3">
+                <div className="space-y-3 mb-3">
                     {slots.map((slot) => (
                         <SlotItemCard
                             key={slot.id}
@@ -708,68 +669,37 @@ export default function CreateOfferingCard({
 
                 {/* Trigger Button to add new slot (when builder is closed) */}
                 {!isBuilderOpen ? (
-                    <div className="pt-1">
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setActiveSlotId(null);
-                                setIsAddingNew(true);
-                            }}
-                            className="
-                inline-flex items-center gap-2
-                text-sm font-medium text-ink
-                bg-surface-soft active:bg-surface-strong
-                border border-hairline rounded-sm px-4 py-2.5
-                transition-colors duration-150 ease-out cursor-pointer
-              "
-                        >
-                            <span className="text-base leading-none font-medium">+</span>
-                            <span>Add another slot</span>
-                        </button>
-                    </div>
+                    <SecondaryButton
+                        size="sm"
+                        onClick={() => {
+                            setActiveSlotId(null);
+                            setIsAddingNew(true);
+                        }}
+                    >
+                        Add another slot
+                    </SecondaryButton>
                 ) : null}
             </div>
 
-            {/* Error & Success Feedback Banners */}
             {formErrors.api ? (
-                <div className="p-3.5 mb-4 bg-error-surface border border-error-border/40 rounded-sm text-sm text-error">
-                    {formErrors.api}
-                </div>
+                <Alert tone="error" className="mb-4">{formErrors.api}</Alert>
             ) : null}
 
             {submitSuccess ? (
-                <div className="p-3.5 mb-4 bg-success/10 border border-success-border/40 rounded-sm text-sm text-success flex items-center gap-2">
-                    <span>✓ Course offering created successfully!</span>
-                </div>
+                <Alert tone="success" className="mb-4">Course offering created.</Alert>
             ) : null}
 
-            {/* SECTION 4: Submission Footer */}
-            <div className="flex items-center justify-between pt-5 border-t border-hairline">
-                <div>
-                    {onCancel ? (
-                        <button
-                            type="button"
-                            onClick={onCancel}
-                            disabled={isSubmitting}
-                            className="text-sm font-medium text-muted active:text-ink transition-colors cursor-pointer"
-                        >
-                            Cancel
-                        </button>
-                    ) : (
-                        <span className="text-sm text-muted">
-                            Requirement 22 • Ready for scheduling
-                        </span>
-                    )}
-                </div>
-
-                <div className="flex items-center gap-3">
-                    <CreateSomethingButton
-                        label={isPublished ? "Create & Publish Offering" : "Create Course Offering"}
-                        size="md"
-                        isLoading={isSubmitting}
-                        onClick={handleSubmitOffering}
-                    />
-                </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-6 border-t border-hairline">
+                {onCancel ? (
+                    <SecondaryButton onClick={onCancel} disabled={isSubmitting}>
+                        Cancel
+                    </SecondaryButton>
+                ) : null}
+                <CreateSomethingButton
+                    label={isPublished ? "Create & publish offering" : "Create course offering"}
+                    isLoading={isSubmitting}
+                    onClick={handleSubmitOffering}
+                />
             </div>
         </div>
     );

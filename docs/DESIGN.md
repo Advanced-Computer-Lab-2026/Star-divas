@@ -556,6 +556,13 @@ Product UI screenshots inside demo-card grids retain native aspect ratios (typic
 6. Run `npx @google/design.md lint DESIGN.md` after edits — `broken-ref`, `contrast-ratio`, and `orphaned-tokens` warnings flag issues automatically.
 7. When in doubt about emphasis: bigger type before bolder type, signature surface card before solid accent.
 
+## Implementation in this repo
+
+- Tokens live in `src/app/globals.css` (`@theme`) and `src/constants/design.ts` (`COLORS`, `ROUNDED`, `SPACING`, `TYPOGRAPHY`). The app adds `title-lg` (24px), `title-md` (20px), and `caption` (14px / 500) text tokens for section and card headings, plus `error`, `error-border`, and `error-surface` for form and alert errors.
+- Components map to primitives in `src/components/ui/` (`button-primary` → `CreateSomethingButton`, `button-secondary` → `SecondaryButton`, `button-icon-circular` → `IconButton`, `text-input` → `TextField` / `DropDown`) and page structure to `src/components/shared/` (`PageShell`, `PageHeader`, `SectionHeading`).
+- App-specific choices: cards and panels use `{rounded.md}` with hairline borders and no shadow, and selected cards use `{colors.border-strong}` on `{colors.surface-soft}`. App pages have one primary CTA per viewport and no dark hero panels.
+- Audit drift with the `ui-design-audit` skill (`.cursor/skills/ui-design-audit/`); its scan script is `scripts/audit.sh`.
+
 ## Known Gaps
 
 - The exact hex values of pastel demo-grid surfaces (`{colors.signature-peach}`, `{colors.signature-mint}`, `{colors.signature-yellow}`, `{colors.signature-mustard}`) are inferred from screenshot pixel sampling. Some product launches may swap these surfaces seasonally.

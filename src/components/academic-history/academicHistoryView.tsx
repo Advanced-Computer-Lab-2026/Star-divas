@@ -1,6 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import PageHeader from "@/components/shared/pageHeader";
+import PageShell from "@/components/shared/pageShell";
+import SectionHeading from "@/components/shared/sectionHeading";
+import Alert from "@/components/ui/alert";
+import EmptyState from "@/components/ui/emptyState";
+import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
+import SecondaryButton from "@/components/ui/secondaryButton";
 import {
   DEMO_ADVISOR_EMAIL,
   DEMO_STUDENT_EMAIL,
@@ -26,34 +33,6 @@ function CourseCard({ course }: { course: EnrichedCourse }) {
         {course.creditHours ?? "—"} credit hours
       </p>
     </article>
-  );
-}
-
-function EmptyMessage({ children }: { children: string }) {
-  return (
-    <p className="rounded-md border border-hairline bg-surface-soft p-4 text-sm text-muted">
-      {children}
-    </p>
-  );
-}
-
-function SectionHeading({
-  title,
-  count,
-  description,
-}: {
-  title: string;
-  count: number;
-  description: string;
-}) {
-  return (
-    <div>
-      <div className="flex items-baseline gap-2">
-        <h2 className="text-2xl font-normal text-ink">{title}</h2>
-        <span className="text-sm font-medium text-muted">{count}</span>
-      </div>
-      <p className="mt-1 text-sm text-body">{description}</p>
-    </div>
   );
 }
 
@@ -87,15 +66,12 @@ export function ReadOnlyPreferences({
 }) {
   return (
     <section aria-labelledby="preferences-heading" className="space-y-3">
-      <div>
-        <h2 id="preferences-heading" className="text-2xl font-normal text-ink">
-          Scheduling preferences
-        </h2>
-        <p className="mt-1 text-sm text-body">
-          Latest student requests, considered when academic rules allow.
-        </p>
-      </div>
-      <div className="rounded-md border border-hairline bg-canvas p-4 sm:p-6">
+      <SectionHeading
+        id="preferences-heading"
+        title="Scheduling preferences"
+        description="Latest student requests, considered when academic rules allow."
+      />
+      <div className="rounded-md border border-hairline bg-canvas p-6">
         {preferences.ranked.length === 0 ? (
           <p className="text-sm text-muted">No scheduling preferences submitted.</p>
         ) : (
@@ -107,7 +83,7 @@ export function ReadOnlyPreferences({
                   key={`${preference.kind}-${preference.priority}`}
                   className="flex gap-4 py-3 first:pt-0 last:pb-0"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-hairline text-sm font-medium text-ink">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-hairline text-sm font-medium text-ink">
                     {preference.priority}
                   </span>
                   <div>
@@ -210,41 +186,34 @@ export default function AcademicHistoryView({
     };
   }, [activeSection, demoHeaders, page, staffView, studentId]);
 
+  const kicker = staffView ? "Advising student" : "My academics";
+
   if (!history) {
     return (
-      <main className="min-h-screen bg-canvas px-4 py-section text-ink sm:px-6">
-        <div className="mx-auto max-w-[1280px] rounded-md border border-hairline bg-surface-soft p-6">
-          <h1 className="text-2xl font-normal text-ink">Academic history</h1>
-          <p
-            role={loadError ? "alert" : "status"}
-            className={`mt-2 text-sm ${loadError ? "text-error" : "text-muted"}`}
-          >
+      <PageShell>
+        <PageHeader kicker={kicker} title="Academic history" />
+        <section className="py-section">
+          <Alert tone={loadError ? "error" : "neutral"}>
             {loadError || "Loading academic records…"}
-          </p>
-        </div>
-      </main>
+          </Alert>
+        </section>
+      </PageShell>
     );
   }
 
   return (
-    <main className="min-h-screen bg-canvas px-4 py-section text-ink sm:px-6">
-      <div className="mx-auto max-w-[1280px]">
-        <header className="border-b border-hairline pb-6">
-          <p className="text-sm font-medium text-muted">
-            {staffView ? "Advising student" : "My academics"}
-          </p>
-          <h1 className="mt-2 text-display-md font-normal text-ink">
-            Academic history
-          </h1>
-          <p className="mt-2 text-sm text-body">
-            {history.student.fullName} · {history.student.studentId}
-          </p>
-          {usingFallback ? (
-            <p role="status" className="mt-3 text-sm text-info">
-              Showing demonstration data while live records are unavailable.
-            </p>
-          ) : null}
-        </header>
+    <PageShell>
+        <PageHeader
+          kicker={kicker}
+          title="Academic history"
+          description={`${history.student.fullName} · ${history.student.studentId}`}
+        />
+
+        {usingFallback ? (
+          <div className="pt-section">
+            <Alert tone="info">Showing demonstration data while live records are unavailable.</Alert>
+          </div>
+        ) : null}
 
         <section aria-label="Academic summary" className="py-section">
           <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-hairline bg-hairline md:grid-cols-5">
@@ -265,10 +234,7 @@ export default function AcademicHistoryView({
 
         <div className="space-y-section">
           <section aria-label="Course history sections" className="space-y-4">
-            <div
-              className="flex flex-wrap gap-2 rounded-md border border-hairline bg-surface-soft p-2"
-              role="tablist"
-            >
+            <ChipGroup role="tablist" aria-label="Course history sections">
               {(
                 [
                   ["current", "Current"],
@@ -276,26 +242,21 @@ export default function AcademicHistoryView({
                   ["remaining", "Remaining"],
                 ] as const
               ).map(([section, label]) => (
-                <button
+                <FilterChip
                   key={section}
-                  type="button"
                   role="tab"
+                  selected={activeSection === section}
                   aria-selected={activeSection === section}
                   onClick={() => {
                     setActiveSection(section);
                     setPage(1);
                     setLoadError("");
                   }}
-                  className={`min-h-11 rounded-sm border px-4 py-2 text-sm font-medium active:bg-surface-strong ${
-                    activeSection === section
-                      ? "border-border-strong bg-canvas text-ink"
-                      : "border-transparent bg-surface-soft text-muted"
-                  }`}
                 >
                   {label} ({history.counts[section]})
-                </button>
+                </FilterChip>
               ))}
-            </div>
+            </ChipGroup>
 
             {activeSection === "current" ? (
               <div className="space-y-3">
@@ -305,7 +266,7 @@ export default function AcademicHistoryView({
                   description="Courses registered in the current term."
                 />
                 {history.current.length === 0 ? (
-                  <EmptyMessage>No current courses are recorded.</EmptyMessage>
+                  <EmptyState>No current courses are recorded.</EmptyState>
                 ) : (
                   <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                     {history.current.map((course) => (
@@ -324,7 +285,7 @@ export default function AcademicHistoryView({
                   description="Passed and attempted courses across attended years."
                 />
                 {history.completed.length === 0 ? (
-                  <EmptyMessage>No completed courses are recorded.</EmptyMessage>
+                  <EmptyState>No completed courses are recorded.</EmptyState>
                 ) : (
                   <div className="overflow-x-auto rounded-md border border-hairline">
                     <table className="w-full min-w-[640px] border-collapse text-left text-sm">
@@ -375,7 +336,7 @@ export default function AcademicHistoryView({
                   description="Outstanding catalogue requirements and when they are offered."
                 />
                 {history.remaining.length === 0 ? (
-                  <EmptyMessage>No remaining courses are recorded.</EmptyMessage>
+                  <EmptyState>No remaining courses are recorded.</EmptyState>
                 ) : (
                   <div className="grid gap-3 md:grid-cols-2">
                     {history.remaining.map((course) => (
@@ -425,20 +386,17 @@ export default function AcademicHistoryView({
                 aria-label={`${activeSection} course pages`}
                 className="flex items-center justify-between border-t border-hairline pt-4"
               >
-                <button
-                  type="button"
+                <SecondaryButton
                   disabled={history.pagination.page <= 1}
                   onClick={() => setPage((current) => Math.max(1, current - 1))}
-                  className="min-h-11 rounded-lg border border-hairline bg-canvas px-4 text-sm font-medium text-ink active:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Previous
-                </button>
+                </SecondaryButton>
                 <p className="text-sm text-muted">
                   Page {history.pagination.page} of{" "}
                   {history.pagination.totalPages}
                 </p>
-                <button
-                  type="button"
+                <SecondaryButton
                   disabled={
                     history.pagination.page >= history.pagination.totalPages
                   }
@@ -447,10 +405,9 @@ export default function AcademicHistoryView({
                       Math.min(history.pagination.totalPages, current + 1)
                     )
                   }
-                  className="min-h-11 rounded-lg border border-hairline bg-canvas px-4 text-sm font-medium text-ink active:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Next
-                </button>
+                </SecondaryButton>
               </nav>
             ) : null}
           </section>
@@ -459,7 +416,7 @@ export default function AcademicHistoryView({
             <section className="space-y-3">
               <SectionHeading title="Mandatory candidates" count={history.mandatoryCandidates.length} description="Failed and unattended courses that must be considered first." />
               {history.mandatoryCandidates.length === 0 ? (
-                <EmptyMessage>No failed or unattended mandatory candidates remain.</EmptyMessage>
+                <EmptyState>No failed or unattended mandatory candidates remain.</EmptyState>
               ) : (
                 <div className="grid gap-3 md:grid-cols-2">
                 {history.mandatoryCandidates.map((course) => (
@@ -480,7 +437,6 @@ export default function AcademicHistoryView({
             <ReadOnlyPreferences preferences={preferences} />
           ) : null}
         </div>
-      </div>
-    </main>
+    </PageShell>
   );
 }

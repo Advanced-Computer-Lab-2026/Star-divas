@@ -61,3 +61,15 @@ export const SPACING = {
 } as const;
 
 export type SpacingToken = keyof typeof SPACING;
+
+// Tailwind utilities generated from the matching `--text-*` tokens in globals.css.
+export const TYPOGRAPHY = {
+  displayMd: "text-display-md font-normal",
+  titleLg: "text-title-lg font-normal",
+  titleMd: "text-title-md font-normal",
+  label: "text-base font-medium",
+  body: "text-sm font-normal",
+  caption: "text-caption",
+} as const;
+
+export type TypographyToken = keyof typeof TYPOGRAPHY;

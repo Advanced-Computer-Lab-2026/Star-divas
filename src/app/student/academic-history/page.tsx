@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import AcademicHistoryView from "@/components/academic-history/academicHistoryView";
+import SignInRequired from "@/components/shared/signInRequired";
 import { DEMO_STUDENT_ID } from "@/data/mockAcademicHistory";
 import {
   getActorFromSessionToken,
@@ -24,14 +25,11 @@ export default async function StudentAcademicHistoryPage() {
 
   if (!studentId) {
     return (
-      <main className="min-h-screen bg-canvas px-4 py-section text-ink sm:px-6">
-        <div className="mx-auto max-w-[1280px] rounded-md border border-hairline bg-surface-soft p-6">
-          <h1 className="text-2xl font-normal text-ink">Academic history</h1>
-          <p role="alert" className="mt-2 text-sm text-error">
-            Sign in with an advising-student account to view academic history.
-          </p>
-        </div>
-      </main>
+      <SignInRequired
+        kicker="My academics"
+        title="Academic history"
+        message="Sign in with an advising-student account to view academic history."
+      />
     );
   }
 

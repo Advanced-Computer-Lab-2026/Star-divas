@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import PageHeader from "@/components/shared/pageHeader";
+import PageShell from "@/components/shared/pageShell";
+import SectionHeading from "@/components/shared/sectionHeading";
+import Alert from "@/components/ui/alert";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
 import {
@@ -113,39 +117,26 @@ export default function TranscriptView({
   };
 
   return (
-    <main className="min-h-screen bg-canvas px-4 py-section text-ink sm:px-6">
-      <div className="mx-auto max-w-[1280px]">
-        <header className="border-b border-hairline pb-6">
-          <p className="text-sm font-medium text-muted">
-            {staffView ? "Advising student" : "My academics"}
-          </p>
-          <h1 className="mt-2 text-display-md font-normal text-ink">
-            Transcript
-          </h1>
-          <p className="mt-2 text-sm text-body">
-            Review results by attended academic year and download the displayed
-            transcript.
-          </p>
-          {usingFallback ? (
-            <p role="status" className="mt-3 text-sm text-info">
-              Showing demonstration data while live records are unavailable.
-            </p>
-          ) : null}
-        </header>
+    <PageShell>
+        <PageHeader
+          kicker={staffView ? "Advising student" : "My academics"}
+          title="Transcript"
+          description="Review results by attended academic year and download the displayed transcript."
+        />
+
+        {usingFallback ? (
+          <div className="pt-section">
+            <Alert tone="info">Showing demonstration data while live records are unavailable.</Alert>
+          </div>
+        ) : null}
 
         <section aria-labelledby="transcript-heading" className="py-section">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2
-                id="transcript-heading"
-                className="text-2xl font-normal text-ink"
-              >
-                Academic results
-              </h2>
-              <p className="mt-1 text-sm text-body">
-                Regular and makeup results are grouped by season.
-              </p>
-            </div>
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <SectionHeading
+              id="transcript-heading"
+              title="Academic results"
+              description="Regular and makeup results are grouped by season."
+            />
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-end">
               <div className="w-full sm:w-56">
                 <DropDown
@@ -174,24 +165,12 @@ export default function TranscriptView({
           </div>
 
           {error ? (
-            <p
-              role="alert"
-              className="mt-4 rounded-md border border-error-border bg-error-surface p-4 text-sm text-error"
-            >
-              {error}
-            </p>
+            <Alert tone="error" className="mt-4">{error}</Alert>
           ) : !transcript ? (
-            <p
-              role="status"
-              className="mt-4 rounded-md border border-hairline bg-surface-soft p-4 text-sm text-muted"
-            >
-              Loading transcript…
-            </p>
+            <Alert className="mt-4">Loading transcript…</Alert>
           ) : null}
           {pdfMessage ? (
-            <p role="status" className="mt-4 text-sm text-error">
-              {pdfMessage}
-            </p>
+            <Alert tone="error" className="mt-4">{pdfMessage}</Alert>
           ) : null}
 
           {transcript ? (
@@ -208,7 +187,7 @@ export default function TranscriptView({
                         {label}
                       </h3>
                       <span className="text-sm text-muted">
-                        {courses.length} results
+                        {courses.length} {courses.length === 1 ? "result" : "results"}
                       </span>
                     </div>
                     {courses.length === 0 ? (
@@ -243,7 +222,6 @@ export default function TranscriptView({
             </div>
           ) : null}
         </section>
-      </div>
-    </main>
+    </PageShell>
   );
 }
