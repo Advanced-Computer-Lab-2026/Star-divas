@@ -2,6 +2,7 @@
  * File overview: Defines the Mongoose schema for persisted student schedules
  * and their assigned meeting slots.
  */
+import "server-only";
 import mongoose, { Schema } from "mongoose";
 import { FORMAT_PATTERNS, SCHEDULE_STATUSES, SLOT_TYPES, TERM_SEASONS, TIMETABLE_DAYS } from "@/constants";
 
@@ -39,5 +40,5 @@ scheduleSchema.index({ studentId: 1, academicYear: 1, season: 1 });
 
 export type ScheduleDocument = mongoose.InferSchemaType<typeof scheduleSchema>;
 export const Schedule: mongoose.Model<ScheduleDocument> =
-  (mongoose.models.Schedule as mongoose.Model<ScheduleDocument> | undefined)
-  ?? mongoose.model<ScheduleDocument>("Schedule", scheduleSchema, "schedules");
+  (mongoose.models.schedules as mongoose.Model<ScheduleDocument> | undefined)
+  ?? mongoose.model<ScheduleDocument>("schedules", scheduleSchema, "schedules");

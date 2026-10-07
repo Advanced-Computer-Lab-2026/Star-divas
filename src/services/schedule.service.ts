@@ -4,19 +4,25 @@
  */
 import type {
   RegisteredCourse,
+  EligibleSwapGroup,
   ScheduleQuery,
   ScheduleReadRepository,
   ScheduleViewer,
   WeeklySchedule,
 } from "@/types/schedule.types";
-import { getDaysOff, getUniversityDate, sortScheduleSlots } from "@/utils/schedule.utils";
+import {
+  getDaysOff,
+  getUniversityDate,
+  haveSameCourseCodeSet,
+  sortScheduleSlots,
+} from "@/utils/schedule.utils";
 
 export class ScheduleAccessError extends Error {}
 export class ScheduleUnavailableError extends Error {}
 export class ScheduleTermError extends Error {}
 export class ScheduleDataError extends Error {}
 
-/** Requirements 31–33 reader: never assigns slots or changes workflow/capacity. */
+/** Requirements 31 through 34 reader: never changes schedules or capacities. */
 export class ScheduleService {
   constructor(private readonly repository: ScheduleReadRepository) {}
 
@@ -76,6 +82,7 @@ export class ScheduleService {
     const courses = await this.repository.findCourses(courseCodes);
     let registeredCourses: RegisteredCourse[] | undefined;
     let totalRegisteredCreditHours: number | undefined;
+    let eligibleSwapGroups: EligibleSwapGroup[] | undefined;
 
     if (isStudent) {
       registeredCourses = courseCodes.map((courseCode) => {
@@ -114,6 +121,51 @@ export class ScheduleService {
           "The registered credit-hour total is inconsistent. Contact the scheduling team.",
         );
       }
+
+      if (student.role === "normalStudent") {
+        if (schedule.status !== "processed" || schedule.studyGroup === null) {
+          throw new ScheduleDataError(
+            "A processed standard-group schedule is required to preview destination groups.",
+          );
+        }
+
+        const templates = await this.repository.findPublishedTemplates(term.id);
+        const eligibleTemplates = templates.filter((template) => {
+          if (template.term !== term.id || template.academicYear !== term.academicYear
+            || (template.season && template.season !== term.season)) {
+            throw new ScheduleDataError(
+              "A published schedule template is inconsistent with the selected term.",
+            );
+          }
+          if (!template.isPublished || template.studyGroup === schedule.studyGroup) return false;
+          return haveSameCourseCodeSet(
+            courseCodes,
+            template.slots.map((slot) => slot.courseCode),
+          );
+        });
+
+        const seenGroups = new Set<number>();
+        eligibleSwapGroups = eligibleTemplates.map((template) => {
+          if (seenGroups.has(template.studyGroup)) {
+            throw new ScheduleDataError(
+              `Destination group ${template.studyGroup} is ambiguous for the selected term.`,
+            );
+          }
+          seenGroups.add(template.studyGroup);
+          const slots = sortScheduleSlots(template.slots).map((slot) => ({
+            ...slot,
+            courseName: courses.get(slot.courseCode)?.title || "Course name unavailable",
+          }));
+          return {
+            templateId: template.id,
+            studyGroup: template.studyGroup,
+            major: template.major,
+            semester: template.semester,
+            slots,
+            daysOff: getDaysOff(template.slots),
+          };
+        });
+      }
     }
 
     return {
@@ -125,6 +177,7 @@ export class ScheduleService {
       daysOff: getDaysOff(schedule.assignedSlots),
       registeredCourses,
       totalRegisteredCreditHours,
+      eligibleSwapGroups,
     };
   }
 }

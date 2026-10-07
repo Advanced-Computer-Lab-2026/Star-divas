@@ -173,7 +173,6 @@ const UserSchema = new Schema<IUserDocument>(
   { timestamps: true, collection: "users" }
 );
 
-UserSchema.index({ email: 1 }, { unique: true });
 UserSchema.index(
   { studentId: 1 },
   { unique: true, partialFilterExpression: { studentId: { $type: "string" } } }

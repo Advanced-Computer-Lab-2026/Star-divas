@@ -23,3 +23,13 @@ export function getUniversityDate(now: Date): string {
   const value = (type: string) => parts.find((part) => part.type === type)!.value;
   return `${value("year")}-${value("month")}-${value("day")}`;
 }
+
+/** Requirement 34 compares unique course-code sets, independent of order. */
+export function haveSameCourseCodeSet(
+  leftCodes: readonly string[],
+  rightCodes: readonly string[],
+): boolean {
+  const left = new Set(leftCodes);
+  const right = new Set(rightCodes);
+  return left.size === right.size && [...left].every((code) => right.has(code));
+}

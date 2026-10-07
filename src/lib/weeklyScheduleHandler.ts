@@ -17,12 +17,12 @@ const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 
 /** Dependency injection keeps HTTP authorization testable without fake production identities. */
 export function createWeeklyScheduleHandler(
-  getViewer: () => Promise<ScheduleViewer | null>,
+  getViewer: (request: Request) => Promise<ScheduleViewer | null>,
   service: ScheduleService,
 ) {
   return async function GET(request: Request) {
     try {
-      const viewer = await getViewer();
+      const viewer = await getViewer(request);
       if (!viewer) return NextResponse.json({ error: "Sign in to view your schedule." }, { status: 401, headers });
       const params = new URL(request.url).searchParams;
       const query = scheduleQuerySchema.safeParse(Object.fromEntries(params));
@@ -45,7 +45,7 @@ export function createWeeklyScheduleHandler(
         return NextResponse.json({ error: error.message }, { status: 409, headers });
       }
       console.error("Unable to read weekly schedule:", error);
-      return NextResponse.json({ error: "Unable to load the schedule. Please try again." }, { status: 500, headers });
+      return NextResponse.json({ error: "Internal server error" }, { status: 500, headers });
     }
   };
 }
