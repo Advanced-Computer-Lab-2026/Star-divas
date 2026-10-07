@@ -10,9 +10,9 @@ export const LOGIN_PATH = "/login";
 export const FORGOT_PASSWORD_PATH = "/forgot-password";
 export const AUTH_PATHS = [LOGIN_PATH, FORGOT_PASSWORD_PATH] as const;
 
-/** Where each role lands after logging in. `/` is the generic welcome page. */
+/** Where each role lands after logging in. */
 export const ROLE_HOME_PATHS: Record<UserRole, string> = {
-  normalStudent: "/",
+  normalStudent: "/student/schedule",
   advisingStudent: "/student/academic-history",
   advisor: "/advisor/students",
   coordinator: "/coordinator/students",
@@ -29,6 +29,7 @@ export const PROTECTED_PATH_ROLES: ReadonlyArray<{
   { prefix: "/advisor", roles: ["advisor"] },
   { prefix: "/advising", roles: ["advisor", "coordinator"] },
   { prefix: "/student", roles: ["normalStudent", "advisingStudent"] },
+  { prefix: "/students", roles: ["advisor", "coordinator", "administrator"] },
 ];
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {

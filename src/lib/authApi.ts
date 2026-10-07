@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { DatabaseConnectionError } from "@/lib/db";
 import { sendPasswordResetOtpEmail } from "@/lib/mailer";
 import { userRepository } from "@/repositories/user.repository";
 import { AuthError, AuthService } from "@/services/auth.service";
@@ -28,7 +29,10 @@ export function authErrorResponse(error: unknown): NextResponse {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
   console.error("Auth API error:", error);
-  if (error instanceof Error && error.name === "MongooseServerSelectionError") {
+  if (
+    error instanceof DatabaseConnectionError ||
+    (error instanceof Error && error.name === "MongooseServerSelectionError")
+  ) {
     return NextResponse.json(
       { error: "We can't reach the university records right now. Please try again in a few minutes." },
       { status: 503 }
