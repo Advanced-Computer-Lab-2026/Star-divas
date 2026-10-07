@@ -1,7 +1,9 @@
 "use client";
 
 import React from "react";
+import StatusBadge from "@/components/ui/statusBadge";
 import type { ICourseOffering } from "@/types/courseOffering.types";
+import { cx } from "@/utils/classNames";
 
 export interface OfferingSummaryCardProps {
     offering: ICourseOffering;
@@ -13,8 +15,8 @@ export interface OfferingSummaryCardProps {
 /**
  * OfferingSummaryCard Component strictly adhering to docs/DESIGN.md & docs/admin-course-offerings-ui.jpg:
  * - Left section selectable card displaying a course offering summary.
- * - Flat card with hairline border, 10px radius (rounded-md) or 12px (rounded-lg).
- * - Radio selection indicator in top-right corner.
+ * - Flat card with hairline border and 10px radius (rounded-md).
+ * - Selected state: border-strong outline on surface-soft, plus the radio indicator.
  * - Displays course code, course title, instructors, eligible cohorts, and capacity stats.
  * - No hover styles (active/pressed state only: active:bg-surface-soft).
  */
@@ -51,21 +53,21 @@ export default function OfferingSummaryCard({
                     onSelect(offering);
                 }
             }}
-            className={`
-        relative w-full p-4 rounded-md text-left cursor-pointer select-none
-        transition-colors duration-150 ease-out
-        ${
-            isSelected
-                ? "bg-canvas border-2 border-primary ring-1 ring-primary/20"
-                : "bg-canvas border border-hairline active:bg-surface-soft"
-        }
-        ${className}
-      `.trim().replace(/\s+/g, " ")}
+            aria-pressed={isSelected}
+            className={cx(
+                "relative w-full p-4 rounded-md border text-left cursor-pointer select-none",
+                "transition-colors duration-150 ease-out",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border",
+                isSelected
+                    ? "border-border-strong bg-surface-soft"
+                    : "border-hairline bg-canvas active:bg-surface-soft",
+                className
+            )}
         >
             {/* Header: Title + Radio Selector Indicator */}
             <div className="flex items-start justify-between gap-3 mb-2">
                 <div>
-                    <h3 className="text-base font-medium text-ink tracking-tight leading-snug">
+                    <h3 className="text-base font-medium text-ink">
                         {offering.courseCode}
                     </h3>
                 </div>
@@ -74,7 +76,7 @@ export default function OfferingSummaryCard({
                 <div
                     className={`
             w-5 h-5 rounded-full shrink-0 flex items-center justify-center
-            border transition-colors duration-150 mt-0.5
+            border transition-colors duration-150
             ${
                 isSelected
                     ? "border-primary bg-primary text-on-primary"
@@ -92,7 +94,7 @@ export default function OfferingSummaryCard({
             {/* Instructors Row */}
             <div className="text-sm text-body mb-1">
                 <span className="text-muted font-normal">Instructors: </span>
-                <span className="font-normal text-ink truncate inline-block max-w-[260px] align-bottom">
+                <span className="font-normal text-ink">
                     {instructorsText}
                 </span>
             </div>
@@ -106,25 +108,11 @@ export default function OfferingSummaryCard({
             </div>
 
             {/* Footer Meta Row: Status & Capacity Badge */}
-            <div className="pt-2.5 border-t border-hairline flex items-center justify-between text-sm">
+            <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm">
                 <div className="flex items-center gap-2">
-                    <span
-                        className={`
-              inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-sm font-medium
-              ${
-                  offering.isPublished
-                      ? "bg-success/10 text-success border border-success-border/30"
-                      : "bg-surface-soft text-muted border border-hairline"
-              }
-            `}
-                    >
-                        <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                                offering.isPublished ? "bg-success" : "bg-muted"
-                            }`}
-                        />
-                        <span>{offering.isPublished ? "Published" : "Draft"}</span>
-                    </span>
+                    <StatusBadge tone={offering.isPublished ? "success" : "neutral"} dot>
+                        {offering.isPublished ? "Published" : "Draft"}
+                    </StatusBadge>
 
                     <span className="text-muted text-sm">
                         {totalSlots} {totalSlots === 1 ? "slot" : "slots"}

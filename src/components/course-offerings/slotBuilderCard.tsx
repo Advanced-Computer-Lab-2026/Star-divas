@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import {
     SLOT_TYPES,
     SlotType,
@@ -9,7 +9,10 @@ import {
 } from "@/constants";
 import TextField from "@/components/ui/textField";
 import DropDown from "@/components/ui/dropDown";
-import CreateSomethingButton from "@/components/ui/createSomethingButton";
+import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
+import SecondaryButton from "@/components/ui/secondaryButton";
+import StatusBadge from "@/components/ui/statusBadge";
+import { cx } from "@/utils/classNames";
 import {
     validateTimeFormat,
     timeToMinutes,
@@ -97,6 +100,7 @@ export default function SlotBuilderCard({
     const [room, setRoom] = useState<string>(initialData?.room ?? "");
     const [maxCapacity, setMaxCapacity] = useState<number | string>(initialData?.maxCapacity ?? 30);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const presetsLabelId = useId();
 
     const handleQuickTimeSelect = (start: string, end: string) => {
         setStartTime(start);
@@ -212,38 +216,26 @@ export default function SlotBuilderCard({
                 e.preventDefault();
                 handleSave();
             }}
-            className={`
-        bg-canvas border border-hairline rounded-md p-5
-        text-left transition-colors duration-150
-        ${className}
-      `.trim().replace(/\s+/g, " ")}
+            className={cx(
+                "bg-canvas border border-hairline rounded-md p-6 text-left",
+                className
+            )}
         >
-            {/* Header: Title + Type Badge */}
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-hairline">
-                <div className="flex items-center gap-2.5">
-                    <span className="text-sm font-medium text-ink">
-                        {initialData ? "Edit Slot" : "Configure New Slot"}
-                    </span>
-                    <span className="inline-flex items-center px-2.5 py-1 text-sm font-medium text-ink bg-surface-soft border border-hairline rounded-sm capitalize select-none">
+            <div className="flex items-center justify-between gap-3 pb-3 mb-4 border-b border-hairline">
+                <div className="flex items-center gap-3">
+                    <h4 className="text-base font-medium text-ink">
+                        {initialData ? "Edit slot" : "Configure new slot"}
+                    </h4>
+                    <StatusBadge tone="default" className="capitalize">
                         {type}
-                    </span>
+                    </StatusBadge>
                 </div>
-
-                {onCancel ? (
-                    <button
-                        type="button"
-                        onClick={onCancel}
-                        className="text-sm font-medium text-muted active:text-ink transition-colors cursor-pointer"
-                    >
-                        Cancel
-                    </button>
-                ) : null}
             </div>
 
             {/* Form Fields Grid */}
             <div className="space-y-4">
                 {/* Row 1: Type, Group Number, Day */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <DropDown
                         label="Slot Type"
                         value={type}
@@ -273,34 +265,28 @@ export default function SlotBuilderCard({
 
                 {/* Quick Time Preset Buttons */}
                 <div>
-                    <span className="block text-sm font-medium text-ink mb-1.5">
-                        Standard GUC Time Slots
+                    <span id={presetsLabelId} className="block text-sm font-medium text-ink mb-2">
+                        Standard GUC time slots
                     </span>
-                    <div className="flex flex-wrap gap-1.5">
+                    <ChipGroup role="group" aria-labelledby={presetsLabelId}>
                         {COMMON_GUC_TIME_SLOTS.map((slot) => {
                             const isSelected = startTime === slot.start && endTime === slot.end;
                             return (
-                                <button
+                                <FilterChip
                                     key={slot.start}
-                                    type="button"
+                                    selected={isSelected}
+                                    aria-pressed={isSelected}
                                     onClick={() => handleQuickTimeSelect(slot.start, slot.end)}
-                                    className={`
-                    px-3 py-1.5 text-sm rounded-sm border transition-colors cursor-pointer
-                    ${isSelected
-                                            ? "bg-primary text-on-primary border-primary font-medium"
-                                            : "bg-canvas text-body border-hairline active:bg-surface-soft"
-                                        }
-                  `}
                                 >
                                     {slot.label}
-                                </button>
+                                </FilterChip>
                             );
                         })}
-                    </div>
+                    </ChipGroup>
                 </div>
 
                 {/* Row 2: Start Time, End Time, Room, Max Capacity */}
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <TextField
                         label="Start Time (24h)"
                         placeholder="08:15"
@@ -338,12 +324,13 @@ export default function SlotBuilderCard({
             </div>
 
             {/* Action Bar */}
-            <div className="flex items-center justify-end gap-2.5 mt-5 pt-3 border-t border-hairline">
-                <CreateSomethingButton
-                    type="submit"
-                    size="md"
-                    label={initialData ? "Update Slot" : "Add Slot to Offering"}
-                />
+            <div className="flex flex-wrap items-center justify-end gap-2 mt-6 pt-4 border-t border-hairline">
+                {onCancel ? (
+                    <SecondaryButton onClick={onCancel}>Cancel</SecondaryButton>
+                ) : null}
+                <SecondaryButton type="submit">
+                    {initialData ? "Update slot" : "Add slot to offering"}
+                </SecondaryButton>
             </div>
         </form>
     );
