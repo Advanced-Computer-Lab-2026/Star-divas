@@ -79,6 +79,19 @@ Complaint emails (Scrum Master to the product manager, before the deadline or th
 | 2 | 16/11/2026 11:59pm |
 | 3 | 04/12/2026 11:59pm |
 
+## Before submission (open items)
+
+Not implemented yet. Do these before a sprint deadline so the evaluation demo runs on real data:
+
+- **Read the database from `.env.local`.** Every feature must read and write the real MongoDB through `MONGODB_URI` in the root `.env.local` (loaded by Next.js, git-ignored), not mock data, in-memory demo repositories, or demo identity headers. Today, features fall back to mock or demo data when the database is missing or empty:
+  - Academic History falls back to `src/data/mockAcademicHistory.ts`.
+  - Advisors runs in-memory with `ADVISOR_DEMO_MODE=1`.
+  - Course Offerings falls back to `src/data/mockCourseOfferings.ts`.
+
+  `/coordinator/students` cannot load without a session.
+- **Seed the evaluation database from the same file.** `scripts/seed-academic-history.mjs` does not load `.env.local` itself; run it with `node --env-file=.env.local …` or make the script load it.
+- **Check before the demo** that each requirement works end to end with the real URI. Requirements are all or nothing across front end, back end, and database.
+
 ## Git rules agents must follow
 
 - Feature branches, not person branches. Frequent commits. Merge a few days before the deadline.
