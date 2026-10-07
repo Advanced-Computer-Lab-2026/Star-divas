@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Alert from "@/components/ui/alert";
 import { ReadOnlyPreferences } from "./academicHistoryView";
 import {
   DEMO_ADVISOR_EMAIL,
@@ -49,25 +50,11 @@ export default function StaffPreferencesPanel({
   }, [query, studentId]);
 
   if (error) {
-    return (
-      <p
-        role="alert"
-        className="rounded-md border border-error-border bg-error-surface p-4 text-sm text-error"
-      >
-        {error}
-      </p>
-    );
+    return <Alert tone="error">{error}</Alert>;
   }
 
   if (!preferences) {
-    return (
-      <p
-        role="status"
-        className="rounded-md border border-hairline bg-surface-soft p-4 text-sm text-muted"
-      >
-        Loading scheduling preferences…
-      </p>
-    );
+    return <Alert>Loading scheduling preferences…</Alert>;
   }
 
   return <ReadOnlyPreferences preferences={preferences} />;

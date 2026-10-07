@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import PreferencesEditor from "@/components/academic-history/preferencesEditor";
+import SignInRequired from "@/components/shared/signInRequired";
 import { DEMO_STUDENT_ID } from "@/data/mockAcademicHistory";
 import {
   getActorFromSessionToken,
@@ -24,16 +25,11 @@ export default async function StudentPreferencesPage() {
 
   if (!studentId) {
     return (
-      <main className="min-h-screen bg-canvas px-4 py-section text-ink sm:px-6">
-        <div className="mx-auto max-w-[1280px] rounded-md border border-hairline bg-surface-soft p-6">
-          <h1 className="text-2xl font-normal text-ink">
-            Scheduling preferences
-          </h1>
-          <p role="alert" className="mt-2 text-sm text-error">
-            Sign in with an advising-student account to edit preferences.
-          </p>
-        </div>
-      </main>
+      <SignInRequired
+        kicker="My schedule"
+        title="Scheduling preferences"
+        message="Sign in with an advising-student account to edit preferences."
+      />
     );
   }
 

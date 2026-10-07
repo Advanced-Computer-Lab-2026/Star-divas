@@ -2,8 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { PREFERENCE_KIND_LABELS, PREFERENCE_KINDS, TIMETABLE_DAYS } from "@/constants";
+import PageHeader from "@/components/shared/pageHeader";
+import PageShell from "@/components/shared/pageShell";
+import SectionHeading from "@/components/shared/sectionHeading";
+import Alert from "@/components/ui/alert";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
+import IconButton, { ArrowIcon } from "@/components/ui/iconButton";
+import SecondaryButton from "@/components/ui/secondaryButton";
 import TextField from "@/components/ui/textField";
 import {
   DEMO_STUDENT_EMAIL,
@@ -136,26 +142,19 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
   };
 
   return (
-    <main className="min-h-screen bg-canvas px-4 py-section text-ink sm:px-6">
-      <div className="mx-auto max-w-[1280px]">
-        <header className="border-b border-hairline pb-6">
-          <p className="text-sm font-medium text-muted">My schedule</p>
-          <h1 className="mt-2 text-display-md font-normal text-ink">
-            Scheduling preferences
-          </h1>
-          <p className="mt-2 max-w-3xl text-sm text-body">
-            Rank what matters most. Preferences are considered when feasible and
-            cannot override mandatory courses, prerequisites, capacity, clashes,
-            or credit-hour rules.
-          </p>
-        </header>
+    <PageShell>
+        <PageHeader
+          kicker="My schedule"
+          title="Scheduling preferences"
+          description="Rank what matters most. Preferences are considered when feasible and cannot override mandatory courses, prerequisites, capacity, clashes, or credit-hour rules."
+        />
 
         <section aria-label="Advising deadline" className="py-section">
-          <div className={`rounded-md border p-4 sm:p-6 ${data.deadlinePassed ? "border-error bg-error-surface" : "border-hairline bg-surface-soft"}`}>
-            <p className="text-sm font-medium text-ink">
-              {data.deadlinePassed ? "Advising deadline passed" : "Preferences are open"}
-            </p>
-            <p className="mt-2 text-sm text-body">
+          <Alert
+            tone={data.deadlinePassed ? "error" : "neutral"}
+            title={data.deadlinePassed ? "Advising deadline passed" : "Preferences are open"}
+          >
+            <p className={data.deadlinePassed ? undefined : "text-body"}>
               {data.advisingDeadline
                 ? `${data.deadlinePassed ? "Closed" : "Submit by"} ${new Date(data.advisingDeadline).toLocaleString()}.`
                 : "The advising deadline is not available."}
@@ -163,27 +162,24 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
                 ? ` Last saved ${new Date(data.updatedAt).toLocaleString()}.`
                 : " No preferences have been submitted yet."}
             </p>
-            {usingFallback ? (
-              <p className="mt-2 text-sm text-info">
-                Showing demonstration data while live preferences are unavailable.
-              </p>
-            ) : null}
-          </div>
+          </Alert>
+          {usingFallback ? (
+            <div className="mt-3">
+              <Alert tone="info">Showing demonstration data while live preferences are unavailable.</Alert>
+            </div>
+          ) : null}
         </section>
 
         <section aria-labelledby="ranked-heading" className="space-y-4">
-          <div>
-            <h2 id="ranked-heading" className="text-2xl font-normal text-ink">
-              Priority order
-            </h2>
-            <p className="mt-1 text-sm text-body">
-              Use the arrow controls to put the most important request first.
-            </p>
-          </div>
+          <SectionHeading
+            id="ranked-heading"
+            title="Priority order"
+            description="Use the arrow controls to put the most important request first."
+          />
 
           <ol className="space-y-3">
             {ranked.map((preference, index) => (
-              <li key={`${preference.kind}-${index}`} className="rounded-md border border-hairline bg-canvas p-4 sm:p-6">
+              <li key={`${preference.kind}-${index}`} className="rounded-md border border-hairline bg-canvas p-6">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-hairline text-sm font-medium text-ink">
                     {index + 1}
@@ -276,16 +272,16 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
                       </div>
                     ) : null}
                   </div>
-                  <div className="flex gap-2">
-                    <button type="button" aria-label={`Move priority ${index + 1} up`} disabled={index === 0 || !canEdit} onClick={() => moveItem(index, -1)} className="min-h-11 min-w-11 rounded-sm border border-hairline bg-canvas text-sm text-ink active:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40">
-                      ↑
-                    </button>
-                    <button type="button" aria-label={`Move priority ${index + 1} down`} disabled={index === ranked.length - 1 || !canEdit} onClick={() => moveItem(index, 1)} className="min-h-11 min-w-11 rounded-sm border border-hairline bg-canvas text-sm text-ink active:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40">
-                      ↓
-                    </button>
-                    <button type="button" aria-label={`Remove priority ${index + 1}`} disabled={!canEdit} onClick={() => setRanked((current) => renumber(current.filter((_, itemIndex) => itemIndex !== index)))} className="min-h-11 rounded-sm border border-hairline bg-canvas px-3 text-sm text-error active:bg-error-surface disabled:cursor-not-allowed disabled:opacity-40">
+                  <div className="flex items-center gap-2">
+                    <IconButton label={`Move priority ${index + 1} up`} disabled={index === 0 || !canEdit} onClick={() => moveItem(index, -1)}>
+                      <ArrowIcon direction="up" />
+                    </IconButton>
+                    <IconButton label={`Move priority ${index + 1} down`} disabled={index === ranked.length - 1 || !canEdit} onClick={() => moveItem(index, 1)}>
+                      <ArrowIcon direction="down" />
+                    </IconButton>
+                    <SecondaryButton size="sm" tone="danger" aria-label={`Remove priority ${index + 1}`} disabled={!canEdit} onClick={() => setRanked((current) => renumber(current.filter((_, itemIndex) => itemIndex !== index)))}>
                       Remove
-                    </button>
+                    </SecondaryButton>
                   </div>
                 </div>
               </li>
@@ -303,11 +299,13 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
               disabled={!canEdit || ranked.length >= 20}
               onChange={(event) => setNewKind(event.target.value as PreferenceKind)}
             />
-            <CreateSomethingButton
-              label="Add preference"
+            <SecondaryButton
+              size="sm"
               disabled={!canEdit || ranked.length >= 20}
               onClick={() => setRanked((current) => [...current, createPreference(newKind, current.length + 1)])}
-            />
+            >
+              Add preference
+            </SecondaryButton>
           </div>
         </section>
 
@@ -331,7 +329,6 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
             {message ? <p role="status" className="text-sm text-body">{message}</p> : null}
           </div>
         </section>
-      </div>
-    </main>
+    </PageShell>
   );
 }
