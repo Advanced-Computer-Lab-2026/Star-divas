@@ -1,3 +1,7 @@
+/**
+ * File overview: Wires the weekly Student Schedule API route to authentication,
+ * the schedule repository, and the schedule service.
+ */
 import { getScheduleViewer } from "@/lib/schedule-session";
 import { createWeeklyScheduleHandler } from "@/lib/weekly-schedule-handler";
 import { scheduleRepository } from "@/repositories/schedule.repository";

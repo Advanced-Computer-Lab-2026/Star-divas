@@ -1,3 +1,7 @@
+/**
+ * File overview: Presents the student, term, schedule status, and other summary
+ * information at the top of the Student Schedule screen.
+ */
 import type { ScheduleStatus } from "@/constants";
 import type { WeeklySchedule } from "@/types/schedule.types";
 

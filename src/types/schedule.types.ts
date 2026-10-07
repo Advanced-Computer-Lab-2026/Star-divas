@@ -1,3 +1,7 @@
+/**
+ * File overview: Defines the shared Student Schedule data contracts used by the
+ * database, service, API, and UI layers for requirements 31 and 32.
+ */
 import type { AccountStatus, ScheduleStatus, TermSeason, TimetableDay, UserRole } from "@/constants";
 import type { IScheduleSlot } from "@/types/slot.types";
 
@@ -22,6 +26,20 @@ export interface ScheduleTerm {
   season: TermSeason;
 }
 
+/** Minimal catalogue projection used by the schedule reader. */
+export interface ScheduleCourse {
+  code: string;
+  title: string;
+  creditHours: number | null;
+}
+
+/** Student-facing registered-course row for requirement 32. */
+export interface RegisteredCourse {
+  courseCode: string;
+  courseName: string;
+  creditHours: number;
+}
+
 /** Persistence read contract; IDs are serialized at the repository boundary. */
 export interface ScheduleRecord {
   id: string;
@@ -33,6 +51,7 @@ export interface ScheduleRecord {
   studyGroup: number | null;
   status: ScheduleStatus;
   version: number;
+  totalCreditHours: number;
   validationStatus: { isValid: boolean; issues: unknown[] };
   assignedSlots: IScheduleSlot[];
 }
@@ -51,6 +70,8 @@ export interface WeeklySchedule {
   slots: WeeklyScheduleSlot[];
   daysOff: TimetableDay[];
   isStaffView: boolean;
+  registeredCourses?: RegisteredCourse[];
+  totalRegisteredCreditHours?: number;
 }
 
 export interface ScheduleQuery {
@@ -64,5 +85,5 @@ export interface ScheduleReadRepository {
   findTerm(termId: string): Promise<ScheduleTerm | null>;
   findCurrentTerms(universityDate: string): Promise<ScheduleTerm[]>;
   findSchedule(studentId: string, termId: string): Promise<ScheduleRecord | null>;
-  findCourseNames(courseCodes: string[]): Promise<Map<string, string>>;
+  findCourses(courseCodes: string[]): Promise<Map<string, ScheduleCourse>>;
 }

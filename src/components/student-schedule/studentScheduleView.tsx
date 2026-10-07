@@ -1,6 +1,11 @@
+/**
+ * File overview: Composes the schedule header, slot legend, weekly timetable,
+ * and requirement 32 registered-courses summary from resolved schedule data.
+ */
 import type { WeeklySchedule as WeeklyScheduleData } from "@/types/schedule.types";
 import { SLOT_TYPES } from "@/constants";
 import ScheduleHeader from "./scheduleHeader";
+import RegisteredCoursesCard from "./registeredCoursesCard";
 import WeeklySchedule from "./weeklySchedule";
 
 const legendStyles = { lecture: "bg-signature-peach", tutorial: "bg-signature-yellow", lab: "bg-signature-mint" };
@@ -17,6 +22,12 @@ export default function StudentScheduleView({ schedule }: { schedule: WeeklySche
         ))}
       </ul>
       <WeeklySchedule slots={schedule.slots} />
+      {!schedule.isStaffView && schedule.registeredCourses && schedule.totalRegisteredCreditHours !== undefined ? (
+        <RegisteredCoursesCard
+          courses={schedule.registeredCourses}
+          totalCreditHours={schedule.totalRegisteredCreditHours}
+        />
+      ) : null}
     </div>
   );
 }

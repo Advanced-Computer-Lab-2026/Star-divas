@@ -1,3 +1,7 @@
+/**
+ * File overview: Contains pure helpers for ordering schedule slots, finding
+ * days off, and handling the university date without database or UI concerns.
+ */
 import { TIMETABLE_DAYS } from "@/constants";
 import type { IScheduleSlot } from "@/types/slot.types";
 

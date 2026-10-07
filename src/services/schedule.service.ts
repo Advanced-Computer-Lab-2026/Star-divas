@@ -1,11 +1,22 @@
-import type { ScheduleQuery, ScheduleReadRepository, ScheduleViewer, WeeklySchedule } from "@/types/schedule.types";
+/**
+ * File overview: Applies Student Schedule access rules and combines repository
+ * data into the weekly timetable and registered-course response.
+ */
+import type {
+  RegisteredCourse,
+  ScheduleQuery,
+  ScheduleReadRepository,
+  ScheduleViewer,
+  WeeklySchedule,
+} from "@/types/schedule.types";
 import { getDaysOff, getUniversityDate, sortScheduleSlots } from "@/utils/schedule.utils";
 
 export class ScheduleAccessError extends Error {}
 export class ScheduleUnavailableError extends Error {}
 export class ScheduleTermError extends Error {}
+export class ScheduleDataError extends Error {}
 
-/** Requirement 31 only: reads never assign slots or change workflow/capacity. */
+/** Requirements 31–32 reader: never assigns slots or changes workflow/capacity. */
 export class ScheduleService {
   constructor(private readonly repository: ScheduleReadRepository) {}
 
@@ -59,15 +70,47 @@ export class ScheduleService {
       }
     }
 
-    const courseCodes = [...new Set(schedule.assignedSlots.map((slot) => slot.courseCode))];
-    const names = await this.repository.findCourseNames(courseCodes);
+    const courseCodes = [...new Set(schedule.assignedSlots.map((slot) => slot.courseCode))]
+      .sort((left, right) => left.localeCompare(right));
+    const courses = await this.repository.findCourses(courseCodes);
+    let registeredCourses: RegisteredCourse[] | undefined;
+    let totalRegisteredCreditHours: number | undefined;
+
+    if (isStudent) {
+      registeredCourses = courseCodes.map((courseCode) => {
+        const course = courses.get(courseCode);
+        if (!course || !course.title.trim() || course.creditHours === null
+          || !Number.isFinite(course.creditHours) || course.creditHours <= 0) {
+          throw new ScheduleDataError(
+            `Credit-hour information is incomplete for ${courseCode}. Contact the scheduling team.`,
+          );
+        }
+        return {
+          courseCode,
+          courseName: course.title,
+          creditHours: course.creditHours,
+        };
+      });
+      totalRegisteredCreditHours = registeredCourses.reduce(
+        (total, course) => total + course.creditHours,
+        0,
+      );
+      if (schedule.totalCreditHours !== totalRegisteredCreditHours) {
+        throw new ScheduleDataError(
+          "The registered credit-hour total is inconsistent. Contact the scheduling team.",
+        );
+      }
+    }
+
     return {
       id: schedule.id, student, term, studyGroup: schedule.studyGroup,
       status: schedule.status, version: schedule.version, isStaffView: !isStudent,
       slots: sortScheduleSlots(schedule.assignedSlots).map((slot) => ({
-        ...slot, courseName: names.get(slot.courseCode) || "Course name unavailable",
+        ...slot, courseName: courses.get(slot.courseCode)?.title || "Course name unavailable",
       })),
       daysOff: getDaysOff(schedule.assignedSlots),
+      registeredCourses,
+      totalRegisteredCreditHours,
     };
   }
 }
