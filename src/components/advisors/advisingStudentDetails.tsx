@@ -1,0 +1,121 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
+import type { AdvisorActor, AdvisorSummary, AdvisingStudentDetails } from "@/types/advisor.types";
+import PageHeader from "@/components/shared/pageHeader";
+import PageShell from "@/components/shared/pageShell";
+import SectionHeading from "@/components/shared/sectionHeading";
+import Alert from "@/components/ui/alert";
+import { CreateSomethingButton } from "@/components/ui/createSomethingButton";
+import DropDown from "@/components/ui/dropDown";
+import EmptyState from "@/components/ui/emptyState";
+import { secondaryButtonClasses } from "@/components/ui/secondaryButton";
+import { advisorRequest, displayLabel, formatCairoDate, formatCairoDateTime } from "./advisorUi";
+
+export function AdvisingStudentDetailsView({ studentId }: { studentId: string }) {
+  const [student, setStudent] = useState<AdvisingStudentDetails | null>(null);
+  const [options, setOptions] = useState<{ actor: AdvisorActor; advisors: AdvisorSummary[]; demoMode?: boolean } | null>(null);
+  const [advisorId, setAdvisorId] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const endpoint = `/api/advising-students/${encodeURIComponent(studentId)}`;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      advisorRequest<AdvisingStudentDetails>(endpoint, { signal: controller.signal }),
+      advisorRequest<{ actor: AdvisorActor; advisors: AdvisorSummary[] }>("/api/advisors", { signal: controller.signal }),
+    ]).then(([data, nextOptions]) => {
+      setStudent(data); setOptions(nextOptions); setAdvisorId(data.assignedAdvisorId?._id || ""); setError("");
+    }).catch(reason => { if (!controller.signal.aborted) setError(reason.message); });
+    return () => controller.abort();
+  }, [endpoint, refresh]);
+
+  async function assign(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setMessage("");
+    try {
+      await advisorRequest(endpoint, { method: "PATCH", body: JSON.stringify({ advisorId }) });
+      setMessage("Advisor assignment updated. Previous assignments and advising records are preserved.");
+      setRefresh(value => value + 1);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Assignment failed"); }
+    finally { setBusy(false); }
+  }
+
+  const backHref = options?.actor.role === "coordinator" ? "/coordinator/advisors" : "/advisor/students";
+  return <PageShell>
+    <PageHeader
+      kicker={`Advising student · ${studentId}`}
+      title={student?.fullName || "Student details"}
+      description={student?.email}
+      meta={options && <p>Local demo using {options.actor.fullName} · {options.actor.email}</p>}
+      actions={<Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>Back to advising students</Link>}
+    />
+    <div className="space-y-section py-section">
+    {(options?.demoMode || error || message || !student) && <div className="space-y-3">
+      {options?.demoMode && <Alert tone="info">
+        Local-only demo data: changes stay in this development server&apos;s memory, reset when it restarts, and never reach MongoDB or send email.
+      </Alert>}
+      {error && <Alert tone="error">{error}</Alert>}
+      {message && <Alert tone="success">{message}</Alert>}
+      {!student && !error && <Alert>Loading student details…</Alert>}
+    </div>}
+    {student && <>
+      <section className="space-y-4" aria-labelledby="overview-heading">
+        <SectionHeading id="overview-heading" title="Academic and advising overview" />
+        <div className="rounded-md border border-hairline bg-canvas p-6">
+          <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{[
+            ["Major", student.major || "Undeclared"], ["Current semester", student.currentSemester ?? "—"],
+            ["GPA", student.gpa ?? "—"], ["Academic standing", displayLabel(student.academicStanding)],
+            ["Completed hours", student.academicRecord?.completedHours ?? "—"], ["Advising reason", displayLabel(student.advisingReason)],
+            ["Assigned advisor", student.assignedAdvisorId?.fullName || "Unassigned"], ["Advisor email", student.assignedAdvisorId?.email || "—"],
+            ["Workflow status", displayLabel(student.workflowStatus)], ["Blocking step", displayLabel(student.blockingStep)],
+            ["Last workflow update", student.workflowUpdatedAt ? formatCairoDateTime(student.workflowUpdatedAt) : "—"],
+          ].map(([label, value]) => <div key={label}><dt className="text-caption text-muted">{label}</dt><dd className="mt-1 text-sm font-medium text-ink">{value}</dd></div>)}</dl>
+          {student.assignedAdvisorId && !student.assignedAdvisorId.inAdvisingSystem && <div className="mt-6"><Alert tone="error">The assigned advisor has been removed from the advising system. A coordinator can reassign this student.</Alert></div>}
+        </div>
+      </section>
+      {options?.actor.role === "coordinator" && <section className="space-y-4" aria-labelledby="assignment-heading">
+        <SectionHeading id="assignment-heading" title="Assign or reassign advisor"
+          description="Changing the advisor preserves this student's schedules, requests, plans and assignment history." />
+        <form onSubmit={assign} className="rounded-md border border-hairline bg-surface-soft p-6">
+          <DropDown label="Active advisor" value={advisorId} onChange={event => setAdvisorId(event.target.value)}>
+            <option value="">Choose an advisor</option>{options.advisors.filter(advisor => advisor.inAdvisingSystem && advisor.accountStatus === "active").map(advisor => <option key={advisor._id} value={advisor._id}>{`${advisor.fullName} · ${advisor.email}`}</option>)}
+          </DropDown>
+          <div className="mt-4 flex justify-end">
+            <CreateSomethingButton label="Save assignment" showIcon={false} type="submit" isLoading={busy} disabled={!advisorId || advisorId === student.assignedAdvisorId?._id} />
+          </div>
+        </form>
+      </section>}
+      <section className="space-y-4" aria-labelledby="courses-heading">
+        <SectionHeading id="courses-heading" title="Academic record" />
+        <div className="grid gap-4 sm:grid-cols-2">{[
+          ["Current courses", student.academicRecord?.current], ["Remaining courses", student.academicRecord?.remaining],
+          ["Failed courses", student.academicRecord?.failed], ["Unattended courses", student.academicRecord?.unattended],
+        ].map(([title, codes]) => <div key={String(title)} className="rounded-md border border-hairline bg-canvas p-6">
+          <h3 className="text-base font-medium text-ink">{String(title)}</h3>
+          <p className="mt-2 text-sm text-body">{Array.isArray(codes) && codes.length ? codes.join(", ") : "None recorded"}</p>
+        </div>)}</div>
+        <div className="overflow-x-auto rounded-md border border-hairline">
+          <table className="w-full border-collapse text-left text-sm"><caption className="border-b border-hairline px-4 py-3 text-left text-base font-medium text-ink">Completed course attempts</caption>
+            <thead className="bg-surface-soft text-muted"><tr>{["Course", "Grade", "Academic year", "Season"].map(label => <th scope="col" className="px-4 py-3 font-medium" key={label}>{label}</th>)}</tr></thead>
+            <tbody className="divide-y divide-hairline">{student.academicRecord?.completed?.map((attempt, index) => <tr key={`${attempt.code}-${attempt.academicYear}-${attempt.season}-${index}`}>
+              <td className="px-4 py-3 font-medium text-ink">{attempt.code}</td><td className="px-4 py-3 text-body">{attempt.grade}</td><td className="px-4 py-3 text-body">{attempt.academicYear}</td><td className="px-4 py-3 text-body">{displayLabel(attempt.season)}</td>
+            </tr>)}{!student.academicRecord?.completed?.length && <tr><td colSpan={4} className="px-4 py-3 text-muted">No completed attempts recorded.</td></tr>}</tbody>
+          </table>
+        </div>
+      </section>
+      <section className="space-y-4" aria-labelledby="history-heading">
+        <SectionHeading id="history-heading" title="Advisor assignment history" />
+        {!student.advisorHistory.length ? <EmptyState>No earlier assignments recorded.</EmptyState> :
+        <ol className="divide-y divide-hairline rounded-md border border-hairline px-6">{student.advisorHistory.map((entry, index) => <li key={`${entry.assignedAt}-${index}`} className="py-4 text-sm">
+          <p className="font-medium text-ink">{entry.advisorId?.fullName || "Previous advisor"} {entry.advisorId?.email && <span className="font-normal text-muted">· {entry.advisorId.email}</span>}</p>
+          <p className="mt-1 text-muted">{formatCairoDate(entry.assignedAt)} — {entry.unassignedAt ? formatCairoDate(entry.unassignedAt) : "Current assignment"}</p>
+        </li>)}</ol>}
+      </section>
+    </>}
+    </div>
+  </PageShell>;
+}

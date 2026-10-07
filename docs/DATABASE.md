@@ -18,6 +18,7 @@ Canonical values used across MongoDB collections, Mongoose models, and API endpo
 - **Course Types (`CourseType`)**: `core`, `elective`, `huma` (requirement 18)
 - **Slot Component Types (`SlotType`)**: `lecture`, `tutorial`, `lab` (requirements 22, 40)
 - **Timetable Days**: `Saturday`, `Sunday`, `Monday`, `Tuesday`, `Wednesday`, `Thursday`
+- **Scheduling Preference Kinds**: `preferDay`, `avoidDay`, `preferTimeRange`, `avoidTimeRange`, `preferGroup`, `dayOff` (requirements 57–58)
 
 ### Workflow & Schedule Enums
 - **Workflow Status (Normal Students)**: `scheduleAssigned`, `swapRequestOpen`, `swapCompleted`, `swapWithdrawn`, `swapExpired` (requirement 6)
@@ -130,7 +131,20 @@ One document per person who can log in. Students keep their academic record on t
   },
 
   preferences: {
-    ranked: [{ kind: "avoidDay", value: "Thursday", priority: 1 }],
+    term: "<term_id>",
+    ranked: [
+      { kind: "avoidDay", value: "Thursday", priority: 1 },
+      {
+        kind: "preferTimeRange",
+        value: { startTime: "08:15", endTime: "13:30" },
+        priority: 2
+      },
+      {
+        kind: "preferGroup",
+        value: { courseCode: "CSEN 704", groupNumber: 2 },
+        priority: 3
+      }
+    ],
     note: "",
     updatedAt: null
   },
@@ -168,11 +182,13 @@ One document per person who can log in. Students keep their academic record on t
 | `blockingStep` | The action the workflow is waiting on. |
 | `advisingReason` | `probation`, `moreThanTwoFailed`, `unattendedCourses`, `undeclaredMajor`, or `transfer`. |
 | `academicRecord` | Completed attempts, current codes, remaining codes, failed codes, and unattended codes. A transcript for one year is this list filtered by `academicYear`. Makeup results use season `firstMakeup` or `secondMakeup`. |
-| `preferences` | Ranked scheduling wishes and a note. They never override the academic rules. |
+| `preferences` | Latest term-scoped scheduling wishes and a note. `term` references `terms._id` (`mongoose.Schema.Types.ObjectId`, ref: `terms`). Ranked entries use unique continuous priorities and one of `preferDay`, `avoidDay`, `preferTimeRange`, `avoidTimeRange`, `preferGroup`, or `dayOff`. Day values use a timetable day; time-range values use `{ startTime, endTime }` in 24-hour `HH:mm`; group values use `{ courseCode?, groupNumber }`. They never override academic or scheduling rules. |
 | `walletBalance` | Current wallet amount. The payment lines themselves belong in `financial_records`. |
 | `inAdvisingSystem` | Advisors only. `false` after a coordinator removes them. Their old actions stay in `schedule_activity`. |
 
 Credit-hour allowance and bachelor-project eligibility are calculated from semester, GPA, and `academicRecord`. They are not stored fields.
+
+The coordinator student directory derives workflow status, blocking step, and last update from the current-term schedule, swap, slot-change, mandatory-removal, and extra-hours records. It must not treat a user-editable `workflowStatus` value as authoritative. Pending actions take precedence over completed request history.
 
 ## terms
 

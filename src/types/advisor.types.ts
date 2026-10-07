@@ -1,0 +1,53 @@
+export interface AdvisorSummary {
+  _id: string;
+  fullName: string;
+  email: string;
+  inAdvisingSystem: boolean;
+  accountStatus: string;
+}
+
+export interface AdvisorActor {
+  _id: string;
+  fullName: string;
+  email: string;
+  role: "advisor" | "coordinator";
+}
+
+export interface AdvisingStudentSummary {
+  _id: string;
+  studentId: string;
+  fullName: string;
+  email: string;
+  major?: string;
+  currentSemester?: number;
+  assignedAdvisorId: AdvisorSummary | null;
+  workflowStatus?: string;
+  blockingStep?: string | null;
+  workflowUpdatedAt?: string | null;
+  advisingReason?: string;
+  accountStatus?: string;
+}
+
+export interface AdvisingStudentDetails extends AdvisingStudentSummary {
+  academicStanding?: string;
+  gpa?: number;
+  advisorHistory: { advisorId: AdvisorSummary | null; assignedAt: string; unassignedAt: string | null }[];
+  academicRecord?: {
+    completedHours?: number;
+    completed?: { code: string; grade: string; academicYear: string; season: string }[];
+    current?: string[]; remaining?: string[]; failed?: string[]; unattended?: string[];
+  };
+}
+
+export interface AdvisingStudentPage {
+  students: AdvisingStudentSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdvisorTerm {
+  _id: string;
+  academicYear: string;
+  season: string;
+}

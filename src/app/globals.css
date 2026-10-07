@@ -39,10 +39,27 @@
   --info-border: #458fff;
   --success: #006400;
   --success-border: #39bf45;
+  --error: #b91c1c;
+  --error-border: #ef4444;
+  --error-surface: #fef2f2;
   --pricing-ink: #1d1f25;
 }
 
 @theme {
+  --font-sans: "Haas Groot Disp", "Haas", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  --font-display: "Haas Groot Disp", "Haas", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  --text-display-md: 32px;
+  --text-display-md--line-height: 1.2;
+  --text-title-lg: 24px;
+  --text-title-lg--line-height: 1.35;
+  --text-title-lg--letter-spacing: 0.12px;
+  --text-title-md: 20px;
+  --text-title-md--line-height: 1.5;
+  --text-caption: 14px;
+  --text-caption--line-height: 1.35;
+  --text-caption--letter-spacing: 0.16px;
+  --text-caption--font-weight: 500;
+
   --color-canvas: var(--canvas);
   --color-surface-soft: var(--surface-soft);
   --color-surface-strong: var(--surface-strong);
@@ -75,6 +92,9 @@
   --color-info-border: var(--info-border);
   --color-success: var(--success);
   --color-success-border: var(--success-border);
+  --color-error: var(--error);
+  --color-error-border: var(--error-border);
+  --color-error-surface: var(--error-surface);
   --color-pricing-ink: var(--pricing-ink);
 
   --radius-xs: 2px;
@@ -94,6 +114,7 @@
 }
 
 body {
+  font-family: var(--font-sans, "Haas", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif);
   background-color: var(--canvas);
   color: var(--body);
   margin: 0;

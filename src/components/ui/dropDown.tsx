@@ -154,7 +154,7 @@ function normalizeOptions(
 /**
  * Custom Animated Dropdown Component conforming to docs/DESIGN.md & textField.tsx:
  * - Fluid animation on open/close (smooth fade and gentle slide)
- * - Anti-jitter hover states using `bg-surface-soft` (#f8fafc) and smooth transitions
+ * - Keyboard-highlighted option uses `bg-surface-soft`; pointer users get the active/pressed state only (no hover)
  * - Background: `bg-canvas` (#ffffff), Text: `text-ink` (#181d26)
  * - 1px hairline border: `border-hairline` (#dddddd), 6px radius: `rounded-sm`
  * - Focus state: `focus:border-info-border focus:ring-1 focus:ring-info-border` (#458fff)
@@ -176,7 +176,7 @@ export default function DropDown({
     id,
 }: DropDownProps) {
     const generatedId = useId();
-    const dropdownId = id ?? (label ? label.toLowerCase().replace(/\s+/g, "-") : generatedId);
+    const dropdownId = id ?? generatedId;
 
     const parsedOptions = normalizeOptions(options, children);
 
@@ -284,7 +284,7 @@ export default function DropDown({
                     id={`${dropdownId}-label`}
                     htmlFor={`${dropdownId}-trigger`}
                     onClick={() => triggerRef.current?.focus()}
-                    className="mb-1.5 text-xs font-medium text-ink select-none cursor-pointer"
+                    className="mb-2 text-sm font-medium text-ink select-none cursor-pointer"
                 >
                     {label}
                 </label>
@@ -313,22 +313,22 @@ export default function DropDown({
           flex items-center justify-between
           bg-canvas text-sm text-left
           rounded-sm border
-          transition-all duration-150 ease-out
+          transition-colors duration-150 ease-out
           focus:outline-none
           disabled:bg-surface-soft disabled:text-muted disabled:cursor-not-allowed
           ${
               error
-                  ? "border-signature-coral focus:border-signature-coral focus:ring-1 focus:ring-signature-coral"
+                  ? "border-error-border focus:border-error-border focus:ring-1 focus:ring-error-border"
                   : isOpen
                   ? "border-info-border ring-1 ring-info-border"
-                  : "border-hairline hover:border-border-strong focus:border-info-border focus:ring-1 focus:ring-info-border"
+                  : "border-hairline focus:border-info-border focus:ring-1 focus:ring-info-border"
           }
           ${className}
         `.trim().replace(/\s+/g, " ")}
             >
                 <span
                     className={`truncate ${
-                        selectedOption ? "text-ink font-normal" : "text-muted/60"
+                        selectedOption ? "text-ink font-normal" : "text-border-strong"
                     }`}
                 >
                     {selectedOption ? selectedOption.label : placeholder}
@@ -346,7 +346,7 @@ export default function DropDown({
             {/* Smooth Animated Options Dropdown Panel */}
             <div
                 className={`
-          absolute left-0 right-0 top-[calc(100%+6px)] z-50
+          absolute left-0 right-0 top-[calc(100%+8px)] z-50
           transition-all duration-200 ease-out origin-top
           ${
               isOpen
@@ -360,15 +360,10 @@ export default function DropDown({
                     id={`${dropdownId}-list`}
                     role="listbox"
                     tabIndex={-1}
-                    className="
-            w-full max-h-60 overflow-y-auto
-            bg-canvas border border-hairline rounded-sm
-            shadow-sm py-1
-            focus:outline-none
-          "
+                    className="w-full max-h-60 overflow-y-auto bg-canvas border border-hairline rounded-sm py-1 focus:outline-none"
                 >
                     {parsedOptions.length === 0 ? (
-                        <li className="px-4 py-2.5 text-sm text-muted/60 italic select-none">
+                        <li className="px-4 py-3 text-sm text-muted select-none">
                             No options available
                         </li>
                     ) : (
@@ -382,21 +377,20 @@ export default function DropDown({
                                     role="option"
                                     aria-selected={isSelected}
                                     aria-disabled={opt.disabled}
-                                    onMouseEnter={() => setHighlightedIndex(idx)}
                                     onClick={() => selectOption(opt)}
                                     className={`
                     relative flex items-center justify-between
-                    px-4 py-2.5 text-sm
+                    px-4 py-3 text-sm
                     cursor-pointer select-none
                     transition-colors duration-150 ease-out
                     ${
                         opt.disabled
-                            ? "text-muted/40 cursor-not-allowed bg-transparent"
+                            ? "text-border-strong cursor-not-allowed bg-transparent"
                             : isSelected
                             ? "bg-surface-strong text-ink font-medium"
                             : isHighlighted
-                            ? "bg-surface-strong/70 text-ink"
-                            : "text-ink hover:bg-surface-strong/70"
+                            ? "bg-surface-soft text-ink"
+                            : "text-ink active:bg-surface-soft"
                     }
                   `}
                                 >
@@ -413,9 +407,9 @@ export default function DropDown({
             </div>
 
             {error ? (
-                <p className="mt-1 text-xs text-signature-coral">{error}</p>
+                <p className="mt-1 text-sm text-error">{error}</p>
             ) : helperText ? (
-                <p className="mt-1 text-xs text-muted">{helperText}</p>
+                <p className="mt-1 text-sm text-muted">{helperText}</p>
             ) : null}
         </div>
     );
