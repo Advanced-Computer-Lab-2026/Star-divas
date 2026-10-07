@@ -50,6 +50,15 @@
   --font-display: "Haas Groot Disp", "Haas", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
   --text-display-md: 32px;
   --text-display-md--line-height: 1.2;
+  --text-title-lg: 24px;
+  --text-title-lg--line-height: 1.35;
+  --text-title-lg--letter-spacing: 0.12px;
+  --text-title-md: 20px;
+  --text-title-md--line-height: 1.5;
+  --text-caption: 14px;
+  --text-caption--line-height: 1.35;
+  --text-caption--letter-spacing: 0.16px;
+  --text-caption--font-weight: 500;
 
   --color-canvas: var(--canvas);
   --color-surface-soft: var(--surface-soft);
