@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import IconButton, { MenuIcon } from "@/components/ui/iconButton";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
+import { AUTH_PATHS, LOGIN_PATH } from "@/constants/auth";
 
 export interface TopNavProps {
     className?: string;
@@ -62,7 +63,9 @@ export default function TopNav({ className = "" }: TopNavProps) {
                       },
                 ]
               : []
-          : STUDENT_LINKS;
+          : pathname === "/"
+            ? []
+            : STUDENT_LINKS;
     const portalLabel = isAdmin
         ? "Admin Portal"
         : isCoordinator
@@ -78,12 +81,17 @@ export default function TopNav({ className = "" }: TopNavProps) {
             : isCoordinator
               ? "/coordinator/advisors"
               : "/advisor/students"
-          : "/student/academic-history";
+          : pathname === "/"
+            ? "/"
+            : "/student/academic-history";
     const signOut = async () => {
         await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
-        router.push("/");
+        router.push(LOGIN_PATH);
         router.refresh();
     };
+
+    // The log-in and password-reset screens have no navigation.
+    if ((AUTH_PATHS as readonly string[]).includes(pathname)) return null;
 
     return (
         <header

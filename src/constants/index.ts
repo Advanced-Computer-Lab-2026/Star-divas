@@ -7,3 +7,4 @@ export * from "./financial";
 export * from "./notifications";
 export * from "./design";
 export * from "./preferences";
+export * from "./auth";

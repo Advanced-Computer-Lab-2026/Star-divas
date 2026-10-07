@@ -1,0 +1,49 @@
+// src/constants/auth.ts
+import type { UserRole } from "./users";
+
+/**
+ * Authentication, password-reset, and role-routing constants.
+ * @see docs/DATABASE.md Section: users
+ */
+
+export const LOGIN_PATH = "/login";
+export const FORGOT_PASSWORD_PATH = "/forgot-password";
+export const AUTH_PATHS = [LOGIN_PATH, FORGOT_PASSWORD_PATH] as const;
+
+/** Where each role lands after logging in. `/` is the generic welcome page. */
+export const ROLE_HOME_PATHS: Record<UserRole, string> = {
+  normalStudent: "/",
+  advisingStudent: "/student/academic-history",
+  advisor: "/advisor/students",
+  coordinator: "/coordinator/students",
+  administrator: "/admin/course-offerings",
+};
+
+/** Page prefixes and the roles allowed to open them. */
+export const PROTECTED_PATH_ROLES: ReadonlyArray<{
+  prefix: string;
+  roles: readonly UserRole[];
+}> = [
+  { prefix: "/admin", roles: ["administrator"] },
+  { prefix: "/coordinator", roles: ["coordinator", "administrator"] },
+  { prefix: "/advisor", roles: ["advisor"] },
+  { prefix: "/advising", roles: ["advisor", "coordinator"] },
+  { prefix: "/student", roles: ["normalStudent", "advisingStudent"] },
+];
+
+export const USER_ROLE_LABELS: Record<UserRole, string> = {
+  normalStudent: "Normal Student",
+  advisingStudent: "Advising Student",
+  advisor: "Advisor",
+  coordinator: "Coordinator",
+  administrator: "Administrator",
+};
+
+export const PASSWORD_MIN_LENGTH = 8;
+/** bcrypt ignores everything after 72 bytes. */
+export const PASSWORD_MAX_LENGTH = 72;
+
+export const RESET_OTP_LENGTH = 6;
+export const RESET_OTP_TTL_MINUTES = 10;
+export const RESET_OTP_MAX_ATTEMPTS = 5;
+export const RESET_OTP_RESEND_COOLDOWN_SECONDS = 60;
