@@ -6,3 +6,4 @@ export * from "./workflows";
 export * from "./financial";
 export * from "./notifications";
 export * from "./design";
+export * from "./preferences";

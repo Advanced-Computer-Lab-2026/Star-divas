@@ -71,6 +71,7 @@ export interface CreateCourseOfferingInput {
  */
 export interface CourseOfferingSummary {
   id: string;
+  _id?: string;
   academicYear: string;
   term: string;
   season: TermSeason;
@@ -79,6 +80,7 @@ export interface CourseOfferingSummary {
   isPublished: boolean;
   instructors: string[];
   eligibleCohorts: IEligibleCohort[];
+  slots?: ISlot[];
   totalSlots: number;
   totalCapacity: number;
   totalAssigned: number;

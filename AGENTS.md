@@ -16,6 +16,8 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/ARCHITECTURE.md` | Application architecture, installed stack, layer boundaries, folder placement, and verification |
 | `docs/DESIGN.md` | UI design system: color, type, and the exact spacing used on the schedule screen. Use `src/constants/design.ts` and `src/app/globals.css` rather than hardcoding colors |
 | `docs/STUDENT-SCHEDULE.md` | Student Schedule implementation, API/data contracts, verification, shared-file changes, and colleague handoff for requirements 31 onward |
+| `.cursor/skills/ui-design-audit/` | UI consistency audit: `SKILL.md` workflow, `reference.md` rules and shared primitives, `scripts/audit.sh` drift scan. Use it before and after UI work |
+| `.cursor/skills/backend-design-audit/` | Backend consistency audit against `docs/ARCHITECTURE.md` and `docs/DATABASE.md`: `SKILL.md` workflow, `reference.md` layer rules, API contract conventions and feature slice map, `scripts/audit.sh` drift scan. Use it before and after backend work |
 
 Before implementing significant application functionality, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the existing project specification Markdown files. Follow the documented layer boundaries when deciding where new code belongs.
 
@@ -78,6 +80,19 @@ Complaint emails (Scrum Master to the product manager, before the deadline or th
 | 2 | 16/11/2026 11:59pm |
 | 3 | 04/12/2026 11:59pm |
 
+## Before submission (open items)
+
+Not implemented yet. Do these before a sprint deadline so the evaluation demo runs on real data:
+
+- **Read the database from `.env.local`.** Every feature must read and write the real MongoDB through `MONGODB_URI` in the root `.env.local` (loaded by Next.js, git-ignored), not mock data, in-memory demo repositories, or demo identity headers. Today, features fall back to mock or demo data when the database is missing or empty:
+  - Academic History falls back to `src/data/mockAcademicHistory.ts`.
+  - Advisors runs in-memory with `ADVISOR_DEMO_MODE=1`.
+  - Course Offerings falls back to `src/data/mockCourseOfferings.ts`.
+
+  `/coordinator/students` cannot load without a session.
+- **Seed the evaluation database from the same file.** `scripts/seed-academic-history.mjs` does not load `.env.local` itself; run it with `node --env-file=.env.local …` or make the script load it.
+- **Check before the demo** that each requirement works end to end with the real URI. Requirements are all or nothing across front end, back end, and database.
+
 ## Git rules agents must follow
 
 - Feature branches, not person branches. Frequent commits. Merge a few days before the deadline.
@@ -115,8 +130,46 @@ AI chatlogs are a completion check inside the 70%. Submit them for credit. They 
 
 Bonuses, both subjective and decided by the product manager: 2% for the Scrum Master, 3% for an exceptional project for the whole team.
 
+## Academic History implementation report (6 Oct 2026)
+
+Requirements 54–58 and 61 are implemented as a full vertical slice:
+
+- **Requirement 54 — Academic history:** `/student/academic-history` and `/advising/students/[studentId]/academic-history` show the assigned Advisor, major, GPA, completed hours, current semester, completed courses with grades, current courses, and remaining courses enriched with catalogue credit hours, prerequisites, and offering seasons. Current, completed, and remaining courses use section tabs and server-side pagination with ten records per page, so large histories do not create unbounded pages. Student access is self-only; Advisors and Coordinators can read advising students.
+- **Requirements 55–56 — Transcript and PDF:** Transcript UI lives on dedicated `/student/transcript` and `/advising/students/[studentId]/transcript` pages. Academic-year selection groups results into Winter, Spring, Summer, first makeup, and second makeup. `GET /api/students/[studentId]/transcript` returns the selected or latest attended year, while the protected Node route at `/transcript/pdf` generates a real downloadable PDF with `pdf-lib` from the same transcript DTO.
+- **Requirement 57 — Scheduling preferences:** `/student/preferences` supports preferred/avoided days, preferred/avoided time ranges, preferred groups, desired days off, optional notes, adding/removing entries, and keyboard-accessible priority ordering. Zod and the Mongoose model enforce valid values and unique continuous priorities. Only the owning Advising Student can write, and writes at or after `terms.advisingDeadline` are rejected.
+- **Requirement 58 — Staff preference view:** Advisors and Coordinators receive a read-only, priority-ordered view with the note, last update, and empty state. The panel appears on advising details and `/advising/students/[studentId]/schedule`, ready to remain beside the full draft editor when later schedule-building requirements land. Preferences are scoped to their academic term and never override academic rules.
+- **Requirement 61 — Mandatory candidates:** Staff views union failed and unattended courses, preserve both reasons when applicable, enrich the catalogue data, and exclude only approved mandatory-course removals for the applicable advising term.
+
+Implementation structure:
+
+- Added shared Mongoose models for `users`, `courses`, `terms`, and `mandatory_course_removal_requests`; the User model retains shared profile, advisor-history, workflow, wallet, academic-record, and term-scoped preference fields.
+- Added repositories, Zod schemas, typed DTOs, pure academic-history utilities, `AcademicHistoryService`, and four protected student API surfaces for history, transcripts, PDF downloads, and preferences.
+- Added a signed HMAC session-token verifier for the Login feature to use when issuing the `guc_session` cookie. Development demo identity headers and mock fallbacks are disabled in production. `/api/auth/logout` clears the cookie securely.
+- Made `TopNav` role/path-aware for Admin, Student, and Advising pages, with a full-screen mobile sheet and no dead Academic History links.
+- Added guarded, idempotent-style seed support in `scripts/seed-academic-history.mjs` for ten advising students, relevant catalogue rows, staff, open/past terms, multi-year and makeup transcripts, preferences, failed/unattended records, and an approved removal. Running it requires both `MONGODB_URI` and `ACADEMIC_SEED_CONFIRM=academic-history`.
+- Updated `docs/DATABASE.md`, `docs/ARCHITECTURE.md`, `.env.example`, package scripts, and dependencies. `plan.md` was deliberately not retained in the repository.
+- All Academic History UI follows `docs/DESIGN.md`: shared CSS/design tokens, Haas/system typography, 40px section rhythm, 1280px maximum width, flat hairline cards, minimum touch targets, responsive layouts, active states without hover-only behavior, and role-appropriate navigation.
+
+Verification completed:
+
+- `npm test`: 12 focused tests covering transcript grouping, server-side course pagination, mandatory-course deduplication and removal scoping, all preference kinds, ranking validation, PDF generation/metadata, student ownership, deadlines, unknown terms, and cross-term preference isolation.
+- `npm run lint`: passed.
+- Next.js route type generation and `tsc --noEmit --incremental false`: passed.
+- `npm run build`: passed, including every new dynamic page and Route Handler.
+- `npm audit --omit=dev`: zero runtime vulnerabilities.
+- Browser smoke tests passed for student history, student preferences, staff history/mandatory candidates, and the staff schedule preference workspace.
+
+External integration note: the Login requirement still owns credential verification and issuing the signed session cookie, while later draft-schedule requirements own the full course/slot editor. Academic History provides the secure session integration seam and reusable staff preference panel for those features.
+
 ## Recent context
 
+- 6 Oct 2026: Implemented the requirement 31 Student Schedule reader: weekly timetable components and student/staff pages, a private read API, schedule model/repository/service, access and workflow visibility rules, and verification support. Authentication is isolated in `src/lib/schedule-session.ts` and currently denies access until the login owner connects it; real MongoDB integration remains unverified. No schedule-writing requirements were implemented. See [docs/STUDENT-SCHEDULE.md](docs/STUDENT-SCHEDULE.md) for the complete file-by-file explanation, request flow, API/data contracts, UI behavior, verification results, remaining work, and exact colleague handoff.
+
+- 7 Oct 2026: Connected the Student Schedule backend to the configured Atlas database through the shared `src/lib/db.ts` helper and added `GET /api/health/database`. Live read-only verification reached `aclmongodb` and confirmed all documented collections; `users`, `terms`, `courses`, and `schedules` currently have zero documents. Authentication still returns 401 before schedule reads until requirement 1 is integrated. See [docs/STUDENT-SCHEDULE.md](docs/STUDENT-SCHEDULE.md) for the connection contract, API behavior, verification, and remaining data/authentication handoff.
+
+- 7 Oct 2026: Implemented Student Schedule requirement 32 on top of the requirement 31 reader. Student responses now include unique registered courses, canonical catalogue credit hours, and a server-calculated total that must match `schedules.totalCreditHours`; incomplete or inconsistent academic data returns 409. Added the registered-course UI and preserved staff draft behavior. See [docs/STUDENT-SCHEDULE.md](docs/STUDENT-SCHEDULE.md) for every shared-file change and the exact data-owner handoff.
+
+- 7 Oct 2026: Fixed a local hydration warning from newline differences in shared `TopNav` class attributes by making navigation class strings single-line; this preserves the existing styles. Confirmed the coordinator advisor page still renders on localhost.
 - 29 Sep 2026: Root context file is `AGENTS.md` (renamed from the project summary). Context map and the post-change update rule were added. No application code yet.
 - 29 Sep 2026: `documents/` was removed. `courseInfo.pdf` and `report1.xlsx` are gone; their useful content already lives in this file. The requirements workbook is now `docs/REQUIREMENTS.md` (functional, non-functional, curriculum, evaluation seed data). Do not look for `documents/` or the xlsx.
 - 29 Sep 2026: Context docs live under `docs/`. `TODO.md` and `REQUIREMENTS.md` moved there from the repo root. `docs/DATABASE.md` describes the MongoDB database. The only collection so far is `courses`.
@@ -154,10 +207,21 @@ Bonuses, both subjective and decided by the product manager: 2% for the Scrum Ma
 - 5 Oct 2026: Implemented `CreateOfferingCard` in `src/components/course-offerings/createOfferingCard.tsx` covering all Requirement 22 requirements: term & academic year selection, catalogue course lookup, publication status switch, assigned faculty tags, eligible cohort groups (major/semester), embedded slot schedule builder, and submission validation with default `fetch` to `POST /api/course-offerings`.
 - 5 Oct 2026: Hardened error handling in course offering routes (`src/app/api/course-offerings/route.ts` and `[id]/route.ts`) to prevent information leakage: unexpected 500 exceptions now log to `console.error` server-side and return generic `"Internal server error"`, while `CreateOfferingCard` sanitizes server errors and cleanly formats validation messages.
 - 5 Oct 2026: Wired `CreateOfferingCard` into `src/app/admin/course-offerings/page.tsx` with conditional toggle state (`isCreating`) referencing `docs/admin-course-offerings-ui.jpg`, featuring jitter-free CSS grid-rows collapse/expand transitions and button opacity transforms on open and cancel. Fixed connection caching in `src/lib/db.ts` to clear rejected promises on connection failure.
+- 6 Oct 2026: Aligned Course Offerings page and UI primitives strictly with `docs/DESIGN.md`: updated `CreateSomethingButton` to 16px font, 16×24px padding (`px-6 py-4`), 12px radius (`rounded-lg`), min 48px touch target; eliminated all `hover:` classes across UI components per the global no-hover policy; configured Haas Grotesk with documented system fallbacks in `src/app/globals.css` and removed unused Geist imports from `src/app/layout.tsx`; promoted all 12px `text-xs` typography to 14px `text-sm` (body/caption) and button text to 16px `text-base`; scaled down heavy `font-semibold` / `font-bold` weights to `font-normal` / `font-medium` (400-500); replaced reserved `rounded-xs` (2px) on slot badges and presets with `rounded-sm` (6px); removed small decorative signature color accents on slot badges in favor of neutral surfaces; added dedicated semantic error tokens (`--error`, `--error-border`, `--error-surface`) in `globals.css` and `src/constants/design.ts`, replacing incorrect usage of `signature-coral`; added documented 64px `TopNav` in `src/components/navigation/topNav.tsx` integrated in `layout.tsx`; adjusted vertical section spacing in course offerings page to the 40px `py-section` token; removed unsupported card shadows (`shadow-xs` / `shadow-sm`) in favor of flat cards and hairline borders; updated boilerplate page metadata in `layout.tsx` and created `src/app/admin/course-offerings/layout.tsx`.
+- 6 Oct 2026: Implemented UI for Requirement 23 on `/admin/course-offerings` referencing `docs/admin-course-offerings-ui.jpg` and `docs/DESIGN.md`. Added academic term filter dropdown with dummy terms in `src/data/mockCourseOfferings.ts` and publication status filter pills; split layout into two side-by-side sections (`OfferingSummaryCard` on the left displaying course code, instructors, cohorts, and capacity with radio selection indicator; `OfferingDetailsCard` on the right displaying full offering details, professors, term, cohorts, capacity metrics, and timetable slots table); connected live fetching to `GET /api/course-offerings?term=...` with automatic fallback to mock data; wired creation callback to update list and select newly created offerings.
+- 6 Oct 2026: Implemented Academic History Requirements 54–58 and 61 across frontend, backend, database models, PDF generation, authorization, term-scoped preferences and removals, seed data, and tests. Transcript was subsequently moved to dedicated student/staff pages, and course history gained section tabs plus server-side pagination. See the detailed implementation report above.
 
-- 6 Oct 2026: Implemented the requirement 31 Student Schedule reader: weekly timetable components and student/staff pages, a private read API, schedule model/repository/service, access and workflow visibility rules, and verification support. Authentication is isolated in `src/lib/schedule-session.ts` and currently denies access until the login owner connects it; real MongoDB integration remains unverified. No schedule-writing requirements were implemented. See [docs/STUDENT-SCHEDULE.md](docs/STUDENT-SCHEDULE.md) for the complete file-by-file explanation, request flow, API/data contracts, UI behavior, verification results, remaining work, and exact colleague handoff.
+- 7 Oct 2026: Completed advisor requirements 11–14 and 50–53 on the Advisers branch. Advisor lookup, membership changes, notification handling, assignment/reassignment, student search/filtering, and detail pages are implemented. Local demo changes are in-memory only; real database writes and email delivery still require working MongoDB and email-provider configuration.
 
-- 7 Oct 2026: Connected the Student Schedule backend to the configured Atlas database through the shared `src/lib/db.ts` helper and added `GET /api/health/database`. Live read-only verification reached `aclmongodb` and confirmed all documented collections; `users`, `terms`, `courses`, and `schedules` currently have zero documents. Authentication still returns 401 before schedule reads until requirement 1 is integrated. See [docs/STUDENT-SCHEDULE.md](docs/STUDENT-SCHEDULE.md) for the connection contract, API behavior, verification, and remaining data/authentication handoff.
+- 7 Oct 2026: UI design-consistency pass across every UI except the placeholder root page; the UIs stay unlinked. Shared primitives were added in `src/components/ui/` (`SecondaryButton`, `IconButton`, `Alert`, `FilterChip`/`ChipGroup`, `StatusBadge`, `EmptyState`) and in `src/components/shared/` (`PageShell`, `PageHeader`, `SectionHeading`, `SignInRequired`), along with the `cx()` helper in `src/utils/classNames.ts` and the `title-lg`/`title-md`/`caption` text tokens (`globals.css`, `TYPOGRAPHY` in `design.ts`). Course Offerings, Academic History, Transcript, Preferences, the advising Schedule workspace, the Advisors/Coordinator workspace, and `TopNav` now use them. Other changes:
+  - Advisors no longer has its dark hero, signature-color notices, native selects, or `secondaryButton` class string; `AdvisorSelect` was removed from `advisorUi.tsx`.
+  - `TopNav` treats `/advisor` and `/coordinator` as advising portals.
+  - `DropDown` ids now come from `useId`, so repeated labels no longer collide.
+  - The collapsed create-offering form is `inert`.
+  - `CreateSomethingButton` has a single size, and its spinner now spins.
 
-- 7 Oct 2026: Implemented Student Schedule requirement 32 on top of the requirement 31 reader. Student responses now include unique registered courses, canonical catalogue credit hours, and a server-calculated total that must match `schedules.totalCreditHours`; incomplete or inconsistent academic data returns 409. Added the registered-course UI and preserved staff draft behavior. See [docs/STUDENT-SCHEDULE.md](docs/STUDENT-SCHEDULE.md) for every shared-file change and the exact data-owner handoff.
+  Do not reintroduce `hover:` styles, `text-xs`, hand-rolled buttons/alerts/selects, or `sm:px-6` gutters. Run `bash .cursor/skills/ui-design-audit/scripts/audit.sh` (expected: 0 findings) and see `.cursor/skills/ui-design-audit/reference.md` for the rules.
 
+- 7 Oct 2026: Normalized the shared `DropDown` list's multiline class attribute to a single line to prevent server/client hydration whitespace differences on Windows; styling and behavior are unchanged.
+- 7 Oct 2026: Requirement 6 Coordinator student list (`/coordinator/students`) aligned with the design system: shared `PageHeader`/`SectionHeading`, the standard table pattern, `Alert`/`EmptyState` for loading, empty, and error states, and the student ID shown under the name as in the Advisors table. New `src/components/shared/workflowStatusBadge.tsx` holds the one label/tone map for workflow statuses and is used by both student tables. `formatCairoDateTime` now prints "6 Oct 2026, 12:15" (no seconds). The page has no mock fallback, so it needs MongoDB and a signed-in Coordinator to show data.
+- 7 Oct 2026: Added the `backend-design-audit` skill in `.cursor/skills/backend-design-audit/`. Its `reference.md` separates rules taken from `docs/ARCHITECTURE.md` and `docs/DATABASE.md` from repo majority conventions that the docs don't cover: the `{ success: true, data }` envelope, `NextResponse.json`, `details` for validation errors, camelCase `<feature>.<layer>.ts` files, and class + singleton services and repositories. The first scan reported 73 leads and no code was changed.
