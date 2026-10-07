@@ -1,0 +1,18 @@
+import { NextRequest } from "next/server";
+import { listStudents } from "@/services/student-directory.service";
+import { studentDirectoryQuerySchema } from "@/validators/student-directory.validator";
+
+export async function GET(request: NextRequest) {
+  const parsed = studentDirectoryQuerySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
+  if (!parsed.success) {
+    return Response.json({ error: "Invalid student directory filters", issues: parsed.error.flatten() }, { status: 400 });
+  }
+
+  try {
+    const students = await listStudents(parsed.data);
+    return Response.json({ students });
+  } catch (error) {
+    console.error("Failed to load the student directory", error);
+    return Response.json({ error: "Unable to load students" }, { status: 503 });
+  }
+}
