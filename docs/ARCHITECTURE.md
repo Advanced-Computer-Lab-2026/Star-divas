@@ -133,7 +133,7 @@ Do not silently resolve these while implementing features:
 - Timetable days: database standardized enums include Saturday, while the schedules assignedSlots.day description says Sunday through Thursday.
 - UI/UX sprint differences are already recorded in the requirements and root instructions.
 
-The signed-session verifier in `src/lib/auth.ts` is ready for the Login feature to issue the `guc_session` cookie. Development-only demo identity headers are disabled in production. The Login feature still owns credential verification and session issuance.
+Authentication (requirements 1–3): `POST /api/auth/login` verifies credentials through `AuthService` and issues the signed `guc_session` cookie; `src/lib/session.ts` signs and verifies tokens without database imports, and `src/lib/auth.ts` resolves the cookie to an active user for Route Handlers and pages. `src/proxy.ts` (the Next.js 16 name for middleware) redirects signed-out page requests to `/login` and keeps each role inside the prefixes listed in `src/constants/auth.ts`; it is a routing convenience, so every Route Handler must still call `getAuthenticatedActor`. Development-only demo identity headers are disabled in production.
 
 ## Verification
 

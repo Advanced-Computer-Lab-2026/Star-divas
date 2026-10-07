@@ -1,68 +1,13 @@
-import {
-  createHmac,
-  timingSafeEqual,
-} from "node:crypto";
 import { userRepository } from "@/repositories/user.repository";
 import type { IUserDocument } from "@/models/User";
+import {
+  SESSION_COOKIE_NAME,
+  createSessionToken,
+  verifySessionToken,
+} from "@/lib/session";
 
-export const SESSION_COOKIE_NAME = "guc_session";
+export { SESSION_COOKIE_NAME, createSessionToken };
 const DEMO_HEADER = "x-demo-user-email";
-
-interface SessionPayload {
-  userId: string;
-  expiresAt: number;
-}
-
-function encode(value: string): string {
-  return Buffer.from(value).toString("base64url");
-}
-
-function decode(value: string): string {
-  return Buffer.from(value, "base64url").toString("utf8");
-}
-
-function sign(encodedPayload: string, secret: string): string {
-  return createHmac("sha256", secret).update(encodedPayload).digest("base64url");
-}
-
-export function createSessionToken(
-  userId: string,
-  expiresAt: Date,
-  secret = process.env.SESSION_SECRET
-): string {
-  if (!secret) throw new Error("SESSION_SECRET is required");
-  const payload = encode(
-    JSON.stringify({ userId, expiresAt: expiresAt.getTime() } satisfies SessionPayload)
-  );
-  return `${payload}.${sign(payload, secret)}`;
-}
-
-function verifySessionToken(
-  token: string,
-  secret = process.env.SESSION_SECRET
-): SessionPayload | null {
-  if (!secret) return null;
-  const [payload, signature] = token.split(".");
-  if (!payload || !signature) return null;
-
-  const expected = sign(payload, secret);
-  const actualBuffer = Buffer.from(signature);
-  const expectedBuffer = Buffer.from(expected);
-  if (
-    actualBuffer.length !== expectedBuffer.length ||
-    !timingSafeEqual(actualBuffer, expectedBuffer)
-  ) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(decode(payload)) as SessionPayload;
-    if (!parsed.userId || parsed.expiresAt <= Date.now()) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
 
 function readCookie(request: Request, name: string): string | null {
   const cookieHeader = request.headers.get("cookie");
@@ -97,5 +42,14 @@ export async function getActorFromSessionToken(
 ): Promise<IUserDocument | null> {
   const payload = verifySessionToken(token);
   if (!payload) return null;
-  return userRepository.findById(payload.userId);
+  const actor = await userRepository.findById(payload.userId);
+  if (!actor || actor.accountStatus !== "active") return null;
+  // A password reset signs out every session issued before it.
+  if (
+    actor.passwordChangedAt &&
+    (payload.issuedAt ?? 0) < actor.passwordChangedAt.getTime()
+  ) {
+    return null;
+  }
+  return actor;
 }

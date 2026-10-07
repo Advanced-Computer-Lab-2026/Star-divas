@@ -168,10 +168,11 @@ One document per person who can log in. Students keep their academic record on t
 | Field | Meaning |
 | --- | --- |
 | `email` | Login name, unique. Students end in `@student.guc.edu.eg`. Staff end in `@guc.edu.eg`. |
-| `passwordHash` | Stored hash. There is no sign-up. |
+| `passwordHash` | bcrypt hash. There is no sign-up. Seeded placeholder values cannot log in until `npm run seed:auth` replaces them. |
 | `role` | `normalStudent`, `advisingStudent`, `advisor`, `coordinator`, or `administrator`. This is the student type used by the directory filters. |
 | `accountStatus` | `active` or `inactive`. Inactive accounts cannot log in. Deactivating keeps the academic and history data. |
-| `resetOtp` | `{ codeHash, expiresAt }` while a reset is in progress, otherwise `null`. |
+| `resetOtp` | `{ codeHash, expiresAt, requestedAt, attempts }` while a reset is in progress, otherwise `null`. `codeHash` is an HMAC-SHA256 of the 6-digit code; the code lasts 10 minutes, is single-use, and is discarded after 5 wrong attempts. `requestedAt` enforces the 60-second resend cooldown. |
+| `passwordChangedAt` | Set when a password reset succeeds, otherwise `null`. Sessions issued before it are rejected. |
 | `studentId` | Students only. Format `xx-xxxxx`, for example `64-12345`. |
 | `currentSemester` | Recommended-plan semester, such as `7`. |
 | `studyGroup` | Standard schedule group number for a normal student. |

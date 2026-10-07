@@ -18,7 +18,7 @@ export default function StudentScheduleScreen(query: ScheduleQuery) {
       <div className="mx-auto w-full min-w-0 space-y-lg" style={{ maxWidth: `calc(${SPACING.xl} * 40)` }}>
         <nav aria-label="Schedule navigation" className="flex items-center justify-between gap-md">
           <Link href="/" className="text-sm text-link underline underline-offset-4">Back to home</Link>
-          <CreateSomethingButton label="Refresh schedule" showIcon={false} onClick={refresh} isLoading={isLoading} size="sm" />
+          <CreateSomethingButton label="Refresh schedule" showIcon={false} onClick={refresh} isLoading={isLoading} />
         </nav>
         {isLoading ? (
           <section role="status" aria-live="polite" className="rounded-lg border border-hairline bg-surface-soft p-lg">
@@ -30,7 +30,7 @@ export default function StudentScheduleScreen(query: ScheduleQuery) {
             <h1 className="text-2xl font-normal text-ink">{error.status === 401 ? "Sign in to view your schedule" : error.status === 403 ? "Schedule access restricted" : error.status === 404 ? "Schedule not available yet" : error.status === 409 ? "Schedule data needs attention" : "Unable to load schedule"}</h1>
             <p className="mt-xs text-sm text-muted">{error.message}</p>
             {error.status === 404 ? <p className="mt-xs text-sm text-muted">Your schedule will appear here when it is available for you to view.</p> : null}
-            {error.status === 0 || error.status >= 500 ? <div className="mt-md"><CreateSomethingButton label="Try again" showIcon={false} onClick={refresh} size="sm" /></div> : null}
+            {error.status === 0 || error.status >= 500 ? <div className="mt-md"><CreateSomethingButton label="Try again" showIcon={false} onClick={refresh} /></div> : null}
           </section>
         ) : data ? <StudentScheduleView schedule={data} /> : null}
       </div>
