@@ -1,8 +1,41 @@
 import { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { Term, type ITermDocument } from "@/models/Term";
+import { cairoDayUtcRange } from "@/utils/termDates";
+
+type TermFields = Pick<
+  ITermDocument,
+  | "academicYear"
+  | "season"
+  | "termStart"
+  | "termEnd"
+  | "teachingStart"
+  | "teachingEnd"
+  | "advisingDeadline"
+  | "swapDeadline"
+>;
 
 export class TermRepository {
+  async findAll(): Promise<ITermDocument[]> {
+    await connectToDatabase();
+    return Term.find()
+      .sort({ termStart: -1, academicYear: -1, season: 1 })
+      .exec();
+  }
+
+  async findByAcademicYearAndSeason(
+    academicYear: string,
+    season: ITermDocument["season"]
+  ): Promise<ITermDocument | null> {
+    await connectToDatabase();
+    return Term.findOne({ academicYear, season }).exec();
+  }
+
+  async create(term: TermFields): Promise<ITermDocument> {
+    await connectToDatabase();
+    return Term.create(term);
+  }
+
   async findById(id: string): Promise<ITermDocument | null> {
     await connectToDatabase();
     if (!Types.ObjectId.isValid(id)) return null;
@@ -11,9 +44,10 @@ export class TermRepository {
 
   async findCurrent(referenceDate = new Date()): Promise<ITermDocument | null> {
     await connectToDatabase();
+    const { start, end } = cairoDayUtcRange(referenceDate);
     return Term.findOne({
-      termStart: { $lte: referenceDate },
-      termEnd: { $gte: referenceDate },
+      termStart: { $lte: end },
+      termEnd: { $gte: start },
     })
       .sort({ termStart: -1 })
       .exec();
@@ -23,9 +57,10 @@ export class TermRepository {
     referenceDate = new Date()
   ): Promise<ITermDocument | null> {
     await connectToDatabase();
+    const { start } = cairoDayUtcRange(referenceDate);
     return Term.findOne({
-      advisingDeadline: { $gte: referenceDate },
-      termEnd: { $gte: referenceDate },
+      advisingDeadline: { $gte: start },
+      termEnd: { $gte: start },
     })
       .sort({ advisingDeadline: 1 })
       .exec();
