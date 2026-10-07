@@ -188,6 +188,8 @@ One document per person who can log in. Students keep their academic record on t
 
 Credit-hour allowance and bachelor-project eligibility are calculated from semester, GPA, and `academicRecord`. They are not stored fields.
 
+The coordinator student directory derives workflow status, blocking step, and last update from the current-term schedule, swap, slot-change, mandatory-removal, and extra-hours records. It must not treat a user-editable `workflowStatus` value as authoritative. Pending actions take precedence over completed request history.
+
 ## terms
 
 One document per academic term. Offerings, advising, and whole-schedule swaps use these dates. An action is blocked once its deadline has passed.
