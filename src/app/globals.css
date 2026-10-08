@@ -7,6 +7,7 @@
   --surface-strong: #e0e2e6;
   --surface-dark: #181d26;
   --surface-dark-elevated: #1d1f25;
+  --overlay: color-mix(in srgb, var(--surface-dark) 48%, transparent);
 
   /* Typography Colors */
   --ink: #181d26;
@@ -65,6 +66,7 @@
   --color-surface-strong: var(--surface-strong);
   --color-surface-dark: var(--surface-dark);
   --color-surface-dark-elevated: var(--surface-dark-elevated);
+  --color-overlay: var(--overlay);
 
   --color-ink: var(--ink);
   --color-body: var(--body);

@@ -168,10 +168,11 @@ One document per person who can log in. Students keep their academic record on t
 | Field | Meaning |
 | --- | --- |
 | `email` | Login name, unique. Students end in `@student.guc.edu.eg`. Staff end in `@guc.edu.eg`. |
-| `passwordHash` | Stored hash. There is no sign-up. |
+| `passwordHash` | bcrypt hash. There is no sign-up. Seeded placeholder values cannot log in until `npm run seed:auth` replaces them. |
 | `role` | `normalStudent`, `advisingStudent`, `advisor`, `coordinator`, or `administrator`. This is the student type used by the directory filters. |
 | `accountStatus` | `active` or `inactive`. Inactive accounts cannot log in. Deactivating keeps the academic and history data. |
-| `resetOtp` | `{ codeHash, expiresAt }` while a reset is in progress, otherwise `null`. |
+| `resetOtp` | `{ codeHash, expiresAt, requestedAt, attempts }` while a reset is in progress, otherwise `null`. `codeHash` is an HMAC-SHA256 of the 6-digit code; the code lasts 10 minutes, is single-use, and is discarded after 5 wrong attempts. `requestedAt` enforces the 60-second resend cooldown. |
+| `passwordChangedAt` | Set when a password reset succeeds, otherwise `null`. Sessions issued before it are rejected. |
 | `studentId` | Students only. Format `xx-xxxxx`, for example `64-12345`. |
 | `currentSemester` | Recommended-plan semester, such as `7`. |
 | `studyGroup` | Standard schedule group number for a normal student. |
@@ -192,7 +193,9 @@ The coordinator student directory derives workflow status, blocking step, and la
 
 ## terms
 
-One document per academic term. Offerings, advising, and whole-schedule swaps use these dates. An action is blocked once its deadline has passed.
+One document per academic term. Offerings, advising, and whole-schedule swaps use these dates. Values are calendar dates stored as MongoDB dates at UTC midnight. Advising and swap deadlines remain open through the selected date in the `Africa/Cairo` time zone; an action is blocked on the following Cairo calendar day.
+
+Administrators create terms and may update the six date fields at any time, including after a term starts or a deadline passes. Updated deadlines take effect immediately; changing an elapsed deadline may therefore reopen the affected action until the revised deadline passes. Academic year and season identify the term and are not editable through the date-update operation.
 
 ```js
 {
@@ -211,10 +214,10 @@ One document per academic term. Offerings, advising, and whole-schedule swaps us
 | --- | --- |
 | `academicYear` | Year label, such as `2026/2027`. |
 | `season` | `Winter`, `Spring`, or `Summer`. Together with `academicYear`, this identifies the term. |
-| `termStart`, `termEnd` | The term's own start and end. |
-| `teachingStart`, `teachingEnd` | The teaching period. Calendar sync uses this window. |
-| `advisingDeadline` | After this moment, advising edits and pre-processing slot-change requests are blocked. |
-| `swapDeadline` | After this moment, a normal student cannot submit or complete a whole-schedule swap. |
+| `termStart`, `termEnd` | The term's own start and end, inclusive calendar dates. |
+| `teachingStart`, `teachingEnd` | The inclusive teaching period. Calendar sync uses this window, which must fall within the term. |
+| `advisingDeadline` | The deadline date is inclusive in Cairo time. Starting on the following Cairo calendar day, advising edits and pre-processing slot-change requests are blocked. |
+| `swapDeadline` | The deadline date is inclusive in Cairo time. Starting on the following Cairo calendar day, a normal student cannot submit or complete a whole-schedule swap. |
 
 ## course_offerings
 
@@ -788,5 +791,3 @@ One document per recorded schedule lifecycle or advisor event (requirements 12, 
 | `timestamp` | ISO timestamp when the event was automatically recorded. |
 
 Indexes on `{ studentId: 1, timestamp: -1 }` for student advising history views and `{ action: 1, timestamp: -1 }` for global filtered audits.
-
-

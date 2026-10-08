@@ -1,7 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import Alert from "@/components/ui/alert";
 import EmptyState from "@/components/ui/emptyState";
+import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import type { ICourseOffering, ISlot } from "@/types/courseOffering.types";
 import { cx } from "@/utils/classNames";
@@ -9,6 +11,13 @@ import { cx } from "@/utils/classNames";
 export interface OfferingDetailsCardProps {
     offering: ICourseOffering | null;
     termName?: string;
+    onEdit?: (offering: ICourseOffering) => void;
+    onDelete?: (offeringId: string) => Promise<void> | void;
+    onDeleteSlot?: (slotId: string) => Promise<void> | void;
+    isDeleting?: boolean;
+    isDeletingSlot?: string | null;
+    deleteError?: string | null;
+    publishError?: string | null;
     className?: string;
 }
 
@@ -30,8 +39,20 @@ function DetailItem({ label, children }: { label: string; children: React.ReactN
 export default function OfferingDetailsCard({
     offering,
     termName,
+    onEdit,
+    onDelete,
+    isDeleting = false,
+    deleteError,
+    publishError,
     className = "",
 }: OfferingDetailsCardProps) {
+    const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+    const activeError = deleteError || publishError;
+
+    const offeringId = offering
+        ? String(offering._id || (offering as { id?: string }).id || "")
+        : "";
+
     if (!offering) {
         return (
             <EmptyState
@@ -71,19 +92,80 @@ export default function OfferingDetailsCard({
                 className
             )}
         >
+            {activeError ? (
+                <Alert tone="error" className="mb-6">
+                    {activeError}
+                </Alert>
+            ) : null}
+
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-6 border-b border-hairline gap-3">
                 <div>
                     <p className="text-caption text-muted mb-1">Course offering</p>
                     <h2 className="text-title-md font-normal text-ink">{offering.courseCode}</h2>
                 </div>
 
-                <StatusBadge
-                    tone={offering.isPublished ? "success" : "neutral"}
-                    dot
-                    className="self-start sm:self-auto"
-                >
-                    {offering.isPublished ? "Published" : "Draft (unpublished)"}
-                </StatusBadge>
+                <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge
+                        size="md"
+                        tone={offering.isPublished ? "success" : "neutral"}
+                        dot
+                        className="self-start sm:self-auto"
+                    >
+                        {offering.isPublished ? "Published" : "Draft (unpublished)"}
+                    </StatusBadge>
+
+                    {onEdit ? (
+                        <SecondaryButton
+                            size="sm"
+                            onClick={() => {
+                                setIsConfirmingDelete(false);
+                                onEdit(offering);
+                            }}
+                            disabled={isDeleting}
+                        >
+                            Edit offering
+                        </SecondaryButton>
+                    ) : null}
+
+                    {onDelete ? (
+                        isConfirmingDelete ? (
+                            <div className="flex items-center gap-2">
+                                <SecondaryButton
+                                    size="sm"
+                                    tone="danger"
+                                    onClick={() => {
+                                        setIsConfirmingDelete(false);
+                                        onDelete(offeringId);
+                                    }}
+                                    disabled={isDeleting}
+                                >
+                                    {isDeleting ? "Deleting..." : "Confirm delete"}
+                                </SecondaryButton>
+                                <SecondaryButton
+                                    size="sm"
+                                    onClick={() => setIsConfirmingDelete(false)}
+                                    disabled={isDeleting}
+                                >
+                                    Cancel
+                                </SecondaryButton>
+                            </div>
+                        ) : (
+                            <SecondaryButton
+                                size="sm"
+                                tone="danger"
+                                onClick={() => setIsConfirmingDelete(true)}
+                                disabled={isDeleting || totalAssigned > 0}
+                                title={
+                                    totalAssigned > 0
+                                        ? `Cannot delete course offering: ${totalAssigned} student assignment(s) depend on it`
+                                        : "Delete course offering"
+                                }
+                            >
+                                Delete offering
+                            </SecondaryButton>
+                        )
+                    ) : null}
+                </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-surface-soft border border-hairline rounded-md mb-6">
@@ -164,6 +246,17 @@ export default function OfferingDetailsCard({
                                         <span className="text-muted">Remaining: </span>
                                         <span className="font-medium text-ink">{slot.remainingCapacity}</span>
                                     </div>
+
+                                    {(slot.assignedCount ?? 0) > 0 ? (
+                                        <div className="flex items-center gap-2">
+                                            <span
+                                                className="text-xs text-muted px-2 py-0.5 rounded bg-surface-soft border border-hairline select-none"
+                                                title="Slot has assigned students"
+                                            >
+                                                {slot.assignedCount} assigned
+                                            </span>
+                                        </div>
+                                    ) : null}
                                 </div>
                             </div>
                         ))}

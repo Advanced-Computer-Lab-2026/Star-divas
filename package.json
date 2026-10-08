@@ -8,11 +8,16 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --test tests/**/*.test.ts",
-    "seed:academic-history": "node scripts/seed-academic-history.mjs"
+    "seed:academic-history": "node scripts/seed-academic-history.mjs",
+    "seed:auth": "node --env-file=.env.local scripts/seed-auth.mjs",
+    "create-user": "node --env-file=.env.local scripts/create-user.mjs",
+    "test-email": "node --env-file=.env.local scripts/test-email.mjs"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "mongoose": "^9.10.3",
     "next": "16.3.8",
+    "nodemailer": "^10.0.16",
     "pdf-lib": "^1.17.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
@@ -21,6 +26,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",

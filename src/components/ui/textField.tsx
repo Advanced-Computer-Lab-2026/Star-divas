@@ -17,6 +17,12 @@ export interface TextFieldProps
      * When present, highlights the input border with the `error-border` token.
      */
     error?: string;
+
+    /**
+     * Optional control rendered inside the right edge of the input,
+     * such as a show/hide password toggle.
+     */
+    trailing?: React.ReactNode;
 }
 
 /**
@@ -35,6 +41,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
             label,
             helperText,
             error,
+            trailing,
             id,
             disabled,
             className = "",
@@ -56,6 +63,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                     </label>
                 ) : null}
 
+                <div className="relative">
                 <input
                     ref={ref}
                     id={inputId}
@@ -72,10 +80,15 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                             ? "border-error-border focus:border-error-border focus:ring-1 focus:ring-error-border"
                             : "border-hairline focus:border-info-border focus:ring-1 focus:ring-info-border"
                         }
+            ${trailing ? "pr-16" : ""}
             ${className}
           `.trim().replace(/\s+/g, " ")}
                     {...restProps}
                 />
+                {trailing ? (
+                    <div className="absolute inset-y-0 right-1 flex items-center">{trailing}</div>
+                ) : null}
+                </div>
 
                 {error ? (
                     <p className="mt-1 text-sm text-error">{error}</p>

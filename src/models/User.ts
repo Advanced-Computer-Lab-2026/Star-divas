@@ -23,7 +23,13 @@ export interface IUserDocument extends Document {
   passwordHash: string;
   role: (typeof USER_ROLES)[number];
   accountStatus: (typeof ACCOUNT_STATUSES)[number];
-  resetOtp?: { codeHash: string; expiresAt: Date } | null;
+  passwordChangedAt?: Date | null;
+  resetOtp?: {
+    codeHash: string;
+    expiresAt: Date;
+    requestedAt: Date;
+    attempts: number;
+  } | null;
   studentId?: string;
   faculty?: (typeof FACULTIES)[number];
   major?: (typeof MAJORS)[number];
@@ -92,11 +98,14 @@ const UserSchema = new Schema<IUserDocument>(
         {
           codeHash: { type: String, required: true },
           expiresAt: { type: Date, required: true },
+          requestedAt: { type: Date, required: true },
+          attempts: { type: Number, min: 0, default: 0 },
         },
         { _id: false }
       ),
       default: null,
     },
+    passwordChangedAt: { type: Date, default: null },
     studentId: {
       type: String,
       trim: true,
