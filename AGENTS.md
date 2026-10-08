@@ -163,6 +163,8 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 8 Oct 2026: On `/admin/course-offerings`, the header "Student directory" link now uses `secondaryButtonClasses({ size: "md" })` so it matches the 48px "Create course offering" CTA, and the CTA's animated wrapper is `flex` to remove inline line-box offset. Keep both header actions at the `md` size.
+
 - 8 Oct 2026: Widened the `/coordinator/students` page container beyond the shared 1280px default and allowed table headings/dates to wrap so the account-status column fits without desktop horizontal scrolling. Narrow-screen tables retain their scroll container.
 - 8 Oct 2026: Fixed the account-status confirmation dialog's width. Its `calc()` Tailwind arbitrary value lacked spaces and resolved to a 32px dialog; the corrected viewport-relative width is capped at 36rem and retains 16px mobile gutters.
 - 8 Oct 2026: Added an administrator-only Student directory link to both desktop and mobile navigation, routing to `/coordinator/students`.

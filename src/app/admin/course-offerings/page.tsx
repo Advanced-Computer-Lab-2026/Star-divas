@@ -439,14 +439,14 @@ export default function CourseOfferingsPage() {
                         <>
                             <Link
                                 href="/coordinator/students"
-                                className={secondaryButtonClasses({ size: "sm" })}
+                                className={secondaryButtonClasses({ size: "md" })}
                             >
                                 Student directory
                             </Link>
                             <div
                                 inert={isFormOpen}
                                 className={`
-                                transition-all
+                                flex transition-all
                                 ${isFormOpen
                                     ? "opacity-0 pointer-events-none scale-95 duration-150 ease-out"
                                     : "opacity-100 pointer-events-auto scale-100 duration-400 ease-in-out delay-150"
