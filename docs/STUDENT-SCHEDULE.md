@@ -1,4 +1,4 @@
-# Student Schedule - requirements 31 through 34
+# Student Schedule - requirements 31 through 34 and 49
 
 ## Current state (8 October 2026)
 
@@ -8,8 +8,9 @@ The Student Schedule vertical slice now implements:
 - Requirement 32: a student can view unique registered courses, canonical credit hours, and the verified total.
 - Requirement 33: a student can select a registered course and inspect every assigned lecture, tutorial, and lab meeting.
 - Requirement 34: a normal student can view every eligible destination group number and that group's complete weekly lecture, tutorial, and lab timetable.
+- Requirement 49: a Normal or Advising Student can download their own processed schedule as a real PDF generated from the current database record.
 
-Requirement 34 is a read-only discovery feature. It does not submit or approve a whole-schedule swap. Requirement 49 owns that later mutation.
+Requirement 34 is a read-only discovery feature. It does not submit or approve a whole-schedule swap; requirements 35 through 39 own that later workflow. Requirement 49 is also read-only and never changes a schedule, slot capacity, or workflow state.
 
 The reader and development preview use the protected weekly API and real MongoDB collections configured through the root `.env.local`; there is no production mock or in-memory fallback. The preview returns 404 in production.
 
@@ -19,6 +20,7 @@ The reader and development preview use the protected weekly API and real MongoDB
 - `/students/<studentId>/schedule`: authorized staff view; students remain restricted to themselves by the service.
 - `/advising/students/<studentId>/schedule`: staff schedule workspace that reuses the reader.
 - `GET /api/schedules/weekly?studentId=<optional>&term=<optional>`: private read API.
+- `GET /api/schedules/weekly/pdf?term=<optional>`: private student-only processed-schedule PDF download.
 - `/student/schedule/preview`: development-only live-data preview for requirements 31 through 34.
 - `GET /api/health/database`: safe database connectivity check.
 
@@ -49,12 +51,13 @@ page
   -> explicit WeeklySchedule DTO
   -> StudentScheduleView
        -> ScheduleHeader
+            -> ScheduleDownloadAction -> GET /api/schedules/weekly/pdf
        -> WeeklySchedule -> ScheduleSlotCard
        -> RegisteredCoursesCard -> CourseSlotDetails
        -> EligibleSwapGroupsCard -> WeeklySchedule
 ```
 
-The route wires dependencies. The handler validates HTTP input and maps errors. The service owns authorization and academic business rules. The repository owns MongoDB queries and serialization. Client components receive explicit DTOs and never import Mongoose models.
+The routes wire dependencies. Their handlers authenticate, validate HTTP input, and map errors. The service owns authorization and academic business rules. The repository owns MongoDB queries and serialization. Client components receive explicit DTOs and never import Mongoose models. The PDF endpoint calls the same service and repository path again at download time, so a stale browser screen cannot download a schedule that was subsequently reopened.
 
 ## Requirement 34 eligibility rule
 
@@ -76,15 +79,15 @@ Advising students and staff do not receive `eligibleSwapGroups`. Requirement 34 
 
 Every viewer must have an active current account. Advisors must still be in the advising system.
 
-| Viewer | Allowed target | Visible schedule states | Requirement 34 groups |
-| --- | --- | --- | --- |
-| Normal student | Own student ID | `processed` | Included |
-| Advising student | Own student ID | `processed`, or valid nonempty `readyForStudentReview` | Omitted |
-| Advisor | Explicit advising student | All stored states | Omitted |
-| Coordinator | Explicit advising student | All stored states | Omitted |
-| Administrator | Explicit normal/advising student | All stored states | Omitted |
+| Viewer | Allowed target | Visible schedule states | Requirement 34 groups | Requirement 49 PDF |
+| --- | --- | --- | --- | --- |
+| Normal student | Own student ID | `processed` | Included | Own `processed` schedule only |
+| Advising student | Own student ID | `processed`, or valid nonempty `readyForStudentReview` | Omitted | Own `processed` schedule only |
+| Advisor | Explicit advising student | All stored states | Omitted | Forbidden |
+| Coordinator | Explicit advising student | All stored states | Omitted | Forbidden |
+| Administrator | Explicit normal/advising student | All stored states | Omitted | Forbidden |
 
-Students cannot select another identity through a URL or query. Staff must provide a target student. Schedule reads never change assignments, capacity, validation state, or workflow status.
+Students cannot select another identity through a URL or query. Staff must provide a target student. Schedule reads and PDF downloads never change assignments, capacity, validation state, or workflow status. A review-ready Advising Student can view the completed schedule under requirement 31 but cannot download it until it is processed, matching requirement 49 exactly.
 
 ## Authentication integration
 
@@ -140,6 +143,8 @@ Errors are `{ error: string }`:
 | 409 | Ambiguous current term or incomplete/inconsistent academic/template data |
 | 500 | Unexpected failure; client receives a generic message |
 
+`GET /api/schedules/weekly/pdf` accepts the same strict optional `studentId` and `term` query shape, although the service always binds a student viewer to their authenticated student ID. It returns `application/pdf` with an attachment filename containing the student ID, academic year, and season. The response is `private, no-store` and varies by the signed session cookie. The PDF contains student and term identity, group/version/status, registered courses and verified credit total, every weekly meeting, and explicit days off. It returns JSON errors using the status meanings above; staff access is 403 and a visible but non-processed schedule is 404.
+
 ## Database contracts
 
 The requirement 34 reader uses the existing documented `schedule_templates` collection. `src/models/ScheduleTemplate.ts` implements its declared fields and registers the Mongoose model as `schedule_templates`, matching the collection/ref convention.
@@ -167,16 +172,19 @@ The reader queries templates by exact term ObjectId and `isPublished: true`. It 
 | `src/models/Schedule.ts` | Existing `schedules` collection schema for requirements 31-33; model and collection registration names both equal `schedules`. |
 | `src/models/ScheduleTemplate.ts` | Requirement 34 schema for the documented standard templates collection. |
 | `src/repositories/schedule.repository.ts` | Projected reads for schedules, users, terms, courses, and published templates. |
-| `src/services/schedule.service.ts` | Access rules, workflow visibility, credit validation, exact-set eligibility, template validation, and DTO construction. |
+| `src/services/schedule.service.ts` | Access rules, workflow visibility, credit validation, exact-set eligibility, template validation, DTO construction, and processed-only download authorization. |
 | `src/services/scheduleRuntime.service.ts` | Server-only production composition of `ScheduleService` with `scheduleRepository`; keeps persistence imports out of the route and pure service tests. |
 | `src/validators/schedule.validator.ts` | Strict Zod validation for the weekly endpoint query. |
 | `src/utils/schedule.utils.ts` | Pure timetable sorting, days off, Cairo date, and exact course-set comparison. |
 | `src/lib/scheduleSession.ts` | Narrow adapter from the shared authenticated actor to the schedule viewer. |
 | `src/lib/weeklyScheduleHandler.ts` | Request-aware authentication, query validation, private headers, and status mapping. |
+| `src/lib/schedulePdfHandler.ts` | Requirement 49 authentication, strict query validation, processed-schedule lookup, PDF response headers, and error mapping. |
 | `src/app/api/schedules/weekly/route.ts` | Thin route dependency wiring. |
+| `src/app/api/schedules/weekly/pdf/route.ts` | Thin Node-runtime wiring for the requirement 49 PDF endpoint. |
 | `src/hooks/useStudentSchedule.ts` | No-store fetching, stale request cancellation, refresh, and focus refresh. |
 | `src/components/student-schedule/studentScheduleScreen.tsx` | Shared page shell, loading/error states, and successful composition. |
 | `src/components/student-schedule/studentScheduleView.tsx` | Read-only requirements 31-34 composition. |
+| `src/components/student-schedule/scheduleDownloadAction.tsx` | Student-only no-store PDF request, download state, filename, and accessible error feedback. |
 | `src/components/student-schedule/weeklySchedule.tsx` | Reusable accessible six-day table for current and destination schedules. |
 | `src/components/student-schedule/scheduleSlotCard.tsx` | One lecture/tutorial/lab meeting card. |
 | `src/components/student-schedule/registeredCoursesCard.tsx` | Requirement 32 course and credit summary. |
@@ -185,7 +193,8 @@ The reader queries templates by exact term ObjectId and `isPublished: true`. It 
 | `src/app/student/schedule/preview/page.tsx` | Development-only preview through the protected weekly API and real MongoDB path. |
 | `src/app/advising/students/[studentId]/schedule/page.tsx` | Staff workspace that renders the actual schedule reader followed by read-only preferences. |
 | `tests/scheduleSwapGroups.test.ts` | Focused exact-set and service eligibility tests. |
-| `tests/studentScheduleReader.test.ts` | Persistent access, workflow, timetable, credit, and assigned-slot tests for requirements 31-33. |
+| `src/utils/schedulePdf.ts` | Token-colored, multipage PDF generation from the validated `WeeklySchedule` DTO. |
+| `tests/studentScheduleReader.test.ts` | Access, workflow, timetable, credit, assigned-slot, processed-only download, PDF, and response-contract tests. |
 
 ## Exact requirement 34 shared-file changes
 
@@ -220,9 +229,28 @@ New requirement-specific files are `src/models/ScheduleTemplate.ts`, `src/compon
 
 No changes were made to global CSS, design constants, package.json, or database documents. The weekly route changed only to follow the renamed camelCase lib imports, and the existing `Schedule` model changed only its server guard and registration name. No schedule/template mutation endpoint was added.
 
+## Exact requirement 49 shared-file changes
+
+This section records every existing shared file changed for requirement 49, following the same handoff discipline used by requirement 31.
+
+| Shared file | Exact change |
+| --- | --- |
+| `src/types/schedule.types.ts` | Updated the file overview to include requirement 49. No DTO field or existing consumer contract changed. |
+| `src/services/schedule.service.ts` | Added `getProcessedScheduleForDownload`. It accepts only authenticated Normal or Advising Students, delegates to the existing weekly reader so ownership/current-account/term/catalogue rules are rechecked from MongoDB, and then requires `status === "processed"`. Existing requirements 31-34 behavior is unchanged. |
+| `src/components/student-schedule/scheduleHeader.tsx` | Adds the requirement 49 download action only for a non-staff `processed` response. Review-ready schedules and every staff view retain the existing status display without a download control. |
+| `tests/studentScheduleReader.test.ts` | Added focused tests for student-only processed access, rejection of review-ready and staff downloads, valid PDF metadata, attachment headers, private caching, binary content, and signed-out 401 behavior. Existing tests were preserved. |
+| `docs/STUDENT-SCHEDULE.md` | Added the route, authorization, PDF contents, shared-file record, UI behavior, verification, and database handoff for requirement 49. |
+| `AGENTS.md` | Added the dated requirement 49 context entry so future agents can find this implementation report and preserve its contracts. |
+
+New requirement-specific files are `src/utils/schedulePdf.ts`, `src/lib/schedulePdfHandler.ts`, `src/app/api/schedules/weekly/pdf/route.ts`, and `src/components/student-schedule/scheduleDownloadAction.tsx`.
+
+No MongoDB schema, model, repository query, seed record, global style, design constant, dependency, or existing weekly API response was changed for requirement 49. The feature reads the existing `users`, `terms`, `schedules`, and `courses` records through the same repository/service connection used by requirements 31-34. It does not add a mock fallback or write any database document.
+
 ## UI behavior and design consistency
 
 The normal-student page shows the current timetable and registered-course summary first. The destination section then presents eligible group-number tabs. Selecting a tab replaces the destination panel with that group's complete timetable and calculated days off. An empty result explains that no other published standard group has the same full subject set.
+
+For either student type, a processed schedule header includes a 44px shared secondary button labelled `Download schedule PDF`. The control shows a preparing state, downloads the protected response with a stable filename, releases the temporary browser object URL, and displays a shared error alert when the server refuses or cannot complete the download. It is absent for review-ready schedules and all staff views.
 
 The current and candidate schedules use the same `WeeklySchedule` component, so slot ordering, day columns, time display, room display, empty days, horizontal scrolling, and accessible labels stay consistent. Destination headings use the correct nested heading level.
 
@@ -238,6 +266,28 @@ Student Schedule now passes the targeted UI design audit with zero findings. It 
 | 32 | Implemented and live-verified | Three unique catalogue courses, 4 hours each, total 12; the service rejects missing catalogue data and stored/calculated mismatches. |
 | 33 | Implemented and API-verified | Each registered course carries only its own persisted lecture/tutorial/lab snapshots; the selectable master-detail UI is covered by build, lint, type checking, and the UI audit. Browser click verification remains manual because browser automation is unavailable. |
 | 34 | Code, API contract, empty state, and business rules implemented | Exact-set inclusion/exclusion and complete destination DTOs are covered by focused tests. Live data verifies the correct empty result. Positive live display remains data-blocked because Atlas has no second valid published group template/offering set for the preview term. |
+| 49 | Implemented and API/automated-contract verified | Authenticated Normal and Advising Students can download only their own processed schedule as a real PDF. Review-ready schedules and staff are rejected. The running route returned the expected 401 before database access for a signed-out request. An authenticated live download remains blocked in this environment by the Atlas SRV timeout and unavailable browser automation. |
+
+Completed for requirement 49:
+
+- `npm test`: 70 tests passed, including three new requirement 49 tests.
+- `npm run lint`: passed.
+- Next.js route type generation: passed.
+- `tsc --noEmit --incremental false`: passed.
+- `npm run build`: passed and registered `/api/schedules/weekly/pdf` as a dynamic route.
+- Targeted UI audit before and after implementation: 0 findings.
+- Backend audit before and after implementation: completed. The repository-wide pre-existing findings remain; the two added scanner findings are false positives on the thin PDF route because authentication and `try/catch` error mapping live in `schedulePdfHandler`, matching the existing route-handler factory pattern.
+- Running development-server check: the PDF endpoint returned 401 with `{"error":"Sign in to download your schedule."}` before attempting a database read.
+- Live database health check: the configured Atlas URI could not be reached because DNS returned `querySrv ETIMEOUT`; no database document was changed.
+
+The focused requirement 49 tests prove:
+
+1. A Normal Student can resolve their own processed schedule for download.
+2. A review-ready Advising Student cannot download before processing.
+3. Staff cannot use the student download service even when specifying a student ID.
+4. The generated bytes are a valid PDF with the expected student/year metadata.
+5. The endpoint returns a private, non-cacheable PDF attachment with a stable filename.
+6. A signed-out request returns 401 before any schedule download.
 
 Completed for requirement 34:
 
@@ -266,6 +316,6 @@ The template/course-offering owner must persist one complete published standard 
 
 The Login owner must merge `origin/logIn` into main and continue issuing the shared signed `guc_session` cookie. Its current actor contract is compatible; do not add a second schedule-specific login mechanism. Resolve the predictable `TopNav`, `User`, auth helper, documentation, and package conflicts by preserving both feature sets rather than merging the old Login branch tip wholesale.
 
-The requirement 49 owner should consume the returned `templateId` and `studyGroup` through a validated mutation service. It must re-evaluate eligibility, capacity, identity, term, workflow status, and conflicts on the server at submission time; the requirement 34 read result is display data, not authorization for a future swap.
+The requirement 35 owner should consume the returned `templateId` and `studyGroup` through a validated mutation service. It must re-evaluate eligibility, capacity, identity, term, workflow status, and conflicts on the server at submission time; the requirement 34 read result is display data, not authorization for a future swap.
 
 Before the evaluation demo, seed or create representative users, terms, courses, processed schedules, and published schedule templates in the real database. Verify at least one eligible exact match, extra/missing-course exclusions, no-match empty state, authentication expiry/logout, and mobile layout. Do not replace the empty real database with a production mock fallback.

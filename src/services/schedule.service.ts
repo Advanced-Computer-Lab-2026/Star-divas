@@ -22,7 +22,7 @@ export class ScheduleUnavailableError extends Error {}
 export class ScheduleTermError extends Error {}
 export class ScheduleDataError extends Error {}
 
-/** Requirements 31 through 34 reader: never changes schedules or capacities. */
+/** Requirements 31 through 34 and 49 reader: never changes schedules or capacities. */
 export class ScheduleService {
   constructor(private readonly repository: ScheduleReadRepository) {}
 
@@ -179,5 +179,24 @@ export class ScheduleService {
       totalRegisteredCreditHours,
       eligibleSwapGroups,
     };
+  }
+
+  /** Requirement 49: return only the signed-in student's final processed schedule. */
+  async getProcessedScheduleForDownload(
+    viewer: ScheduleViewer,
+    query: ScheduleQuery,
+    now = new Date(),
+  ): Promise<WeeklySchedule> {
+    if (viewer.role !== "normalStudent" && viewer.role !== "advisingStudent") {
+      throw new ScheduleAccessError("Only students can download their own schedule.");
+    }
+
+    const schedule = await this.getWeeklySchedule(viewer, query, now);
+    if (schedule.status !== "processed") {
+      throw new ScheduleUnavailableError(
+        "Only a processed schedule can be downloaded.",
+      );
+    }
+    return schedule;
   }
 }
