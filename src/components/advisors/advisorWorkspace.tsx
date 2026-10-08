@@ -37,6 +37,7 @@ export function AdvisorWorkspace({ coordinator = false, membershipOnly = false, 
   const [busy, setBusy] = useState(false);
   const [emails, setEmails] = useState<EmailEvent[]>([]);
   const [showAllMembershipNotifications, setShowAllMembershipNotifications] = useState(false);
+  const [showAllAdvisors, setShowAllAdvisors] = useState(false);
   const [membershipFeedback, setMembershipFeedback] = useState("");
   const [membershipAdvisorId, setMembershipAdvisorId] = useState<string | null>(null);
 
@@ -134,7 +135,7 @@ export function AdvisorWorkspace({ coordinator = false, membershipOnly = false, 
         <form onSubmit={event => event.preventDefault()}>
           <TextField label="Search advisors" placeholder="Advisor name or GUC email" value={email} disabled={busy}
             helperText="Matches appear as you type. Clear the search to see all advisors."
-            onChange={event => { setEmail(event.target.value); setActionError(""); setMessage(""); setMembershipFeedback(""); }} />
+            onChange={event => { setEmail(event.target.value); setShowAllAdvisors(false); setActionError(""); setMessage(""); setMembershipFeedback(""); }} />
         </form>
         <div className="mt-4 space-y-3 empty:hidden">
           {actionError && <Alert tone="error">{actionError}</Alert>}
@@ -144,8 +145,8 @@ export function AdvisorWorkspace({ coordinator = false, membershipOnly = false, 
         {canManage && <div className="mt-6 border-t border-hairline pt-6">
           <h3 className="text-base font-medium text-ink">{advisorSearch ? "Matching advisors" : "Advisor directory"}</h3>
           <div aria-live="polite" className="mt-3">
-          {matchingAdvisors.length === 0 ? <EmptyState>No advisors match your search.</EmptyState> : <ul className="divide-y divide-hairline">
-            {matchingAdvisors.map(advisor => <li key={advisor._id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+          {matchingAdvisors.length === 0 ? <EmptyState>No advisors match your search.</EmptyState> : <ul id="advisor-directory-list" className="divide-y divide-hairline">
+            {(showAllAdvisors ? matchingAdvisors : matchingAdvisors.slice(0, 3)).map(advisor => <li key={advisor._id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
               <div>
                 <p className="text-base font-medium text-ink">{advisor.fullName}</p>
                 <p className="mt-1 text-sm text-muted">{advisor.email}</p>
@@ -165,6 +166,11 @@ export function AdvisorWorkspace({ coordinator = false, membershipOnly = false, 
             </li>)}
           </ul>}
           </div>
+          {matchingAdvisors.length > 3 && <div className="mt-4">
+            <SecondaryButton size="sm" aria-expanded={showAllAdvisors} aria-controls="advisor-directory-list" onClick={() => setShowAllAdvisors(value => !value)}>
+              {showAllAdvisors ? "Show less" : `Show all advisors (${matchingAdvisors.length})`}
+            </SecondaryButton>
+          </div>}
         </div>}
         {emails.length > 0 && <div className="mt-6 border-t border-hairline pt-6">
           <h3 className="text-base font-medium text-ink">Recent membership notifications</h3>
@@ -242,7 +248,7 @@ export function AdvisorWorkspace({ coordinator = false, membershipOnly = false, 
           </table>
         </div>}
       </div>
-      {directory && !error && <nav aria-label="Student pages" className="flex items-center justify-between gap-4 border-t border-hairline pt-4">
+      {directory && directory.total > directory.pageSize && !error && <nav aria-label="Student pages" className="flex items-center justify-between gap-4 border-t border-hairline pt-4">
         <SecondaryButton disabled={page <= 1 || loading} onClick={() => { setLoading(true); setPage(page - 1); }}>Previous</SecondaryButton>
         <p className="text-sm text-muted">Page {page} of {Math.max(1, Math.ceil(directory.total / directory.pageSize))}</p>
         <SecondaryButton disabled={page * directory.pageSize >= directory.total || loading} onClick={() => { setLoading(true); setPage(page + 1); }}>Next</SecondaryButton>

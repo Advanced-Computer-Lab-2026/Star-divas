@@ -154,3 +154,12 @@ Authentication (requirements 1–3): `POST /api/auth/login` verifies credentials
 ## Verification
 
 From the repository root, run npm run lint. For a TypeScript check with generated App Router types, run node node_modules/next/dist/bin/next typegen, then node node_modules/typescript/bin/tsc --noEmit --incremental false. The production build command is npm run build; the existing layout uses next/font/google, which may require network access during a build.
+# Advisor directory display
+
+The root layout mounts `src/components/navigation/scrollToTop.tsx` to reset page scroll on initial mount, pathname navigation, and browser page restoration. Browser scroll restoration is manual while mounted; explicit anchor links retain their target behavior, and same-page filtering does not reset scroll.
+
+The shared advising-student directory hides its Previous/Next navigation when the results fit on one page, retaining navigation for multiple pages so all students remain accessible.
+
+The advisor profile's Membership notifications section (`src/components/advisors/membershipNotifications.tsx`) also initially shows the latest three notifications, with Show all notifications / Show less controls when more are available.
+
+The coordinator's advisor directory in `src/components/advisors/advisorWorkspace.tsx` initially shows up to three matching advisors. A shared secondary button expands all matches or collapses to three, independently of the notification toggle. Search covers the full directory and changing the search collapses the results again.
