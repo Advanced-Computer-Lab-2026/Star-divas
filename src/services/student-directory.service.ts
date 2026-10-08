@@ -52,6 +52,7 @@ export async function listStudents(filters: StudentDirectoryQuery) {
         studentType: student.role,
         major: student.major ?? null,
         currentSemester: student.currentSemester ?? null,
+        studyGroup: (student as { studyGroup?: number | null }).studyGroup ?? null,
         assignedAdvisorId: student.assignedAdvisorId ?? null,
         academicStanding: student.academicStanding ?? null,
         accountStatus: student.accountStatus,

@@ -163,6 +163,17 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 8 Oct 2026: Implemented Requirement 30 (Coordinator assign or reassign normal students to a standard schedule group, creating processed schedule from published template):
+  - Layer 1 (`src/types/schedule.types.ts`): Added `AssignStudentGroupInput` and `AssignStudentGroupResult` interfaces.
+  - Layer 3 (`src/validators/scheduleAssignment.validator.ts`): Added `assignStudentGroupSchema` with Zod validation for studentId, termId, and studyGroup.
+  - Layer 4 (`src/repositories/scheduleAssignment.repository.ts`, `src/repositories/student-directory.repository.ts`, `src/services/student-directory.service.ts`): Created assignment repository supporting atomic slot capacity increment/decrement on `CourseOffering`, schedule upsert with `status: "processed"`, and student user `studyGroup`/`workflowStatus` updates. Added `studyGroup` projection to student directory repository and service.
+  - Layer 5 (`src/services/scheduleAssignment.service.ts`): Implemented `ScheduleAssignmentService` enforcing: coordinator/administrator actor authorization; normalStudent role verification (rejecting advising students); cohort verification; strict published template validation (rejecting draft templates per Req 30); offering slot capacity verification; atomic re-assignment decrementing previous slots and incrementing target group slots; and canonical catalogue credit-hours summation.
+  - Layer 6 (`src/app/api/schedules/assign-group/route.ts`): Added protected `POST` endpoint with standardized error mappings (400, 401, 403, 404, 409, 422, 500).
+  - Layer 7 UI (`src/app/coordinator/students/page.tsx`, `src/components/coordinator/assignScheduleModal.tsx`, `src/components/schedule-templates/templateStudentAssigner.tsx`, `src/components/schedule-templates/templateListCard.tsx`):
+    - Entry Point 1 on `/coordinator/students`: Added "Study group" and "Actions" columns with "Assign group" / "Reassign group" buttons for normal students, opening `AssignScheduleModal` with term selector, available published cohort templates, slot preview, and instant table update.
+    - Entry Point 2 on `/coordinator/schedule-templates`: In expanded template rows, rendered `TemplateStudentAssigner` with searchable student filtering (by ID, name, email) for eligible cohort students, current group status badge, and one-click assignment to the template's group. Enforces draft warning when template is not published.
+  - Verification: Added 14 unit tests in `tests/scheduleAssignment.test.ts` (suite total: 100 passing tests), clean ESLint, zero TypeScript errors (`tsc --noEmit`), and successful `npm run build`.
+
 - 8 Oct 2026: Implemented Requirement 29 (Coordinator update a standard schedule template for normal students by major, semester, and study group):
   - Layer 1 (`src/types/scheduleTemplate.types.ts`): Added `UpdateScheduleTemplateInput` interface supporting partial updates for `major`, `semester`, `studyGroup`, `isPublished`, and `slots`.
   - Layer 3 (`src/validators/scheduleTemplate.validator.ts`): Added `templateIdParamSchema` (24-hex ObjectId) and `updateScheduleTemplateSchema` (refining that at least one field is provided, validating slot array, time formats, cohort boundaries).

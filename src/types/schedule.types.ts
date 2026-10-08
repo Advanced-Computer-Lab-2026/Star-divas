@@ -91,3 +91,19 @@ export interface ScheduleReadRepository {
   findSchedule(studentId: string, termId: string): Promise<ScheduleRecord | null>;
   findCourses(courseCodes: string[]): Promise<Map<string, ScheduleCourse>>;
 }
+
+export interface AssignStudentGroupInput {
+  studentId: string;
+  termId: string;
+  studyGroup: number;
+  templateId?: string;
+}
+
+export interface AssignStudentGroupResult {
+  studentId: string;
+  termId: string;
+  studyGroup: number;
+  scheduleId: string;
+  totalCreditHours: number;
+  assignedSlotsCount: number;
+}

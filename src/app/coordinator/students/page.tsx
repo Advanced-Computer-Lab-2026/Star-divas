@@ -9,6 +9,7 @@ import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
 import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
+import AssignScheduleModal, { StudentToAssign } from "@/components/coordinator/assignScheduleModal";
 
 type WorkflowStatus =
   | "scheduleAssigned"
@@ -34,6 +35,7 @@ type Student = {
   studentType: "normalStudent" | "advisingStudent";
   major: string | null;
   currentSemester: number | null;
+  studyGroup?: number | null;
   assignedAdvisorName: string | null;
   assignedAdvisorEmail: string | null;
   workflowStatus: WorkflowStatus;
@@ -41,13 +43,24 @@ type Student = {
   lastUpdatedAt: string | null;
 };
 
-const COLUMNS = ["Student", "Type / major", "Semester", "Assigned advisor", "Workflow status", "Blocking step", "Last update"];
+const COLUMNS = [
+  "Student",
+  "Type / major",
+  "Semester",
+  "Study group",
+  "Assigned advisor",
+  "Workflow status",
+  "Blocking step",
+  "Last update",
+  "Actions",
+];
 
 export default function CoordinatorStudentsPage() {
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [assignModalStudent, setAssignModalStudent] = useState<StudentToAssign | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -135,6 +148,17 @@ export default function CoordinatorStudentsPage() {
                     </td>
                     <td className="px-4 py-3 text-body">{student.currentSemester ?? "—"}</td>
                     <td className="px-4 py-3">
+                      {student.studentType === "normalStudent" ? (
+                        student.studyGroup ? (
+                          <span className="font-medium text-ink">Group {student.studyGroup}</span>
+                        ) : (
+                          <span className="text-muted">Unassigned</span>
+                        )
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
                       {student.assignedAdvisorName ? (
                         <>
                           <p className="text-body">{student.assignedAdvisorName}</p>
@@ -147,6 +171,18 @@ export default function CoordinatorStudentsPage() {
                     <td className="px-4 py-3"><WorkflowStatusBadge status={student.workflowStatus} /></td>
                     <td className="min-w-40 px-4 py-3 text-body">{student.blockingStep ?? "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-body">{student.lastUpdatedAt ? formatCairoDateTime(student.lastUpdatedAt) : "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {student.studentType === "normalStudent" ? (
+                        <SecondaryButton
+                          size="sm"
+                          onClick={() => setAssignModalStudent(student)}
+                        >
+                          {student.studyGroup ? "Reassign group" : "Assign group"}
+                        </SecondaryButton>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -154,6 +190,27 @@ export default function CoordinatorStudentsPage() {
           </div>
         )}
       </section>
+
+      {/* Requirement 30: Assign Schedule Modal */}
+      <AssignScheduleModal
+        student={assignModalStudent}
+        isOpen={assignModalStudent !== null}
+        onClose={() => setAssignModalStudent(null)}
+        onAssigned={(studentId, newGroup) => {
+          setStudents((prev) =>
+            prev.map((s) =>
+              s.studentId === studentId
+                ? {
+                    ...s,
+                    studyGroup: newGroup,
+                    workflowStatus: "scheduleAssigned",
+                    lastUpdatedAt: new Date().toISOString(),
+                  }
+                : s
+            )
+          );
+        }}
+      />
     </PageShell>
   );
 }

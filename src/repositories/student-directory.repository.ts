@@ -31,7 +31,7 @@ export async function findStudentDirectoryRecords(filters: StudentDirectoryQuery
     userQuery.$or = [{ fullName: search }, { email: search }, { studentId: search }];
   }
 
-  const students = await User.find(userQuery).select("fullName email role studentId major currentSemester assignedAdvisorId accountStatus academicStanding workflowUpdatedAt updatedAt").lean();
+  const students = await User.find(userQuery).select("fullName email role studentId major currentSemester studyGroup assignedAdvisorId accountStatus academicStanding workflowUpdatedAt updatedAt").lean();
   const studentIds = students.map((student) => student.studentId).filter((id): id is string => Boolean(id));
   const advisorIds = students.flatMap((student) => student.assignedAdvisorId ? [student.assignedAdvisorId] : []);
   const advisors = advisorIds.length

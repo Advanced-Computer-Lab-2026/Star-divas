@@ -9,6 +9,7 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import { cx } from "@/utils/classNames";
+import TemplateStudentAssigner from "./templateStudentAssigner";
 
 export interface TermFilterOption {
   id: string;
@@ -166,36 +167,62 @@ export default function TemplateListCard({
           </div>
         </div>
 
-        {isExpanded && tpl.slots && tpl.slots.length > 0 ? (
-          <div className="overflow-x-auto rounded-md border border-hairline mt-3">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-surface-soft text-muted border-b border-hairline">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Course</th>
-                  <th className="px-4 py-3 font-medium">Type</th>
-                  <th className="px-4 py-3 font-medium">Day</th>
-                  <th className="px-4 py-3 font-medium">Time</th>
-                  <th className="px-4 py-3 font-medium">Room</th>
-                  <th className="px-4 py-3 font-medium">Slot ID</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline">
-                {tpl.slots.map((s) => (
-                  <tr key={s.slotId} className="bg-canvas">
-                    <td className="px-4 py-3 font-medium text-ink">{s.courseCode}</td>
-                    <td className="px-4 py-3 capitalize text-body">{s.type}</td>
-                    <td className="px-4 py-3 text-body">{s.day}</td>
-                    <td className="px-4 py-3 text-body">
-                      {s.startTime} &ndash; {s.endTime}
-                    </td>
-                    <td className="px-4 py-3 text-body">{s.room}</td>
-                    <td className="px-4 py-3 text-muted text-caption">{s.slotId}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <div
+          inert={!isExpanded}
+          className={`
+            grid transition-all
+            ${isExpanded
+              ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-500 ease-out"
+              : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-500 ease-in-out"
+            }
+          `}
+        >
+          <div className="overflow-hidden">
+            {tpl.slots && tpl.slots.length > 0 ? (
+              <div className="pt-3 space-y-4">
+                <div className="overflow-x-auto rounded-md border border-hairline">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-surface-soft text-muted border-b border-hairline">
+                      <tr>
+                        <th className="px-4 py-3 font-medium">Course</th>
+                        <th className="px-4 py-3 font-medium">Type</th>
+                        <th className="px-4 py-3 font-medium">Day</th>
+                        <th className="px-4 py-3 font-medium">Time</th>
+                        <th className="px-4 py-3 font-medium">Room</th>
+                        <th className="px-4 py-3 font-medium">Slot ID</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {tpl.slots.map((s) => (
+                        <tr key={s.slotId} className="bg-canvas">
+                          <td className="px-4 py-3 font-medium text-ink">{s.courseCode}</td>
+                          <td className="px-4 py-3 capitalize text-body">{s.type}</td>
+                          <td className="px-4 py-3 text-body">{s.day}</td>
+                          <td className="px-4 py-3 text-body">
+                            {s.startTime} &ndash; {s.endTime}
+                          </td>
+                          <td className="px-4 py-3 text-body">{s.room}</td>
+                          <td className="px-4 py-3 text-muted text-caption">{s.slotId}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Requirement 30: Student assignment section */}
+                {tpl.isPublished ? (
+                  <TemplateStudentAssigner template={tpl} />
+                ) : (
+                  <div className="mt-3">
+                    <Alert tone="neutral">
+                      This standard template is in <strong>Draft</strong>. Per Requirement 30, coordinators can only assign students to <strong>Published</strong> templates. Edit this template above to publish it before assigning students.
+                    </Alert>
+                  </div>
+                )}
+              </div>
+            ) : null}
           </div>
-        ) : null}
+        </div>
       </div>
     );
   };

@@ -496,7 +496,7 @@ test("Requirement 29: Service business rules (Update schedule template)", async 
     conflictOther?: boolean;
   }) => {
     const templateRepo = {
-      findById: async (id: string) => (options.exists !== false ? existingTemplateDoc : null),
+      findById: async () => (options.exists !== false ? existingTemplateDoc : null),
       existsOther: async () => !!options.conflictOther,
       update: async (id: string, data: Partial<IScheduleTemplate>) => ({
         ...existingTemplateDoc,
