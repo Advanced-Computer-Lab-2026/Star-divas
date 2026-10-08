@@ -4,9 +4,11 @@ import type {
   CourseOfferingDetail,
   CourseOfferingSummary,
   CreateCourseOfferingInput,
+  UpdateCourseOfferingInput,
   ISlot,
 } from "@/types/courseOffering.types";
 import type { ICourseOfferingDocument } from "@/models/CourseOffering";
+import type { ICourseOffering } from "@/types/courseOffering.types";
 import {
   validateTimeFormat,
   timeToMinutes as parseTimeToMinutes,
@@ -31,6 +33,20 @@ export class SlotValidationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "SlotValidationError";
+  }
+}
+
+export class OfferingUnpublishBlockedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "OfferingUnpublishBlockedError";
+  }
+}
+
+export class OfferingDeletionBlockedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "OfferingDeletionBlockedError";
   }
 }
 
@@ -210,6 +226,229 @@ export class CourseOfferingService {
       throw new OfferingNotFoundError(`Course offering with ID '${id}' not found.`);
     }
     return this.toDetail(offering);
+  }
+
+  /**
+   * Requirement 25: Update a course offering or its lecture, tutorial or lab slots.
+   * Requirement 27: Publish or unpublish course offerings for a term.
+   */
+  async updateCourseOffering(
+    id: string,
+    input: UpdateCourseOfferingInput
+  ): Promise<CourseOfferingDetail> {
+    const offering = await this.repository.findById(id);
+    if (!offering) {
+      throw new OfferingNotFoundError(`Course offering with ID '${id}' not found.`);
+    }
+
+    // Requirement 27: Unpublishing is blocked when active/processed student schedules depend on it
+    if (input.isPublished === false && offering.isPublished === true) {
+      const hasAssignedStudents = offering.slots?.some(
+        (s) => (s.assignedCount ?? 0) > 0
+      );
+      if (hasAssignedStudents) {
+        throw new OfferingUnpublishBlockedError(
+          "Cannot unpublish course offering: active student schedules depend on it."
+        );
+      }
+    }
+
+    // Check courseCode uniqueness if courseCode is being changed
+    let targetCode = offering.courseCode;
+    if (input.courseCode && input.courseCode.trim()) {
+      const normalizedCode = input.courseCode.trim().toUpperCase();
+      if (normalizedCode !== offering.courseCode) {
+        const exists = await this.repository.findByTermAndCourse(
+          offering.term.toString(),
+          normalizedCode
+        );
+        if (exists && exists._id.toString() !== offering._id.toString()) {
+          throw new OfferingConflictError(
+            `A course offering for course '${normalizedCode}' already exists in term '${offering.term.toString()}'.`
+          );
+        }
+        targetCode = normalizedCode;
+      }
+    }
+
+    // Requirement 25: Process and validate slot updates if provided
+    let preparedSlots: ISlot[] | undefined = undefined;
+    if (input.slots !== undefined) {
+      // Guard: Ensure existing slots with assigned students cannot be removed
+      for (const existingSlot of offering.slots || []) {
+        if ((existingSlot.assignedCount ?? 0) > 0) {
+          const stillPresent = input.slots.some(
+            (s) => s.slotId && s.slotId === existingSlot.slotId
+          );
+          if (!stillPresent) {
+            throw new SlotValidationError(
+              `Cannot remove slot '${existingSlot.slotId}': active student schedules depend on it (assigned: ${existingSlot.assignedCount}).`
+            );
+          }
+        }
+      }
+
+      const seenSlotIds = new Set<string>();
+      preparedSlots = [];
+
+      for (let i = 0; i < input.slots.length; i++) {
+        const slot = input.slots[i];
+
+        // Time format validation
+        const startErr = validateTimeFormat(slot.startTime);
+        if (startErr) {
+          throw new SlotValidationError(
+            `Slot ${i + 1} (${slot.type} Group ${slot.groupNumber}): Invalid startTime - ${startErr}`
+          );
+        }
+        const endErr = validateTimeFormat(slot.endTime);
+        if (endErr) {
+          throw new SlotValidationError(
+            `Slot ${i + 1} (${slot.type} Group ${slot.groupNumber}): Invalid endTime - ${endErr}`
+          );
+        }
+
+        // Time order validation
+        const startMin = parseTimeToMinutes(slot.startTime);
+        const endMin = parseTimeToMinutes(slot.endTime);
+        if (startMin >= endMin) {
+          throw new SlotValidationError(
+            `Slot ${i + 1} (${slot.type} Group ${slot.groupNumber}): startTime (${slot.startTime}) must be earlier than endTime (${slot.endTime}).`
+          );
+        }
+
+        // Timetable & room collision checks against other slots in this update
+        const collisionResult = checkSlotCollisions(slot, preparedSlots);
+        if (collisionResult.hasConflict) {
+          const message =
+            collisionResult.groupConflict?.message || collisionResult.roomConflict?.message;
+          throw new SlotValidationError(`Slot ${i + 1} conflict: ${message}`);
+        }
+
+        // Slot ID resolution
+        const slotId =
+          slot.slotId?.trim() ||
+          `${targetCode}-${slot.type.toUpperCase().slice(0, 3)}-G${slot.groupNumber}`;
+
+        if (seenSlotIds.has(slotId)) {
+          throw new SlotValidationError(
+            `Duplicate slot identifier '${slotId}' detected within the course offering.`
+          );
+        }
+        seenSlotIds.add(slotId);
+
+        // Find existing slot to preserve and validate assignedCount
+        const existingSlot = slot.slotId
+          ? offering.slots?.find((s) => s.slotId === slot.slotId)
+          : undefined;
+
+        const assignedCount =
+          slot.assignedCount !== undefined
+            ? slot.assignedCount
+            : (existingSlot?.assignedCount ?? 0);
+
+        // Requirement 25 Rule: slot maxCapacity cannot be reduced below assigned-student count
+        if (slot.maxCapacity < assignedCount) {
+          throw new SlotValidationError(
+            `Updating slot '${slotId}': cannot reduce capacity (${slot.maxCapacity}) below assigned students count (${assignedCount}).`
+          );
+        }
+
+        const remainingCapacity = slot.maxCapacity - assignedCount;
+
+        preparedSlots.push({
+          slotId,
+          type: slot.type,
+          groupNumber: slot.groupNumber,
+          day: slot.day,
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          room: slot.room.trim().toUpperCase(),
+          maxCapacity: slot.maxCapacity,
+          assignedCount,
+          remainingCapacity,
+        });
+      }
+    }
+
+    // Build update data
+    const updateData: Partial<ICourseOffering> = {};
+    if (input.academicYear !== undefined) updateData.academicYear = input.academicYear;
+    if (input.season !== undefined) updateData.season = input.season;
+    if (input.courseCode !== undefined) updateData.courseCode = targetCode;
+    if (input.isPublished !== undefined) updateData.isPublished = input.isPublished;
+    if (input.instructors !== undefined) {
+      updateData.instructors = input.instructors.map((ins) => ins.trim()).filter(Boolean);
+    }
+    if (input.eligibleCohorts !== undefined) updateData.eligibleCohorts = input.eligibleCohorts;
+    if (preparedSlots !== undefined) updateData.slots = preparedSlots;
+
+    const updated = await this.repository.update(id, updateData);
+    if (!updated) {
+      throw new OfferingNotFoundError(`Course offering with ID '${id}' not found.`);
+    }
+
+    return this.toDetail(updated);
+  }
+
+  /**
+   * Delete a course offering document (Requirement 26).
+   * Blocked if any slot has assigned students (assignedCount > 0).
+   */
+  async deleteCourseOffering(id: string): Promise<void> {
+    const offering = await this.repository.findById(id);
+    if (!offering) {
+      throw new OfferingNotFoundError(`Course offering with ID '${id}' not found.`);
+    }
+
+    const totalAssigned =
+      offering.slots?.reduce((sum, s) => sum + (s.assignedCount || 0), 0) ?? 0;
+    if (totalAssigned > 0) {
+      throw new OfferingDeletionBlockedError(
+        `Cannot delete course offering '${offering.courseCode}': ${totalAssigned} student assignment(s) depend on it. Move or remove all student assignments before deleting.`
+      );
+    }
+
+    const deleted = await this.repository.delete(id);
+    if (!deleted) {
+      throw new OfferingNotFoundError(`Course offering with ID '${id}' not found.`);
+    }
+  }
+
+  /**
+   * Delete a single slot from a course offering (Requirement 26).
+   * Blocked if the slot has assigned students (assignedCount > 0) or if it's the only slot.
+   */
+  async deleteSlot(offeringId: string, slotId: string): Promise<CourseOfferingDetail> {
+    const offering = await this.repository.findById(offeringId);
+    if (!offering) {
+      throw new OfferingNotFoundError(`Course offering with ID '${offeringId}' not found.`);
+    }
+
+    const targetSlot = offering.slots?.find((s) => s.slotId === slotId);
+    if (!targetSlot) {
+      throw new SlotValidationError(`Slot with ID '${slotId}' not found in course offering.`);
+    }
+
+    if ((targetSlot.assignedCount ?? 0) > 0) {
+      throw new OfferingDeletionBlockedError(
+        `Cannot delete slot '${slotId}': ${targetSlot.assignedCount} student(s) are assigned to it. Move or remove assigned students before deleting.`
+      );
+    }
+
+    const remainingSlots = offering.slots?.filter((s) => s.slotId !== slotId) ?? [];
+    if (remainingSlots.length === 0) {
+      throw new SlotValidationError(
+        "Cannot delete slot: course offering must have at least one slot. Delete the entire course offering instead."
+      );
+    }
+
+    const updated = await this.repository.update(offeringId, { slots: remainingSlots });
+    if (!updated) {
+      throw new OfferingNotFoundError(`Course offering with ID '${offeringId}' not found.`);
+    }
+
+    return this.toDetail(updated);
   }
 }
 

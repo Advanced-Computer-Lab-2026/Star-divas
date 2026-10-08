@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import IconButton, { CloseIcon } from "@/components/ui/iconButton";
+import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import { cx } from "@/utils/classNames";
 import type { SlotFormData } from "./slotBuilderCard";
@@ -72,21 +73,51 @@ export default function SlotItemCard({
                         {slot.day}, {slot.startTime} – {slot.endTime}
                     </span>
                     <span className="font-medium text-ink">Room: {slot.room}</span>
-                    <span className="text-muted">Max capacity: {slot.maxCapacity}</span>
+                    <span className="text-muted">
+                        Max capacity: {slot.maxCapacity}
+                        {slot.assignedCount !== undefined && slot.assignedCount > 0
+                            ? ` (${slot.assignedCount} assigned)`
+                            : ""}
+                    </span>
                 </div>
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-                <span className="text-sm text-muted">{isSelected ? "Editing" : "Edit"}</span>
+                <SecondaryButton
+                    size="sm"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onSelect?.(slot);
+                    }}
+                >
+                    {isSelected ? "Editing" : "Edit"}
+                </SecondaryButton>
 
                 {onRemove ? (
-                    <IconButton
-                        label={`Remove slot group ${slot.groupNumber}`}
-                        tone="danger"
-                        onClick={handleRemoveClick}
-                    >
-                        <CloseIcon />
-                    </IconButton>
+                    <div className="flex items-center gap-2">
+                        {(slot.assignedCount ?? 0) > 0 ? (
+                            <span
+                                className="text-xs text-muted px-2 py-0.5 rounded bg-surface-soft border border-hairline select-none"
+                                title="Slot has assigned students"
+                            >
+                                {slot.assignedCount} assigned
+                            </span>
+                        ) : null}
+                        <IconButton
+                            label={`Delete slot group ${slot.groupNumber}`}
+                            tone="danger"
+                            size="sm"
+                            disabled={(slot.assignedCount ?? 0) > 0}
+                            title={
+                                (slot.assignedCount ?? 0) > 0
+                                    ? "Slot cannot be deleted while students are assigned to it"
+                                    : `Delete slot group ${slot.groupNumber}`
+                            }
+                            onClick={handleRemoveClick}
+                        >
+                            <CloseIcon />
+                        </IconButton>
+                    </div>
                 ) : null}
             </div>
         </div>

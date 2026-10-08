@@ -1,0 +1,82 @@
+# UI rules and shared primitives
+
+Section names in brackets refer to `docs/DESIGN.md`.
+
+## Tokens
+
+- Colors come from Tailwind tokens in `src/app/globals.css` (`bg-canvas`, `text-ink`, `border-hairline`, …) or `COLORS` in `src/constants/design.ts`. No hex values, arbitrary color values, or opacity tints such as `text-muted/60`. [Colors]
+- Text roles: `text-ink` for headings and strong values, `text-body` for running text, `text-muted` for captions and secondary info. `text-border-strong` is reserved for placeholders and disabled text.
+- Semantic colors carry meaning only: `error`, `error-border`, and `error-surface`; `success` and `success-border`; `info` and `info-border`. [Colors > Semantic]
+- Signature colors (`signature-*`) are for full signature cards only, never for badges, chips, counters, or notices. [Colors > Signature Card Surfaces]
+- `surface-dark` and `on-dark` are for marketing-style hero cards only; app pages don't use dark hero panels.
+
+## Typography [Typography]
+
+| Role | Class |
+| --- | --- |
+| Page title (h1) | `text-display-md font-normal text-ink` (via `PageHeader`) |
+| Section title (h2) | `text-title-lg font-normal text-ink` (via `SectionHeading`) |
+| Card or panel title (h2/h3 inside a card) | `text-title-md font-normal text-ink` or `text-base font-medium text-ink` |
+| Sub-heading (h3/h4) | `text-base font-medium text-ink` |
+| Body | `text-sm text-body` |
+| Label / caption | `text-caption text-muted` or `text-sm text-muted` |
+
+- 14px floor: no `text-xs` or arbitrary sizes below 14px.
+- Weights 400 to 500 only. No `font-semibold` or `font-bold`.
+- No `uppercase` or letter-spacing utilities on labels.
+- `TYPOGRAPHY` in `src/constants/design.ts` mirrors these classes.
+
+## Layout [Layout]
+
+- Pages render inside `PageShell`, which provides `px-4 md:px-6`, `py-section` (40px), and a `max-w-[1280px]` centred column. Use `md:px-6`, never `sm:px-6`.
+- Every page starts with `PageHeader`, which takes `kicker`, `title`, `description`, `meta`, and `actions`.
+- Major sections sit 40px apart: either `space-y-section py-section` on a wrapper, or `py-section` per section. Don't mix the two in one page.
+- Within a section, use `space-y-4` between the heading and the content.
+- Spacing scale: 4, 8, 12, 16, 24, 32, 40, 48 (`1 2 3 4 6 8 10 12`). Flag `0.5`, `1.5`, `2.5`, `3.5`, `5`, `7`, `9`, and `11`. Legacy named spacing such as `p-md` or `mt-lg` is drift.
+- Field grids use `gap-4`. Button groups use `gap-2`.
+
+## Shapes and elevation [Shapes] [Elevation & Depth]
+
+- Cards, panels, tables, alerts, and empty states use `rounded-md`. `rounded-lg` (12px) is for buttons only. `rounded-sm` is for inputs, chips, and badges. `rounded-full` is for icon buttons, dots, and the priority badge.
+- Cards are flat: a hairline border and no shadows.
+- Card padding is `p-6` for primary cards and forms, and `p-4` for list items and filter bars.
+- Selected or active card: `border-border-strong bg-surface-soft`, plus `aria-pressed` or `aria-selected`.
+
+## Interaction [Do's and Don'ts] [Responsive Behavior]
+
+- No `hover:` styles and no `onMouseEnter` highlighting. Use default, `active:`, and `focus-visible:` states.
+- Touch targets are at least 44px: buttons are 48px, inputs and small buttons 44px. The one documented exception is the 40px `IconButton` circle (`button-icon-circular`). Its 32px `size="sm"` variant is only for remove controls nested inside a 44px chip.
+- One primary CTA (`CreateSomethingButton`) per viewport. Filters, pagination, Cancel, Add-to-list, and Retry use `SecondaryButton`.
+- Collapsed or animated-away regions get `inert` so they leave the tab order.
+- Links use `text-link active:text-link-active`, with no underline by default.
+
+## Shared primitives
+
+Hand-rolled equivalents of these are findings.
+
+| Need | Use | Notes |
+| --- | --- | --- |
+| Primary action | `ui/createSomethingButton` | 48px, `rounded-lg`, one per viewport, `showIcon={false}` for non-create actions |
+| Secondary action | `ui/secondaryButton` | `size="md"` (48px) or `sm` (44px); `tone="danger"` for destructive actions; `secondaryButtonClasses()` styles a `Link` |
+| Icon-only action | `ui/iconButton` | Required `label`; `CloseIcon`, `ArrowIcon`, `MenuIcon` |
+| Text input | `ui/textField` | 44px, `rounded-sm`, label, helper text, and error |
+| Select | `ui/dropDown` | Never a native `<select>`. `<option>` children must be single strings: use template literals, not `{a} {b}` |
+| Filter pills / tabs | `ui/filterChip` + `ChipGroup` | `framed={false}` when the group already sits on a soft surface; `role="tab"` for tabs |
+| Status label | `ui/statusBadge` | `neutral`, `default`, `success`, `error`, `info`; optional `dot` |
+| Notice / error / success / loading | `ui/alert` | `tone="error"` (role alert), `success`, `info` (demo-data notices), `neutral` (loading) |
+| Empty list | `ui/emptyState` | Optional `title`, `action`, `align` |
+| Page wrapper | `shared/pageShell` | |
+| Page title block | `shared/pageHeader` | Workspace sub-navigation and "demo user" lines go in `meta` |
+| Section title | `shared/sectionHeading` | `count` replaces counter chips |
+| Signed-out gate | `shared/signInRequired` | |
+| Class joining | `@/utils/classNames` `cx()` | |
+
+Don't override a primitive's display with `className="hidden …"`; wrap it in an element that has the responsive display classes.
+
+## Standard patterns
+
+- **Filter bar:** `rounded-md border border-hairline bg-surface-soft p-4`, containing `DropDown`, `TextField`, and `ChipGroup framed={false}`. Stay stacked until there is room (`lg:flex-row`), and keep counts `whitespace-nowrap`.
+- **Table:** an `overflow-x-auto rounded-md border border-hairline` wrapper; `thead` is `bg-surface-soft text-muted`; cells are `px-4 py-3`; header cells are `font-medium`; the first column is `font-medium text-ink`; rows are `divide-y divide-hairline`.
+- **Detail list:** `dt` is `text-caption text-muted`, `dd` is `mt-1 text-sm font-medium text-ink`.
+- **Pagination:** `border-t border-hairline pt-4`, with `SecondaryButton` Previous and Next around a `text-sm text-muted` page label.
+- **Demo-data notice:** an `Alert tone="info"` directly under the header, with the same wording pattern in every UI.

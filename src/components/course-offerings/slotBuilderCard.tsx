@@ -31,6 +31,7 @@ import {
  */
 export interface SlotFormData {
     id: string;
+    slotId?: string;
     type: SlotType;
     groupNumber: number;
     day: TimetableDay;
@@ -38,6 +39,8 @@ export interface SlotFormData {
     endTime: string;
     room: string;
     maxCapacity: number;
+    assignedCount?: number;
+    remainingCapacity?: number;
 }
 
 export interface SlotBuilderCardProps {
@@ -125,6 +128,8 @@ export default function SlotBuilderCard({
         const parsedCapacity = typeof maxCapacity === "string" ? parseInt(String(maxCapacity).trim(), 10) : maxCapacity;
         if (isNaN(parsedCapacity) || parsedCapacity < 1) {
             newErrors.maxCapacity = "Max capacity must be >= 1";
+        } else if (initialData?.assignedCount !== undefined && parsedCapacity < initialData.assignedCount) {
+            newErrors.maxCapacity = `Capacity cannot be reduced below assigned students count (${initialData.assignedCount})`;
         }
 
         // 3. Precise 24h Time checks (hours > 23 or mins > 59)
@@ -191,6 +196,7 @@ export default function SlotBuilderCard({
 
         const newSlot: SlotFormData = {
             id: initialData?.id ?? `slot-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            slotId: initialData?.slotId,
             type,
             groupNumber: parsedGroup,
             day,
@@ -198,6 +204,8 @@ export default function SlotBuilderCard({
             endTime: endTime.trim(),
             room: room.trim().toUpperCase(),
             maxCapacity: parsedCapacity,
+            assignedCount: initialData?.assignedCount ?? 0,
+            remainingCapacity: parsedCapacity - (initialData?.assignedCount ?? 0),
         };
 
         onAddSlot?.(newSlot);
@@ -314,10 +322,15 @@ export default function SlotBuilderCard({
                     <TextField
                         label="Max Capacity"
                         type="number"
-                        min={1}
+                        min={initialData?.assignedCount !== undefined && initialData.assignedCount > 0 ? initialData.assignedCount : 1}
                         placeholder="e.g. 30"
                         value={maxCapacity}
                         error={errors.maxCapacity}
+                        helperText={
+                            initialData?.assignedCount !== undefined && initialData.assignedCount > 0
+                                ? `Assigned students: ${initialData.assignedCount} (minimum limit)`
+                                : undefined
+                        }
                         onChange={(e) => setMaxCapacity(e.target.value)}
                     />
                 </div>
