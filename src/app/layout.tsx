@@ -10,6 +10,11 @@ export const metadata: Metadata = {
   description: "Centralized GUC academic advising and schedule management portal.",
 };
 
+// Every page belongs to a signed-in user, so none is prerendered or stored by
+// the browser: pressing Back after signing out asks the server again and the
+// guard in src/proxy.ts answers with the login page.
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({
   children,
 }: {
