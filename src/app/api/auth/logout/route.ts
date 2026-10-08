@@ -10,7 +10,10 @@ export async function GET(request: Request) {
 }
 
 export async function POST() {
-  const response = NextResponse.json({ success: true });
+  const response = NextResponse.json(
+    { success: true },
+    { headers: { "Cache-Control": "no-store" } }
+  );
   response.cookies.set({ ...sessionCookieOptions(0), value: "" });
   return response;
 }

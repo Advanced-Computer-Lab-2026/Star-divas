@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import IconButton, { MenuIcon } from "@/components/ui/iconButton";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
@@ -37,7 +37,6 @@ const STUDENT_LINKS = [
  */
 export default function TopNav({ className = "" }: TopNavProps) {
     const pathname = usePathname();
-    const router = useRouter();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const isAdmin = pathname.startsWith("/admin");
     const isCoordinator = pathname.startsWith("/coordinator");
@@ -85,13 +84,36 @@ export default function TopNav({ className = "" }: TopNavProps) {
             ? "/"
             : "/student/academic-history";
     const signOut = async () => {
-        await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
-        router.push(LOGIN_PATH);
-        router.refresh();
+        const response = await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+        // A full page load drops every page cached for the signed-out user. If the
+        // request failed, the GET route clears the cookie itself before redirecting.
+        window.location.assign(response?.ok ? LOGIN_PATH : "/api/auth/logout");
     };
 
+    // The browser can show a stored copy of a page without asking the server,
+    // for example on Back after signing out. Confirm the session whenever a page
+    // loads or is restored; a rejected session is cleared and sent to the login page.
+    const isAuthPage = (AUTH_PATHS as readonly string[]).includes(pathname);
+    useEffect(() => {
+        if (isAuthPage) return;
+        let active = true;
+        const confirmSession = async () => {
+            const response = await fetch("/api/auth/me", { cache: "no-store" }).catch(() => null);
+            if (active && response?.status === 401) window.location.replace("/api/auth/logout");
+        };
+        const onPageShow = (event: PageTransitionEvent) => {
+            if (event.persisted) void confirmSession();
+        };
+        void confirmSession();
+        window.addEventListener("pageshow", onPageShow);
+        return () => {
+            active = false;
+            window.removeEventListener("pageshow", onPageShow);
+        };
+    }, [isAuthPage]);
+
     // The log-in and password-reset screens have no navigation.
-    if ((AUTH_PATHS as readonly string[]).includes(pathname)) return null;
+    if (isAuthPage) return null;
 
     return (
         <header

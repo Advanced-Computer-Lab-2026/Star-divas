@@ -18,7 +18,10 @@ import AuthCard from "./authCard";
 
 const NETWORK_ERROR = "Unable to reach the server. Check your connection and try again.";
 
-async function postJson(url: string, body: unknown): Promise<{ ok: boolean; error?: string }> {
+async function postJson(
+    url: string,
+    body: unknown
+): Promise<{ ok: boolean; error?: string; devNote?: string }> {
     try {
         const response = await fetch(url, {
             method: "POST",
@@ -27,7 +30,7 @@ async function postJson(url: string, body: unknown): Promise<{ ok: boolean; erro
         });
         const result = await response.json().catch(() => null);
         return response.ok
-            ? { ok: true }
+            ? { ok: true, devNote: result?.devNote }
             : { ok: false, error: result?.error ?? "Something went wrong. Try again." };
     } catch {
         return { ok: false, error: NETWORK_ERROR };
@@ -62,7 +65,9 @@ export default function ForgotPasswordForm() {
             return;
         }
         setStep("confirm");
-        if (isResend) {
+        if (result.devNote) {
+            setNotice(result.devNote);
+        } else if (isResend) {
             setNotice(
                 `If ${RESET_OTP_RESEND_COOLDOWN_SECONDS} seconds have passed since the last code, a new one was sent.`
             );
