@@ -39,21 +39,27 @@ export class ScheduleService {
       throw new ScheduleAccessError("You do not have access to this schedule.");
     }
 
-    const student = await this.repository.findStudent(studentId);
+    const studentPromise = this.repository.findStudent(studentId);
+    const termResolutionPromise = query.term
+      ? this.repository.findTerm(query.term).then((term) => ({ term, isAmbiguous: false }))
+      : this.repository.findCurrentTerms(getUniversityDate(now)).then((terms) => ({
+        term: terms[0] ?? null,
+        isAmbiguous: terms.length > 1,
+      }));
+    const [student, termResolution] = await Promise.all([
+      studentPromise,
+      termResolutionPromise,
+    ]);
     if (!student) throw new ScheduleUnavailableError("No schedule is available to view.");
     if ((isStudent && student.role !== viewer.role)
       || ((viewer.role === "advisor" || viewer.role === "coordinator") && student.role !== "advisingStudent")) {
       throw new ScheduleAccessError("You do not have access to this schedule.");
     }
 
-    let term;
-    if (query.term) {
-      term = await this.repository.findTerm(query.term);
-    } else {
-      const terms = await this.repository.findCurrentTerms(getUniversityDate(now));
-      if (terms.length > 1) throw new ScheduleTermError("More than one term is current. Open a schedule for a specific term.");
-      term = terms[0];
+    if (termResolution.isAmbiguous) {
+      throw new ScheduleTermError("More than one term is current. Open a schedule for a specific term.");
     }
+    const term = termResolution.term;
     if (!term) throw new ScheduleUnavailableError("No current academic term is available.");
     const schedule = await this.repository.findSchedule(studentId, term.id);
     if (!schedule || schedule.studentType !== student.role || schedule.term !== term.id
@@ -79,7 +85,18 @@ export class ScheduleService {
     const orderedSlots = sortScheduleSlots(schedule.assignedSlots);
     const courseCodes = [...new Set(orderedSlots.map((slot) => slot.courseCode))]
       .sort((left, right) => left.localeCompare(right));
-    const courses = await this.repository.findCourses(courseCodes);
+    const loadsSwapGroups = isStudent && student.role === "normalStudent";
+    if (loadsSwapGroups && (schedule.status !== "processed" || schedule.studyGroup === null)) {
+      throw new ScheduleDataError(
+        "A processed standard-group schedule is required to preview destination groups.",
+      );
+    }
+    const [courses, templates] = await Promise.all([
+      this.repository.findCourses(courseCodes),
+      loadsSwapGroups
+        ? this.repository.findPublishedTemplates(term.id)
+        : Promise.resolve([]),
+    ]);
     let registeredCourses: RegisteredCourse[] | undefined;
     let totalRegisteredCreditHours: number | undefined;
     let eligibleSwapGroups: EligibleSwapGroup[] | undefined;
@@ -123,13 +140,6 @@ export class ScheduleService {
       }
 
       if (student.role === "normalStudent") {
-        if (schedule.status !== "processed" || schedule.studyGroup === null) {
-          throw new ScheduleDataError(
-            "A processed standard-group schedule is required to preview destination groups.",
-          );
-        }
-
-        const templates = await this.repository.findPublishedTemplates(term.id);
         const eligibleTemplates = templates.filter((template) => {
           if (template.term !== term.id || template.academicYear !== term.academicYear
             || (template.season && template.season !== term.season)) {
