@@ -1,5 +1,15 @@
 # Database
 
+## Advising filter development fixtures (8 Oct 2026)
+
+`scripts/seed-advising-filter-fixtures.mjs` created nine schedules for `99-91001`–`99-91006`, using existing Winter 2026/2027 and Spring 2027/2028 terms. Winter contains all six: draft, readyForStudentReview, draft, processed, reopened, readyForStudentReview respectively. Spring contains students 3 (processed), 5 (draft), and 6 (readyForStudentReview). Pending Winter requests: mandatory removal for student 1, slot change for student 2, extra hours for student 3. A clearly fictional `DEMO 701` Development Advising Lab course and two published offerings provide linked slots and consistent capacity/credit totals. These are filter fixtures, not evaluation curriculum or eligibility proof. Existing passwords, assignments, and academic history were preserved; the fixture course was added to current courses and student 1's failed list. Inserted fixture documents carry `fixtureTag: advising-filter-fixtures-2026`.
+
+The script defaults to read-only inspection. Applying requires `ADVISING_FIXTURE_CONFIRM=advising-filters` and `--apply`, uses one transaction, and refuses to overwrite existing demo schedules or its course. Current-term workflow reads support both legacy ISO date strings and canonical MongoDB dates without rewriting terms.
+
+## Advisor membership notification read source
+
+The existing `AdvisorEmail` model persists membership email events in `advisor_emails` with `advisorId`, recipient details, `added`, `staffId`, delivery status/attempts, and timestamps. Membership changes record these events in the existing transaction. The advisor notification section reads only the signed-in advisor's events, newest first (up to 50), and exposes event ID, `added`, and `createdAt`. It introduces no additional collection or writes; creating an advisor account directly does not create a membership event.
+
 MongoDB database for the University Schedule Management System. Each section is one collection. Course catalogue data comes from `docs/REQUIREMENTS.md` (catalogue requirements 18–21 and 128, plus the MET and DMET curriculum).
 
 ## Standardized Enums and Formats

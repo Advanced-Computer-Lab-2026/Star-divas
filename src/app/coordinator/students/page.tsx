@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { formatCairoDateTime } from "@/components/advisors/advisorUi";
+import { AdvisorWorkspace } from "@/components/advisors/advisorWorkspace";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
+import StatusBadge from "@/components/ui/statusBadge";
 import { TextField } from "@/components/ui/textField";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
-import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
+import WorkflowStatusBadge, { workflowStatusLabel } from "@/components/shared/workflowStatusBadge";
 
 type WorkflowStatus =
   | "scheduleAssigned"
@@ -37,8 +39,13 @@ type Student = {
   studentType: "normalStudent" | "advisingStudent";
   major: string | null;
   currentSemester: number | null;
+  assignedAdvisorId: string | null;
   assignedAdvisorName: string | null;
   assignedAdvisorEmail: string | null;
+  assignedAdvisorRemoved: boolean;
+  academicTerm: { id: string; season: string; academicYear: string } | null;
+  scheduleStatus: string | null;
+  pendingRequestTypes?: string[];
   workflowStatus: WorkflowStatus;
   blockingStep: string | null;
   lastUpdatedAt: string | null;
@@ -47,6 +54,7 @@ type Student = {
 type StudentFilterState = {
   search: string;
   studentType: string;
+  assignedAdvisorId: string;
   major: string;
   semester: string;
   academicStanding: string;
@@ -55,7 +63,7 @@ type StudentFilterState = {
   blockingStep: string;
 };
 
-const COLUMNS = ["Student", "Type / major", "Semester", "Assigned advisor", "Workflow status", "Blocking step", "Last update", "Details"];
+const COLUMNS = ["Student", "Type / major", "Semester", "Assigned advisor", "Academic term", "Schedule status", "Pending requests", "Workflow status", "Blocking step", "Last update", "Details"];
 const WORKFLOW_STATUSES = [
   "scheduleAssigned",
   "swapRequestOpen",
@@ -76,9 +84,21 @@ const WORKFLOW_STATUSES = [
 const MAJORS = ["CS", "DMET"] as const;
 const ACADEMIC_STANDINGS = ["good", "probation"] as const;
 const ACCOUNT_STATUSES = ["active", "inactive"] as const;
+const BLOCKING_STEPS = [
+  "Create a schedule",
+  "Complete and validate the draft schedule",
+  "Student review",
+  "Resolve the pending slot-change request",
+  "Wait for the Coordinator's decision",
+  "Choose how to settle the approved extra-hours request",
+  "Process the reviewed schedule",
+  "Complete and review the reopened schedule",
+  "Complete or withdraw the open swap request",
+] as const;
 const defaultFilters: StudentFilterState = {
   search: "",
   studentType: "",
+  assignedAdvisorId: "",
   major: "",
   semester: "",
   academicStanding: "",
@@ -92,6 +112,7 @@ function formatQueryString(filters: StudentFilterState) {
 
   if (filters.search.trim()) params.set("search", filters.search.trim());
   if (filters.studentType) params.set("studentType", filters.studentType);
+  if (filters.assignedAdvisorId) params.set("assignedAdvisorId", filters.assignedAdvisorId);
   if (filters.major) params.set("major", filters.major);
   if (filters.semester) params.set("semester", filters.semester);
   if (filters.academicStanding) params.set("academicStanding", filters.academicStanding);
@@ -108,8 +129,19 @@ export default function CoordinatorStudentsPage() {
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<StudentFilterState>(defaultFilters);
   const [reloadKey, setReloadKey] = useState(0);
+  const [isCoordinator, setIsCoordinator] = useState(false);
+  const [advisors, setAdvisors] = useState<Array<{ id: string; name: string }>>([]);
 
   const queryString = useMemo(() => formatQueryString(filters), [filters]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
+      .then(async response => response.ok ? response.json() : null)
+      .then(result => { if (!controller.signal.aborted) setIsCoordinator(result?.user?.role === "coordinator"); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -130,7 +162,19 @@ export default function CoordinatorStudentsPage() {
               : "The student list could not be loaded. Check the database connection and try again.";
           throw new Error(message);
         }
-        if (active) setStudents(result.students as Student[]);
+        if (active) {
+          const nextStudents = result.students as Student[];
+          setStudents(nextStudents);
+          if (!queryString) {
+            const assignedAdvisors = new Map<string, string>();
+            for (const student of nextStudents) {
+              if (student.assignedAdvisorId && student.assignedAdvisorName) {
+                assignedAdvisors.set(student.assignedAdvisorId, student.assignedAdvisorName);
+              }
+            }
+            setAdvisors(Array.from(assignedAdvisors, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)));
+          }
+        }
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Unable to load students.");
       } finally {
@@ -155,6 +199,8 @@ export default function CoordinatorStudentsPage() {
         title="Scheduling workflows"
         description="Current schedule progress and the next action for every GUC student."
       />
+
+      {isCoordinator && <AdvisorWorkspace coordinator membershipOnly onMembershipChange={() => setReloadKey(value => value + 1)} />}
 
       <section aria-labelledby="students-heading" className="space-y-4 py-section">
         <SectionHeading
@@ -181,6 +227,17 @@ export default function CoordinatorStudentsPage() {
               <option value="">All student types</option>
               <option value="normalStudent">Normal students</option>
               <option value="advisingStudent">Advising students</option>
+            </DropDown>
+
+            <DropDown
+              label="Advisor"
+              value={filters.assignedAdvisorId}
+              onChange={(event) => setFilters((current) => ({ ...current, assignedAdvisorId: event.target.value }))}
+            >
+              <option value="">All advisors</option>
+              {advisors.map((advisor) => (
+                <option key={advisor.id} value={advisor.id}>{advisor.name}</option>
+              ))}
             </DropDown>
 
             <DropDown
@@ -223,7 +280,7 @@ export default function CoordinatorStudentsPage() {
             >
               <option value="">All workflow statuses</option>
               {WORKFLOW_STATUSES.map((status) => (
-                <option key={status} value={status}>{status}</option>
+                <option key={status} value={status}>{workflowStatusLabel(status)}</option>
               ))}
             </DropDown>
 
@@ -238,12 +295,16 @@ export default function CoordinatorStudentsPage() {
               ))}
             </DropDown>
 
-            <TextField
+            <DropDown
               label="Blocking step"
-              placeholder="Any blocking step"
               value={filters.blockingStep}
               onChange={(event) => setFilters((current) => ({ ...current, blockingStep: event.target.value }))}
-            />
+            >
+              <option value="">All blocking steps</option>
+              {BLOCKING_STEPS.map((step) => (
+                <option key={step} value={step}>{step}</option>
+              ))}
+            </DropDown>
           </div>
 
           <div className="mt-4 flex justify-end">
@@ -266,7 +327,7 @@ export default function CoordinatorStudentsPage() {
           <EmptyState>No students match the current search and filters.</EmptyState>
         ) : (
           <div className="overflow-x-auto rounded-md border border-hairline">
-            <table className="w-full min-w-[1040px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[1200px] border-collapse text-left text-sm lg:min-w-0 lg:table-fixed lg:[&_td]:min-w-0 lg:[&_td]:px-2 lg:[&_td]:whitespace-normal lg:[&_td]:[overflow-wrap:anywhere] lg:[&_th]:px-2 lg:[&_th]:whitespace-normal lg:[&_span]:whitespace-normal lg:[&_a]:whitespace-normal">
               <thead className="bg-surface-soft text-muted">
                 <tr>
                   {COLUMNS.map((heading) => (
@@ -290,19 +351,23 @@ export default function CoordinatorStudentsPage() {
                     <td className="px-4 py-3">
                       {student.assignedAdvisorName ? (
                         <>
-                          <p className="text-body">{student.assignedAdvisorName}</p>
-                          <p className="mt-1 text-muted">{student.assignedAdvisorEmail}</p>
+                          <p className={student.assignedAdvisorRemoved ? "text-error" : "text-body"}>{student.assignedAdvisorName}</p>
+                          <p className={student.assignedAdvisorRemoved ? "mt-1 text-error" : "mt-1 text-muted"}>{student.assignedAdvisorEmail}</p>
+                          {student.assignedAdvisorRemoved && <div className="mt-2"><StatusBadge tone="error">Advisor removed</StatusBadge></div>}
                         </>
                       ) : (
                         <span className="text-muted">{student.studentType === "advisingStudent" ? "Unassigned" : "—"}</span>
                       )}
                     </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-body">{student.academicTerm ? `${student.academicTerm.season} ${student.academicTerm.academicYear}` : "No current term"}</td>
+                    <td className="px-4 py-3">{student.scheduleStatus ? <WorkflowStatusBadge status={student.scheduleStatus} /> : <span className="text-muted">No schedule</span>}</td>
+                    <td className="px-4 py-3 text-body">{student.pendingRequestTypes?.length ? student.pendingRequestTypes.map(type => type.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, char => char.toUpperCase())).join(", ") : "None"}</td>
                     <td className="px-4 py-3"><WorkflowStatusBadge status={student.workflowStatus} /></td>
                     <td className="min-w-40 px-4 py-3 text-body">{student.blockingStep ?? "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-body">{student.lastUpdatedAt ? formatCairoDateTime(student.lastUpdatedAt) : "—"}</td>
                     <td className="px-4 py-3">
                       <Link
-                        href={`/coordinator/students/${encodeURIComponent(student.studentId)}`}
+                        href={`/coordinator/students/${encodeURIComponent(student.studentId)}${student.academicTerm ? `?term=${encodeURIComponent(student.academicTerm.id)}` : ""}`}
                         className="whitespace-nowrap font-medium text-link active:text-link-active"
                       >
                         Open student<span className="sr-only"> {student.fullName}</span>

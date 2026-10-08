@@ -2,15 +2,83 @@ import { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { User } from "@/models/User";
 import type { AdvisingStudentQuery } from "@/validators/advisor.validator";
-import type { AdvisorActor } from "@/types/advisor.types";
+import type { AdvisorActor, AdvisingWorkflowSnapshot } from "@/types/advisor.types";
 import { AdvisorEmail } from "@/models/AdvisorEmail";
 import { AdvisorError } from "@/services/advisor.errors";
+import type { WorkflowEvent } from "@/services/student-workflow";
 
 // Explicit projections prevent exposing credentials and private preferences.
 const directoryFields = "fullName email studentId major currentSemester assignedAdvisorId workflowStatus blockingStep workflowUpdatedAt advisingReason accountStatus";
 const advisorFields = "fullName email inAdvisingSystem accountStatus";
 
 export class AdvisorRepository {
+  async studentWorkflowHistory(studentId: string, selectedTermId?: string): Promise<AdvisingWorkflowSnapshot[]> {
+    const connection = await connectToDatabase();
+    const references = await Promise.all([
+      ...["schedules", "slot_change_requests", "mandatory_course_removal_requests", "extra_hours_requests", "exit_exam_requests"].map(collection =>
+        connection.connection.collection(collection).distinct("term", { studentId })),
+      connection.connection.collection("graduation_plans").distinct("terms.term", { studentId }),
+    ]);
+    const ids = new Set(references.flat().filter(Boolean).map(id => String(id)));
+    if (selectedTermId) ids.add(selectedTermId);
+    if (!ids.size) {
+      const current = await this.currentTerm();
+      if (current) ids.add(String(current._id));
+    }
+    const terms = await connection.connection.collection("terms")
+      .find({ _id: { $in: [...ids].map(id => new Types.ObjectId(id)) } }).toArray();
+    terms.sort((a, b) => new Date(b.termStart).getTime() - new Date(a.termStart).getTime());
+    const snapshots = await Promise.all(terms.map(async term =>
+      (await this.workflowSnapshots([studentId], String(term._id))).get(studentId)));
+    return snapshots.filter((snapshot): snapshot is AdvisingWorkflowSnapshot => !!snapshot);
+  }
+  async currentTerm() {
+    const connection = await connectToDatabase();
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    return connection.connection.collection("terms").findOne({ $or: [
+        { termStart: { $lte: now }, termEnd: { $gte: now } },
+        { termStart: { $lte: today }, termEnd: { $gte: today } },
+      ] }, { sort: { termStart: -1 } });
+  }
+
+  async workflowSnapshots(studentIds: string[], termId?: string): Promise<Map<string, AdvisingWorkflowSnapshot>> {
+    const connection = await connectToDatabase();
+    const snapshots = new Map(studentIds.map(id => [id, { studentType: "advisingStudent" as const }]));
+    if (!studentIds.length) return snapshots;
+    const term = termId ? await connection.connection.collection("terms").findOne({ _id: new Types.ObjectId(termId) }) : await this.currentTerm();
+    if (!term) return snapshots;
+    const query = { studentId: { $in: studentIds }, term: term._id };
+    const [schedules, slots, removals, extraHours, exitExams, plans] = await Promise.all([
+      connection.connection.collection("schedules").find(query).sort({ updatedAt: -1 }).toArray(),
+      connection.connection.collection("slot_change_requests").find(query).toArray(),
+      connection.connection.collection("mandatory_course_removal_requests").find(query).toArray(),
+      connection.connection.collection("extra_hours_requests").find(query).toArray(),
+      connection.connection.collection("exit_exam_requests").find(query).toArray(),
+      connection.connection.collection("graduation_plans").find({ studentId: { $in: studentIds }, "terms.term": term._id }).toArray(),
+    ]);
+    const result = new Map<string, AdvisingWorkflowSnapshot>();
+    for (const id of studentIds) {
+      const schedule = schedules.find(record => record.studentId === id);
+      const extra = extraHours.filter(record => record.studentId === id).map(record => ({ ...record, status: record.coordinatorDecision === "pending" ? "pending" : record.settlementStatus })) as WorkflowEvent[];
+      result.set(id, {
+        studentType: "advisingStudent",
+        academicTerm: { id: String(term._id), academicYear: String(term.academicYear), season: String(term.season) },
+        pendingRequestTypes: [
+          ...(slots.some(record => record.studentId === id && record.status === "pending") ? ["slotChange"] : []),
+          ...(removals.some(record => record.studentId === id && record.status === "pending") ? ["mandatoryCourseRemoval"] : []),
+          ...(extraHours.some(record => record.studentId === id && record.coordinatorDecision === "pending") ? ["extraHours"] : []),
+          ...(exitExams.some(record => record.studentId === id && record.status === "pending") ? ["exitExam"] : []),
+          ...(plans.some(record => record.studentId === id && record.status === "submitted") ? ["graduationPlan"] : []),
+        ],
+        schedule: schedule ? { status: String(schedule.status), updatedAt: schedule.updatedAt } : null,
+        slotChangeRequests: slots.filter(record => record.studentId === id).map(record => ({ ...record, status: String(record.status) })),
+        approvalRequests: [...removals.filter(record => record.studentId === id).map(record => ({ ...record, status: String(record.status) })), ...extra],
+        extraHoursRequests: extra,
+      });
+    }
+    return result;
+  }
   async findWorkspaceUser(role: AdvisorActor["role"]) {
     await connectToDatabase();
     return User.findOne({ role, accountStatus: "active", ...(role === "advisor" ? { inAdvisingSystem: true } : {}) })
@@ -135,9 +203,9 @@ export class AdvisorRepository {
     if (input.major) filter.major = input.major;
     if (input.advisingReason) filter.advisingReason = input.advisingReason;
     const constraints: string[][] = [];
-    if (input.scheduleStatus) {
+    if (input.term) {
       const schedules = await connection.connection.collection("schedules")
-        .find({ status: input.scheduleStatus, term: new Types.ObjectId(input.term) }, { projection: { studentId: 1 } }).toArray();
+        .find({ ...(input.scheduleStatus ? { status: input.scheduleStatus } : {}), term: new Types.ObjectId(input.term) }, { projection: { studentId: 1 } }).toArray();
       constraints.push(schedules.map(record => String(record.studentId)));
     }
     if (input.pendingRequestType) {
@@ -166,6 +234,9 @@ export class AdvisorRepository {
 }
 
 export interface AdvisorRepositoryPort {
+  studentWorkflowHistory?(studentId: string, selectedTermId?: string): Promise<AdvisingWorkflowSnapshot[]>;
+  workflowSnapshots?(studentIds: string[], termId?: string): Promise<Map<string, AdvisingWorkflowSnapshot>>;
+  currentTerm?(): Promise<{ _id: { toString(): string } } | null>;
   findWorkspaceUser(role: AdvisorActor["role"]): Promise<{ _id: { toString(): string } | string; fullName: string; email: string } | null>;
   listTerms(): Promise<unknown[]>;
   findStudent(studentId: string): Promise<unknown | null>;

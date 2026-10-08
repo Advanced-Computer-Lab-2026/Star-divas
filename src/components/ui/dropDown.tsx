@@ -178,7 +178,11 @@ export default function DropDown({
     const generatedId = useId();
     const dropdownId = id ?? generatedId;
 
-    const parsedOptions = normalizeOptions(options, children);
+    const parsedOptions = normalizeOptions(options, children).slice().sort((a, b) => {
+        if (String(a.value) === "") return String(b.value) === "" ? 0 : -1;
+        if (String(b.value) === "") return 1;
+        return a.label.localeCompare(b.label, "en", { sensitivity: "base", numeric: true });
+    });
 
     const isControlled = value !== undefined;
     const [uncontrolledValue, setUncontrolledValue] = useState<string | number>(

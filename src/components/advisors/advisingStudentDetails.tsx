@@ -10,10 +10,12 @@ import Alert from "@/components/ui/alert";
 import { CreateSomethingButton } from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
-import { secondaryButtonClasses } from "@/components/ui/secondaryButton";
+import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
+import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
+import StatusBadge from "@/components/ui/statusBadge";
 import { advisorRequest, displayLabel, formatCairoDate, formatCairoDateTime } from "./advisorUi";
 
-export function AdvisingStudentDetailsView({ studentId }: { studentId: string }) {
+export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: string; termId?: string }) {
   const [student, setStudent] = useState<AdvisingStudentDetails | null>(null);
   const [options, setOptions] = useState<{ actor: AdvisorActor; advisors: AdvisorSummary[]; demoMode?: boolean } | null>(null);
   const [advisorId, setAdvisorId] = useState("");
@@ -21,7 +23,8 @@ export function AdvisingStudentDetailsView({ studentId }: { studentId: string })
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const endpoint = `/api/advising-students/${encodeURIComponent(studentId)}`;
+  const [savedAdvisorId, setSavedAdvisorId] = useState<string | null>(null);
+  const endpoint = `/api/advising-students/${encodeURIComponent(studentId)}${termId ? `?term=${encodeURIComponent(termId)}` : ""}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -29,28 +32,35 @@ export function AdvisingStudentDetailsView({ studentId }: { studentId: string })
       advisorRequest<AdvisingStudentDetails>(endpoint, { signal: controller.signal }),
       advisorRequest<{ actor: AdvisorActor; advisors: AdvisorSummary[] }>("/api/advisors", { signal: controller.signal }),
     ]).then(([data, nextOptions]) => {
+      if (controller.signal.aborted) return;
       setStudent(data); setOptions(nextOptions); setAdvisorId(data.assignedAdvisorId?._id || ""); setError("");
     }).catch(reason => { if (!controller.signal.aborted) setError(reason.message); });
     return () => controller.abort();
   }, [endpoint, refresh]);
 
   async function assign(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setMessage("");
+    event.preventDefault(); setBusy(true); setMessage(""); setError(""); setSavedAdvisorId(null);
     try {
       await advisorRequest(endpoint, { method: "PATCH", body: JSON.stringify({ advisorId }) });
+      setSavedAdvisorId(advisorId);
       setMessage("Advisor assignment updated. Previous assignments and advising records are preserved.");
       setRefresh(value => value + 1);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Assignment failed"); }
     finally { setBusy(false); }
   }
 
-  const backHref = options?.actor.role === "coordinator" ? "/coordinator/advisors" : "/advisor/students";
+  const backHref = options?.actor.role === "coordinator" ? "/coordinator/students" : "/advisor/students";
+  const termHistory = student?.termHistory?.length ? student.termHistory : student ? [{
+    academicTerm: student.academicTerm ?? null, scheduleStatus: student.scheduleStatus ?? null,
+    workflowStatus: student.workflowStatus ?? "notStarted", blockingStep: student.blockingStep ?? null,
+    pendingRequestTypes: student.pendingRequestTypes ?? [], workflowUpdatedAt: student.workflowUpdatedAt ?? null,
+  }] : [];
   return <PageShell>
     <PageHeader
       kicker={`Advising student · ${studentId}`}
       title={student?.fullName || "Student details"}
       description={student?.email}
-      meta={options && <p>Local demo using {options.actor.fullName} · {options.actor.email}</p>}
+      meta={options?.demoMode && <p>Local demo using {options.actor.fullName} · {options.actor.email}</p>}
       actions={<Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>Back to advising students</Link>}
     />
     <div className="space-y-section py-section">
@@ -58,11 +68,22 @@ export function AdvisingStudentDetailsView({ studentId }: { studentId: string })
       {options?.demoMode && <Alert tone="info">
         Local-only demo data: changes stay in this development server&apos;s memory, reset when it restarts, and never reach MongoDB or send email.
       </Alert>}
-      {error && <Alert tone="error">{error}</Alert>}
+      {error && <Alert tone="error"><div className="flex flex-wrap items-center justify-between gap-4"><span>{error}</span><SecondaryButton size="sm" onClick={() => setRefresh(value => value + 1)}>Retry</SecondaryButton></div></Alert>}
       {message && <Alert tone="success">{message}</Alert>}
       {!student && !error && <Alert>Loading student details…</Alert>}
     </div>}
     {student && <>
+      <section className="space-y-4" aria-labelledby="schedule-progress-heading">
+        <SectionHeading id="schedule-progress-heading" title="Schedule and requests" description="Schedule progress and requests for each academic term, newest first." />
+        {termHistory.map((progress, index) => <dl key={progress.academicTerm?.id ?? index} className="grid gap-4 rounded-md border border-hairline bg-canvas p-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div><dt className="text-caption text-muted">Academic term</dt><dd className="mt-1 text-sm text-ink">{progress.academicTerm ? `${progress.academicTerm.season} ${progress.academicTerm.academicYear}` : "No academic term"}</dd></div>
+          <div><dt className="text-caption text-muted">Schedule status</dt><dd className="mt-2">{progress.scheduleStatus ? <WorkflowStatusBadge status={progress.scheduleStatus} /> : <span className="text-sm text-muted">No schedule</span>}</dd></div>
+          <div><dt className="text-caption text-muted">Pending requests</dt><dd className="mt-1 text-sm text-ink">{progress.pendingRequestTypes.length ? progress.pendingRequestTypes.map(displayLabel).join(", ") : "None"}</dd></div>
+          <div><dt className="text-caption text-muted">Workflow status</dt><dd className="mt-2"><WorkflowStatusBadge status={progress.workflowStatus} /></dd></div>
+          <div><dt className="text-caption text-muted">Blocking step</dt><dd className="mt-1 text-sm text-ink">{progress.blockingStep ?? "—"}</dd></div>
+          <div><dt className="text-caption text-muted">Last workflow update</dt><dd className="mt-1 text-sm text-ink">{progress.workflowUpdatedAt ? formatCairoDateTime(progress.workflowUpdatedAt) : "—"}</dd></div>
+        </dl>)}
+      </section>
       <section className="space-y-4" aria-labelledby="overview-heading">
         <SectionHeading id="overview-heading" title="Academic and advising overview" />
         <div className="rounded-md border border-hairline bg-canvas p-6">
@@ -71,9 +92,7 @@ export function AdvisingStudentDetailsView({ studentId }: { studentId: string })
             ["GPA", student.gpa ?? "—"], ["Academic standing", displayLabel(student.academicStanding)],
             ["Completed hours", student.academicRecord?.completedHours ?? "—"], ["Advising reason", displayLabel(student.advisingReason)],
             ["Assigned advisor", student.assignedAdvisorId?.fullName || "Unassigned"], ["Advisor email", student.assignedAdvisorId?.email || "—"],
-            ["Workflow status", displayLabel(student.workflowStatus)], ["Blocking step", displayLabel(student.blockingStep)],
-            ["Last workflow update", student.workflowUpdatedAt ? formatCairoDateTime(student.workflowUpdatedAt) : "—"],
-          ].map(([label, value]) => <div key={label}><dt className="text-caption text-muted">{label}</dt><dd className="mt-1 text-sm font-medium text-ink">{value}</dd></div>)}</dl>
+          ].map(([label, value]) => <div key={label}><dt className="text-caption text-muted">{label}</dt><dd className={`mt-1 text-sm font-medium ${student.assignedAdvisorId?.inAdvisingSystem === false && (label === "Assigned advisor" || label === "Advisor email") ? "text-error" : "text-ink"}`}>{value}</dd>{label === "Assigned advisor" && student.assignedAdvisorId?.inAdvisingSystem === false && <div className="mt-2"><StatusBadge tone="error">Advisor removed</StatusBadge></div>}</div>)}</dl>
           {student.assignedAdvisorId && !student.assignedAdvisorId.inAdvisingSystem && <div className="mt-6"><Alert tone="error">The assigned advisor has been removed from the advising system. A coordinator can reassign this student.</Alert></div>}
         </div>
       </section>
@@ -81,11 +100,12 @@ export function AdvisingStudentDetailsView({ studentId }: { studentId: string })
         <SectionHeading id="assignment-heading" title="Assign or reassign advisor"
           description="Changing the advisor preserves this student's schedules, requests, plans and assignment history." />
         <form onSubmit={assign} className="rounded-md border border-hairline bg-surface-soft p-6">
-          <DropDown label="Active advisor" value={advisorId} onChange={event => setAdvisorId(event.target.value)}>
+          <DropDown label="Active advisor" value={advisorId} disabled={busy} onChange={event => { setAdvisorId(event.target.value); setSavedAdvisorId(null); setMessage(""); }}>
             <option value="">Choose an advisor</option>{options.advisors.filter(advisor => advisor.inAdvisingSystem && advisor.accountStatus === "active").map(advisor => <option key={advisor._id} value={advisor._id}>{`${advisor.fullName} · ${advisor.email}`}</option>)}
           </DropDown>
-          <div className="mt-4 flex justify-end">
-            <CreateSomethingButton label="Save assignment" showIcon={false} type="submit" isLoading={busy} disabled={!advisorId || advisorId === student.assignedAdvisorId?._id} />
+          <div className="mt-4 flex flex-wrap items-center justify-end gap-2" aria-live="polite">
+            {savedAdvisorId === advisorId && <StatusBadge tone="success" dot>Assignment saved</StatusBadge>}
+            <CreateSomethingButton label={busy ? "Saving…" : savedAdvisorId === advisorId ? "Saved" : "Save assignment"} showIcon={false} type="submit" isLoading={busy} disabled={!advisorId || savedAdvisorId === advisorId || advisorId === student.assignedAdvisorId?._id} />
           </div>
         </form>
       </section>}
