@@ -5,6 +5,7 @@ import Alert from "@/components/ui/alert";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
+import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import type { ICourseOffering, ISlot } from "@/types/courseOffering.types";
 import { cx } from "@/utils/classNames";
 
@@ -222,9 +223,7 @@ export default function OfferingDetailsCard({
                                 className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-canvas border border-hairline rounded-md gap-3"
                             >
                                 <div className="flex items-center gap-3">
-                                    <StatusBadge tone="default" className="capitalize min-w-[72px] justify-center">
-                                        {slot.type}
-                                    </StatusBadge>
+                                    <SlotTypeBadge type={slot.type} dot className="min-w-[76px] justify-center" />
 
                                     <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-sm text-body">
                                         <span className="font-medium text-ink">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import {
     SLOT_TYPES,
     SlotType,
@@ -11,7 +11,7 @@ import TextField from "@/components/ui/textField";
 import DropDown from "@/components/ui/dropDown";
 import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
 import SecondaryButton from "@/components/ui/secondaryButton";
-import StatusBadge from "@/components/ui/statusBadge";
+import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import { cx } from "@/utils/classNames";
 import {
     validateTimeFormat,
@@ -104,6 +104,19 @@ export default function SlotBuilderCard({
     const [maxCapacity, setMaxCapacity] = useState<number | string>(initialData?.maxCapacity ?? 30);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const presetsLabelId = useId();
+    const formRef = useRef<HTMLFormElement>(null);
+
+    const scrollToBuilderError = () => {
+        setTimeout(() => {
+            if (!formRef.current) return;
+            const errorElement = formRef.current.querySelector<HTMLElement>(
+                ".border-error-border, .text-error"
+            );
+            if (errorElement) {
+                errorElement.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+        }, 50);
+    };
 
     const handleQuickTimeSelect = (start: string, end: string) => {
         setStartTime(start);
@@ -192,7 +205,10 @@ export default function SlotBuilderCard({
 
     const handleSave = () => {
         const { isValid, parsedGroup, parsedCapacity } = validate();
-        if (!isValid) return;
+        if (!isValid) {
+            scrollToBuilderError();
+            return;
+        }
 
         const newSlot: SlotFormData = {
             id: initialData?.id ?? `slot-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -220,6 +236,7 @@ export default function SlotBuilderCard({
 
     return (
         <form
+            ref={formRef}
             onSubmit={(e) => {
                 e.preventDefault();
                 handleSave();
@@ -234,9 +251,7 @@ export default function SlotBuilderCard({
                     <h4 className="text-base font-medium text-ink">
                         {initialData ? "Edit slot" : "Configure new slot"}
                     </h4>
-                    <StatusBadge tone="default" className="capitalize">
-                        {type}
-                    </StatusBadge>
+                    <SlotTypeBadge type={type} dot />
                 </div>
             </div>
 

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Alert from "@/components/ui/alert";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
+import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import type { ICourseOffering } from "@/types/courseOffering.types";
 import { cx } from "@/utils/classNames";
 
@@ -304,9 +305,7 @@ export default function OfferingSummaryCard({
                                             className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-md border border-hairline bg-canvas text-left text-sm"
                                         >
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <StatusBadge tone="neutral">
-                                                    {slot.type.charAt(0).toUpperCase() + slot.type.slice(1)}
-                                                </StatusBadge>
+                                                <SlotTypeBadge type={slot.type} dot />
                                                 <span className="font-medium text-ink">Group {slot.groupNumber}</span>
                                                 <span className="text-muted">·</span>
                                                 <span className="text-ink">{slot.day}</span>

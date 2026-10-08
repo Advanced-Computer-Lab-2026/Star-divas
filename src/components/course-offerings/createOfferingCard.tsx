@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import SlotBuilderCard, { SlotFormData } from "@/components/course-offerings/slotBuilderCard";
 import SlotItemCard from "@/components/course-offerings/slotItemCard";
 import Alert from "@/components/ui/alert";
@@ -59,6 +59,11 @@ export interface CreateOfferingCardProps {
      * Optional pre-populated catalogue courses list.
      */
     courses?: Array<{ id: string; code: string; name?: string }>;
+
+    /**
+     * Optional list of known/previous instructor names for auto-complete.
+     */
+    knownInstructors?: string[];
 
     /**
      * Optional initial data to populate the form.
@@ -136,6 +141,7 @@ export default function CreateOfferingCard({
     offeringId,
     terms = DEFAULT_TERMS,
     courses,
+    knownInstructors,
     initialData,
     onSubmit,
     onDelete,
@@ -192,7 +198,38 @@ export default function CreateOfferingCard({
         initialData?.instructors ?? []
     );
     const [newInstructorInput, setNewInstructorInput] = useState<string>("");
+    const [isInstructorSuggestionsOpen, setIsInstructorSuggestionsOpen] = useState(false);
+    const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
+    const instructorContainerRef = useRef<HTMLDivElement>(null);
     const instructorInputId = useId();
+
+    const filteredInstructorSuggestions = useMemo(() => {
+        if (!knownInstructors || knownInstructors.length === 0) return [];
+        const query = newInstructorInput.trim().toLowerCase();
+        return knownInstructors
+            .filter((name) => {
+                if (instructors.includes(name)) return false;
+                if (!query) return true;
+                return name.toLowerCase().includes(query);
+            })
+            .slice(0, 8);
+    }, [knownInstructors, instructors, newInstructorInput]);
+
+    useEffect(() => {
+        if (!isInstructorSuggestionsOpen) return;
+        function handleClickOutside(event: MouseEvent) {
+            if (
+                instructorContainerRef.current &&
+                !instructorContainerRef.current.contains(event.target as Node)
+            ) {
+                setIsInstructorSuggestionsOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+        };
+    }, [isInstructorSuggestionsOpen]);
 
     // Eligible Cohorts management
     const [eligibleCohorts, setEligibleCohorts] = useState<IEligibleCohort[]>(
@@ -217,8 +254,21 @@ export default function CreateOfferingCard({
     const [submitSuccess, setSubmitSuccess] = useState(false);
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
+    const cardRef = useRef<HTMLDivElement>(null);
     const activeSlot = slots.find((s) => s.id === activeSlotId);
     const isBuilderOpen = isAddingNew || activeSlot !== undefined;
+
+    const scrollToFirstError = () => {
+        setTimeout(() => {
+            if (!cardRef.current) return;
+            const errorElement = cardRef.current.querySelector<HTMLElement>(
+                "[role='alert'], .border-error-border, .text-error"
+            );
+            if (errorElement) {
+                errorElement.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+        }, 60);
+    };
 
     // Instructor handlers
     const handleAddInstructor = (candidate?: string) => {
@@ -235,6 +285,8 @@ export default function CreateOfferingCard({
             return copy;
         });
         setNewInstructorInput("");
+        setIsInstructorSuggestionsOpen(false);
+        setHighlightedIndex(-1);
     };
 
     const handleRemoveInstructor = (name: string) => {
@@ -353,7 +405,10 @@ export default function CreateOfferingCard({
             setNewInstructorInput("");
         }
 
-        if (!validateForm(currentInstructors)) return;
+        if (!validateForm(currentInstructors)) {
+            scrollToFirstError();
+            return;
+        }
 
         setIsSubmitting(true);
         setSubmitSuccess(false);
@@ -418,6 +473,7 @@ export default function CreateOfferingCard({
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : "Failed to create course offering";
             setFormErrors((prev) => ({ ...prev, api: msg }));
+            scrollToFirstError();
         } finally {
             setIsSubmitting(false);
         }
@@ -428,6 +484,7 @@ export default function CreateOfferingCard({
 
     return (
         <div
+            ref={cardRef}
             className={cx(
                 "flex flex-col w-full bg-canvas border border-hairline rounded-md p-6 text-left",
                 className
@@ -593,23 +650,99 @@ export default function CreateOfferingCard({
                             Assigned instructors
                         </label>
 
-                        <div className="flex gap-2">
-                            <div className="flex-1">
+                        <div className="flex gap-2 items-start">
+                            <div ref={instructorContainerRef} className="flex-1 relative">
                                 <TextField
                                     id={instructorInputId}
                                     placeholder="e.g. Dr. Slim Abdennadher"
                                     value={newInstructorInput}
-                                    onChange={(e) => setNewInstructorInput(e.target.value)}
-                                    onBlur={() => handleAddInstructor()}
+                                    onFocus={() => {
+                                        setIsInstructorSuggestionsOpen(true);
+                                        setHighlightedIndex(-1);
+                                    }}
+                                    onChange={(e) => {
+                                        setNewInstructorInput(e.target.value);
+                                        setIsInstructorSuggestionsOpen(true);
+                                        setHighlightedIndex(-1);
+                                    }}
+                                    onBlur={() => {
+                                        setTimeout(() => {
+                                            setIsInstructorSuggestionsOpen(false);
+                                        }, 180);
+                                        handleAddInstructor();
+                                    }}
                                     onKeyDown={(e) => {
-                                        if (e.key === "Enter") {
+                                        if (e.key === "ArrowDown") {
                                             e.preventDefault();
-                                            handleAddInstructor();
+                                            setIsInstructorSuggestionsOpen(true);
+                                            setHighlightedIndex((prev) =>
+                                                prev < filteredInstructorSuggestions.length - 1 ? prev + 1 : 0
+                                            );
+                                        } else if (e.key === "ArrowUp") {
+                                            e.preventDefault();
+                                            setIsInstructorSuggestionsOpen(true);
+                                            setHighlightedIndex((prev) =>
+                                                prev > 0 ? prev - 1 : filteredInstructorSuggestions.length - 1
+                                            );
+                                        } else if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            if (
+                                                isInstructorSuggestionsOpen &&
+                                                highlightedIndex >= 0 &&
+                                                filteredInstructorSuggestions[highlightedIndex]
+                                            ) {
+                                                handleAddInstructor(filteredInstructorSuggestions[highlightedIndex]);
+                                            } else {
+                                                handleAddInstructor();
+                                            }
+                                        } else if (e.key === "Escape") {
+                                            setIsInstructorSuggestionsOpen(false);
                                         }
                                     }}
                                 />
+
+                                {isInstructorSuggestionsOpen && filteredInstructorSuggestions.length > 0 && (
+                                    <ul
+                                        role="listbox"
+                                        aria-label="Instructor suggestions"
+                                        className="absolute z-50 left-0 right-0 mt-1 max-h-56 overflow-auto rounded-md border border-hairline bg-canvas shadow-lg py-1 text-sm focus:outline-none"
+                                    >
+                                        {filteredInstructorSuggestions.map((name, index) => {
+                                            const isHighlighted = index === highlightedIndex;
+                                            return (
+                                                <li
+                                                    key={name}
+                                                    role="option"
+                                                    aria-selected={isHighlighted}
+                                                    onMouseEnter={() => setHighlightedIndex(index)}
+                                                    onMouseDown={(e) => {
+                                                        e.preventDefault();
+                                                        handleAddInstructor(name);
+                                                    }}
+                                                    className={`
+                                                        px-3 py-2 cursor-pointer flex items-center justify-between transition-colors
+                                                        ${
+                                                            isHighlighted
+                                                                ? "bg-surface-soft text-ink font-medium"
+                                                                : "text-ink hover:bg-surface-soft"
+                                                        }
+                                                    `}
+                                                >
+                                                    <span>{name}</span>
+                                                    <span className="text-xs text-muted">Previously assigned</span>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                )}
                             </div>
-                            <SecondaryButton size="sm" onClick={() => handleAddInstructor()}>
+                            <SecondaryButton
+                                size="sm"
+                                onClick={() => {
+                                    handleAddInstructor();
+                                    setIsInstructorSuggestionsOpen(false);
+                                }}
+                            >
                                 Add
                             </SecondaryButton>
                         </div>
@@ -735,32 +868,45 @@ export default function CreateOfferingCard({
                     ))}
                 </div>
 
-                {/* Graceful Animated Slot Builder Panel */}
+                {/* Graceful Animated Slot Builder Panel matching page.tsx grid animation */}
                 <div
+                    inert={!isBuilderOpen}
                     className={`
-            transition-all duration-300 ease-out origin-top
-            ${isBuilderOpen
-                            ? "opacity-100 max-h-[700px] translate-y-0 scale-100 pointer-events-auto mt-2"
-                            : "opacity-0 max-h-0 -translate-y-2 scale-98 pointer-events-none overflow-hidden"
+                        grid transition-all
+                        ${isBuilderOpen
+                            ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-500 ease-out mt-3"
+                            : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-500 ease-in-out mt-0"
                         }
-          `}
+                    `}
                 >
-                    {isBuilderOpen ? (
-                        <SlotBuilderCard
-                            key={activeSlot ? activeSlot.id : "new-slot-form"}
-                            initialData={activeSlot}
-                            existingSlots={slots}
-                            onAddSlot={handleSaveSlot}
-                            onCancel={() => {
-                                setActiveSlotId(null);
-                                setIsAddingNew(false);
-                            }}
-                        />
-                    ) : null}
+                    <div className="overflow-hidden">
+                        <div
+                            className={`
+                                transition-opacity pb-1
+                                ${isBuilderOpen ? "opacity-100 duration-500" : "opacity-0 duration-500"}
+                            `}
+                        >
+                            <SlotBuilderCard
+                                key={activeSlot ? activeSlot.id : isAddingNew ? "new-slot-form" : "idle-slot-form"}
+                                initialData={activeSlot}
+                                existingSlots={slots}
+                                onAddSlot={handleSaveSlot}
+                                onCancel={() => {
+                                    setActiveSlotId(null);
+                                    setIsAddingNew(false);
+                                }}
+                            />
+                        </div>
+                    </div>
                 </div>
 
-                {/* Trigger Button to add new slot (when builder is closed) */}
-                {!isBuilderOpen ? (
+                {/* Trigger Button to add new slot (smoothly hides when builder is open) */}
+                <div
+                    className={`
+                        transition-all duration-300 ease-out mt-3
+                        ${isBuilderOpen ? "opacity-0 pointer-events-none -translate-y-1 h-0 overflow-hidden mt-0" : "opacity-100 pointer-events-auto translate-y-0"}
+                    `}
+                >
                     <SecondaryButton
                         size="sm"
                         onClick={() => {
@@ -771,7 +917,7 @@ export default function CreateOfferingCard({
                     >
                         Add another slot
                     </SecondaryButton>
-                ) : null}
+                </div>
             </div>
 
             {formErrors.api ? (

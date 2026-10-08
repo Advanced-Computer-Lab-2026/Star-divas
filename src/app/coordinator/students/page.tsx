@@ -16,6 +16,7 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import WorkflowStatusBadge, {
   workflowStatusLabel,
 } from "@/components/shared/workflowStatusBadge";
+import AssignScheduleModal, { StudentToAssign } from "@/components/coordinator/assignScheduleModal";
 import { StudentAccountStatusDialog } from "@/components/students/studentAccountStatusDialog";
 import type { AccountStatus } from "@/constants";
 
@@ -43,6 +44,7 @@ type Student = {
   studentType: "normalStudent" | "advisingStudent";
   major: string | null;
   currentSemester: number | null;
+  studyGroup?: number | null;
   assignedAdvisorId: string | null;
   assignedAdvisorName: string | null;
   assignedAdvisorEmail: string | null;
@@ -76,6 +78,7 @@ const COLUMNS = [
   "Student",
   "Type / major",
   "Semester",
+  "Study group",
   "Assigned advisor",
   "Academic term",
   "Schedule status",
@@ -84,7 +87,7 @@ const COLUMNS = [
   "Blocking step",
   "Last update",
   "Account status",
-  "Details",
+  "Actions",
 ];
 
 const WORKFLOW_STATUSES = [
@@ -176,6 +179,7 @@ export default function CoordinatorStudentsPage() {
   const [updatingAccountStatus, setUpdatingAccountStatus] = useState(false);
   const [filters, setFilters] = useState<StudentFilterState>(defaultFilters);
   const [reloadKey, setReloadKey] = useState(0);
+  const [assignModalStudent, setAssignModalStudent] = useState<StudentToAssign | null>(null);
   const [isCoordinator, setIsCoordinator] = useState(false);
   const [advisors, setAdvisors] = useState<
     Array<{ id: string; name: string }>
@@ -613,6 +617,18 @@ export default function CoordinatorStudentsPage() {
                     </td>
 
                     <td className="px-4 py-3">
+                      {student.studentType === "normalStudent" ? (
+                        student.studyGroup ? (
+                          <span className="font-medium text-ink">Group {student.studyGroup}</span>
+                        ) : (
+                          <span className="text-muted">Unassigned</span>
+                        )
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-3">
                       {student.assignedAdvisorName ? (
                         <>
                           <p
@@ -727,24 +743,35 @@ export default function CoordinatorStudentsPage() {
                     </td>
 
                     <td className="px-4 py-3">
-                      <Link
-                        href={`/coordinator/students/${encodeURIComponent(
-                          student.studentId
-                        )}${
-                          student.academicTerm
-                            ? `?term=${encodeURIComponent(
-                                student.academicTerm.id
-                              )}`
-                            : ""
-                        }`}
-                        className="whitespace-nowrap font-medium text-link active:text-link-active"
-                      >
-                        Open student
-                        <span className="sr-only">
-                          {" "}
-                          {student.fullName}
-                        </span>
-                      </Link>
+                      <div className="flex flex-col items-start gap-2">
+                        {student.studentType === "normalStudent" && (
+                          <SecondaryButton
+                            size="sm"
+                            onClick={() => setAssignModalStudent(student)}
+                          >
+                            {student.studyGroup ? "Reassign group" : "Assign group"}
+                          </SecondaryButton>
+                        )}
+
+                        <Link
+                          href={`/coordinator/students/${encodeURIComponent(
+                            student.studentId
+                          )}${
+                            student.academicTerm
+                              ? `?term=${encodeURIComponent(
+                                  student.academicTerm.id
+                                )}`
+                              : ""
+                          }`}
+                          className="whitespace-nowrap font-medium text-link active:text-link-active"
+                        >
+                          Open student
+                          <span className="sr-only">
+                            {" "}
+                            {student.fullName}
+                          </span>
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -753,6 +780,27 @@ export default function CoordinatorStudentsPage() {
           </div>
         )}
       </section>
+
+      {/* Requirement 30: Assign Schedule Modal */}
+      <AssignScheduleModal
+        student={assignModalStudent}
+        isOpen={assignModalStudent !== null}
+        onClose={() => setAssignModalStudent(null)}
+        onAssigned={(studentId, newGroup) => {
+          setStudents((prev) =>
+            prev.map((s) =>
+              s.studentId === studentId
+                ? {
+                    ...s,
+                    studyGroup: newGroup,
+                    workflowStatus: "scheduleAssigned",
+                    lastUpdatedAt: new Date().toISOString(),
+                  }
+                : s
+            )
+          );
+        }}
+      />
 
       {studentToUpdate ? (
         <StudentAccountStatusDialog
