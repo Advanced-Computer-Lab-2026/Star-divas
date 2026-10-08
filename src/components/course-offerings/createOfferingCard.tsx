@@ -22,6 +22,13 @@ import type {
     IEligibleCohort,
 } from "@/types/courseOffering.types";
 
+export interface TermOption {
+    id: string;
+    name: string;
+    academicYear?: string;
+    season?: TermSeason;
+}
+
 export interface CreateOfferingCardProps {
     /**
      * Mode of operation: "create" or "edit". Defaults to "create".
@@ -46,7 +53,7 @@ export interface CreateOfferingCardProps {
     /**
      * Optional pre-populated terms list for selection.
      */
-    terms?: Array<{ id: string; name: string }>;
+    terms?: TermOption[];
 
     /**
      * Optional pre-populated catalogue courses list.
@@ -104,10 +111,10 @@ function RemovableTag({
     );
 }
 
-const DEFAULT_TERMS = [
-    { id: "6701a2b3c4d5e6f7a8b9c0d1", name: "Winter 2026 (Active)" },
-    { id: "6701a2b3c4d5e6f7a8b9c0d3", name: "Summer 2026" },
-    { id: "6701a2b3c4d5e6f7a8b9c0d4", name: "Winter 2027 (Upcoming)" },
+const DEFAULT_TERMS: TermOption[] = [
+    { id: "6701a2b3c4d5e6f7a8b9c0d1", name: "Winter 2026/2027 (Active)", academicYear: "2026/2027", season: "Winter" },
+    { id: "6701a2b3c4d5e6f7a8b9c0d3", name: "Summer 2025/2026", academicYear: "2025/2026", season: "Summer" },
+    { id: "6701a2b3c4d5e6f7a8b9c0d4", name: "Winter 2027/2028 (Upcoming)", academicYear: "2027/2028", season: "Winter" },
 ];
 
 /**
@@ -136,15 +143,40 @@ export default function CreateOfferingCard({
     className = "",
 }: CreateOfferingCardProps) {
     // Basic Course Offering Details
-    const [academicYear, setAcademicYear] = useState<string>(
+    const initialTermId = initialData?.term ?? terms[0]?.id ?? "";
+    const [term, setTerm] = useState<string>(initialTermId);
+
+    const [customAcademicYear, setCustomAcademicYear] = useState<string>(
         initialData?.academicYear ?? "2026/2027"
     );
-    const [term, setTerm] = useState<string>(
-        initialData?.term ?? terms[0]?.id ?? "6701a2b3c4d5e6f7a8b9c0d1"
-    );
-    const [season, setSeason] = useState<TermSeason>(
+    const [customSeason, setCustomSeason] = useState<TermSeason>(
         initialData?.season ?? "Winter"
     );
+
+    const matchedTerm = terms.find((t) => t.id === term);
+    const academicYear = matchedTerm?.academicYear ?? customAcademicYear;
+    const season = matchedTerm?.season ?? customSeason;
+
+    const handleSelectTerm = (selectedTermId: string) => {
+        setTerm(selectedTermId);
+        const matched = terms.find((t) => t.id === selectedTermId);
+        if (matched) {
+            if (matched.academicYear) {
+                setCustomAcademicYear(matched.academicYear);
+            }
+            if (matched.season) {
+                setCustomSeason(matched.season);
+            }
+        }
+        if (formErrors.term || formErrors.academicYear) {
+            setFormErrors((prev) => {
+                const copy = { ...prev };
+                delete copy.term;
+                delete copy.academicYear;
+                return copy;
+            });
+        }
+    };
     const [courseCode, setCourseCode] = useState<string>(
         initialData?.courseCode ?? ""
     );
@@ -311,6 +343,8 @@ export default function CreateOfferingCard({
     };
 
     const handleSubmitOffering = async () => {
+        if (isSubmitting) return;
+
         const currentInstructors = [...instructors];
         const pendingInstructor = newInstructorInput.trim();
         if (pendingInstructor && !currentInstructors.includes(pendingInstructor)) {
@@ -434,33 +468,15 @@ export default function CreateOfferingCard({
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Academic Year */}
-                    <TextField
-                        label="Academic Year"
-                        placeholder="2026/2027"
-                        value={academicYear}
-                        onChange={(e) => {
-                            setAcademicYear(e.target.value);
-                            if (formErrors.academicYear) {
-                                setFormErrors((prev) => {
-                                    const copy = { ...prev };
-                                    delete copy.academicYear;
-                                    return copy;
-                                });
-                            }
-                        }}
-                        error={formErrors.academicYear}
-                        helperText="Academic cycle format: YYYY/YYYY"
-                    />
-
-                    {/* Term Season DropDown */}
+                    {/* Academic Term Selection */}
                     <DropDown
-                        label="Term Season"
-                        placeholder="Select Season"
-                        options={TERM_SEASONS as unknown as string[]}
-                        value={season}
-                        onChange={(e) => setSeason(e.target.value as TermSeason)}
-                        helperText="Offering season (Winter, Spring, Summer)"
+                        label="Academic Term"
+                        placeholder="Select Academic Term"
+                        options={terms.map((t) => ({ label: t.name, value: t.id }))}
+                        value={term}
+                        onChange={(e) => handleSelectTerm(e.target.value)}
+                        error={formErrors.term}
+                        helperText="Database academic term"
                     />
 
                     {/* Course Code (DropDown if catalogue courses provided, otherwise TextField) */}
@@ -523,24 +539,43 @@ export default function CreateOfferingCard({
                         />
                     )}
 
-                    {/* Academic Term Selection */}
-                    <DropDown
-                        label="Academic Term"
-                        placeholder="Select Term"
-                        options={terms.map((t) => ({ label: t.name, value: t.id }))}
-                        value={term}
+                    {/* Academic Year (auto-populated by term) */}
+                    <TextField
+                        label="Academic Year"
+                        placeholder="2026/2027"
+                        value={academicYear}
+                        disabled={Boolean(matchedTerm?.academicYear)}
                         onChange={(e) => {
-                            setTerm(e.target.value);
-                            if (formErrors.term) {
+                            setCustomAcademicYear(e.target.value);
+                            if (formErrors.academicYear) {
                                 setFormErrors((prev) => {
                                     const copy = { ...prev };
-                                    delete copy.term;
+                                    delete copy.academicYear;
                                     return copy;
                                 });
                             }
                         }}
-                        error={formErrors.term}
-                        helperText="Active scheduling academic term"
+                        error={formErrors.academicYear}
+                        helperText={
+                            matchedTerm?.academicYear
+                                ? "Auto-populated from selected term"
+                                : "Academic cycle format: YYYY/YYYY"
+                        }
+                    />
+
+                    {/* Term Season (auto-populated by term) */}
+                    <DropDown
+                        label="Term Season"
+                        placeholder="Select Season"
+                        options={TERM_SEASONS as unknown as string[]}
+                        value={season}
+                        disabled={Boolean(matchedTerm?.season)}
+                        onChange={(e) => setCustomSeason(e.target.value as TermSeason)}
+                        helperText={
+                            matchedTerm?.season
+                                ? "Auto-populated from selected term"
+                                : "Offering season (Winter, Spring, Summer)"
+                        }
                     />
                 </div>
             </div>

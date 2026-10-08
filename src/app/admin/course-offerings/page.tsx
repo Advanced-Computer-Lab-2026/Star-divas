@@ -15,6 +15,8 @@ import {
     DUMMY_OFFERINGS_BY_TERM,
 } from "@/data/mockCourseOfferings";
 import type { ICourseOffering, CreateCourseOfferingInput } from "@/types/courseOffering.types";
+import type { AcademicTerm } from "@/types/term.types";
+import type { TermOption } from "@/components/course-offerings/createOfferingCard";
 
 const STATUS_FILTERS = [
     ["all", "All statuses"],
@@ -34,8 +36,52 @@ export default function CourseOfferingsPage() {
     const [editingOffering, setEditingOffering] = useState<ICourseOffering | null>(null);
     const [overridesById, setOverridesById] = useState<Record<string, ICourseOffering>>({});
 
+    // Server-fetched terms from DB
+    const [fetchedTerms, setFetchedTerms] = useState<AcademicTerm[]>([]);
+
     // Selected Term ID (defaults to Winter 2026 Active: 6701a2b3c4d5e6f7a8b9c0d1)
     const [selectedTermId, setSelectedTermId] = useState<string>("6701a2b3c4d5e6f7a8b9c0d1");
+
+    // Asynchronously fetch academic terms from the DB
+    useEffect(() => {
+        let isCancelled = false;
+
+        fetch("/api/terms", { cache: "no-store", credentials: "same-origin" })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((result) => {
+                if (!isCancelled && result?.data && Array.isArray(result.data) && result.data.length > 0) {
+                    setFetchedTerms(result.data);
+                    setSelectedTermId((prev) => {
+                        const exists = result.data.some((t: AcademicTerm) => t.id === prev);
+                        return exists ? prev : result.data[0].id;
+                    });
+                }
+            })
+            .catch(() => {
+                // Silently fall back to dummy terms if unreachable
+            });
+
+        return () => {
+            isCancelled = true;
+        };
+    }, []);
+
+    const availableTerms: TermOption[] = useMemo(() => {
+        if (fetchedTerms.length > 0) {
+            return fetchedTerms.map((t) => ({
+                id: t.id,
+                name: `${t.season} ${t.academicYear}`,
+                academicYear: t.academicYear,
+                season: t.season,
+            }));
+        }
+        return DUMMY_TERMS.map((t) => ({
+            id: t.id,
+            name: t.name,
+            academicYear: t.year,
+            season: t.season,
+        }));
+    }, [fetchedTerms]);
 
     // Optional status filter: 'all' | 'published' | 'draft'
     const [statusFilter, setStatusFilter] = useState<"all" | "published" | "draft">("all");
@@ -56,8 +102,8 @@ export default function CourseOfferingsPage() {
     const isFormOpen = isCreating || editingOffering !== null;
 
     const currentTerm = useMemo(() => {
-        return DUMMY_TERMS.find((t) => t.id === selectedTermId) ?? DUMMY_TERMS[0];
-    }, [selectedTermId]);
+        return availableTerms.find((t) => t.id === selectedTermId) ?? availableTerms[0];
+    }, [availableTerms, selectedTermId]);
 
     // Asynchronously fetch server offerings without triggering synchronous cascading renders
     useEffect(() => {
@@ -71,6 +117,15 @@ export default function CourseOfferingsPage() {
                         ...prev,
                         [selectedTermId]: data.data,
                     }));
+                    // Clean up any user-created items that are now present in the fetched DB records
+                    setCreatedOfferingsByTerm((prev) => {
+                        const current = prev[selectedTermId];
+                        if (!current || current.length === 0) return prev;
+                        const fetchedIds = new Set(data.data.map(getOfferingId));
+                        const remaining = current.filter((o) => !fetchedIds.has(getOfferingId(o)));
+                        if (remaining.length === current.length) return prev;
+                        return { ...prev, [selectedTermId]: remaining };
+                    });
                 }
             })
             .catch(() => {
@@ -109,7 +164,23 @@ export default function CourseOfferingsPage() {
             ? fetched
             : (DUMMY_OFFERINGS_BY_TERM[selectedTermId] ?? []);
 
-        return [...created, ...base].map((o) => {
+        // Deduplicate by unique offering ID so an offering is never rendered twice
+        const seenIds = new Set<string>();
+        const uniqueOfferings: ICourseOffering[] = [];
+
+        for (const o of [...created, ...base]) {
+            const id = getOfferingId(o);
+            if (id) {
+                if (!seenIds.has(id)) {
+                    seenIds.add(id);
+                    uniqueOfferings.push(o);
+                }
+            } else {
+                uniqueOfferings.push(o);
+            }
+        }
+
+        return uniqueOfferings.map((o) => {
             const id = getOfferingId(o);
             return overridesById[id] ?? o;
         });
@@ -144,11 +215,24 @@ export default function CourseOfferingsPage() {
 
         if (result?.data) {
             const newDoc: ICourseOffering = result.data;
-            setCreatedOfferingsByTerm((prev) => ({
-                ...prev,
-                [selectedTermId]: [newDoc, ...(prev[selectedTermId] ?? [])],
-            }));
-            setSelectedOfferingId(getOfferingId(newDoc));
+            const targetTermId = payload.term || selectedTermId;
+            const newId = getOfferingId(newDoc);
+
+            setCreatedOfferingsByTerm((prev) => {
+                const current = prev[targetTermId] ?? [];
+                if (current.some((o) => getOfferingId(o) === newId)) {
+                    return prev;
+                }
+                return {
+                    ...prev,
+                    [targetTermId]: [newDoc, ...current],
+                };
+            });
+
+            setSelectedOfferingId(newId);
+            if (targetTermId !== selectedTermId) {
+                setSelectedTermId(targetTermId);
+            }
         }
 
         setIsCreating(false);
@@ -363,16 +447,21 @@ export default function CourseOfferingsPage() {
                                             remainingCapacity: s.remainingCapacity,
                                         })),
                                     }}
-                                    terms={DUMMY_TERMS}
+                                    terms={availableTerms}
                                     onSubmit={handleOfferingUpdated}
                                     onDelete={handleDeleteOffering}
                                     onCancel={() => setEditingOffering(null)}
                                 />
                             ) : (
                                 <CreateOfferingCard
-                                    key="create-offering"
+                                    key={`create-offering-${selectedTermId}`}
                                     mode="create"
-                                    terms={DUMMY_TERMS}
+                                    initialData={{
+                                        term: selectedTermId,
+                                        academicYear: currentTerm?.academicYear,
+                                        season: currentTerm?.season,
+                                    }}
+                                    terms={availableTerms}
                                     onSubmit={handleOfferingCreated}
                                     onCancel={() => setIsCreating(false)}
                                 />
@@ -388,7 +477,7 @@ export default function CourseOfferingsPage() {
                         <div className="w-full sm:w-80">
                             <DropDown
                                 placeholder="Select academic term"
-                                options={DUMMY_TERMS.map((t) => ({
+                                options={availableTerms.map((t) => ({
                                     label: `Academic term: ${t.name}`,
                                     value: t.id,
                                 }))}
@@ -426,7 +515,7 @@ export default function CourseOfferingsPage() {
                             Term course offerings
                         </h2>
                         <span className="text-sm text-muted">
-                            {currentTerm?.season} {currentTerm?.year}
+                            {currentTerm?.season} {currentTerm?.academicYear}
                         </span>
                     </div>
 
