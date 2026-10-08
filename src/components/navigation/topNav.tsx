@@ -19,6 +19,12 @@ const ADMIN_LINKS = [
     { label: "Requests", href: "/admin/requests" },
 ];
 
+const COORDINATOR_LINKS = [
+    { label: "Students", href: "/coordinator/students" },
+    { label: "Advisors", href: "/coordinator/advisors" },
+    { label: "Schedule Templates", href: "/coordinator/schedule-templates" },
+];
+
 const STUDENT_LINKS = [
     { label: "Academic History", href: "/student/academic-history" },
     { label: "Transcript", href: "/student/transcript" },
@@ -45,8 +51,25 @@ export default function TopNav({ className = "" }: TopNavProps) {
     const studentId = pathname.match(/^\/advising\/students\/([^/]+)/)?.[1];
     const navLinks = isAdmin
         ? ADMIN_LINKS
-        : isAdvising
+        : isCoordinator
           ? studentId
+              ? [
+                      {
+                        label: "Academic History",
+                        href: `/advising/students/${studentId}/academic-history`,
+                      },
+                      {
+                        label: "Transcript",
+                        href: `/advising/students/${studentId}/transcript`,
+                      },
+                      {
+                        label: "Schedule Workspace",
+                        href: `/advising/students/${studentId}/schedule`,
+                      },
+                ]
+              : COORDINATOR_LINKS
+          : isAdvising
+            ? studentId
               ? [
                       {
                         label: "Academic History",
