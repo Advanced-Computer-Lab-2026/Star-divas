@@ -12,6 +12,7 @@ import { TextField } from "@/components/ui/textField";
 import DropDown from "@/components/ui/dropDown";
 import Alert from "@/components/ui/alert";
 import StatusBadge from "@/components/ui/statusBadge";
+import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import SectionHeading from "@/components/shared/sectionHeading";
 
 interface TermOption {
@@ -471,7 +472,7 @@ export default function CreateTemplateCard({
                 {selectedSlots.map((slot) => (
                   <tr key={slot.slotId} className="bg-canvas">
                     <td className="px-4 py-3 font-medium text-ink">{slot.courseCode}</td>
-                    <td className="px-4 py-3 capitalize text-body">{slot.type}</td>
+                    <td className="px-4 py-3"><SlotTypeBadge type={slot.type} dot /></td>
                     <td className="px-4 py-3 text-body">{slot.day}</td>
                     <td className="px-4 py-3 text-body">
                       {slot.startTime} &ndash; {slot.endTime}
@@ -558,10 +559,11 @@ export default function CreateTemplateCard({
                                 : "border-hairline bg-canvas active:bg-surface-soft"
                             )}
                           >
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="font-medium text-ink capitalize">
-                                {slot.type} Group {slot.groupNumber}
-                              </span>
+                            <div className="flex items-center justify-between mb-1 gap-2">
+                              <div className="flex items-center gap-2">
+                                <SlotTypeBadge type={slot.type} dot />
+                                <span className="font-medium text-ink">Group {slot.groupNumber}</span>
+                              </div>
                               <StatusBadge
                                 tone={isSelected ? "default" : "neutral"}
                               >

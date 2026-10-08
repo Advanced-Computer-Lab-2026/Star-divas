@@ -111,6 +111,18 @@ export class CourseOfferingRepository {
     const result = await CourseOffering.findByIdAndDelete(id).exec();
     return result !== null;
   }
+
+  /**
+   * Find distinct instructor names across all course offerings.
+   */
+  async getDistinctInstructors(): Promise<string[]> {
+    await connectToDatabase();
+    const names = await CourseOffering.distinct("instructors").exec();
+    return (names as string[])
+      .filter((n) => typeof n === "string" && n.trim().length > 0)
+      .map((n) => n.trim())
+      .sort((a, b) => a.localeCompare(b));
+  }
 }
 
 export const courseOfferingRepository = new CourseOfferingRepository();

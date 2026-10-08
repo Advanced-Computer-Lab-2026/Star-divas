@@ -8,6 +8,11 @@ export class CourseRepository {
     if (normalizedCodes.length === 0) return [];
     return Course.find({ code: { $in: normalizedCodes } }).exec();
   }
+
+  async findAll(): Promise<ICourseDocument[]> {
+    await connectToDatabase();
+    return Course.find({}).sort({ code: 1 }).exec();
+  }
 }
 
 export const courseRepository = new CourseRepository();

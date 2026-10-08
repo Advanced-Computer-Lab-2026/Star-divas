@@ -163,6 +163,21 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 8 Oct 2026: Implemented Instructor Name Auto-Complete dropdown for Course Offerings:
+  - Repository (`src/repositories/courseOffering.repository.ts`): Added `getDistinctInstructors()` aggregating unique instructor names across all `course_offerings` in MongoDB Atlas.
+  - Route Handler (`src/app/api/instructors/route.ts`): Created `GET /api/instructors` returning distinct previously-assigned instructor names combined with standard GUC academic staff.
+  - UI Component (`src/components/course-offerings/createOfferingCard.tsx`): Added auto-complete suggestions dropdown with `knownInstructors` prop, click outside listener, keyboard navigation (ArrowUp, ArrowDown, Enter, Escape), "Previously assigned" badges, automatic tag deduplication, and custom text input fallback so administrators do not have to retype frequent faculty names repeatedly.
+  - Page Integration (`src/app/admin/course-offerings/page.tsx`): Wired asynchronous instructor fetching into the admin Course Offerings page and passed `knownInstructors` to create and edit card instances.
+  - Verification: Clean ESLint (`npm run lint`), zero TypeScript errors (`tsc --noEmit`), and 100 passing unit tests (`npm test`).
+
+- 8 Oct 2026: UI Polish and Requirements 22, 23, 25-27 enhancements:
+  - Animation: Replaced abrupt max-height transitions on the slot builder in `CreateOfferingCard` with the smooth CSS Grid accordion animation pattern (`grid-rows-[1fr]` to `grid-rows-[0fr]`, `overflow-hidden`, opacity transition) matching `src/app/admin/course-offerings/page.tsx:L407-L410`.
+  - Auto-scroll to errors: Added single-shot auto-scroll behavior strictly upon clicking submit/save targeting the first error element across `CreateOfferingCard` (field errors and API errors), `SlotBuilderCard` (validation errors), and `page.tsx` (`deleteOfferingError`), smoothly bringing the error into view without re-scrolling while the user types.
+  - Color-coded slot labels: Created reusable `SlotTypeBadge` (`src/components/shared/slotTypeBadge.tsx`) utilizing design system tokens: `lecture` (`signature-peach`), `tutorial` (`signature-yellow`), and `lab` (`signature-mint`) with leading status dots, harmonized across `SlotItemCard`, `SlotBuilderCard`, `OfferingSummaryCard`, `OfferingDetailsCard`, and `CreateTemplateCard`.
+  - Capacity specification clarity: Confirmed that per Requirements 22, 23, and 25 and the MongoDB schema, capacity is assigned at the slot/group level (`maxCapacity` on each lecture, tutorial, and lab slot) rather than on the course offering root, with overall offering capacity automatically aggregated by the system.
+  - Course Catalogue Fetching: Added `findAll()` to `CourseRepository`, implemented `GET /api/courses` (`src/app/api/courses/route.ts`) with MongoDB Atlas querying and curriculum fallback, and wired fetched courses into `/admin/course-offerings` to populate the `Course Code` selector with a searchable DropDown showing code and course title, auto-binding MongoDB `courseId`.
+  - Verification: 100 passing unit tests, clean ESLint (`npm run lint`), zero TypeScript errors (`tsc --noEmit`), and successful `npm run build`.
+
 - 8 Oct 2026: Implemented Requirement 30 (Coordinator assign or reassign normal students to a standard schedule group, creating processed schedule from published template):
   - Layer 1 (`src/types/schedule.types.ts`): Added `AssignStudentGroupInput` and `AssignStudentGroupResult` interfaces.
   - Layer 3 (`src/validators/scheduleAssignment.validator.ts`): Added `assignStudentGroupSchema` with Zod validation for studentId, termId, and studyGroup.

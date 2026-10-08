@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import IconButton, { CloseIcon } from "@/components/ui/iconButton";
 import SecondaryButton from "@/components/ui/secondaryButton";
-import StatusBadge from "@/components/ui/statusBadge";
+import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import { cx } from "@/utils/classNames";
 import type { SlotFormData } from "./slotBuilderCard";
 
@@ -19,7 +19,7 @@ export interface SlotItemCardProps {
  * Configured slot row inside the create-offering form. Clickable to edit:
  * - Content card: canvas, hairline border, 10px radius, 16px padding
  * - Selected state: border-strong outline on surface-soft (shared selection treatment)
- * - Neutral type badge; no signature colors on small elements
+ * - Color-coded type badge for lecture, tutorial, lab
  */
 export default function SlotItemCard({
     slot,
@@ -53,7 +53,7 @@ export default function SlotItemCard({
             }}
             className={cx(
                 "relative flex items-center justify-between gap-3 p-4 rounded-md border cursor-pointer select-none",
-                "transition-all duration-150 ease-out",
+                "transition-all duration-200 ease-out",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border",
                 isRemoving ? "opacity-0 -translate-y-1 scale-95" : "opacity-100 translate-y-0 scale-100",
                 isSelected
@@ -63,9 +63,7 @@ export default function SlotItemCard({
             )}
         >
             <div className="flex items-center gap-3">
-                <StatusBadge tone="default" className="capitalize">
-                    {slot.type}
-                </StatusBadge>
+                <SlotTypeBadge type={slot.type} dot />
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-sm text-body">
                     <span className="font-medium text-ink">Group {slot.groupNumber}</span>

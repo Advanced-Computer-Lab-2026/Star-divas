@@ -66,6 +66,54 @@ export default function CourseOfferingsPage() {
         };
     }, []);
 
+    // Server-fetched catalogue courses from DB
+    const [fetchedCourses, setFetchedCourses] = useState<
+        Array<{ id: string; code: string; name?: string }>
+    >([]);
+
+    // Asynchronously fetch catalogue courses
+    useEffect(() => {
+        let isCancelled = false;
+
+        fetch("/api/courses", { cache: "no-store", credentials: "same-origin" })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((result) => {
+                if (!isCancelled && result?.data && Array.isArray(result.data) && result.data.length > 0) {
+                    setFetchedCourses(result.data);
+                }
+            })
+            .catch(() => {
+                // Silently fallback if unreachable
+            });
+
+        return () => {
+            isCancelled = true;
+        };
+    }, []);
+
+    // Server-fetched distinct instructors from DB
+    const [fetchedInstructors, setFetchedInstructors] = useState<string[]>([]);
+
+    // Asynchronously fetch distinct instructors
+    useEffect(() => {
+        let isCancelled = false;
+
+        fetch("/api/instructors", { cache: "no-store", credentials: "same-origin" })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((result) => {
+                if (!isCancelled && result?.data && Array.isArray(result.data) && result.data.length > 0) {
+                    setFetchedInstructors(result.data);
+                }
+            })
+            .catch(() => {
+                // Silently fallback if unreachable
+            });
+
+        return () => {
+            isCancelled = true;
+        };
+    }, []);
+
     const availableTerms: TermOption[] = useMemo(() => {
         if (fetchedTerms.length > 0) {
             return fetchedTerms.map((t) => ({
@@ -306,6 +354,15 @@ export default function CourseOfferingsPage() {
     const [isDeletingOffering, setIsDeletingOffering] = useState(false);
     const [deleteOfferingError, setDeleteOfferingError] = useState<string | null>(null);
 
+    useEffect(() => {
+        if (deleteOfferingError) {
+            setTimeout(() => {
+                const errAlert = document.querySelector('[role="alert"]');
+                errAlert?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }, 60);
+        }
+    }, [deleteOfferingError]);
+
     // Callback when an offering is deleted (Requirement 26)
     const handleDeleteOffering = async (offeringId: string) => {
         setIsDeletingOffering(true);
@@ -448,6 +505,8 @@ export default function CourseOfferingsPage() {
                                         })),
                                     }}
                                     terms={availableTerms}
+                                    courses={fetchedCourses}
+                                    knownInstructors={fetchedInstructors}
                                     onSubmit={handleOfferingUpdated}
                                     onDelete={handleDeleteOffering}
                                     onCancel={() => setEditingOffering(null)}
@@ -462,6 +521,8 @@ export default function CourseOfferingsPage() {
                                         season: currentTerm?.season,
                                     }}
                                     terms={availableTerms}
+                                    courses={fetchedCourses}
+                                    knownInstructors={fetchedInstructors}
                                     onSubmit={handleOfferingCreated}
                                     onCancel={() => setIsCreating(false)}
                                 />
