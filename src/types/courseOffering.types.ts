@@ -67,6 +67,34 @@ export interface CreateCourseOfferingInput {
 }
 
 /**
+ * Input DTO for updating an individual slot (Requirement 25).
+ */
+export interface UpdateSlotInput {
+  slotId?: string;
+  type: SlotType;
+  groupNumber: number;
+  day: TimetableDay;
+  startTime: string;
+  endTime: string;
+  room: string;
+  maxCapacity: number;
+  assignedCount?: number;
+}
+
+/**
+ * Input DTO for updating a course offering or its slots (Requirements 25 & 27).
+ */
+export interface UpdateCourseOfferingInput {
+  academicYear?: string;
+  season?: TermSeason;
+  courseCode?: string;
+  isPublished?: boolean;
+  instructors?: string[];
+  eligibleCohorts?: IEligibleCohort[];
+  slots?: UpdateSlotInput[];
+}
+
+/**
  * Summary view of a course offering when listing by term (Requirement 23).
  */
 export interface CourseOfferingSummary {
