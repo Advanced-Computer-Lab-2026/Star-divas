@@ -1,0 +1,24 @@
+/**
+ * File overview: Isolates the authentication handoff that will obtain the
+ * trusted signed-in user from the shared requirement 1 session implementation.
+ */
+import "server-only";
+import { getAuthenticatedActor } from "@/lib/auth";
+import type { ScheduleViewer } from "@/types/schedule.types";
+
+/**
+ * Adapts the verified cookie/current-account result to the narrow schedule
+ * authorization contract. Development demo identity remains governed by the
+ * shared auth module and is disabled in production there.
+ */
+export async function getScheduleViewer(request: Request): Promise<ScheduleViewer | null> {
+  const actor = await getAuthenticatedActor(request);
+  if (!actor) return null;
+  return {
+    userId: actor._id.toString(),
+    role: actor.role,
+    accountStatus: actor.accountStatus,
+    studentId: actor.studentId,
+    inAdvisingSystem: actor.inAdvisingSystem,
+  };
+}

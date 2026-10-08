@@ -7,7 +7,7 @@ import Alert from "@/components/ui/alert";
 import TextField from "@/components/ui/textField";
 import DropDown from "@/components/ui/dropDown";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
-import IconButton, { CloseIcon } from "@/components/ui/iconButton";
+import { CloseIcon } from "@/components/ui/iconButton";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import { cx } from "@/utils/classNames";
@@ -22,11 +22,38 @@ import type {
     IEligibleCohort,
 } from "@/types/courseOffering.types";
 
+export interface TermOption {
+    id: string;
+    name: string;
+    academicYear?: string;
+    season?: TermSeason;
+}
+
 export interface CreateOfferingCardProps {
+    /**
+     * Mode of operation: "create" or "edit". Defaults to "create".
+     */
+    mode?: "create" | "edit";
+
+    /**
+     * Optional custom title for the card header.
+     */
+    title?: string;
+
+    /**
+     * Optional custom label for the submission button.
+     */
+    submitButtonLabel?: string;
+
+    /**
+     * Optional offering ID when in edit mode.
+     */
+    offeringId?: string;
+
     /**
      * Optional pre-populated terms list for selection.
      */
-    terms?: Array<{ id: string; name: string }>;
+    terms?: TermOption[];
 
     /**
      * Optional pre-populated catalogue courses list.
@@ -42,6 +69,11 @@ export interface CreateOfferingCardProps {
      * Callback triggered when the offering is submitted and passes validation.
      */
     onSubmit?: (offering: CreateCourseOfferingInput) => void | Promise<void>;
+
+    /**
+     * Optional delete callback when in edit mode.
+     */
+    onDelete?: (offeringId: string) => void | Promise<void>;
 
     /**
      * Optional cancel callback.
@@ -64,19 +96,25 @@ function RemovableTag({
     onRemove: () => void;
 }) {
     return (
-        <span className="inline-flex items-center gap-1 rounded-sm border border-hairline bg-surface-soft py-1 pl-3 pr-1 text-sm text-ink">
+        <span className="inline-flex items-center gap-1.5 rounded-sm border border-hairline bg-surface-soft py-0.5 pl-2.5 pr-1.5 text-sm text-ink">
             <span>{label}</span>
-            <IconButton size="sm" tone="danger" label={removeLabel} onClick={onRemove}>
+            <button
+                type="button"
+                aria-label={removeLabel}
+                title={removeLabel}
+                onClick={onRemove}
+                className="inline-flex h-4 w-4 items-center justify-center border-0 bg-transparent text-error hover:opacity-80 active:opacity-60 cursor-pointer p-0 transition-opacity"
+            >
                 <CloseIcon className="h-3 w-3" />
-            </IconButton>
+            </button>
         </span>
     );
 }
 
-const DEFAULT_TERMS = [
-    { id: "6701a2b3c4d5e6f7a8b9c0d1", name: "Winter 2026 (Active)" },
-    { id: "6701a2b3c4d5e6f7a8b9c0d2", name: "Spring 2027 (Upcoming)" },
-    { id: "6701a2b3c4d5e6f7a8b9c0d3", name: "Summer 2027" },
+const DEFAULT_TERMS: TermOption[] = [
+    { id: "6701a2b3c4d5e6f7a8b9c0d1", name: "Winter 2026/2027 (Active)", academicYear: "2026/2027", season: "Winter" },
+    { id: "6701a2b3c4d5e6f7a8b9c0d3", name: "Summer 2025/2026", academicYear: "2025/2026", season: "Summer" },
+    { id: "6701a2b3c4d5e6f7a8b9c0d4", name: "Winter 2027/2028 (Upcoming)", academicYear: "2027/2028", season: "Winter" },
 ];
 
 /**
@@ -92,23 +130,53 @@ const DEFAULT_TERMS = [
  * 7. System capacity summary and form submission
  */
 export default function CreateOfferingCard({
+    mode = "create",
+    title,
+    submitButtonLabel,
+    offeringId,
     terms = DEFAULT_TERMS,
     courses,
     initialData,
     onSubmit,
+    onDelete,
     onCancel,
     className = "",
 }: CreateOfferingCardProps) {
     // Basic Course Offering Details
-    const [academicYear, setAcademicYear] = useState<string>(
+    const initialTermId = initialData?.term ?? terms[0]?.id ?? "";
+    const [term, setTerm] = useState<string>(initialTermId);
+
+    const [customAcademicYear, setCustomAcademicYear] = useState<string>(
         initialData?.academicYear ?? "2026/2027"
     );
-    const [term, setTerm] = useState<string>(
-        initialData?.term ?? terms[0]?.id ?? "6701a2b3c4d5e6f7a8b9c0d1"
-    );
-    const [season, setSeason] = useState<TermSeason>(
+    const [customSeason, setCustomSeason] = useState<TermSeason>(
         initialData?.season ?? "Winter"
     );
+
+    const matchedTerm = terms.find((t) => t.id === term);
+    const academicYear = matchedTerm?.academicYear ?? customAcademicYear;
+    const season = matchedTerm?.season ?? customSeason;
+
+    const handleSelectTerm = (selectedTermId: string) => {
+        setTerm(selectedTermId);
+        const matched = terms.find((t) => t.id === selectedTermId);
+        if (matched) {
+            if (matched.academicYear) {
+                setCustomAcademicYear(matched.academicYear);
+            }
+            if (matched.season) {
+                setCustomSeason(matched.season);
+            }
+        }
+        if (formErrors.term || formErrors.academicYear) {
+            setFormErrors((prev) => {
+                const copy = { ...prev };
+                delete copy.term;
+                delete copy.academicYear;
+                return copy;
+            });
+        }
+    };
     const [courseCode, setCourseCode] = useState<string>(
         initialData?.courseCode ?? ""
     );
@@ -147,24 +215,25 @@ export default function CreateOfferingCard({
     const [formErrors, setFormErrors] = useState<Record<string, string>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitSuccess, setSubmitSuccess] = useState(false);
+    const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
     const activeSlot = slots.find((s) => s.id === activeSlotId);
     const isBuilderOpen = isAddingNew || activeSlot !== undefined;
 
     // Instructor handlers
-    const handleAddInstructor = () => {
-        const trimmed = newInstructorInput.trim();
+    const handleAddInstructor = (candidate?: string) => {
+        const trimmed = (typeof candidate === "string" ? candidate : newInstructorInput).trim();
         if (!trimmed) return;
-        if (!instructors.includes(trimmed)) {
-            setInstructors((prev) => [...prev, trimmed]);
-            if (formErrors.instructors) {
-                setFormErrors((prev) => {
-                    const copy = { ...prev };
-                    delete copy.instructors;
-                    return copy;
-                });
-            }
-        }
+        setInstructors((prev) => {
+            if (prev.includes(trimmed)) return prev;
+            return [...prev, trimmed];
+        });
+        setFormErrors((prev) => {
+            if (!prev.instructors) return prev;
+            const copy = { ...prev };
+            delete copy.instructors;
+            return copy;
+        });
         setNewInstructorInput("");
     };
 
@@ -219,6 +288,7 @@ export default function CreateOfferingCard({
     };
 
     const handleSelectSlot = (slot: SlotFormData) => {
+        handleAddInstructor();
         if (activeSlotId === slot.id) {
             setActiveSlotId(null);
         } else {
@@ -235,7 +305,7 @@ export default function CreateOfferingCard({
     };
 
     // Overall form validation
-    const validateForm = (): boolean => {
+    const validateForm = (instructorsList = instructors): boolean => {
         const errors: Record<string, string> = {};
 
         // Academic Year format: YYYY/YYYY
@@ -254,7 +324,7 @@ export default function CreateOfferingCard({
         }
 
         // Instructors: at least one instructor recommended
-        if (instructors.length === 0) {
+        if (instructorsList.length === 0) {
             errors.instructors = "Please add at least one assigned instructor";
         }
 
@@ -273,7 +343,17 @@ export default function CreateOfferingCard({
     };
 
     const handleSubmitOffering = async () => {
-        if (!validateForm()) return;
+        if (isSubmitting) return;
+
+        const currentInstructors = [...instructors];
+        const pendingInstructor = newInstructorInput.trim();
+        if (pendingInstructor && !currentInstructors.includes(pendingInstructor)) {
+            currentInstructors.push(pendingInstructor);
+            setInstructors(currentInstructors);
+            setNewInstructorInput("");
+        }
+
+        if (!validateForm(currentInstructors)) return;
 
         setIsSubmitting(true);
         setSubmitSuccess(false);
@@ -285,9 +365,10 @@ export default function CreateOfferingCard({
             courseId: courseId.trim() || "6701a2b3c4d5e6f7a8b9c0aa",
             courseCode: courseCode.trim().toUpperCase(),
             isPublished,
-            instructors,
+            instructors: currentInstructors,
             eligibleCohorts,
             slots: slots.map((s) => ({
+                slotId: s.slotId,
                 type: s.type,
                 groupNumber: s.groupNumber,
                 day: s.day,
@@ -295,8 +376,8 @@ export default function CreateOfferingCard({
                 endTime: s.endTime,
                 room: s.room.trim().toUpperCase(),
                 maxCapacity: s.maxCapacity,
-                assignedCount: 0,
-                remainingCapacity: s.maxCapacity,
+                assignedCount: s.assignedCount ?? 0,
+                remainingCapacity: s.remainingCapacity ?? (s.maxCapacity - (s.assignedCount ?? 0)),
             })),
         };
 
@@ -304,8 +385,13 @@ export default function CreateOfferingCard({
             if (onSubmit) {
                 await onSubmit(payload);
             } else {
-                const res = await fetch("/api/course-offerings", {
-                    method: "POST",
+                const endpoint = mode === "edit" && offeringId
+                    ? `/api/course-offerings/${offeringId}`
+                    : "/api/course-offerings";
+                const method = mode === "edit" && offeringId ? "PATCH" : "POST";
+
+                const res = await fetch(endpoint, {
+                    method,
                     headers: {
                         "Content-Type": "application/json",
                     },
@@ -350,9 +436,13 @@ export default function CreateOfferingCard({
             {/* Header: Title + Publication Switch */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-6 border-b border-hairline gap-3">
                 <div>
-                    <h2 className="text-title-md font-normal text-ink">Create course offering</h2>
+                    <h2 className="text-title-md font-normal text-ink">
+                        {title ?? (mode === "edit" ? "Edit course offering" : "Create course offering")}
+                    </h2>
                     <p className="text-sm text-body mt-1">
-                        Configure a catalogue course for an academic term with instructors, cohorts, and timetable slots.
+                        {mode === "edit"
+                            ? "Update assigned faculty, eligible cohorts, and timetable slots."
+                            : "Configure a catalogue course for an academic term with instructors, cohorts, and timetable slots."}
                     </p>
                 </div>
 
@@ -378,33 +468,15 @@ export default function CreateOfferingCard({
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Academic Year */}
-                    <TextField
-                        label="Academic Year"
-                        placeholder="2026/2027"
-                        value={academicYear}
-                        onChange={(e) => {
-                            setAcademicYear(e.target.value);
-                            if (formErrors.academicYear) {
-                                setFormErrors((prev) => {
-                                    const copy = { ...prev };
-                                    delete copy.academicYear;
-                                    return copy;
-                                });
-                            }
-                        }}
-                        error={formErrors.academicYear}
-                        helperText="Academic cycle format: YYYY/YYYY"
-                    />
-
-                    {/* Term Season DropDown */}
+                    {/* Academic Term Selection */}
                     <DropDown
-                        label="Term Season"
-                        placeholder="Select Season"
-                        options={TERM_SEASONS as unknown as string[]}
-                        value={season}
-                        onChange={(e) => setSeason(e.target.value as TermSeason)}
-                        helperText="Offering season (Winter, Spring, Summer)"
+                        label="Academic Term"
+                        placeholder="Select Academic Term"
+                        options={terms.map((t) => ({ label: t.name, value: t.id }))}
+                        value={term}
+                        onChange={(e) => handleSelectTerm(e.target.value)}
+                        error={formErrors.term}
+                        helperText="Database academic term"
                     />
 
                     {/* Course Code (DropDown if catalogue courses provided, otherwise TextField) */}
@@ -467,24 +539,43 @@ export default function CreateOfferingCard({
                         />
                     )}
 
-                    {/* Academic Term Selection */}
-                    <DropDown
-                        label="Academic Term"
-                        placeholder="Select Term"
-                        options={terms.map((t) => ({ label: t.name, value: t.id }))}
-                        value={term}
+                    {/* Academic Year (auto-populated by term) */}
+                    <TextField
+                        label="Academic Year"
+                        placeholder="2026/2027"
+                        value={academicYear}
+                        disabled={Boolean(matchedTerm?.academicYear)}
                         onChange={(e) => {
-                            setTerm(e.target.value);
-                            if (formErrors.term) {
+                            setCustomAcademicYear(e.target.value);
+                            if (formErrors.academicYear) {
                                 setFormErrors((prev) => {
                                     const copy = { ...prev };
-                                    delete copy.term;
+                                    delete copy.academicYear;
                                     return copy;
                                 });
                             }
                         }}
-                        error={formErrors.term}
-                        helperText="Active scheduling academic term"
+                        error={formErrors.academicYear}
+                        helperText={
+                            matchedTerm?.academicYear
+                                ? "Auto-populated from selected term"
+                                : "Academic cycle format: YYYY/YYYY"
+                        }
+                    />
+
+                    {/* Term Season (auto-populated by term) */}
+                    <DropDown
+                        label="Term Season"
+                        placeholder="Select Season"
+                        options={TERM_SEASONS as unknown as string[]}
+                        value={season}
+                        disabled={Boolean(matchedTerm?.season)}
+                        onChange={(e) => setCustomSeason(e.target.value as TermSeason)}
+                        helperText={
+                            matchedTerm?.season
+                                ? "Auto-populated from selected term"
+                                : "Offering season (Winter, Spring, Summer)"
+                        }
                     />
                 </div>
             </div>
@@ -509,6 +600,7 @@ export default function CreateOfferingCard({
                                     placeholder="e.g. Dr. Slim Abdennadher"
                                     value={newInstructorInput}
                                     onChange={(e) => setNewInstructorInput(e.target.value)}
+                                    onBlur={() => handleAddInstructor()}
                                     onKeyDown={(e) => {
                                         if (e.key === "Enter") {
                                             e.preventDefault();
@@ -517,7 +609,7 @@ export default function CreateOfferingCard({
                                     }}
                                 />
                             </div>
-                            <SecondaryButton size="sm" onClick={handleAddInstructor}>
+                            <SecondaryButton size="sm" onClick={() => handleAddInstructor()}>
                                 Add
                             </SecondaryButton>
                         </div>
@@ -672,6 +764,7 @@ export default function CreateOfferingCard({
                     <SecondaryButton
                         size="sm"
                         onClick={() => {
+                            handleAddInstructor();
                             setActiveSlotId(null);
                             setIsAddingNew(true);
                         }}
@@ -686,20 +779,69 @@ export default function CreateOfferingCard({
             ) : null}
 
             {submitSuccess ? (
-                <Alert tone="success" className="mb-4">Course offering created.</Alert>
+                <Alert tone="success" className="mb-4">
+                    {mode === "edit" ? "Course offering updated successfully." : "Course offering created."}
+                </Alert>
             ) : null}
 
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-6 border-t border-hairline">
-                {onCancel ? (
-                    <SecondaryButton onClick={onCancel} disabled={isSubmitting}>
-                        Cancel
-                    </SecondaryButton>
-                ) : null}
-                <CreateSomethingButton
-                    label={isPublished ? "Create & publish offering" : "Create course offering"}
-                    isLoading={isSubmitting}
-                    onClick={handleSubmitOffering}
-                />
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-6 border-t border-hairline">
+                <div>
+                    {mode === "edit" && onDelete && offeringId ? (
+                        isConfirmingDelete ? (
+                            <div className="flex items-center gap-2">
+                                <SecondaryButton
+                                    tone="danger"
+                                    onClick={() => {
+                                        setIsConfirmingDelete(false);
+                                        onDelete(offeringId);
+                                    }}
+                                    disabled={isSubmitting}
+                                >
+                                    Confirm delete
+                                </SecondaryButton>
+                                <SecondaryButton
+                                    onClick={() => setIsConfirmingDelete(false)}
+                                    disabled={isSubmitting}
+                                >
+                                    Cancel
+                                </SecondaryButton>
+                            </div>
+                        ) : (
+                            <SecondaryButton
+                                tone="danger"
+                                onClick={() => setIsConfirmingDelete(true)}
+                                disabled={isSubmitting || (slots.reduce((acc, s) => acc + (s.assignedCount || 0), 0)) > 0}
+                                title={
+                                    (slots.reduce((acc, s) => acc + (s.assignedCount || 0), 0)) > 0
+                                        ? `Cannot delete course offering: ${slots.reduce((acc, s) => acc + (s.assignedCount || 0), 0)} student assignment(s) depend on it`
+                                        : "Delete course offering"
+                                }
+                            >
+                                Delete offering
+                            </SecondaryButton>
+                        )
+                    ) : null}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    {onCancel ? (
+                        <SecondaryButton onClick={onCancel} disabled={isSubmitting}>
+                            Cancel
+                        </SecondaryButton>
+                    ) : null}
+                    <CreateSomethingButton
+                        label={
+                            submitButtonLabel ??
+                            (mode === "edit"
+                                ? "Save changes"
+                                : isPublished
+                                ? "Create & publish offering"
+                                : "Create course offering")
+                        }
+                        isLoading={isSubmitting}
+                        onClick={handleSubmitOffering}
+                    />
+                </div>
             </div>
         </div>
     );

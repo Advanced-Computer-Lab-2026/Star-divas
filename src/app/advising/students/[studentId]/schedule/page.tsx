@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import StaffPreferencesPanel from "@/components/academic-history/staffPreferencesPanel";
-import PageHeader from "@/components/shared/pageHeader";
-import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
+import StudentScheduleScreen from "@/components/student-schedule/studentScheduleScreen";
 
 export const metadata: Metadata = {
   title: "Advising Schedule Workspace",
@@ -21,28 +20,15 @@ export default async function AdvisingScheduleWorkspacePage({
   ]);
 
   return (
-    <PageShell>
-      <PageHeader
-        kicker="Advising student"
-        title="Draft schedule workspace"
-        description="Review the student's priorities while creating or updating their draft schedule."
-      />
-
-      <div className="grid gap-section py-section lg:grid-cols-[minmax(0,7fr)_minmax(320px,5fr)]">
-        <section aria-labelledby="draft-heading" className="space-y-3">
-          <SectionHeading
-            id="draft-heading"
-            title="Draft schedule"
-            description="Course and slot editing will use this workspace when the draft scheduling requirements are implemented."
-          />
-          <div className="rounded-md border border-hairline bg-surface-soft p-6 text-sm text-body">
-            Preferences remain read-only and never override academic or
-            scheduling rules.
-          </div>
-        </section>
-
+    <StudentScheduleScreen studentId={studentId} term={termId}>
+      <section aria-labelledby="preferences-heading" className="space-y-4 pt-section">
+        <SectionHeading
+          id="preferences-heading"
+          title="Scheduling preferences"
+          description="Preferences are read-only here and never override academic or scheduling rules."
+        />
         <StaffPreferencesPanel studentId={studentId} termId={termId} />
-      </div>
-    </PageShell>
+      </section>
+    </StudentScheduleScreen>
   );
 }

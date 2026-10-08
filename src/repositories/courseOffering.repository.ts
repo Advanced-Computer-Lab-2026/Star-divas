@@ -79,6 +79,38 @@ export class CourseOfferingRepository {
     }).exec();
     return count > 0;
   }
+
+  /**
+   * Update an existing course offering document in MongoDB.
+   * Modifies the document and calls save() to trigger the pre-save hook for capacity calculation.
+   */
+  async update(
+    id: string,
+    data: Partial<ICourseOffering>
+  ): Promise<ICourseOfferingDocument | null> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
+    const offering = await CourseOffering.findById(id);
+    if (!offering) {
+      return null;
+    }
+    Object.assign(offering, data);
+    return await offering.save();
+  }
+
+  /**
+   * Delete a course offering document by ID.
+   */
+  async delete(id: string): Promise<boolean> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(id)) {
+      return false;
+    }
+    const result = await CourseOffering.findByIdAndDelete(id).exec();
+    return result !== null;
+  }
 }
 
 export const courseOfferingRepository = new CourseOfferingRepository();

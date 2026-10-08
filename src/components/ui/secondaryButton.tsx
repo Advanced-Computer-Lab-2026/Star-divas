@@ -16,8 +16,8 @@ const SIZE_STYLES: Record<SecondaryButtonSize, string> = {
 };
 
 const TONE_STYLES: Record<SecondaryButtonTone, string> = {
-    default: "text-ink active:bg-surface-soft",
-    danger: "text-error active:bg-error-surface",
+    default: "border-hairline bg-canvas text-ink active:bg-surface-soft",
+    danger: "border-error-border/40 bg-error-surface/60 text-error hover:bg-error-surface active:bg-error-surface",
 };
 
 /**
@@ -33,7 +33,7 @@ export function secondaryButtonClasses({
 }: SecondaryButtonStyleOptions = {}): string {
     return cx(
         "inline-flex shrink-0 items-center justify-center gap-2",
-        "border border-hairline bg-canvas font-medium",
+        "border font-medium",
         "cursor-pointer select-none transition-colors duration-150",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border focus-visible:ring-offset-2",
         "disabled:cursor-not-allowed disabled:border-border-strong disabled:bg-canvas disabled:text-muted",

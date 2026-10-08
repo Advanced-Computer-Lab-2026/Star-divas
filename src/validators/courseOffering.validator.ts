@@ -76,6 +76,45 @@ export const offeringIdParamSchema = z.object({
   id: z.string().regex(objectIdRegex, "id parameter must be a valid 24-character hexadecimal ObjectId"),
 });
 
+/**
+ * Validator for updating an individual slot (Requirement 25).
+ */
+export const updateSlotSchema = z.object({
+  slotId: z.string().trim().min(1).optional(),
+  type: z.enum(SLOT_TYPES, {
+    message: `type must be one of: ${SLOT_TYPES.join(", ")}`,
+  }),
+  groupNumber: z.number({ message: "groupNumber is required" }).int().min(1, "groupNumber must be at least 1"),
+  day: z.enum(TIMETABLE_DAYS, {
+    message: `day must be one of: ${TIMETABLE_DAYS.join(", ")}`,
+  }),
+  startTime: z.string().regex(timeRegex, "startTime must be in 24h format HH:mm"),
+  endTime: z.string().regex(timeRegex, "endTime must be in 24h format HH:mm"),
+  room: z.string().trim().min(1, "room is required"),
+  maxCapacity: z.number({ message: "maxCapacity is required" }).int().min(1, "maxCapacity must be at least 1"),
+  assignedCount: z.number().int().min(0, "assignedCount cannot be negative").optional(),
+});
+
+/**
+ * Validator for updating a course offering (Requirements 25 & 27).
+ */
+export const updateCourseOfferingSchema = z.object({
+  academicYear: z
+    .string()
+    .regex(academicYearRegex, "academicYear must follow format YYYY/YYYY (e.g. 2026/2027)")
+    .optional(),
+  season: z.enum(TERM_SEASONS, {
+    message: `season must be one of: ${TERM_SEASONS.join(", ")}`,
+  }).optional(),
+  courseCode: z.string().trim().min(1, "courseCode cannot be empty").optional(),
+  isPublished: z.boolean().optional(),
+  instructors: z.array(z.string().trim().min(1)).optional(),
+  eligibleCohorts: z.array(eligibleCohortSchema).optional(),
+  slots: z.array(updateSlotSchema).min(1, "At least one slot is required in a course offering").optional(),
+});
+
 export type CreateCourseOfferingSchemaInput = z.infer<typeof createCourseOfferingSchema>;
 export type CreateSlotSchemaInput = z.infer<typeof createSlotSchema>;
 export type EligibleCohortSchemaInput = z.infer<typeof eligibleCohortSchema>;
+export type UpdateSlotSchemaInput = z.infer<typeof updateSlotSchema>;
+export type UpdateCourseOfferingSchemaInput = z.infer<typeof updateCourseOfferingSchema>;

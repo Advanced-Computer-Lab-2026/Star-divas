@@ -4,36 +4,46 @@
  * File overview: Controls the Student Schedule page states, including fetching,
  * loading, failures, refresh, and navigation back to the dashboard.
  */
-import Link from "next/link";
-import { SPACING } from "@/constants";
+import type { ReactNode } from "react";
 import { useStudentSchedule } from "@/hooks/useStudentSchedule";
 import type { ScheduleQuery } from "@/types/schedule.types";
-import CreateSomethingButton from "@/components/ui/createSomethingButton";
+import Alert from "@/components/ui/alert";
+import SecondaryButton from "@/components/ui/secondaryButton";
+import PageHeader from "@/components/shared/pageHeader";
+import PageShell from "@/components/shared/pageShell";
 import StudentScheduleView from "./studentScheduleView";
 
-export default function StudentScheduleScreen(query: ScheduleQuery) {
+export default function StudentScheduleScreen({ children, ...query }: ScheduleQuery & { children?: ReactNode }) {
   const { isLoading, data, error, refresh } = useStudentSchedule(query);
   return (
-    <main className="min-h-screen w-full min-w-0 bg-canvas px-md py-lg font-sans text-body md:px-lg">
-      <div className="mx-auto w-full min-w-0 space-y-lg" style={{ maxWidth: `calc(${SPACING.xl} * 40)` }}>
-        <nav aria-label="Schedule navigation" className="flex items-center justify-between gap-md">
-          <Link href="/" className="text-sm text-link underline underline-offset-4">Back to home</Link>
-          <CreateSomethingButton label="Refresh schedule" showIcon={false} onClick={refresh} isLoading={isLoading} />
-        </nav>
-        {isLoading ? (
-          <section role="status" aria-live="polite" className="rounded-lg border border-hairline bg-surface-soft p-lg">
-            <h1 className="text-2xl font-normal text-ink">Weekly schedule</h1>
-            <p className="mt-xs text-sm text-muted">Loading the latest schedule…</p>
-          </section>
-        ) : error ? (
-          <section role="status" className="rounded-lg border border-hairline bg-surface-soft p-lg">
-            <h1 className="text-2xl font-normal text-ink">{error.status === 401 ? "Sign in to view your schedule" : error.status === 403 ? "Schedule access restricted" : error.status === 404 ? "Schedule not available yet" : error.status === 409 ? "Schedule data needs attention" : "Unable to load schedule"}</h1>
-            <p className="mt-xs text-sm text-muted">{error.message}</p>
-            {error.status === 404 ? <p className="mt-xs text-sm text-muted">Your schedule will appear here when it is available for you to view.</p> : null}
-            {error.status === 0 || error.status >= 500 ? <div className="mt-md"><CreateSomethingButton label="Try again" showIcon={false} onClick={refresh} /></div> : null}
-          </section>
-        ) : data ? <StudentScheduleView schedule={data} /> : null}
+    <PageShell className="space-y-6">
+      <div className="flex justify-end">
+        <SecondaryButton size="sm" onClick={refresh} disabled={isLoading}>
+          {isLoading ? "Refreshing…" : "Refresh schedule"}
+        </SecondaryButton>
       </div>
-    </main>
+        {isLoading ? (
+          <div className="space-y-4">
+            <PageHeader title="Weekly schedule" description="View the latest timetable for the selected academic term." />
+            <Alert>Loading the latest schedule…</Alert>
+          </div>
+        ) : error ? (
+          <div className="space-y-4">
+            <PageHeader title={error.status === 401 ? "Sign in to view your schedule" : error.status === 403 ? "Schedule access restricted" : error.status === 404 ? "Schedule not available yet" : error.status === 409 ? "Schedule data needs attention" : "Unable to load schedule"} />
+            <Alert tone={error.status === 0 || error.status >= 500 ? "error" : "neutral"}>
+              <p>{error.message}</p>
+              {error.status === 404 ? <p className="mt-2">Your schedule will appear here when it is available for you to view.</p> : null}
+              {error.status === 0 || error.status >= 500 ? (
+                <div className="mt-4"><SecondaryButton size="sm" onClick={refresh}>Try again</SecondaryButton></div>
+              ) : null}
+            </Alert>
+          </div>
+        ) : data ? (
+          <>
+            <StudentScheduleView schedule={data} />
+            {children}
+          </>
+        ) : null}
+    </PageShell>
   );
 }

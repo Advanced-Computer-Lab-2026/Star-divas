@@ -2,14 +2,17 @@
  * File overview: Provides the read-only database operations needed to assemble
  * a student's schedule, registered courses, term, and catalogue information.
  */
+import "server-only";
 import { Types } from "mongoose";
-import { getDatabase } from "@/lib/db";
+import { connectToDatabase, getDatabase } from "@/lib/db";
 import { Schedule } from "@/models/Schedule";
+import { ScheduleTemplate } from "@/models/ScheduleTemplate";
 import type {
   ScheduleCourse,
   ScheduleReadRepository,
   ScheduleRecord,
   ScheduleStudent,
+  ScheduleTemplateRecord,
   ScheduleTerm,
 } from "@/types/schedule.types";
 
@@ -48,7 +51,7 @@ export class ScheduleRepository implements ScheduleReadRepository {
   }
 
   async findSchedule(studentId: string, termId: string): Promise<ScheduleRecord | null> {
-    await getDatabase();
+    await connectToDatabase();
     const schedule = await Schedule.findOne({ studentId, term: new Types.ObjectId(termId) }).lean().exec();
     if (!schedule) return null;
     return {
@@ -80,6 +83,35 @@ export class ScheduleRepository implements ScheduleReadRepository {
       title: course.title,
       creditHours: typeof course.creditHours === "number" ? course.creditHours : null,
     }]));
+  }
+
+  async findPublishedTemplates(termId: string): Promise<ScheduleTemplateRecord[]> {
+    await connectToDatabase();
+    const templates = await ScheduleTemplate.find({
+      term: new Types.ObjectId(termId),
+      isPublished: true,
+    }).sort({ studyGroup: 1, major: 1, semester: 1 }).lean().exec();
+
+    return templates.map((template) => ({
+      id: template._id.toString(),
+      academicYear: template.academicYear,
+      term: template.term.toString(),
+      season: template.season ?? undefined,
+      faculty: template.faculty,
+      major: template.major,
+      semester: template.semester,
+      studyGroup: template.studyGroup,
+      isPublished: template.isPublished,
+      slots: template.slots.map((slot) => ({
+        courseCode: slot.courseCode,
+        slotId: slot.slotId,
+        type: slot.type,
+        day: slot.day,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        room: slot.room,
+      })),
+    }));
   }
 }
 

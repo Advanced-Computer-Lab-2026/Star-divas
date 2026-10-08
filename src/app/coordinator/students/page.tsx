@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { formatCairoDateTime } from "@/components/advisors/advisorUi";
 import Alert from "@/components/ui/alert";
+import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
+import { TextField } from "@/components/ui/textField";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
@@ -41,20 +44,83 @@ type Student = {
   lastUpdatedAt: string | null;
 };
 
-const COLUMNS = ["Student", "Type / major", "Semester", "Assigned advisor", "Workflow status", "Blocking step", "Last update"];
+type StudentFilterState = {
+  search: string;
+  studentType: string;
+  major: string;
+  semester: string;
+  academicStanding: string;
+  workflowStatus: string;
+  accountStatus: string;
+  blockingStep: string;
+};
+
+const COLUMNS = ["Student", "Type / major", "Semester", "Assigned advisor", "Workflow status", "Blocking step", "Last update", "Details"];
+const WORKFLOW_STATUSES = [
+  "scheduleAssigned",
+  "swapRequestOpen",
+  "swapCompleted",
+  "swapWithdrawn",
+  "swapExpired",
+  "notStarted",
+  "draft",
+  "readyForStudentReview",
+  "changeRequestPending",
+  "pendingApproval",
+  "awaitingPaymentChoice",
+  "deferredToNextInstallment",
+  "readyToProcess",
+  "processed",
+  "reopened",
+] as const;
+const MAJORS = ["CS", "DMET"] as const;
+const ACADEMIC_STANDINGS = ["good", "probation"] as const;
+const ACCOUNT_STATUSES = ["active", "inactive"] as const;
+const defaultFilters: StudentFilterState = {
+  search: "",
+  studentType: "",
+  major: "",
+  semester: "",
+  academicStanding: "",
+  workflowStatus: "",
+  accountStatus: "",
+  blockingStep: "",
+};
+
+function formatQueryString(filters: StudentFilterState) {
+  const params = new URLSearchParams();
+
+  if (filters.search.trim()) params.set("search", filters.search.trim());
+  if (filters.studentType) params.set("studentType", filters.studentType);
+  if (filters.major) params.set("major", filters.major);
+  if (filters.semester) params.set("semester", filters.semester);
+  if (filters.academicStanding) params.set("academicStanding", filters.academicStanding);
+  if (filters.workflowStatus) params.set("workflowStatus", filters.workflowStatus);
+  if (filters.accountStatus) params.set("accountStatus", filters.accountStatus);
+  if (filters.blockingStep.trim()) params.set("blockingStep", filters.blockingStep.trim());
+
+  return params.toString();
+}
 
 export default function CoordinatorStudentsPage() {
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<StudentFilterState>(defaultFilters);
   const [reloadKey, setReloadKey] = useState(0);
+
+  const queryString = useMemo(() => formatQueryString(filters), [filters]);
 
   useEffect(() => {
     let active = true;
 
     async function loadStudents() {
+      setLoading(true);
+      setError(null);
+
       try {
-        const response = await fetch("/api/students", { cache: "no-store" });
+        const requestUrl = `/api/students${queryString ? `?${queryString}` : ""}`;
+        const response = await fetch(requestUrl, { cache: "no-store" });
         const result = await response.json();
         if (!response.ok) {
           const message = response.status === 401
@@ -76,12 +142,10 @@ export default function CoordinatorStudentsPage() {
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [queryString, reloadKey]);
 
-  function retry() {
-    setLoading(true);
-    setError(null);
-    setReloadKey((key) => key + 1);
+  function clearFilters() {
+    setFilters(defaultFilters);
   }
 
   return (
@@ -100,20 +164,109 @@ export default function CoordinatorStudentsPage() {
           description="Workflow status is derived from schedule and request activity."
         />
 
+        <form className="rounded-md border border-hairline bg-surface-soft p-4" onSubmit={(event) => event.preventDefault()}>
+          <TextField
+            label="Search students"
+            placeholder="Student ID, full name or GUC email"
+            value={filters.search}
+            onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
+          />
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <DropDown
+              label="Student type"
+              value={filters.studentType}
+              onChange={(event) => setFilters((current) => ({ ...current, studentType: event.target.value }))}
+            >
+              <option value="">All student types</option>
+              <option value="normalStudent">Normal students</option>
+              <option value="advisingStudent">Advising students</option>
+            </DropDown>
+
+            <DropDown
+              label="Major"
+              value={filters.major}
+              onChange={(event) => setFilters((current) => ({ ...current, major: event.target.value }))}
+            >
+              <option value="">All majors</option>
+              {MAJORS.map((major) => (
+                <option key={major} value={major}>{major}</option>
+              ))}
+            </DropDown>
+
+            <DropDown
+              label="Semester"
+              value={filters.semester}
+              onChange={(event) => setFilters((current) => ({ ...current, semester: event.target.value }))}
+            >
+              <option value="">All semesters</option>
+              {Array.from({ length: 20 }, (_, index) => index + 1).map((semester) => (
+                <option key={semester} value={String(semester)}>{semester}</option>
+              ))}
+            </DropDown>
+
+            <DropDown
+              label="Academic standing"
+              value={filters.academicStanding}
+              onChange={(event) => setFilters((current) => ({ ...current, academicStanding: event.target.value }))}
+            >
+              <option value="">All standings</option>
+              {ACADEMIC_STANDINGS.map((standing) => (
+                <option key={standing} value={standing}>{standing === "good" ? "Good" : "Probation"}</option>
+              ))}
+            </DropDown>
+
+            <DropDown
+              label="Workflow status"
+              value={filters.workflowStatus}
+              onChange={(event) => setFilters((current) => ({ ...current, workflowStatus: event.target.value }))}
+            >
+              <option value="">All workflow statuses</option>
+              {WORKFLOW_STATUSES.map((status) => (
+                <option key={status} value={status}>{status}</option>
+              ))}
+            </DropDown>
+
+            <DropDown
+              label="Account status"
+              value={filters.accountStatus}
+              onChange={(event) => setFilters((current) => ({ ...current, accountStatus: event.target.value }))}
+            >
+              <option value="">All account statuses</option>
+              {ACCOUNT_STATUSES.map((status) => (
+                <option key={status} value={status}>{status === "active" ? "Active" : "Inactive"}</option>
+              ))}
+            </DropDown>
+
+            <TextField
+              label="Blocking step"
+              placeholder="Any blocking step"
+              value={filters.blockingStep}
+              onChange={(event) => setFilters((current) => ({ ...current, blockingStep: event.target.value }))}
+            />
+          </div>
+
+          <div className="mt-4 flex justify-end">
+            <SecondaryButton type="button" onClick={clearFilters} disabled={Object.values(filters).every((value) => value === "")}>
+              Clear filters
+            </SecondaryButton>
+          </div>
+        </form>
+
         {error ? (
           <Alert tone="error">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <span>{error}</span>
-              <SecondaryButton size="sm" onClick={retry}>Retry</SecondaryButton>
+              <SecondaryButton size="sm" onClick={() => setReloadKey((value) => value + 1)}>Retry</SecondaryButton>
             </div>
           </Alert>
         ) : loading ? (
           <Alert>Loading student workflows…</Alert>
         ) : students.length === 0 ? (
-          <EmptyState>No students found.</EmptyState>
+          <EmptyState>No students match the current search and filters.</EmptyState>
         ) : (
           <div className="overflow-x-auto rounded-md border border-hairline">
-            <table className="w-full min-w-[960px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[1040px] border-collapse text-left text-sm">
               <thead className="bg-surface-soft text-muted">
                 <tr>
                   {COLUMNS.map((heading) => (
@@ -147,6 +300,14 @@ export default function CoordinatorStudentsPage() {
                     <td className="px-4 py-3"><WorkflowStatusBadge status={student.workflowStatus} /></td>
                     <td className="min-w-40 px-4 py-3 text-body">{student.blockingStep ?? "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-body">{student.lastUpdatedAt ? formatCairoDateTime(student.lastUpdatedAt) : "—"}</td>
+                    <td className="px-4 py-3">
+                      <Link
+                        href={`/coordinator/students/${encodeURIComponent(student.studentId)}`}
+                        className="whitespace-nowrap font-medium text-link active:text-link-active"
+                      >
+                        Open student<span className="sr-only"> {student.fullName}</span>
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>
