@@ -30,6 +30,8 @@ const INVALID_CREDENTIALS =
   "That email and password don't match. Check them and try again.";
 const INVALID_OTP =
   "That code is wrong or has expired. Check it or request a new one.";
+const EMAIL_NOT_SENT =
+  "We couldn't send the code to your email right now. Please try again in a few minutes.";
 const BCRYPT_ROUNDS = 10;
 // Compared against when no account matches, so response time does not reveal
 // which emails exist.
@@ -64,6 +66,8 @@ export interface AuthServiceOptions {
     recipientName: string;
     otp: string;
   }) => Promise<void>;
+  /** Turns a send failure into a log line; defaults to the raw error message. */
+  describeSendError?: (error: unknown) => string;
   now?: () => Date;
   generateOtp?: () => string;
   otpSecret?: () => string | undefined;
@@ -92,6 +96,7 @@ function emailMatchesRole(user: AuthUser): boolean {
 export class AuthService {
   private readonly users: AuthUserStore;
   private readonly sendOtpEmail: AuthServiceOptions["sendOtpEmail"];
+  private readonly describeSendError: (error: unknown) => string;
   private readonly now: () => Date;
   private readonly generateOtp: () => string;
   private readonly otpSecret: () => string | undefined;
@@ -99,6 +104,9 @@ export class AuthService {
   constructor(options: AuthServiceOptions) {
     this.users = options.users;
     this.sendOtpEmail = options.sendOtpEmail;
+    this.describeSendError =
+      options.describeSendError ??
+      ((error) => (error instanceof Error ? error.message : "Unknown error"));
     this.now = options.now ?? (() => new Date());
     this.generateOtp =
       options.generateOtp ??
@@ -161,7 +169,8 @@ export class AuthService {
       });
     } catch (error) {
       await this.users.clearResetOtp(id);
-      throw error;
+      console.error("Password-reset email failed:", this.describeSendError(error), error);
+      throw new AuthError(EMAIL_NOT_SENT, 503);
     }
   }
 

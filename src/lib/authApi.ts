@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { DatabaseConnectionError } from "@/lib/db";
-import { sendPasswordResetOtpEmail } from "@/lib/mailer";
+import { describeMailError, sendPasswordResetOtpEmail } from "@/lib/mailer";
 import { userRepository } from "@/repositories/user.repository";
 import { AuthError, AuthService } from "@/services/auth.service";
 
 export const authService = new AuthService({
   users: userRepository,
-  sendOtpEmail: sendPasswordResetOtpEmail,
+  sendOtpEmail: (input) => sendPasswordResetOtpEmail(input),
+  describeSendError: describeMailError,
 });
 
 export async function readJsonBody(request: Request): Promise<unknown> {
