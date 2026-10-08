@@ -29,7 +29,10 @@ export async function GET(request: Request) {
   try {
     const actor = await getAuthenticatedActor(request);
     const data = await termService.listTerms(actor);
-    return NextResponse.json({ success: true, data });
+    return NextResponse.json(
+      { success: true, data },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     return termErrorResponse(error);
   }

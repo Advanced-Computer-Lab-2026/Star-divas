@@ -45,6 +45,12 @@ interface ApiResponse<T> {
   };
 }
 
+function redirectIfUnauthenticated(status: number): boolean {
+  if (status !== 401) return false;
+  window.location.replace("/api/auth/logout");
+  return true;
+}
+
 function displayDate(value: string): string {
   return new Intl.DateTimeFormat("en-GB", {
     dateStyle: "medium",
@@ -68,7 +74,11 @@ export default function AcademicTermsPage() {
 
     async function loadTerms() {
       try {
-        const response = await fetch("/api/terms");
+        const response = await fetch("/api/terms", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (redirectIfUnauthenticated(response.status)) return;
         const result: ApiResponse<AcademicTerm[]> | null = await response
           .json()
           .catch(() => null);
@@ -148,14 +158,16 @@ export default function AcademicTermsPage() {
           ? `/api/terms/${encodeURIComponent(editingTermId)}`
           : "/api/terms",
         {
-        method: editingTermId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed.data),
+          method: editingTermId ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(parsed.data),
         }
       );
       const result: ApiResponse<AcademicTerm> | null = await response
         .json()
         .catch(() => null);
+      if (redirectIfUnauthenticated(response.status)) return;
       if (!response.ok) {
         const serverFieldErrors = result?.details?.fieldErrors;
         if (serverFieldErrors) {

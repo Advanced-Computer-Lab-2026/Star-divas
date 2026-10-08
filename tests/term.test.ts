@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PATCH as updateTermRoute } from "@/app/api/terms/[id]/route";
+import {
+  GET as listTermsRoute,
+  POST as createTermRoute,
+} from "@/app/api/terms/route";
+import { SESSION_COOKIE_NAME, createSessionToken } from "@/lib/session";
 import type { IUserDocument } from "@/models/User";
 import type { TermRepository } from "@/repositories/term.repository";
+import { termRepository } from "@/repositories/term.repository";
+import { userRepository } from "@/repositories/user.repository";
 import {
   TermAuthenticationError,
   TermAuthorizationError,
@@ -193,4 +201,94 @@ test("reports an unknown term when date updates match no term", async () => {
     service.updateTermDates("unknown-term", validTermDates, administrator),
     TermNotFoundError
   );
+});
+
+test("term endpoints accept current signed administrator sessions only", async () => {
+  const originalSessionSecret = process.env.SESSION_SECRET;
+  process.env.SESSION_SECRET = "term-route-test-secret";
+  const originalFindById = userRepository.findById;
+  const originalFindAll = termRepository.findAll;
+  const originalFindByYearSeason = termRepository.findByAcademicYearAndSeason;
+  const originalCreate = termRepository.create;
+  const originalUpdateDates = termRepository.updateDates;
+  const termDocument = {
+    _id: { toString: () => "term-id" },
+    ...validTerm,
+    termStart: new Date(`${validTerm.termStart}T00:00:00.000Z`),
+    termEnd: new Date(`${validTerm.termEnd}T00:00:00.000Z`),
+    teachingStart: new Date(`${validTerm.teachingStart}T00:00:00.000Z`),
+    teachingEnd: new Date(`${validTerm.teachingEnd}T00:00:00.000Z`),
+    advisingDeadline: new Date(`${validTerm.advisingDeadline}T00:00:00.000Z`),
+    swapDeadline: new Date(`${validTerm.swapDeadline}T00:00:00.000Z`),
+  };
+  const actors: Record<string, IUserDocument> = {
+    admin: administrator,
+    coordinator: {
+      ...administrator,
+      role: "coordinator",
+    } as IUserDocument,
+  };
+  userRepository.findById = (async (id: string) =>
+    actors[id] ?? null) as typeof userRepository.findById;
+  termRepository.findAll = async () => [termDocument as never];
+  termRepository.findByAcademicYearAndSeason = async () => null;
+  termRepository.create = async () => termDocument as never;
+  termRepository.updateDates = async () => termDocument as never;
+
+  function request(path: string, userId?: string, body?: unknown): Request {
+    const headers = new Headers();
+    if (userId) {
+      const token = createSessionToken(
+        userId,
+        new Date(Date.now() + 60_000),
+        undefined,
+        userId === "coordinator" ? "coordinator" : "administrator"
+      );
+      headers.set("cookie", `${SESSION_COOKIE_NAME}=${token}`);
+    }
+    if (body !== undefined) headers.set("content-type", "application/json");
+    return new Request(`http://localhost:3000${path}`, {
+      method: body === undefined ? "GET" : path.endsWith("/term-id") ? "PATCH" : "POST",
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
+
+  try {
+    const unauthenticated = await listTermsRoute(request("/api/terms"));
+    assert.equal(unauthenticated.status, 401);
+
+    const forbidden = await listTermsRoute(
+      request("/api/terms", "coordinator")
+    );
+    assert.equal(forbidden.status, 403);
+
+    const listed = await listTermsRoute(request("/api/terms", "admin"));
+    assert.equal(listed.status, 200);
+    assert.equal(listed.headers.get("cache-control"), "no-store");
+    assert.equal((await listed.json()).data[0].id, "term-id");
+
+    const created = await createTermRoute(
+      request("/api/terms", "admin", validTerm)
+    );
+    assert.equal(created.status, 201);
+
+    const updated = await updateTermRoute(
+      request("/api/terms/term-id", "admin", validTermDates),
+      { params: Promise.resolve({ id: "term-id" }) }
+    );
+    assert.equal(updated.status, 200);
+    assert.equal((await updated.json()).data.id, "term-id");
+  } finally {
+    if (originalSessionSecret === undefined) {
+      delete process.env.SESSION_SECRET;
+    } else {
+      process.env.SESSION_SECRET = originalSessionSecret;
+    }
+    userRepository.findById = originalFindById;
+    termRepository.findAll = originalFindAll;
+    termRepository.findByAcademicYearAndSeason = originalFindByYearSeason;
+    termRepository.create = originalCreate;
+    termRepository.updateDates = originalUpdateDates;
+  }
 });
