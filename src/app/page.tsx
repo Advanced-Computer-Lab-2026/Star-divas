@@ -16,8 +16,7 @@ export default async function HomePage() {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   const actor = token ? await getActorFromSessionToken(token) : null;
-  // If not logged in, redirect to course offerings for testing instead of logout
-  if (!actor) redirect("/admin/course-offerings");
+  if (!actor) redirect("/api/auth/logout");
 
   const home = ROLE_HOME_PATHS[actor.role];
   if (home !== "/") redirect(home);

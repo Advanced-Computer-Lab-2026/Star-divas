@@ -13,10 +13,7 @@ import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
  * and page still re-reads the user record before returning data.
  */
 export function proxy(request: NextRequest) {
-  // Bypass login guard for testing purposes
-  return NextResponse.next();
 
-  /*
   const { pathname } = request.nextUrl;
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   const session = token ? verifySessionToken(token) : null;
@@ -40,7 +37,7 @@ export function proxy(request: NextRequest) {
   }
 
   return NextResponse.next();
-  */
+
 }
 
 export const config = {
