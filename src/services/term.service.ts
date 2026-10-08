@@ -1,0 +1,126 @@
+import type { IUserDocument } from "@/models/User";
+import {
+  termRepository,
+  TermRepository,
+} from "@/repositories/term.repository";
+import type { AcademicTerm, AcademicTermInput } from "@/types/term.types";
+import { dateOnlyToUtcDate, dateToDateOnly } from "@/utils/termDates";
+import type {
+  CreateTermInput,
+  UpdateTermDatesInput,
+} from "@/validators/term.validator";
+
+export class TermAuthenticationError extends Error {}
+export class TermAuthorizationError extends Error {}
+export class TermConflictError extends Error {}
+export class TermNotFoundError extends Error {}
+
+function assertAdministrator(actor: IUserDocument | null): asserts actor is IUserDocument {
+  if (!actor || actor.accountStatus !== "active") {
+    throw new TermAuthenticationError("Authentication required");
+  }
+  if (actor.role !== "administrator") {
+    throw new TermAuthorizationError("Administrator access is required");
+  }
+}
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === 11000
+  );
+}
+
+function toAcademicTerm(term: {
+  _id: { toString(): string };
+  academicYear: string;
+  season: AcademicTermInput["season"];
+  termStart: Date;
+  termEnd: Date;
+  teachingStart: Date;
+  teachingEnd: Date;
+  advisingDeadline: Date;
+  swapDeadline: Date;
+}): AcademicTerm {
+  return {
+    id: term._id.toString(),
+    academicYear: term.academicYear,
+    season: term.season,
+    termStart: dateToDateOnly(term.termStart),
+    termEnd: dateToDateOnly(term.termEnd),
+    teachingStart: dateToDateOnly(term.teachingStart),
+    teachingEnd: dateToDateOnly(term.teachingEnd),
+    advisingDeadline: dateToDateOnly(term.advisingDeadline),
+    swapDeadline: dateToDateOnly(term.swapDeadline),
+  };
+}
+
+export class TermService {
+  constructor(private readonly terms: TermRepository = termRepository) {}
+
+  async listTerms(actor: IUserDocument | null): Promise<AcademicTerm[]> {
+    assertAdministrator(actor);
+    const terms = await this.terms.findAll();
+    return terms.map(toAcademicTerm);
+  }
+
+  async createTerm(
+    input: CreateTermInput,
+    actor: IUserDocument | null
+  ): Promise<AcademicTerm> {
+    assertAdministrator(actor);
+
+    const existing = await this.terms.findByAcademicYearAndSeason(
+      input.academicYear,
+      input.season
+    );
+    if (existing) {
+      throw new TermConflictError(
+        `A ${input.season} term already exists for ${input.academicYear}`
+      );
+    }
+
+    try {
+      const term = await this.terms.create({
+        academicYear: input.academicYear,
+        season: input.season,
+        termStart: dateOnlyToUtcDate(input.termStart),
+        termEnd: dateOnlyToUtcDate(input.termEnd),
+        teachingStart: dateOnlyToUtcDate(input.teachingStart),
+        teachingEnd: dateOnlyToUtcDate(input.teachingEnd),
+        advisingDeadline: dateOnlyToUtcDate(input.advisingDeadline),
+        swapDeadline: dateOnlyToUtcDate(input.swapDeadline),
+      });
+      return toAcademicTerm(term);
+    } catch (error) {
+      if (isDuplicateKeyError(error)) {
+        throw new TermConflictError(
+          `A ${input.season} term already exists for ${input.academicYear}`
+        );
+      }
+      throw error;
+    }
+  }
+
+  async updateTermDates(
+    id: string,
+    input: UpdateTermDatesInput,
+    actor: IUserDocument | null
+  ): Promise<AcademicTerm> {
+    assertAdministrator(actor);
+    const term = await this.terms.updateDates(id, {
+      termStart: dateOnlyToUtcDate(input.termStart),
+      termEnd: dateOnlyToUtcDate(input.termEnd),
+      teachingStart: dateOnlyToUtcDate(input.teachingStart),
+      teachingEnd: dateOnlyToUtcDate(input.teachingEnd),
+      advisingDeadline: dateOnlyToUtcDate(input.advisingDeadline),
+      swapDeadline: dateOnlyToUtcDate(input.swapDeadline),
+    });
+    if (!term) throw new TermNotFoundError("Academic term not found");
+    return toAcademicTerm(term);
+  }
+}
+
+export const termService = new TermService();

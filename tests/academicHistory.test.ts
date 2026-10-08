@@ -218,6 +218,37 @@ test("rejects preference updates after the advising deadline", async () => {
   );
 });
 
+test("allows preference updates through the advising deadline day in Cairo", async () => {
+  let didUpdate = false;
+  const service = new AcademicHistoryService(
+    {
+      updatePreferences: async () => {
+        didUpdate = true;
+        return true;
+      },
+    } as never,
+    {} as never,
+    {
+      findById: async () => ({
+        advisingDeadline: new Date("2026-01-01T00:00:00.000Z"),
+      }),
+    } as never,
+    {} as never
+  );
+
+  await service.updatePreferences(
+    "64-11111",
+    {
+      termId: "6701a2b3c4d5e6f7a8b9c0d1",
+      ranked: [],
+      note: "",
+    },
+    advisingActor,
+    new Date("2026-01-01T21:59:59.999Z")
+  );
+  assert.equal(didUpdate, true);
+});
+
 test("does not return preferences from a different academic term", async () => {
   const storedTerm = new Types.ObjectId("6701a2b3c4d5e6f7a8b9c0d1");
   const requestedTerm = new Types.ObjectId("6701a2b3c4d5e6f7a8b9c0d2");

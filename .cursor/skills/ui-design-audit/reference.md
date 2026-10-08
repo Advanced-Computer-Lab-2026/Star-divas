@@ -7,6 +7,7 @@ Section names in brackets refer to `docs/DESIGN.md`.
 - Colors come from Tailwind tokens in `src/app/globals.css` (`bg-canvas`, `text-ink`, `border-hairline`, …) or `COLORS` in `src/constants/design.ts`. No hex values, arbitrary color values, or opacity tints such as `text-muted/60`. [Colors]
 - Text roles: `text-ink` for headings and strong values, `text-body` for running text, `text-muted` for captions and secondary info. `text-border-strong` is reserved for placeholders and disabled text.
 - Semantic colors carry meaning only: `error`, `error-border`, and `error-surface`; `success` and `success-border`; `info` and `info-border`. [Colors > Semantic]
+- Modal backdrops use the semantic `overlay` token, derived from `surface-dark`; do not add opacity modifiers to color utilities.
 - Signature colors (`signature-*`) are for full signature cards only, never for badges, chips, counters, or notices. [Colors > Signature Card Surfaces]
 - `surface-dark` and `on-dark` are for marketing-style hero cards only; app pages don't use dark hero panels.
 
@@ -49,6 +50,7 @@ Section names in brackets refer to `docs/DESIGN.md`.
 - One primary CTA (`CreateSomethingButton`) per viewport. Filters, pagination, Cancel, Add-to-list, and Retry use `SecondaryButton`.
 - Collapsed or animated-away regions get `inert` so they leave the tab order.
 - Links use `text-link active:text-link-active`, with no underline by default.
+- Modal forms use native `<dialog>` for focus containment and Escape handling, with a tokenized backdrop and a clear Cancel action.
 
 ## Shared primitives
 
