@@ -145,10 +145,13 @@ await database.collection("users").bulkWrite(
         update: {
           $set: {
             ...fields,
-            passwordHash: "$demo$replace-when-authentication-is-integrated",
             accountStatus: "active",
           },
-          $setOnInsert: { _id },
+          // Never overwrite a password set by npm run seed:auth or a reset.
+          $setOnInsert: {
+            _id,
+            passwordHash: "$demo$replace-when-authentication-is-integrated",
+          },
         },
         upsert: true,
       },
@@ -223,7 +226,13 @@ await database.collection("users").bulkWrite(
   students.map((student) => ({
     updateOne: {
       filter: { studentId: student.studentId },
-      update: { $set: student },
+      update: {
+        $set: Object.fromEntries(
+          Object.entries(student).filter(([key]) => key !== "passwordHash")
+        ),
+        // Never overwrite a password set by npm run seed:auth or a reset.
+        $setOnInsert: { passwordHash: student.passwordHash },
+      },
       upsert: true,
     },
   }))

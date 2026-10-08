@@ -1,0 +1,130 @@
+/**
+ * File overview: Applies Student Schedule access rules and combines repository
+ * data into the weekly timetable, registered-course, and slot-detail response.
+ */
+import type {
+  RegisteredCourse,
+  ScheduleQuery,
+  ScheduleReadRepository,
+  ScheduleViewer,
+  WeeklySchedule,
+} from "@/types/schedule.types";
+import { getDaysOff, getUniversityDate, sortScheduleSlots } from "@/utils/schedule.utils";
+
+export class ScheduleAccessError extends Error {}
+export class ScheduleUnavailableError extends Error {}
+export class ScheduleTermError extends Error {}
+export class ScheduleDataError extends Error {}
+
+/** Requirements 31–33 reader: never assigns slots or changes workflow/capacity. */
+export class ScheduleService {
+  constructor(private readonly repository: ScheduleReadRepository) {}
+
+  async getWeeklySchedule(viewer: ScheduleViewer, query: ScheduleQuery, now = new Date()): Promise<WeeklySchedule> {
+    if (viewer.accountStatus !== "active" || (viewer.role === "advisor" && viewer.inAdvisingSystem !== true)) {
+      throw new ScheduleAccessError("You do not have access to this schedule.");
+    }
+    const isStudent = viewer.role === "normalStudent" || viewer.role === "advisingStudent";
+    const studentId = query.studentId ?? (isStudent ? viewer.studentId : undefined);
+    if (!studentId || (isStudent && studentId !== viewer.studentId)) {
+      throw new ScheduleAccessError("You do not have access to this schedule.");
+    }
+    if (!isStudent && !["advisor", "coordinator", "administrator"].includes(viewer.role)) {
+      throw new ScheduleAccessError("You do not have access to this schedule.");
+    }
+
+    const student = await this.repository.findStudent(studentId);
+    if (!student) throw new ScheduleUnavailableError("No schedule is available to view.");
+    if ((isStudent && student.role !== viewer.role)
+      || ((viewer.role === "advisor" || viewer.role === "coordinator") && student.role !== "advisingStudent")) {
+      throw new ScheduleAccessError("You do not have access to this schedule.");
+    }
+
+    let term;
+    if (query.term) {
+      term = await this.repository.findTerm(query.term);
+    } else {
+      const terms = await this.repository.findCurrentTerms(getUniversityDate(now));
+      if (terms.length > 1) throw new ScheduleTermError("More than one term is current. Open a schedule for a specific term.");
+      term = terms[0];
+    }
+    if (!term) throw new ScheduleUnavailableError("No current academic term is available.");
+    const schedule = await this.repository.findSchedule(studentId, term.id);
+    if (!schedule || schedule.studentType !== student.role || schedule.term !== term.id
+      || schedule.studentId !== studentId || schedule.academicYear !== term.academicYear
+      || (schedule.season && schedule.season !== term.season)) {
+      throw new ScheduleUnavailableError("No schedule is available to view.");
+    }
+
+    if (isStudent) {
+      const processed = schedule.status === "processed";
+      // The schedule writer (req 79/80) certifies ALL academic/slot rules.
+      // A draft/reopened record stays hidden even when an old valid flag remains.
+      const reviewReady = student.role === "advisingStudent"
+        && schedule.status === "readyForStudentReview"
+        && schedule.validationStatus.isValid === true
+        && schedule.validationStatus.issues.length === 0
+        && schedule.assignedSlots.length > 0;
+      if (!processed && !reviewReady) {
+        throw new ScheduleUnavailableError("Your schedule is not available for viewing yet.");
+      }
+    }
+
+    const orderedSlots = sortScheduleSlots(schedule.assignedSlots);
+    const courseCodes = [...new Set(orderedSlots.map((slot) => slot.courseCode))]
+      .sort((left, right) => left.localeCompare(right));
+    const courses = await this.repository.findCourses(courseCodes);
+    let registeredCourses: RegisteredCourse[] | undefined;
+    let totalRegisteredCreditHours: number | undefined;
+
+    if (isStudent) {
+      registeredCourses = courseCodes.map((courseCode) => {
+        const course = courses.get(courseCode);
+        if (!course || !course.title.trim() || course.creditHours === null
+          || !Number.isFinite(course.creditHours) || course.creditHours <= 0) {
+          throw new ScheduleDataError(
+            `Credit-hour information is incomplete for ${courseCode}. Contact the scheduling team.`,
+          );
+        }
+        return {
+          courseCode,
+          courseName: course.title,
+          creditHours: course.creditHours,
+          // Requirement 33 uses the persisted schedule snapshot. Keeping this
+          // assembly in the service prevents the browser from inventing links
+          // between catalogue courses and assigned meetings.
+          assignedSlots: orderedSlots
+            .filter((slot) => slot.courseCode === courseCode)
+            .map((slot) => ({
+              slotId: slot.slotId,
+              type: slot.type,
+              day: slot.day,
+              startTime: slot.startTime,
+              endTime: slot.endTime,
+              room: slot.room,
+            })),
+        };
+      });
+      totalRegisteredCreditHours = registeredCourses.reduce(
+        (total, course) => total + course.creditHours,
+        0,
+      );
+      if (schedule.totalCreditHours !== totalRegisteredCreditHours) {
+        throw new ScheduleDataError(
+          "The registered credit-hour total is inconsistent. Contact the scheduling team.",
+        );
+      }
+    }
+
+    return {
+      id: schedule.id, student, term, studyGroup: schedule.studyGroup,
+      status: schedule.status, version: schedule.version, isStaffView: !isStudent,
+      slots: orderedSlots.map((slot) => ({
+        ...slot, courseName: courses.get(slot.courseCode)?.title || "Course name unavailable",
+      })),
+      daysOff: getDaysOff(schedule.assignedSlots),
+      registeredCourses,
+      totalRegisteredCreditHours,
+    };
+  }
+}

@@ -6,6 +6,7 @@ import { ADVISING_REASONS, MAJORS, SCHEDULE_STATUSES } from "@/constants";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
+import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 import Alert from "@/components/ui/alert";
 import { CreateSomethingButton } from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
@@ -228,7 +229,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
               <td className="px-4 py-3"><p className="font-medium text-ink">{student.fullName}</p><p className="mt-1 text-muted">{student.studentId}</p><p className="mt-1 text-muted">{student.email}</p></td>
               <td className="px-4 py-3 text-body">{student.major || "Undeclared"} / {student.currentSemester ?? "—"}</td>
               <td className="px-4 py-3 text-body">{student.assignedAdvisorId?.fullName || "Unassigned"}{student.assignedAdvisorId && !student.assignedAdvisorId.inAdvisingSystem && <div className="mt-2"><StatusBadge tone="error">Advisor removed — reassign</StatusBadge></div>}</td>
-              <td className="px-4 py-3 text-body">{displayLabel(student.workflowStatus)}</td>
+              <td className="px-4 py-3"><WorkflowStatusBadge status={student.workflowStatus} /></td>
               <td className="px-4 py-3 text-body">{displayLabel(student.blockingStep)}</td>
               <td className="px-4 py-3 text-body">{student.workflowUpdatedAt ? formatCairoDateTime(student.workflowUpdatedAt) : "—"}</td>
               <td className="px-4 py-3"><Link className="whitespace-nowrap font-medium text-link active:text-link-active" href={`/advisor/students/${encodeURIComponent(student.studentId)}${coordinator ? "?workspace=coordinator" : ""}`}>Open student<span className="sr-only"> {student.fullName}</span></Link></td>

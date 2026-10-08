@@ -1,0 +1,85 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import type { UserRole } from "@/constants/users";
+
+// Signed session tokens. This module has no database imports so `src/proxy.ts`
+// can verify a cookie without loading Mongoose.
+
+export const SESSION_COOKIE_NAME = "guc_session";
+export const SESSION_MAX_AGE_SECONDS = 8 * 60 * 60;
+
+export interface SessionPayload {
+  userId: string;
+  expiresAt: number;
+  /** Used to reject sessions issued before a password reset. */
+  issuedAt?: number;
+  /** Routing hint only. Authorization always re-reads the user record. */
+  role?: UserRole;
+}
+
+function encode(value: string): string {
+  return Buffer.from(value).toString("base64url");
+}
+
+function decode(value: string): string {
+  return Buffer.from(value, "base64url").toString("utf8");
+}
+
+function sign(encodedPayload: string, secret: string): string {
+  return createHmac("sha256", secret).update(encodedPayload).digest("base64url");
+}
+
+export function createSessionToken(
+  userId: string,
+  expiresAt: Date,
+  secret = process.env.SESSION_SECRET,
+  role?: UserRole
+): string {
+  if (!secret) throw new Error("SESSION_SECRET is required");
+  const payload = encode(
+    JSON.stringify({
+      userId,
+      expiresAt: expiresAt.getTime(),
+      issuedAt: Date.now(),
+      role,
+    } satisfies SessionPayload)
+  );
+  return `${payload}.${sign(payload, secret)}`;
+}
+
+export function verifySessionToken(
+  token: string,
+  secret = process.env.SESSION_SECRET
+): SessionPayload | null {
+  if (!secret) return null;
+  const [payload, signature] = token.split(".");
+  if (!payload || !signature) return null;
+
+  const expected = sign(payload, secret);
+  const actualBuffer = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expected);
+  if (
+    actualBuffer.length !== expectedBuffer.length ||
+    !timingSafeEqual(actualBuffer, expectedBuffer)
+  ) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(decode(payload)) as SessionPayload;
+    if (!parsed.userId || parsed.expiresAt <= Date.now()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function sessionCookieOptions(maxAge = SESSION_MAX_AGE_SECONDS) {
+  return {
+    name: SESSION_COOKIE_NAME,
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge,
+  };
+}

@@ -20,6 +20,43 @@ export class UserRepository {
     return User.findById(id).exec();
   }
 
+  async setResetOtp(
+    id: Types.ObjectId | string,
+    resetOtp: { codeHash: string; expiresAt: Date; requestedAt: Date }
+  ): Promise<void> {
+    await connectToDatabase();
+    await User.updateOne(
+      { _id: id },
+      { $set: { resetOtp: { ...resetOtp, attempts: 0 } } }
+    ).exec();
+  }
+
+  async incrementResetOtpAttempts(id: Types.ObjectId | string): Promise<void> {
+    await connectToDatabase();
+    await User.updateOne(
+      { _id: id, resetOtp: { $ne: null } },
+      { $inc: { "resetOtp.attempts": 1 } }
+    ).exec();
+  }
+
+  async clearResetOtp(id: Types.ObjectId | string): Promise<void> {
+    await connectToDatabase();
+    await User.updateOne({ _id: id }, { $set: { resetOtp: null } }).exec();
+  }
+
+  /** Stores the new hash and consumes the one-time password in one write. */
+  async updatePassword(
+    id: Types.ObjectId | string,
+    passwordHash: string,
+    changedAt: Date
+  ): Promise<void> {
+    await connectToDatabase();
+    await User.updateOne(
+      { _id: id },
+      { $set: { passwordHash, passwordChangedAt: changedAt, resetOtp: null } }
+    ).exec();
+  }
+
   async updatePreferences(
     studentId: string,
     preferences: SchedulingPreferences
