@@ -1,20 +1,20 @@
 import mongoose, { Schema, type Document, type Model } from "mongoose";
 import { COURSE_TYPES, FACULTIES, MAJORS, TERM_SEASONS } from "@/constants";
 import type { CourseCatalogueRecord } from "@/types/academicHistory.types";
+import type { CourseCatalogueInput, CoursePlacement } from "@/types/course.types";
 
 export interface ICourseDocument
-  extends Omit<CourseCatalogueRecord, "_id">,
-    Document {
+  extends Document,
+    Omit<CourseCatalogueInput, "creditHours"> {
   lectureHours: number;
   tutorialHours: number;
   labHours: number;
   totalHours: number;
   courseType: (typeof COURSE_TYPES)[number];
   faculty: (typeof FACULTIES)[number];
-  placements: Array<{
-    major: (typeof MAJORS)[number];
-    semester: number;
-  }>;
+  creditHours: number | null;
+  placements: CoursePlacement[];
+  prerequisites: CourseCatalogueRecord["prerequisites"];
 }
 
 const CourseSchema = new Schema<ICourseDocument>(
@@ -25,7 +25,7 @@ const CourseSchema = new Schema<ICourseDocument>(
     tutorialHours: { type: Number, required: true, min: 0, default: 0 },
     labHours: { type: Number, required: true, min: 0, default: 0 },
     totalHours: { type: Number, required: true, min: 0, default: 0 },
-    creditHours: { type: Number, min: 0, default: null },
+    creditHours: { type: Number, required: true, min: 0.1 },
     courseType: { type: String, enum: COURSE_TYPES, required: true },
     faculty: { type: String, enum: FACULTIES, required: true },
     placements: {
@@ -34,17 +34,51 @@ const CourseSchema = new Schema<ICourseDocument>(
           {
             major: { type: String, enum: MAJORS, required: true },
             semester: { type: Number, min: 1, max: 10, required: true },
+            semesterEnd: { type: Number, min: 1, max: 10 },
           },
           { _id: false }
         ),
       ],
       default: [],
+      validate: {
+        validator: (placements: CoursePlacement[]) =>
+          placements.length > 0 &&
+          new Set(placements.map((placement) => placement.major)).size ===
+            placements.length &&
+          placements.every(
+            (placement) =>
+              placement.semesterEnd === undefined ||
+              placement.semesterEnd >= placement.semester
+          ),
+        message: "Add one placement per applicable major",
+      },
     },
-    offeringSeasons: { type: [String], enum: TERM_SEASONS, default: [] },
-    prerequisites: { type: [String], default: [] },
+    offeringSeasons: {
+      type: [String],
+      enum: TERM_SEASONS,
+      required: true,
+      validate: {
+        validator: (seasons: string[]) =>
+          new Set(seasons).size === seasons.length,
+        message: "Select at least one unique offering season",
+      },
+    },
+    prerequisites: {
+      type: [String],
+      default: [],
+      validate: {
+        validator: (codes: string[]) => new Set(codes).size === codes.length,
+        message: "Prerequisites must be unique",
+      },
+    },
   },
   { timestamps: true, collection: "courses" }
 );
+
+CourseSchema.pre("validate", function () {
+  this.creditHours =
+    this.lectureHours + this.tutorialHours + this.labHours;
+});
 
 CourseSchema.index({ code: 1 }, { unique: true });
 

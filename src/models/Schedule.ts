@@ -39,5 +39,5 @@ scheduleSchema.index({ studentId: 1, academicYear: 1, season: 1 });
 
 export type ScheduleDocument = mongoose.InferSchemaType<typeof scheduleSchema>;
 export const Schedule: mongoose.Model<ScheduleDocument> =
-  (mongoose.models.Schedule as mongoose.Model<ScheduleDocument> | undefined)
-  ?? mongoose.model<ScheduleDocument>("Schedule", scheduleSchema, "schedules");
+  (mongoose.models.schedules as mongoose.Model<ScheduleDocument> | undefined)
+  ?? mongoose.model<ScheduleDocument>("schedules", scheduleSchema, "schedules");

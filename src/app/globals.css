@@ -123,3 +123,24 @@ body {
   padding: 0;
   -webkit-font-smoothing: antialiased;
 }
+
+.course-catalogue-row {
+  transition: background-color 160ms ease;
+}
+
+@media (hover: hover) {
+  .course-catalogue-row:hover {
+    background-color: var(--surface-soft);
+  }
+}
+
+.course-catalogue-row:focus-visible {
+  outline: 2px solid var(--info-border);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-catalogue-row {
+    transition: none;
+  }
+}

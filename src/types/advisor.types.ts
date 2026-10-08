@@ -14,6 +14,9 @@ export interface AdvisorActor {
 }
 
 export interface AdvisingStudentSummary {
+  academicTerm?: { id: string; academicYear: string; season: string } | null;
+  scheduleStatus?: string | null;
+  pendingRequestTypes?: string[];
   _id: string;
   studentId: string;
   fullName: string;
@@ -28,7 +31,13 @@ export interface AdvisingStudentSummary {
   accountStatus?: string;
 }
 
+export type AdvisingWorkflowSnapshot = import("@/services/student-workflow").StudentWorkflowSnapshot & {
+  academicTerm?: { id: string; academicYear: string; season: string };
+  pendingRequestTypes?: string[];
+};
+
 export interface AdvisingStudentDetails extends AdvisingStudentSummary {
+  termHistory?: AdvisingTermProgress[];
   academicStanding?: string;
   gpa?: number;
   advisorHistory: { advisorId: AdvisorSummary | null; assignedAt: string; unassignedAt: string | null }[];
@@ -37,6 +46,15 @@ export interface AdvisingStudentDetails extends AdvisingStudentSummary {
     completed?: { code: string; grade: string; academicYear: string; season: string }[];
     current?: string[]; remaining?: string[]; failed?: string[]; unattended?: string[];
   };
+}
+
+export interface AdvisingTermProgress {
+  academicTerm: { id: string; academicYear: string; season: string } | null;
+  scheduleStatus: string | null;
+  workflowStatus: string;
+  blockingStep: string | null;
+  pendingRequestTypes: string[];
+  workflowUpdatedAt: string | null;
 }
 
 export interface AdvisingStudentPage {

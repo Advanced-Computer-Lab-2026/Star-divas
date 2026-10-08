@@ -1,8 +1,16 @@
 /**
  * File overview: Defines the shared Student Schedule data contracts used by the
- * database, service, API, and UI layers for requirements 31 through 33.
+ * database, service, API, and UI layers for requirements 31 through 34 and 49.
  */
-import type { AccountStatus, ScheduleStatus, TermSeason, TimetableDay, UserRole } from "@/constants";
+import type {
+  AccountStatus,
+  Faculty,
+  Major,
+  ScheduleStatus,
+  TermSeason,
+  TimetableDay,
+  UserRole,
+} from "@/constants";
 import type { IScheduleSlot } from "@/types/slot.types";
 
 /** Trusted, server-resolved identity. Never construct this from query parameters. */
@@ -64,6 +72,30 @@ export interface WeeklyScheduleSlot extends IScheduleSlot {
   courseName: string;
 }
 
+/** Published standard-group template read from MongoDB for requirement 34. */
+export interface ScheduleTemplateRecord {
+  id: string;
+  academicYear: string;
+  term: string;
+  season?: TermSeason;
+  faculty: Faculty;
+  major: Major;
+  semester: number;
+  studyGroup: number;
+  isPublished: boolean;
+  slots: IScheduleSlot[];
+}
+
+/** Browser-safe complete destination schedule for a whole-schedule swap preview. */
+export interface EligibleSwapGroup {
+  templateId: string;
+  studyGroup: number;
+  major: Major;
+  semester: number;
+  slots: WeeklyScheduleSlot[];
+  daysOff: TimetableDay[];
+}
+
 export interface WeeklySchedule {
   id: string;
   student: ScheduleStudent;
@@ -76,6 +108,7 @@ export interface WeeklySchedule {
   isStaffView: boolean;
   registeredCourses?: RegisteredCourse[];
   totalRegisteredCreditHours?: number;
+  eligibleSwapGroups?: EligibleSwapGroup[];
 }
 
 export interface ScheduleQuery {
@@ -90,6 +123,7 @@ export interface ScheduleReadRepository {
   findCurrentTerms(universityDate: string): Promise<ScheduleTerm[]>;
   findSchedule(studentId: string, termId: string): Promise<ScheduleRecord | null>;
   findCourses(courseCodes: string[]): Promise<Map<string, ScheduleCourse>>;
+  findPublishedTemplates(termId: string): Promise<ScheduleTemplateRecord[]>;
 }
 
 export interface AssignStudentGroupInput {

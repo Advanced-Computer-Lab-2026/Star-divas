@@ -20,8 +20,6 @@ export const advisingStudentQuerySchema = z.object({
   pendingRequestType: z.enum(["slotChange", "mandatoryCourseRemoval", "extraHours", "exitExam", "graduationPlan"]).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
-}).refine(input => !(input.scheduleStatus || input.pendingRequestType) || !!input.term, {
-  message: "Select an academic term for schedule or pending-request filters", path: ["term"],
 });
 
 export const advisorMembershipSchema = advisorEmailSchema.extend({

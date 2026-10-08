@@ -1,4 +1,7 @@
-// src/models/ScheduleTemplate.ts
+/**
+ * File overview: Defines the documented schedule_templates collection used for
+ * standard schedule template management (Req 28-30) and student schedule preview (Req 34).
+ */
 import mongoose, { Schema, type Document, type Model } from "mongoose";
 import {
   FACULTIES,
@@ -110,6 +113,7 @@ const ScheduleTemplateSchema = new Schema<IScheduleTemplateDocument>(
     isPublished: {
       type: Boolean,
       default: false,
+      required: true,
     },
     slots: {
       type: [ScheduleSlotSchema],
@@ -137,8 +141,13 @@ ScheduleTemplateSchema.index({
   studyGroup: 1,
 });
 
+// Index for published template lookup (Req 34)
+ScheduleTemplateSchema.index({ term: 1, isPublished: 1 });
+
+export type ScheduleTemplateDocument = IScheduleTemplateDocument;
+
 export const ScheduleTemplate: Model<IScheduleTemplateDocument> =
-  (mongoose.models.schedule_templates as Model<IScheduleTemplateDocument>) ||
+  (mongoose.models.schedule_templates as Model<IScheduleTemplateDocument> | undefined) ??
   mongoose.model<IScheduleTemplateDocument>(
     "schedule_templates",
     ScheduleTemplateSchema,

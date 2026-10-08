@@ -7,7 +7,6 @@ import {
   SwapRequestModel,
 } from "@/models/StudentWorkflow";
 import MandatoryCourseRemovalRequest from "@/models/MandatoryCourseRemovalRequest";
-import Term from "@/models/Term";
 import { User } from "@/models/User";
 import type { StudentDirectoryQuery } from "@/validators/student-directory.validator";
 
@@ -16,7 +15,7 @@ function escapeRegex(value: string) {
 }
 
 export async function findStudentDirectoryRecords(filters: StudentDirectoryQuery) {
-  await connectToDatabase();
+  const connection = await connectToDatabase();
 
   const userQuery: Record<string, unknown> = {
     role: filters.studentType ? filters.studentType : { $in: ["normalStudent", "advisingStudent"] },
@@ -35,7 +34,7 @@ export async function findStudentDirectoryRecords(filters: StudentDirectoryQuery
   const studentIds = students.map((student) => student.studentId).filter((id): id is string => Boolean(id));
   const advisorIds = students.flatMap((student) => student.assignedAdvisorId ? [student.assignedAdvisorId] : []);
   const advisors = advisorIds.length
-    ? await User.find({ _id: { $in: advisorIds } }).select("fullName email").lean()
+    ? await User.find({ _id: { $in: advisorIds } }).select("fullName email inAdvisingSystem").lean()
     : [];
   const advisorById = new Map(advisors.map((advisor) => [String(advisor._id), advisor]));
   const studentsWithAdvisor = students.map((student) => {
@@ -44,30 +43,38 @@ export async function findStudentDirectoryRecords(filters: StudentDirectoryQuery
       ...student,
       assignedAdvisorName: advisor?.fullName ?? null,
       assignedAdvisorEmail: advisor?.email ?? null,
+      assignedAdvisorRemoved: advisor ? advisor.inAdvisingSystem === false : false,
     };
   });
-  if (!studentIds.length) return { students: studentsWithAdvisor, schedules: [], swapRequests: [], slotChangeRequests: [], removalRequests: [], extraHoursRequests: [] };
+  if (!studentIds.length) return { students: studentsWithAdvisor, currentTerm: null, schedules: [], swapRequests: [], slotChangeRequests: [], removalRequests: [], extraHoursRequests: [], exitExamRequests: [], graduationPlans: [] };
 
   const now = new Date();
-  const currentTerm = await Term.findOne({ termStart: { $lte: now }, termEnd: { $gte: now } })
-    .sort({ termStart: -1 })
-    .lean();
-  if (!currentTerm) return { students: studentsWithAdvisor, schedules: [], swapRequests: [], slotChangeRequests: [], removalRequests: [], extraHoursRequests: [] };
+  const today = now.toISOString().slice(0, 10);
+  const currentTerm = await connection.connection.collection("terms").findOne({ $or: [
+    { termStart: { $lte: now }, termEnd: { $gte: now } },
+    { termStart: { $lte: today }, termEnd: { $gte: today } },
+  ] }, { sort: { termStart: -1 } });
+  if (!currentTerm) return { students: studentsWithAdvisor, currentTerm: null, schedules: [], swapRequests: [], slotChangeRequests: [], removalRequests: [], extraHoursRequests: [], exitExamRequests: [], graduationPlans: [] };
 
-  const [schedules, swapRequests, slotChangeRequests, removalRequests, extraHoursRequests] = await Promise.all([
+  const [schedules, swapRequests, slotChangeRequests, removalRequests, extraHoursRequests, exitExamRequests, graduationPlans] = await Promise.all([
     ScheduleModel.find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1 }).lean(),
     SwapRequestModel.find({ requesterStudentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).lean(),
     SlotChangeRequestModel.find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).lean(),
     MandatoryCourseRemovalRequest.find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).lean(),
     ExtraHoursRequestModel.find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).lean(),
+    connection.connection.collection("exit_exam_requests").find({ studentId: { $in: studentIds }, term: currentTerm._id, status: "pending" }).toArray(),
+    connection.connection.collection("graduation_plans").find({ studentId: { $in: studentIds }, "terms.term": currentTerm._id, status: "submitted" }).toArray(),
   ]);
 
   return {
     students: studentsWithAdvisor,
+    currentTerm,
     schedules,
     swapRequests,
     slotChangeRequests,
     removalRequests,
     extraHoursRequests,
+    exitExamRequests,
+    graduationPlans,
   };
 }

@@ -17,7 +17,13 @@ export async function GET(request: NextRequest) {
     }
 
     const students = await listStudents(parsed.data);
-    return Response.json({ students });
+    return Response.json(
+      {
+        students,
+        canManageAccounts: actor.role === "administrator",
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error("Failed to load the student directory", error);
     return Response.json({ error: "Unable to load students" }, { status: 503 });

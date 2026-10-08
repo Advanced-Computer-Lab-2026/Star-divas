@@ -14,9 +14,8 @@ export function formatCairoDate(value: string) {
 }
 
 export async function advisorRequest<T>(url: string, options?: RequestInit): Promise<T> {
-  const workspace = window.location.pathname.startsWith("/coordinator/") || new URLSearchParams(window.location.search).get("workspace") === "coordinator" ? "coordinator" : "advisor";
   const response = await fetch(url, { ...options, cache: "no-store", headers: {
-    "Content-Type": "application/json", "X-Advising-Workspace": workspace, ...options?.headers,
+    "Content-Type": "application/json", ...options?.headers,
   } });
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error || "Unable to complete the request");
