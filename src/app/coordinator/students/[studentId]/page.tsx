@@ -2,9 +2,12 @@ import { CoordinatorStudentDetails } from "@/components/students/coordinatorStud
 
 export default async function CoordinatorStudentDetailsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ studentId: string }>;
+  searchParams: Promise<{ term?: string | string[] }>;
 }) {
   const { studentId } = await params;
-  return <CoordinatorStudentDetails studentId={studentId} />;
+  const query = await searchParams;
+  return <CoordinatorStudentDetails studentId={studentId} termId={typeof query.term === "string" ? query.term : undefined} />;
 }

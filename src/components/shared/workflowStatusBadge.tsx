@@ -23,6 +23,10 @@ function fallbackLabel(value: string) {
     return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
+export function workflowStatusLabel(status: string) {
+    return WORKFLOW_STATUS_DISPLAY[status]?.label ?? fallbackLabel(status);
+}
+
 /** Workflow status shown the same way in every student table. */
 export default function WorkflowStatusBadge({ status }: { status?: string | null }) {
     if (!status) return <span className="text-muted">—</span>;

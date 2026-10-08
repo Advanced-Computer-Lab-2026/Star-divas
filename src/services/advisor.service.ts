@@ -4,6 +4,8 @@ import { advisorEmailConfigured, sendAdvisorMembershipEmail } from "@/lib/adviso
 import { AdvisorError } from "@/services/advisor.errors";
 import type { AdvisorActor } from "@/types/advisor.types";
 import type { AdvisingStudentQuery } from "@/validators/advisor.validator";
+import type { AdvisingStudentDetails, AdvisingStudentPage, AdvisingStudentSummary } from "@/types/advisor.types";
+import { deriveStudentWorkflow } from "@/services/student-workflow";
 
 export function requireAdvisorRole(actor: AdvisorActor, coordinatorOnly = false) {
   if (actor.role !== "coordinator" && (coordinatorOnly || actor.role !== "advisor")) {
@@ -52,14 +54,44 @@ export class AdvisorService {
 
   async students(actor: AdvisorActor, query: AdvisingStudentQuery) {
     requireAdvisorRole(actor);
-    return this.repository.listAdvisingStudents(query);
+    let effectiveQuery = query;
+    if (!query.term && (query.scheduleStatus || query.pendingRequestType)) {
+      const current = await this.repository.currentTerm?.();
+      if (!current) throw new AdvisorError("No current academic term is configured. Choose an academic term to filter schedules or requests.", 409);
+      effectiveQuery = { ...query, term: String(current._id) };
+    }
+    const result = await this.repository.listAdvisingStudents(effectiveQuery) as AdvisingStudentPage;
+    return { ...result, students: await this.withWorkflow(result.students, effectiveQuery.term) };
   }
 
-  async student(actor: AdvisorActor, studentId: string) {
+  async student(actor: AdvisorActor, studentId: string, termId?: string) {
     requireAdvisorRole(actor);
     const student = await this.repository.findStudent(studentId);
     if (!student) throw new AdvisorError("Advising student not found", 404);
-    return student;
+    const details = (await this.withWorkflow([student as AdvisingStudentDetails], termId))[0];
+    if (!this.repository.studentWorkflowHistory) return details;
+    const snapshots = await this.repository.studentWorkflowHistory(studentId, termId);
+    return { ...details, termHistory: snapshots.map(snapshot => {
+      const workflow = deriveStudentWorkflow(snapshot);
+      return { academicTerm: snapshot.academicTerm ?? null,
+        scheduleStatus: snapshot.schedule?.status ?? null, workflowStatus: workflow.status,
+        blockingStep: workflow.blockingStep, pendingRequestTypes: snapshot.pendingRequestTypes ?? [],
+        workflowUpdatedAt: workflow.updatedAt?.toISOString() ?? null };
+    }) };
+  }
+
+  private async withWorkflow<T extends AdvisingStudentSummary>(students: T[], termId?: string): Promise<T[]> {
+    if (!this.repository.workflowSnapshots || !students.length) return students;
+    const snapshots = await this.repository.workflowSnapshots(students.map(student => student.studentId), termId);
+    return students.map(student => {
+      const snapshot = snapshots.get(student.studentId);
+      if (!snapshot) return student;
+      const workflow = deriveStudentWorkflow(snapshot);
+      return { ...student, workflowStatus: workflow.status, blockingStep: workflow.blockingStep,
+        academicTerm: snapshot.academicTerm ?? null, scheduleStatus: snapshot.schedule?.status ?? null,
+        pendingRequestTypes: snapshot.pendingRequestTypes ?? [],
+        workflowUpdatedAt: workflow.updatedAt?.toISOString() ?? student.workflowUpdatedAt ?? null };
+    });
   }
 
   async emails(actor: AdvisorActor) {

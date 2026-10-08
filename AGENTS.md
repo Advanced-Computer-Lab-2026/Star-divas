@@ -168,6 +168,13 @@ External integration note: the Login requirement still owns credential verificat
 - 8 Oct 2026: Added an administrator-only Student directory link to both desktop and mobile navigation, routing to `/coordinator/students`.
 - 8 Oct 2026: Implemented Requirement 10 for student accounts. Administrator account controls are available in the `/coordinator/students` directory and the Admin dashboard links there; Coordinators retain read-only account-status visibility. The account-status API updates only a Normal Student or Advising Student account status and clears reset OTP state on deactivation, preserving existing student academic/scheduling/audit data. See `docs/DATABASE.md` and `docs/ARCHITECTURE.md`.
 - 8 Oct 2026: Implemented Student Schedule requirement 49 on `feature/student-schedule-req49`. Normal and Advising Students can download only their own processed schedule as a server-generated PDF through `GET /api/schedules/weekly/pdf`; the endpoint reuses the shared signed-session actor, service authorization, repository, and real MongoDB path from requirements 31-34. Review-ready schedules and staff downloads are rejected, responses are private/no-store, and the Student Schedule header shows the shared download control only when allowed. No database schema, record, dependency, global style, or weekly response changed. Exact shared-file changes and verification are in `docs/STUDENT-SCHEDULE.md`.
+- 8 Oct 2026: Changed the Blocking step filter on `/coordinator/students` from a text field to the shared `DropDown`, with All blocking steps and the nine actions currently emitted by `src/services/student-workflow.ts`. Existing query filtering and Clear filters behavior are retained. Keep dropdown options aligned if workflow action wording changes.
+
+- 8 Oct 2026: Fixed local login session creation by configuring a random 32-byte `SESSION_SECRET` in git-ignored `.env.local`. Keep this setting alongside `MONGODB_URI`; it signs session cookies and is not a user password. Restart the dev server after configuration changes.
+
+- 8 Oct 2026: Created and verified ten development accounts in the configured MongoDB with `scripts/create-dev-accounts.mjs`: `demo.coordinator@guc.edu.eg`, `demo.advisor1`–`demo.advisor3` at `guc.edu.eg`, and `demo.student1`–`demo.student6` at `student.guc.edu.eg` (IDs `99-91001`–`99-91006`). Advisors start in the advising system; students are unassigned transfer advising students with empty academic records, semester 7, three CS and three DMET. No emails were sent. The script reads `MONGODB_URI` and `AUTH_SEED_PASSWORD`, preserves existing accounts, and verifies new password hashes. Run explicitly with `node --env-file=.env.local scripts/create-dev-accounts.mjs`; passwords are not recorded in repository context.
+
+- 8 Oct 2026: Reinstalled dependencies after Login failed to compile because the local `node_modules` lacked `bcryptjs`; npm refreshed `package-lock.json`. Verified bcrypt import, hashing, and comparison. After pulling dependency changes, run `npm.cmd install` and restart the dev server. The auth seed requires a password of at least eight characters containing a letter and a number; `Nour` does not satisfy it. No account passwords or database records were changed.
 
 - 8 Oct 2026: Connected Course Offerings creation/editing and filtering to database Academic Terms: In `/admin/course-offerings` ([src/app/admin/course-offerings/page.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/app/admin/course-offerings/page.tsx)) and `CreateOfferingCard` ([src/components/course-offerings/createOfferingCard.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/components/course-offerings/createOfferingCard.tsx)), academic terms are fetched directly from `/api/terms` from the DB. In the create/edit card, "Academic Term" is positioned first as the primary selector; selecting an academic term auto-populates the corresponding "Academic Year" and "Term Season" and locks them to read-only/disabled with helper text indicating they are auto-populated from the selected term. If no custom terms are fetched, graceful fallback to default terms is maintained.
 
@@ -278,3 +285,46 @@ External integration note: the Login requirement still owns credential verificat
    - Known gap, not fixed here: `/api/course-offerings` (GET, POST, and `[id]`) and `/api/workflow-test` have no session check.
 - 8 Oct 2026: Implemented Student Schedule requirement 34. Normal students now receive only other published same-term standard groups whose unique course-code set exactly matches their registered subjects, and can inspect each group's complete weekly timetable. The existing reader consumes the shared requirement 1 authenticated actor. Added the documented `schedule_templates` model/read path, focused tests, design-audit alignment, and a detailed shared-file/handoff record in [docs/STUDENT-SCHEDULE.md](docs/STUDENT-SCHEDULE.md). No swap mutation or database writes were added.
 - 8 Oct 2026: Audited Student Schedule requirements 31–34 after Login reached `main`. An exact Login-shaped signed cookie passed the live schedule endpoint. The audit linked Schedule in student navigation, made the advising Schedule Workspace render the real staff reader beside preferences, removed the preview's session bypass, aligned schedule model registration and file naming with backend rules, removed the duplicate User email-index declaration exposed by live verification, and added persistent requirements 31–33 service tests. Atlas still needs a second compatible published group to demonstrate requirement 34's positive live-data path. See [docs/STUDENT-SCHEDULE.md](docs/STUDENT-SCHEDULE.md).
+## Advisor and Coordinator updates — 8 Oct 2026
+
+Updated requirements 11–14 and 50–53:
+
+- Coordinator advisor search automatically matches partial names or GUC emails and displays the advisor’s full name.
+- Each result has an Add advisor or Remove advisor button with loading and success feedback.
+- Removed advisors appear in red in student lists and details, with an “Advisor removed” badge. Previous activity and assignments are preserved.
+- Coordinators can assign/reassign advisors from student details while preserving assignment history, schedules, requests, and plans.
+- Advisors can view and search all advising students, including those assigned to other advisors.
+- Combined filters apply automatically and can be cleared. “My assigned students” uses the signed-in advisor.
+- Advising APIs now use the authenticated user and real MongoDB instead of a local workspace identity.
+- Advisor and coordinator student details share the same view; assignment controls remain coordinator-only.
+- Student tables display academic term, schedule status, pending requests, workflow status, blocking step, and last update.
+- Student details show one Schedule and requests card per academic term, newest first, containing that term’s schedule/workflow statuses, pending requests, blocking step, and last update.
+- Filters default to the current academic term, with another term selectable.
+- Schedule and workflow statuses share consistent badge colors.
+- Dropdown options are alphabetical; numeric options retain natural order.
+- Desktop student tables fit all columns across the page; smaller screens retain horizontal scrolling.
+
+### Requirement 13 exception
+
+- Added advisor-profile membership notifications for being added or removed.
+- Coordinator notification history shows the latest three notifications, with expand/collapse controls.
+- The “Sent” badge refers to the in-app notification appearing in the advisor’s profile.
+- Actual email delivery remains unverified; in-app notifications alone do not fulfill the original email requirement.
+
+### Development data and setup
+
+- Created one coordinator, three advisors, and six advising-student test accounts.
+- Added nine linked test schedules across two terms and three pending-request examples: mandatory removal, slot change, and extra hours.
+- Test schedules use the clearly fictional DEMO 701 course and linked offerings.
+- Installed missing dependencies and configured SESSION_SECRET locally.
+- Subsequent feature changes did not modify passwords or password-reset behavior.
+
+### Verification
+
+- Latest full automated run: 74 tests passed.
+- TypeScript and relevant ESLint checks passed.
+- Real MongoDB term, schedule-status, and pending-request filtering was verified.
+- Production build passed before the latest UI additions.
+- Final browser walkthrough and live preservation checks after removal/reassignment remain outstanding.
+
+Implementation details are documented in docs/ARCHITECTURE.md and docs/DATABASE.md.
