@@ -12,6 +12,9 @@ import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
 import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
+import StatusBadge from "@/components/ui/statusBadge";
+import { StudentAccountStatusDialog } from "@/components/students/studentAccountStatusDialog";
+import type { AccountStatus } from "@/constants";
 
 type WorkflowStatus =
   | "scheduleAssigned"
@@ -42,6 +45,7 @@ type Student = {
   workflowStatus: WorkflowStatus;
   blockingStep: string | null;
   lastUpdatedAt: string | null;
+  accountStatus: AccountStatus;
 };
 
 type StudentFilterState = {
@@ -55,7 +59,7 @@ type StudentFilterState = {
   blockingStep: string;
 };
 
-const COLUMNS = ["Student", "Type / major", "Semester", "Assigned advisor", "Workflow status", "Blocking step", "Last update", "Details"];
+const COLUMNS = ["Student", "Type / major", "Semester", "Assigned advisor", "Workflow status", "Blocking step", "Last update", "Account status", "Details"];
 const WORKFLOW_STATUSES = [
   "scheduleAssigned",
   "swapRequestOpen",
@@ -106,6 +110,11 @@ export default function CoordinatorStudentsPage() {
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [canManageAccounts, setCanManageAccounts] = useState(false);
+  const [accountStatusMessage, setAccountStatusMessage] = useState("");
+  const [accountStatusError, setAccountStatusError] = useState("");
+  const [studentToUpdate, setStudentToUpdate] = useState<Student | null>(null);
+  const [updatingAccountStatus, setUpdatingAccountStatus] = useState(false);
   const [filters, setFilters] = useState<StudentFilterState>(defaultFilters);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -130,7 +139,16 @@ export default function CoordinatorStudentsPage() {
               : "The student list could not be loaded. Check the database connection and try again.";
           throw new Error(message);
         }
-        if (active) setStudents(result.students as Student[]);
+        if (
+          !Array.isArray(result?.students) ||
+          typeof result.canManageAccounts !== "boolean"
+        ) {
+          throw new Error("The student directory returned an invalid response.");
+        }
+        if (active) {
+          setStudents(result.students as Student[]);
+          setCanManageAccounts(result.canManageAccounts);
+        }
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Unable to load students.");
       } finally {
@@ -148,13 +166,62 @@ export default function CoordinatorStudentsPage() {
     setFilters(defaultFilters);
   }
 
+  async function updateAccountStatus() {
+    if (!studentToUpdate) return;
+    const nextStatus =
+      studentToUpdate.accountStatus === "active" ? "inactive" : "active";
+    setUpdatingAccountStatus(true);
+    setAccountStatusError("");
+    try {
+      const response = await fetch(
+        `/api/students/${encodeURIComponent(studentToUpdate.studentId)}/account-status`,
+        {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accountStatus: nextStatus }),
+        }
+      );
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.data?.accountStatus !== nextStatus) {
+        throw new Error(
+          result?.error ?? "The account status could not be updated."
+        );
+      }
+      setStudents((current) =>
+        current.map((student) =>
+          student.studentId === studentToUpdate.studentId
+            ? { ...student, accountStatus: nextStatus }
+            : student
+        )
+      );
+      setAccountStatusMessage(
+        `${studentToUpdate.fullName}'s account is now ${nextStatus}.`
+      );
+      setStudentToUpdate(null);
+      setReloadKey((value) => value + 1);
+    } catch (reason) {
+      setAccountStatusError(
+        reason instanceof Error
+          ? reason.message
+          : "The account status could not be updated."
+      );
+    } finally {
+      setUpdatingAccountStatus(false);
+    }
+  }
+
   return (
-    <PageShell>
+    <PageShell className="max-w-[1400px]">
       <PageHeader
         kicker="Coordinator workspace"
         title="Scheduling workflows"
         description="Current schedule progress and the next action for every GUC student."
       />
+
+      {accountStatusMessage ? (
+        <Alert tone="success">{accountStatusMessage}</Alert>
+      ) : null}
 
       <section aria-labelledby="students-heading" className="space-y-4 py-section">
         <SectionHeading
@@ -270,7 +337,7 @@ export default function CoordinatorStudentsPage() {
               <thead className="bg-surface-soft text-muted">
                 <tr>
                   {COLUMNS.map((heading) => (
-                    <th key={heading} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">{heading}</th>
+                    <th key={heading} scope="col" className="px-4 py-3 font-medium">{heading}</th>
                   ))}
                 </tr>
               </thead>
@@ -299,7 +366,41 @@ export default function CoordinatorStudentsPage() {
                     </td>
                     <td className="px-4 py-3"><WorkflowStatusBadge status={student.workflowStatus} /></td>
                     <td className="min-w-40 px-4 py-3 text-body">{student.blockingStep ?? "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-body">{student.lastUpdatedAt ? formatCairoDateTime(student.lastUpdatedAt) : "—"}</td>
+                    <td className="px-4 py-3 text-body">{student.lastUpdatedAt ? formatCairoDateTime(student.lastUpdatedAt) : "—"}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-col items-start gap-2">
+                        <StatusBadge
+                          tone={
+                            student.accountStatus === "active"
+                              ? "success"
+                              : "neutral"
+                          }
+                          dot
+                        >
+                          {student.accountStatus === "active"
+                            ? "Active"
+                            : "Inactive"}
+                        </StatusBadge>
+                        {canManageAccounts ? (
+                          <SecondaryButton
+                            size="sm"
+                            tone={
+                              student.accountStatus === "active"
+                                ? "danger"
+                                : "default"
+                            }
+                            onClick={() => {
+                              setAccountStatusError("");
+                              setStudentToUpdate(student);
+                            }}
+                          >
+                            {student.accountStatus === "active"
+                              ? "Deactivate"
+                              : "Activate"}
+                          </SecondaryButton>
+                        ) : null}
+                      </div>
+                    </td>
                     <td className="px-4 py-3">
                       <Link
                         href={`/coordinator/students/${encodeURIComponent(student.studentId)}`}
@@ -315,6 +416,18 @@ export default function CoordinatorStudentsPage() {
           </div>
         )}
       </section>
+      {studentToUpdate ? (
+        <StudentAccountStatusDialog
+          key={studentToUpdate.studentId}
+          student={studentToUpdate}
+          busy={updatingAccountStatus}
+          error={accountStatusError}
+          onClose={() => {
+            if (!updatingAccountStatus) setStudentToUpdate(null);
+          }}
+          onConfirm={() => void updateAccountStatus()}
+        />
+      ) : null}
     </PageShell>
   );
 }

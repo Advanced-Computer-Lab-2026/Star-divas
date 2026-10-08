@@ -195,6 +195,8 @@ One document per person who can log in. Students keep their academic record on t
 | `walletBalance` | Current wallet amount. The payment lines themselves belong in `financial_records`. |
 | `inAdvisingSystem` | Advisors only. `false` after a coordinator removes them. Their old actions stay in `schedule_activity`. |
 
+Requirement 10: Administrators can activate or deactivate Normal Student and Advising Student accounts from the student directory. The status update changes only `accountStatus` (and clears an in-progress password-reset OTP when deactivating); it does not delete or rewrite academic, scheduling, workflow, advisor, or audit history. Only active administrators may use `PATCH /api/students/[studentId]/account-status`; coordinators can view account status but cannot change it.
+
 Credit-hour allowance and bachelor-project eligibility are calculated from semester, GPA, and `academicRecord`. They are not stored fields.
 
 The coordinator student directory derives workflow status, blocking step, and last update from the current-term schedule, swap, slot-change, mandatory-removal, and extra-hours records. It must not treat a user-editable `workflowStatus` value as authoritative. Pending actions take precedence over completed request history.
