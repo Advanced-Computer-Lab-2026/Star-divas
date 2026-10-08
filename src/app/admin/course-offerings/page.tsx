@@ -10,7 +10,6 @@ import SecondaryButton from "@/components/ui/secondaryButton";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import OfferingSummaryCard from "@/components/course-offerings/offeringSummaryCard";
-import OfferingDetailsCard from "@/components/course-offerings/offeringDetailsCard";
 import {
     DUMMY_TERMS,
     DUMMY_OFFERINGS_BY_TERM,
@@ -129,16 +128,6 @@ export default function CourseOfferingsPage() {
         return offerings.filter((o) => !o.isPublished);
     }, [offerings, statusFilter]);
 
-    // Selected offering object (auto-selects first if none selected)
-    const selectedOffering = useMemo(() => {
-        if (filteredOfferings.length === 0) return null;
-        if (!selectedOfferingId) return filteredOfferings[0] ?? null;
-        return (
-            filteredOfferings.find((o) => getOfferingId(o) === selectedOfferingId) ??
-            filteredOfferings[0] ??
-            null
-        );
-    }, [filteredOfferings, selectedOfferingId]);
 
     // Callback when a new offering is created via the form
     const handleOfferingCreated = async (payload: CreateCourseOfferingInput) => {
@@ -232,7 +221,6 @@ export default function CourseOfferingsPage() {
 
     const [isDeletingOffering, setIsDeletingOffering] = useState(false);
     const [deleteOfferingError, setDeleteOfferingError] = useState<string | null>(null);
-    const [deletingSlotId, setDeletingSlotId] = useState<string | null>(null);
 
     // Callback when an offering is deleted (Requirement 26)
     const handleDeleteOffering = async (offeringId: string) => {
@@ -290,52 +278,6 @@ export default function CourseOfferingsPage() {
         }
     };
 
-    // Callback when a single slot is deleted (Requirement 26)
-    const handleDeleteSlot = async (slotId: string) => {
-        if (!selectedOffering) return;
-        const offeringId = getOfferingId(selectedOffering);
-        if (!offeringId) return;
-
-        setDeletingSlotId(slotId);
-        setDeleteOfferingError(null);
-
-        try {
-            const isMongoId = /^[0-9a-fA-F]{24}$/.test(offeringId);
-            if (isMongoId) {
-                const res = await fetch(`/api/course-offerings/${offeringId}?slotId=${slotId}`, {
-                    method: "DELETE",
-                });
-                const result = await res.json().catch(() => null);
-
-                if (!res.ok) {
-                    if (res.status === 409 || res.status === 400) {
-                        throw new Error(result?.error || "Failed to delete slot");
-                    }
-                    if (res.status !== 404) {
-                        throw new Error(result?.error || "Failed to delete slot");
-                    }
-                }
-
-                if (result?.data) {
-                    updateOfferingInState(offeringId, result.data);
-                    return;
-                }
-            }
-
-            // Local fallback for mock data
-            const updatedSlots = selectedOffering.slots?.filter((s) => s.slotId !== slotId) ?? [];
-            const fallbackDoc: ICourseOffering = {
-                ...selectedOffering,
-                slots: updatedSlots,
-            };
-            updateOfferingInState(offeringId, fallbackDoc);
-        } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : "Failed to delete slot";
-            setDeleteOfferingError(msg);
-        } finally {
-            setDeletingSlotId(null);
-        }
-    };
 
     const handleStartEdit = (offering: ICourseOffering) => {
         setIsCreating(false);
@@ -474,71 +416,60 @@ export default function CourseOfferingsPage() {
                     </div>
                 </div>
 
-                {/* Split view: offering list and selected offering details */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    <section
-                        aria-labelledby="term-offerings-heading"
-                        className="lg:col-span-5 flex flex-col space-y-3"
-                    >
-                        <div className="flex items-baseline justify-between gap-2">
-                            <h2 id="term-offerings-heading" className="text-title-md font-normal text-ink">
-                                Term course offerings
-                            </h2>
-                            <span className="text-sm text-muted">
-                                {currentTerm?.season} {currentTerm?.year}
-                            </span>
+                {/* Offering list with in-place expandable details */}
+                <section
+                    aria-labelledby="term-offerings-heading"
+                    className="flex flex-col space-y-4"
+                >
+                    <div className="flex items-baseline justify-between gap-2">
+                        <h2 id="term-offerings-heading" className="text-title-md font-normal text-ink">
+                            Term course offerings
+                        </h2>
+                        <span className="text-sm text-muted">
+                            {currentTerm?.season} {currentTerm?.year}
+                        </span>
+                    </div>
+
+                    {filteredOfferings.length === 0 ? (
+                        <EmptyState
+                            align="center"
+                            action={
+                                <SecondaryButton size="sm" onClick={() => setIsCreating(true)}>
+                                    Create the first offering for this term
+                                </SecondaryButton>
+                            }
+                        >
+                            No course offerings found for {currentTerm?.name}.
+                        </EmptyState>
+                    ) : (
+                        <div className="space-y-4">
+                            {filteredOfferings.map((offering, idx) => {
+                                const offeringId =
+                                    getOfferingId(offering) ||
+                                    `offering-${selectedTermId}-${offering.courseCode}-${idx}`;
+                                const isExpanded = selectedOfferingId === offeringId;
+
+                                return (
+                                    <OfferingSummaryCard
+                                        key={offeringId}
+                                        offering={offering}
+                                        isExpanded={isExpanded}
+                                        onToggle={() =>
+                                            setSelectedOfferingId((prev) =>
+                                                prev === offeringId ? null : offeringId
+                                            )
+                                        }
+                                        termName={currentTerm?.name}
+                                        onEdit={handleStartEdit}
+                                        onDelete={handleDeleteOffering}
+                                        isDeleting={isDeletingOffering && selectedOfferingId === offeringId}
+                                        deleteError={selectedOfferingId === offeringId ? deleteOfferingError : null}
+                                    />
+                                );
+                            })}
                         </div>
-
-                        {filteredOfferings.length === 0 ? (
-                            <EmptyState
-                                align="center"
-                                action={
-                                    <SecondaryButton size="sm" onClick={() => setIsCreating(true)}>
-                                        Create the first offering for this term
-                                    </SecondaryButton>
-                                }
-                            >
-                                No course offerings found for {currentTerm?.name}.
-                            </EmptyState>
-                        ) : (
-                            <div className="space-y-3">
-                                {filteredOfferings.map((offering, idx) => {
-                                    const offeringId =
-                                        getOfferingId(offering) ||
-                                        `offering-${selectedTermId}-${offering.courseCode}-${idx}`;
-                                    const isSelected = selectedOffering
-                                        ? getOfferingId(selectedOffering) === offeringId
-                                        : false;
-
-                                    return (
-                                        <OfferingSummaryCard
-                                            key={offeringId}
-                                            offering={offering}
-                                            isSelected={isSelected}
-                                            onSelect={(item) => setSelectedOfferingId(getOfferingId(item))}
-                                        />
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </section>
-
-                    <section
-                        aria-label="Selected course offering details"
-                        className="lg:col-span-7 lg:sticky lg:top-20"
-                    >
-                        <OfferingDetailsCard
-                            offering={selectedOffering}
-                            termName={currentTerm?.name}
-                            onEdit={handleStartEdit}
-                            onDelete={handleDeleteOffering}
-                            onDeleteSlot={handleDeleteSlot}
-                            isDeleting={isDeletingOffering}
-                            isDeletingSlot={deletingSlotId}
-                            deleteError={deleteOfferingError}
-                        />
-                    </section>
-                </div>
+                    )}
+                </section>
                 </div>
         </PageShell>
     );
