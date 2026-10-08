@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PDFDocument } from "pdf-lib";
+import { createSchedulePdfHandler } from "../src/lib/schedulePdfHandler";
 import {
   ScheduleAccessError,
   ScheduleDataError,
@@ -15,6 +17,7 @@ import type {
   ScheduleTerm,
   ScheduleViewer,
 } from "../src/types/schedule.types";
+import { createSchedulePdf } from "../src/utils/schedulePdf";
 
 const term: ScheduleTerm = {
   id: "6701a2b3c4d5e6f7a8b9c0d1",
@@ -131,4 +134,72 @@ test("staff can inspect an advising draft without receiving student-only credit 
 test("requirement 32 rejects a stored total that disagrees with canonical course hours", async () => {
   const service = new ScheduleService(new FakeRepository(normalStudent, schedule({ totalCreditHours: 7 })));
   await assert.rejects(service.getWeeklySchedule(normalViewer, { term: term.id }), ScheduleDataError);
+});
+
+test("requirement 49 allows a student to download only their processed schedule", async () => {
+  const service = new ScheduleService(new FakeRepository());
+  const result = await service.getProcessedScheduleForDownload(
+    normalViewer,
+    { term: term.id },
+  );
+  assert.equal(result.status, "processed");
+  assert.equal(result.student.studentId, normalViewer.studentId);
+
+  const advisingStudent: ScheduleStudent = { ...normalStudent, role: "advisingStudent" };
+  const reviewReady = schedule({
+    studentType: "advisingStudent",
+    studyGroup: null,
+    status: "readyForStudentReview",
+  });
+  const advisingViewer: ScheduleViewer = { ...normalViewer, role: "advisingStudent" };
+  await assert.rejects(
+    new ScheduleService(new FakeRepository(advisingStudent, reviewReady))
+      .getProcessedScheduleForDownload(advisingViewer, { term: term.id }),
+    ScheduleUnavailableError,
+  );
+
+  await assert.rejects(
+    service.getProcessedScheduleForDownload(
+      {
+        userId: "6701a2b3c4d5e6f7a8b9c002",
+        role: "administrator",
+        accountStatus: "active",
+      },
+      { studentId: normalStudent.studentId, term: term.id },
+    ),
+    ScheduleAccessError,
+  );
+});
+
+test("requirement 49 creates a valid processed-schedule PDF", async () => {
+  const result = await new ScheduleService(new FakeRepository())
+    .getProcessedScheduleForDownload(normalViewer, { term: term.id });
+  const pdf = await createSchedulePdf(result);
+  assert.equal(Buffer.from(pdf.subarray(0, 4)).toString(), "%PDF");
+  assert.ok(pdf.length > 500);
+  const parsed = await PDFDocument.load(pdf);
+  assert.equal(parsed.getTitle(), "Schedule 64-12345 2026/2027 Winter");
+  assert.equal(parsed.getSubject(), "Nour Hassan processed weekly schedule");
+});
+
+test("requirement 49 PDF route is private and returns an attachment", async () => {
+  const service = new ScheduleService(new FakeRepository());
+  const handler = createSchedulePdfHandler(async () => normalViewer, service);
+  const response = await handler(
+    new Request(`http://localhost/api/schedules/weekly/pdf?term=${term.id}`),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "application/pdf");
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.match(
+    response.headers.get("content-disposition") ?? "",
+    /attachment; filename="schedule-64-12345-2026-2027-winter\.pdf"/,
+  );
+  assert.equal(Buffer.from(await response.arrayBuffer()).subarray(0, 4).toString(), "%PDF");
+
+  const signedOutHandler = createSchedulePdfHandler(async () => null, service);
+  const signedOut = await signedOutHandler(
+    new Request(`http://localhost/api/schedules/weekly/pdf?term=${term.id}`),
+  );
+  assert.equal(signedOut.status, 401);
 });

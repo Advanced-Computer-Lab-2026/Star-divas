@@ -1,6 +1,6 @@
 /**
  * File overview: Defines the shared Student Schedule data contracts used by the
- * database, service, API, and UI layers for requirements 31 through 34.
+ * database, service, API, and UI layers for requirements 31 through 34 and 49.
  */
 import type {
   AccountStatus,
