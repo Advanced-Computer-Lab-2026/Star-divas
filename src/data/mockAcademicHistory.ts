@@ -4,13 +4,14 @@ import type {
   PreferencesResponse,
   TranscriptResponse,
 } from "@/types/academicHistory.types";
+import { MET_DMET_CURRICULUM } from "@/data/metDmetCurriculum";
 
 export const DEMO_STUDENT_ID = "64-12345";
 export const DEMO_TERM_ID = "6701a2b3c4d5e6f7a8b9c0d1";
 export const DEMO_STUDENT_EMAIL = "mariam.hassan@student.guc.edu.eg";
 export const DEMO_ADVISOR_EMAIL = "salma.elsherif@guc.edu.eg";
 
-export const MOCK_ACADEMIC_HISTORY: AcademicHistoryResponse = {
+const mockAcademicHistory: AcademicHistoryResponse = {
   student: {
     studentId: DEMO_STUDENT_ID,
     fullName: "Mariam Hassan",
@@ -48,16 +49,13 @@ export const MOCK_ACADEMIC_HISTORY: AcademicHistoryResponse = {
     { code: "CSEN 1001", title: "Computer and Network Security", creditHours: 4, prerequisites: [], offeringSeasons: ["Spring"] },
     { code: "CSEN 1002", title: "Advanced Computer Lab", creditHours: 4, prerequisites: [], offeringSeasons: ["Spring"] },
     { code: "CSEN 1003", title: "Compiler", creditHours: 4, prerequisites: ["CSEN 502"], offeringSeasons: ["Spring"] },
-    { code: "CSEN ELEC 1", title: "Computer Science Elective I", creditHours: 4, prerequisites: [], offeringSeasons: ["Winter", "Spring"] },
-    { code: "CSEN ELEC 2", title: "Computer Science Elective II", creditHours: 4, prerequisites: [], offeringSeasons: ["Winter", "Spring"] },
-    { code: "DMET ELEC 1", title: "Media Engineering Elective", creditHours: 4, prerequisites: [], offeringSeasons: ["Summer"] },
     { code: "CSEN 604", title: "Data Bases II", creditHours: 4, prerequisites: ["CSEN 501"], offeringSeasons: ["Spring"] },
   ],
   mandatoryCandidates: [
     { code: "CSEN 601", title: "Computer System Architecture", creditHours: 4, prerequisites: ["CSIS 402"], offeringSeasons: ["Winter", "Spring"], reasons: ["failed"] },
     { code: "MATH 501", title: "Mathematics V (Discrete Math)", creditHours: 4, prerequisites: [], offeringSeasons: ["Spring"], reasons: ["unattended"] },
   ],
-  counts: { current: 2, completed: 11, remaining: 11 },
+  counts: { current: 2, completed: 11, remaining: 8 },
   pagination: {
     section: "current",
     page: 1,
@@ -65,6 +63,48 @@ export const MOCK_ACADEMIC_HISTORY: AcademicHistoryResponse = {
     totalItems: 2,
     totalPages: 1,
   },
+};
+
+const curriculumByCode = new Map(
+  MET_DMET_CURRICULUM.map((course) => [course.code, course])
+);
+
+function catalogueInfo(code: string) {
+  const course = curriculumByCode.get(code);
+  return {
+    title: course?.title ?? "Catalogue information unavailable",
+    creditHours: course?.creditHours ?? null,
+  };
+}
+
+export const MOCK_ACADEMIC_HISTORY: AcademicHistoryResponse = {
+  ...mockAcademicHistory,
+  completed: mockAcademicHistory.completed.map((course) => ({
+    ...course,
+    ...catalogueInfo(course.code),
+  })),
+  current: mockAcademicHistory.current.map((course) => ({
+    ...course,
+    ...catalogueInfo(course.code),
+  })),
+  remaining: mockAcademicHistory.remaining.map((course) => {
+    const catalogueCourse = curriculumByCode.get(course.code);
+    return {
+      ...course,
+      ...catalogueInfo(course.code),
+      prerequisites: catalogueCourse?.prerequisites ?? [],
+      offeringSeasons: catalogueCourse?.offeringSeasons ?? [],
+    };
+  }),
+  mandatoryCandidates: mockAcademicHistory.mandatoryCandidates.map((course) => {
+    const catalogueCourse = curriculumByCode.get(course.code);
+    return {
+      ...course,
+      ...catalogueInfo(course.code),
+      prerequisites: catalogueCourse?.prerequisites ?? [],
+      offeringSeasons: catalogueCourse?.offeringSeasons ?? [],
+    };
+  }),
 };
 
 export function getMockAcademicHistory(

@@ -13,7 +13,9 @@ export interface TopNavProps {
 }
 
 const ADMIN_LINKS = [
+    { label: "Course Catalogue", href: "/admin/courses" },
     { label: "Course Offerings", href: "/admin/course-offerings" },
+    { label: "Student directory", href: "/coordinator/students" },
     { label: "Schedules", href: "/admin/schedules" },
     { label: "Terms", href: "/admin/terms" },
     { label: "Requests", href: "/admin/requests" },

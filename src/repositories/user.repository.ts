@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import type { AccountStatus } from "@/constants";
 import { connectToDatabase } from "@/lib/db";
 import { User, type IUserDocument } from "@/models/User";
 import type { SchedulingPreferences } from "@/types/academicHistory.types";
@@ -67,6 +68,28 @@ export class UserRepository {
       { $set: { preferences } },
       { new: true, runValidators: true }
     ).exec();
+  }
+
+  async updateStudentAccountStatus(
+    studentId: string,
+    accountStatus: AccountStatus
+  ): Promise<IUserDocument | null> {
+    await connectToDatabase();
+    return User.findOneAndUpdate(
+      {
+        studentId,
+        role: { $in: ["normalStudent", "advisingStudent"] },
+      },
+      {
+        $set: {
+          accountStatus,
+          ...(accountStatus === "inactive" ? { resetOtp: null } : {}),
+        },
+      },
+      { new: true, runValidators: true }
+    )
+      .select("studentId accountStatus")
+      .exec();
   }
 }
 
