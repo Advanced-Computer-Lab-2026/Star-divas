@@ -5,11 +5,15 @@ import {
 } from "@/repositories/term.repository";
 import type { AcademicTerm, AcademicTermInput } from "@/types/term.types";
 import { dateOnlyToUtcDate, dateToDateOnly } from "@/utils/termDates";
-import type { CreateTermInput } from "@/validators/term.validator";
+import type {
+  CreateTermInput,
+  UpdateTermDatesInput,
+} from "@/validators/term.validator";
 
 export class TermAuthenticationError extends Error {}
 export class TermAuthorizationError extends Error {}
 export class TermConflictError extends Error {}
+export class TermNotFoundError extends Error {}
 
 function assertAdministrator(actor: IUserDocument | null): asserts actor is IUserDocument {
   if (!actor || actor.accountStatus !== "active") {
@@ -98,6 +102,24 @@ export class TermService {
       }
       throw error;
     }
+  }
+
+  async updateTermDates(
+    id: string,
+    input: UpdateTermDatesInput,
+    actor: IUserDocument | null
+  ): Promise<AcademicTerm> {
+    assertAdministrator(actor);
+    const term = await this.terms.updateDates(id, {
+      termStart: dateOnlyToUtcDate(input.termStart),
+      termEnd: dateOnlyToUtcDate(input.termEnd),
+      teachingStart: dateOnlyToUtcDate(input.teachingStart),
+      teachingEnd: dateOnlyToUtcDate(input.teachingEnd),
+      advisingDeadline: dateOnlyToUtcDate(input.advisingDeadline),
+      swapDeadline: dateOnlyToUtcDate(input.swapDeadline),
+    });
+    if (!term) throw new TermNotFoundError("Academic term not found");
+    return toAcademicTerm(term);
   }
 }
 

@@ -201,3 +201,4 @@ External integration note: the Login requirement still owns credential verificat
 
 - 7 Oct 2026: Normalized the shared `DropDown` list's multiline class attribute to a single line to prevent server/client hydration whitespace differences on Windows; styling and behavior are unchanged.
 - 7 Oct 2026: Added administrator academic-term creation at `/admin/terms` and protected `GET`/`POST /api/terms`, with date validation, unique year/season handling, and UTC date-only persistence. Advising and swap deadline dates are inclusive through the end of the Cairo calendar day; existing preference writes now enforce that rule. See `docs/DATABASE.md` and `docs/ARCHITECTURE.md`.
+- 8 Oct 2026: Added administrator updates for the six dates of an academic term on `feature/update-academic-term`. Academic year and season remain immutable; edits are allowed at any time and retroactive deadline changes take effect immediately. See `docs/DATABASE.md` and `docs/ARCHITECTURE.md`.

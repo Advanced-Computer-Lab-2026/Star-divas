@@ -20,7 +20,7 @@ Versions below were checked against package.json and installed packages on 1 Oct
 | Lint configuration | eslint-config-next | 16.3.8 | 16.3.8 |
 | Compiler | babel-plugin-react-compiler | 1.0.0 | 1.0.0 |
 
-Backend: Next.js Route Handlers using the Node.js runtime. No separate backend server is introduced. Database: MongoDB through the cached Mongoose connection helper in `src/lib/db.ts`. Implemented models include course offerings plus the shared user, course, term, and mandatory-course-removal records required by Academic History. Administrator term management uses `/admin/terms`, `/api/terms`, `TermService`, and `TermRepository`; term dates are date-only and deadlines are inclusive through the selected calendar day in Cairo. The MongoDB server version is not established by package.json.
+Backend: Next.js Route Handlers using the Node.js runtime. No separate backend server is introduced. Database: MongoDB through the cached Mongoose connection helper in `src/lib/db.ts`. Implemented models include course offerings plus the shared user, course, term, and mandatory-course-removal records required by Academic History. Administrator term management uses `/admin/terms`, `/api/terms`, `TermService`, and `TermRepository`; administrators can update the six term dates at any time, with retroactive deadline changes taking effect immediately. Term dates are date-only and deadlines are inclusive through the selected calendar day in Cairo. The MongoDB server version is not established by package.json.
 
 Package manager: npm, with package-lock.json. Local tools are Node.js 20.19.6 and npm 10.8.2; these versions are not pinned by package.json. The @types/node declaration is a type package, not a runtime pin.
 

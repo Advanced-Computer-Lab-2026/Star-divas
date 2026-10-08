@@ -8,10 +8,14 @@ import DropDown from "@/components/ui/dropDown";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
+import SecondaryButton from "@/components/ui/secondaryButton";
 import TextField from "@/components/ui/textField";
 import { TERM_SEASONS } from "@/constants";
 import type { AcademicTerm, AcademicTermInput } from "@/types/term.types";
-import { createTermSchema } from "@/validators/term.validator";
+import {
+  createTermSchema,
+  updateTermDatesSchema,
+} from "@/validators/term.validator";
 
 const DATE_FIELDS = [
   { key: "termStart", label: "Term start date" },
@@ -52,6 +56,7 @@ export default function AcademicTermsPage() {
   const [terms, setTerms] = useState<AcademicTerm[]>([]);
   const [form, setForm] = useState<AcademicTermInput>(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [editingTermId, setEditingTermId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -99,12 +104,29 @@ export default function AcademicTermsPage() {
     setFieldErrors((current) => ({ ...current, [field]: "" }));
   }
 
+  function startEditing(term: AcademicTerm) {
+    setEditingTermId(term.id);
+    setForm({ ...term });
+    setFieldErrors({});
+    setSubmitError("");
+    setSuccessMessage("");
+  }
+
+  function cancelEditing() {
+    setEditingTermId(null);
+    setForm(EMPTY_FORM);
+    setFieldErrors({});
+    setSubmitError("");
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitError("");
     setSuccessMessage("");
 
-    const parsed = createTermSchema.safeParse(form);
+    const parsed = editingTermId
+      ? updateTermDatesSchema.safeParse(form)
+      : createTermSchema.safeParse(form);
     if (!parsed.success) {
       const nextErrors: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
@@ -121,11 +143,16 @@ export default function AcademicTermsPage() {
     setFieldErrors({});
     setIsSubmitting(true);
     try {
-      const response = await fetch("/api/terms", {
-        method: "POST",
+      const response = await fetch(
+        editingTermId
+          ? `/api/terms/${encodeURIComponent(editingTermId)}`
+          : "/api/terms",
+        {
+        method: editingTermId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(parsed.data),
-      });
+        }
+      );
       const result: ApiResponse<AcademicTerm> | null = await response
         .json()
         .catch(() => null);
@@ -138,24 +165,31 @@ export default function AcademicTermsPage() {
           }
           setFieldErrors(nextErrors);
         }
-        throw new Error(result?.error ?? "Unable to create the academic term");
+        throw new Error(
+          result?.error ??
+            (editingTermId
+              ? "Unable to update the academic term"
+              : "Unable to create the academic term")
+        );
       }
       if (!result?.data) {
-        throw new Error("The server did not return the created academic term");
+        throw new Error("The server did not return the saved academic term");
       }
 
-      const createdTerm = result.data;
-      setTerms((current) => [
-        createdTerm,
-        ...current.filter((term) => term.id !== createdTerm.id),
-      ]);
-      setForm(EMPTY_FORM);
-      setSuccessMessage(
-        `${createdTerm.season} ${createdTerm.academicYear} was created.`
+      const savedTerm = result.data;
+      setTerms((current) =>
+        editingTermId
+          ? current.map((term) => (term.id === savedTerm.id ? savedTerm : term))
+          : [savedTerm, ...current.filter((term) => term.id !== savedTerm.id)]
       );
+      setEditingTermId(null);
+      setForm(EMPTY_FORM);
+      setSuccessMessage(`${savedTerm.season} ${savedTerm.academicYear} was ${editingTermId ? "updated" : "created"}.`);
     } catch (error) {
       setSubmitError(
-        error instanceof Error ? error.message : "Unable to create the academic term"
+        error instanceof Error
+          ? error.message
+          : "Unable to save the academic term"
       );
     } finally {
       setIsSubmitting(false);
@@ -174,8 +208,12 @@ export default function AcademicTermsPage() {
         <section aria-labelledby="create-term-heading" className="space-y-4">
           <SectionHeading
             id="create-term-heading"
-            title="Create academic term"
-            description="A season can be created only once per academic year."
+            title={editingTermId ? "Update academic term dates" : "Create academic term"}
+            description={
+              editingTermId
+                ? "Date changes take effect immediately, including changes to elapsed deadlines."
+                : "A season can be created only once per academic year."
+            }
           />
           <form
             onSubmit={handleSubmit}
@@ -186,40 +224,51 @@ export default function AcademicTermsPage() {
             {successMessage ? <Alert tone="success">{successMessage}</Alert> : null}
 
             <div className="grid gap-4 md:grid-cols-2">
-              <TextField
-                label="Academic year"
-                name="academicYear"
-                placeholder="2026/2027"
-                value={form.academicYear}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    academicYear: event.target.value,
-                  }))
-                }
-                error={fieldErrors.academicYear}
-                required
-                autoComplete="off"
-              />
-              <DropDown
-                label="Season"
-                value={form.season}
-                options={TERM_SEASONS.map((season) => ({
-                  label: season,
-                  value: season,
-                }))}
-                onChange={(event) => {
-                  const season = TERM_SEASONS.find(
-                    (candidate) => candidate === event.target.value
-                  );
-                  if (season) {
-                    setForm((current) => ({
-                      ...current,
-                      season,
-                    }));
-                  }
-                }}
-              />
+              {editingTermId ? (
+                <div className="flex min-h-11 flex-col justify-center md:col-span-2">
+                  <p className="text-caption text-muted">Term identity</p>
+                  <p className="mt-1 text-sm font-medium text-ink">
+                    {form.season} {form.academicYear}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <TextField
+                    label="Academic year"
+                    name="academicYear"
+                    placeholder="2026/2027"
+                    value={form.academicYear}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        academicYear: event.target.value,
+                      }))
+                    }
+                    error={fieldErrors.academicYear}
+                    required
+                    autoComplete="off"
+                  />
+                  <DropDown
+                    label="Season"
+                    value={form.season}
+                    options={TERM_SEASONS.map((season) => ({
+                      label: season,
+                      value: season,
+                    }))}
+                    onChange={(event) => {
+                      const season = TERM_SEASONS.find(
+                        (candidate) => candidate === event.target.value
+                      );
+                      if (season) {
+                        setForm((current) => ({
+                          ...current,
+                          season,
+                        }));
+                      }
+                    }}
+                  />
+                </>
+              )}
               {DATE_FIELDS.map(({ key, label }) => (
                 <TextField
                   key={key}
@@ -241,9 +290,18 @@ export default function AcademicTermsPage() {
             <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
               <CreateSomethingButton
                 type="submit"
-                label="Create term"
+                label={editingTermId ? "Save term dates" : "Create term"}
                 isLoading={isSubmitting}
               />
+              {editingTermId ? (
+                <SecondaryButton
+                  size="sm"
+                  onClick={cancelEditing}
+                  disabled={isSubmitting}
+                >
+                  Cancel
+                </SecondaryButton>
+              ) : null}
             </div>
           </form>
         </section>
@@ -276,6 +334,7 @@ export default function AcademicTermsPage() {
                         {label}
                       </th>
                     ))}
+                    <th className="px-4 py-3 font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
@@ -290,6 +349,16 @@ export default function AcademicTermsPage() {
                           {displayDate(term[key])}
                         </td>
                       ))}
+                      <td className="px-4 py-3">
+                        <SecondaryButton
+                          size="sm"
+                          onClick={() => startEditing(term)}
+                          disabled={isSubmitting}
+                          aria-label={`Edit dates for ${term.season} ${term.academicYear}`}
+                        >
+                          Edit dates
+                        </SecondaryButton>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

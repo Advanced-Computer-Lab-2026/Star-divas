@@ -36,6 +36,27 @@ export class TermRepository {
     return Term.create(term);
   }
 
+  async updateDates(
+    id: string,
+    dates: Pick<
+      TermFields,
+      | "termStart"
+      | "termEnd"
+      | "teachingStart"
+      | "teachingEnd"
+      | "advisingDeadline"
+      | "swapDeadline"
+    >
+  ): Promise<ITermDocument | null> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(id)) return null;
+    return Term.findByIdAndUpdate(
+      id,
+      { $set: dates },
+      { new: true, runValidators: true }
+    ).exec();
+  }
+
   async findById(id: string): Promise<ITermDocument | null> {
     await connectToDatabase();
     if (!Types.ObjectId.isValid(id)) return null;

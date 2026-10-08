@@ -192,6 +192,8 @@ Credit-hour allowance and bachelor-project eligibility are calculated from semes
 
 One document per academic term. Offerings, advising, and whole-schedule swaps use these dates. Values are calendar dates stored as MongoDB dates at UTC midnight. Advising and swap deadlines remain open through the selected date in the `Africa/Cairo` time zone; an action is blocked on the following Cairo calendar day.
 
+Administrators create terms and may update the six date fields at any time, including after a term starts or a deadline passes. Updated deadlines take effect immediately; changing an elapsed deadline may therefore reopen the affected action until the revised deadline passes. Academic year and season identify the term and are not editable through the date-update operation.
+
 ```js
 {
   academicYear: "2026/2027",
@@ -786,4 +788,3 @@ One document per recorded schedule lifecycle or advisor event (requirements 12, 
 | `timestamp` | ISO timestamp when the event was automatically recorded. |
 
 Indexes on `{ studentId: 1, timestamp: -1 }` for student advising history views and `{ action: 1, timestamp: -1 }` for global filtered audits.
-

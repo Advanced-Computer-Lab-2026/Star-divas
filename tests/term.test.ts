@@ -6,13 +6,17 @@ import {
   TermAuthenticationError,
   TermAuthorizationError,
   TermConflictError,
+  TermNotFoundError,
   TermService,
 } from "@/services/term.service";
 import {
   cairoDateString,
   isDeadlinePassed,
 } from "@/utils/termDates";
-import { createTermSchema } from "@/validators/term.validator";
+import {
+  createTermSchema,
+  updateTermDatesSchema,
+} from "@/validators/term.validator";
 
 const validTerm = {
   academicYear: "2026/2027",
@@ -23,6 +27,15 @@ const validTerm = {
   teachingEnd: "2027-01-07",
   advisingDeadline: "2026-09-18",
   swapDeadline: "2026-09-25",
+};
+
+const validTermDates = {
+  termStart: validTerm.termStart,
+  termEnd: validTerm.termEnd,
+  teachingStart: validTerm.teachingStart,
+  teachingEnd: validTerm.teachingEnd,
+  advisingDeadline: validTerm.advisingDeadline,
+  swapDeadline: validTerm.swapDeadline,
 };
 
 const administrator = {
@@ -115,5 +128,69 @@ test("rejects an existing academic year and season", async () => {
   await assert.rejects(
     service.createTerm(validTerm, administrator),
     TermConflictError
+  );
+});
+
+test("validates all replacement dates when updating a term", () => {
+  assert.equal(updateTermDatesSchema.safeParse(validTermDates).success, true);
+  assert.equal(
+    updateTermDatesSchema.safeParse({
+      ...validTermDates,
+      swapDeadline: undefined,
+    }).success,
+    false
+  );
+});
+
+test("updates dates for an existing term even after its deadline has passed", async () => {
+  const updatedDates = {
+    termStart: "2026-09-14",
+    termEnd: "2027-01-22",
+    teachingStart: "2026-09-21",
+    teachingEnd: "2027-01-08",
+    advisingDeadline: "2026-09-19",
+    swapDeadline: "2026-09-26",
+  };
+  let updatedId = "";
+  let savedDates: Parameters<TermRepository["updateDates"]>[1] | undefined;
+  const service = new TermService({
+    updateDates: async (
+      id: string,
+      dates: Parameters<TermRepository["updateDates"]>[1]
+    ) => {
+      updatedId = id;
+      savedDates = dates;
+      return {
+        ...dates,
+        academicYear: validTerm.academicYear,
+        season: validTerm.season,
+        _id: { toString: () => id },
+      } as never;
+    },
+  } as never);
+
+  const updated = await service.updateTermDates(
+    "term-id",
+    updatedDates,
+    administrator
+  );
+  assert.equal(updatedId, "term-id");
+  assert.equal(
+    savedDates?.advisingDeadline.toISOString(),
+    "2026-09-19T00:00:00.000Z"
+  );
+  assert.equal(updated.advisingDeadline, updatedDates.advisingDeadline);
+  assert.equal(updated.academicYear, validTerm.academicYear);
+  assert.equal(updated.season, validTerm.season);
+});
+
+test("reports an unknown term when date updates match no term", async () => {
+  const service = new TermService({
+    updateDates: async () => null,
+  } as never);
+
+  await assert.rejects(
+    service.updateTermDates("unknown-term", validTermDates, administrator),
+    TermNotFoundError
   );
 });

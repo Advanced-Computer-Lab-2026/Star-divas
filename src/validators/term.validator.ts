@@ -15,6 +15,47 @@ const dateOnlySchema = z
     );
   }, "Enter a valid calendar date");
 
+const termDateShape = {
+    termStart: dateOnlySchema,
+    termEnd: dateOnlySchema,
+    teachingStart: dateOnlySchema,
+    teachingEnd: dateOnlySchema,
+    advisingDeadline: dateOnlySchema,
+    swapDeadline: dateOnlySchema,
+};
+
+function validateTermDateRelationships(
+  term: z.infer<z.ZodObject<typeof termDateShape>>,
+  context: z.RefinementCtx
+) {
+  if (term.termStart > term.termEnd) {
+    context.addIssue({
+      code: "custom",
+      path: ["termEnd"],
+      message: "Term end must be on or after term start",
+    });
+  }
+
+  if (term.teachingStart > term.teachingEnd) {
+    context.addIssue({
+      code: "custom",
+      path: ["teachingEnd"],
+      message: "Teaching end must be on or after teaching start",
+    });
+  }
+
+  if (
+    term.teachingStart < term.termStart ||
+    term.teachingEnd > term.termEnd
+  ) {
+    context.addIssue({
+      code: "custom",
+      path: ["teachingStart"],
+      message: "Teaching dates must fall within the term dates",
+    });
+  }
+}
+
 export const createTermSchema = z
   .object({
     academicYear: z
@@ -22,40 +63,13 @@ export const createTermSchema = z
       .trim()
       .regex(academicYearRegex, "Academic year must use YYYY/YYYY format"),
     season: z.enum(TERM_SEASONS),
-    termStart: dateOnlySchema,
-    termEnd: dateOnlySchema,
-    teachingStart: dateOnlySchema,
-    teachingEnd: dateOnlySchema,
-    advisingDeadline: dateOnlySchema,
-    swapDeadline: dateOnlySchema,
+    ...termDateShape,
   })
-  .superRefine((term, context) => {
-    if (term.termStart > term.termEnd) {
-      context.addIssue({
-        code: "custom",
-        path: ["termEnd"],
-        message: "Term end must be on or after term start",
-      });
-    }
+  .superRefine(validateTermDateRelationships);
 
-    if (term.teachingStart > term.teachingEnd) {
-      context.addIssue({
-        code: "custom",
-        path: ["teachingEnd"],
-        message: "Teaching end must be on or after teaching start",
-      });
-    }
-
-    if (
-      term.teachingStart < term.termStart ||
-      term.teachingEnd > term.termEnd
-    ) {
-      context.addIssue({
-        code: "custom",
-        path: ["teachingStart"],
-        message: "Teaching dates must fall within the term dates",
-      });
-    }
-  });
+export const updateTermDatesSchema = z
+  .object(termDateShape)
+  .superRefine(validateTermDateRelationships);
 
 export type CreateTermInput = z.infer<typeof createTermSchema>;
+export type UpdateTermDatesInput = z.infer<typeof updateTermDatesSchema>;
