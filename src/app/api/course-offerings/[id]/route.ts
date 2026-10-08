@@ -16,7 +16,6 @@ import {
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
-
 /**
  * GET /api/course-offerings/[id]
  * Requirement 23: View details and all lecture, tutorial, and lab slots of a specific course offering.
@@ -177,4 +176,3 @@ export async function DELETE(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
-

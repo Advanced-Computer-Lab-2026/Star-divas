@@ -20,6 +20,7 @@ const ADMIN_LINKS = [
 ];
 
 const STUDENT_LINKS = [
+    { label: "Schedule", href: "/student/schedule" },
     { label: "Academic History", href: "/student/academic-history" },
     { label: "Transcript", href: "/student/transcript" },
     { label: "Preferences", href: "/student/preferences" },

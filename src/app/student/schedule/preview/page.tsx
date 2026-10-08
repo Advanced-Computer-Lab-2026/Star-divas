@@ -1,42 +1,16 @@
 /**
- * File overview: Loads the development-only schedule preview from MongoDB
- * through the same repository and service used by the protected schedule API.
+ * File overview: Provides a development-only route that exercises the protected
+ * weekly schedule API with the stable preview student and term identifiers.
  */
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SPACING } from "@/constants";
-import StudentScheduleView from "@/components/student-schedule/studentScheduleView";
-import { scheduleRepository } from "@/repositories/schedule.repository";
-import { ScheduleService } from "@/services/schedule.service";
+import StudentScheduleScreen from "@/components/student-schedule/studentScheduleScreen";
 
 export const dynamic = "force-dynamic";
 
-const PREVIEW_USER_ID = "68df00000000000000000001";
 const PREVIEW_STUDENT_ID = "00-00001";
 const PREVIEW_TERM_ID = "68df00000000000000000002";
 
-export default async function SchedulePreviewPage() {
+export default function SchedulePreviewPage() {
   if (process.env.NODE_ENV !== "development") notFound();
-
-  const schedule = await new ScheduleService(scheduleRepository).getWeeklySchedule(
-    {
-      userId: PREVIEW_USER_ID,
-      studentId: PREVIEW_STUDENT_ID,
-      role: "normalStudent",
-      accountStatus: "active",
-    },
-    { term: PREVIEW_TERM_ID },
-  );
-
-  return (
-    <main className="min-h-screen w-full min-w-0 bg-canvas px-md py-lg font-sans text-body md:px-lg">
-      <div className="mx-auto w-full min-w-0 space-y-lg" style={{ maxWidth: `calc(${SPACING.xl} * 40)` }}>
-        <aside className="rounded-md bg-signature-cream p-md text-sm text-ink">
-          Development preview · Live MongoDB preview data.
-          <Link href="/student/schedule" className="ml-sm text-link underline">Open my schedule</Link>
-        </aside>
-        <StudentScheduleView schedule={schedule} />
-      </div>
-    </main>
-  );
+  return <StudentScheduleScreen studentId={PREVIEW_STUDENT_ID} term={PREVIEW_TERM_ID} />;
 }

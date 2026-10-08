@@ -156,7 +156,6 @@ test("Requirement 25 & 27: Zod validators accept valid partial updates and rejec
   });
   assert.equal(invalidYearResult.success, false);
 });
-
 test("Requirement 27: unpublishing is blocked when active student schedules depend on it (assignedCount > 0)", async () => {
   const offering = createMockOffering({
     isPublished: true,
@@ -639,4 +638,3 @@ test("Requirement 26: deleting a non-existent slot throws SlotValidationError", 
     }
   );
 });
-
