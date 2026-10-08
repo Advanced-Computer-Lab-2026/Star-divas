@@ -176,7 +176,7 @@ Smooth app flow: all past requirements are still working. Sprint column on the s
 
 ## MET and DMET curriculum
 
-Referenced by catalogue and offering requirements. Contact hours on the sheet: 2 hours = 1 lecture or 1 tutorial or 1 lab. Example: MATH 103 has 4 lecture hours and 4 tutorial hours, so 2 lectures and 2 tutorials. The 8th semester is the bachelor project for non-advising students. Prerequisite X means none.
+Referenced by catalogue and offering requirements. Contact hours on the sheet: 2 hours = 1 lecture or 1 tutorial or 1 lab. Example: MATH 103 has 4 lecture hours and 4 tutorial hours, so 2 lectures and 2 tutorials. The 8th semester is the bachelor project for non-advising students. Prerequisite X means none. Catalogue credit hours and offering seasons are not supplied for most rows in this curriculum; they must not be inferred from contact-hour totals. Per advising clarification, language courses use tutorial-only contact hours, are offered in Winter, Spring, and Summer, and normally fit semesters 1–4 without being restricted to those semesters. Each listed English course requires the previous English course; German 1–4 likewise form a prerequisite sequence.
 
 | Semester | Code | Title | Lecture hours | Tutorial hours | Lab hours | Total hours | Prerequisite 1 | Prerequisite 2 | Prerequisite 3 |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
@@ -210,7 +210,7 @@ Referenced by catalogue and offering requirements. Contact hours on the sheet: 2
 | 5th Semester | | For CSEN Major: | | | | | | | |
 | 5th Semester | CSEN 502 | Theory of Computation | 4 | 2 | 0 | 6 | CSEN 202 | X | X |
 | 5th Semester | | For DMET Major: | | | | | | | |
-| 5th Semester | DMET 502 | Computer Graphics | 2 | 2 | 2 | 0 | CSEN 202 | CSEN 301 | X |
+| 5th Semester | DMET 502 | Computer Graphics | 2 | 2 | 2 | 6* | CSEN 202 | CSEN 301 | X |
 | 6th Semester | CSEN 601 | Computer System Architecture | 2 | 2 | 2 | 6 | ELCT 201 | CSIS 402 | X |
 | 6th Semester | CSEN 602 | Operating Systems | 2 | 2 | 0 | 4 | CSEN 301 | X | X |
 | 6th Semester | MNGT 601 | Introduction to Management | 2 | 0 | 0 | 2 | X | X | X |
@@ -229,7 +229,7 @@ Referenced by catalogue and offering requirements. Contact hours on the sheet: 2
 | 7th Semester | CSEN 704 | Advanced Computer Lab | 0 | 0 | 4 | 4 | X | X | X |
 | 7th Semester | | For DMET Major | | | | | | | |
 | 7th Semester | DMET 702 | Visualization and Animation | 3 | 2 | 2 | 7 | CSEN 202 | CSEN 301 | DMET 502 |
-| 7th Semester | DMET 703 | Video and Audio Technology | 2 | 2 | 0 | 4 | DMET603 | X | X |
+| 7th Semester | DMET 703 | Video and Audio Technology | 2 | 2 | 0 | 4 | DMET 603 | X | X |
 | 7th Semester | DMET 704 | Multimedia & Networking | 2 | 2 | 0 | 4 | CSEN 503 | X | X |
 | 7th Semester | DMET 706 | Advanced Media Lab | 0 | 0 | 4 | 4 | X | X | X |
 | 9th Semester | DMET 901 | Computer Vision | 2 | 2 | 0 | 4 | DMET 502 | X | X |
@@ -257,14 +257,16 @@ Referenced by catalogue and offering requirements. Contact hours on the sheet: 2
 | 10th Semester | DMET 1003 | Audio and Acoustics | 2 | 2 | 0 | 4 | DMET 603 | COMM 401 | X |
 | 10th Semester | DMET/ CSEN xxxx | Elective I | 2 | 2 | 0 | 4 | X | X | X |
 | 10th Semester | DMET/ CSEN xxxx | Elective II | 2 | 2 | 0 | 4 | X | X | X |
-| English courses (usually assigned from semesters 1-4) | AS 102 | English for Academic Pruposes | | | | 2 Hours | | | |
-| English courses (usually assigned from semesters 1-4) | SM 101 | Scientific Methods | | | | 2 Hours | | | |
-| English courses (usually assigned from semesters 1-4) | CPS 402 | Communication and Presentation Skills | | | | 2 Hours | | | |
-| English courses (usually assigned from semesters 1-4) | RPW 401 | Research Paper Writing | | | | 2 Hours | | | |
-| German courses (usually assigned from semesters 1-4) | DE 101 | German 1 | | | | 4 Hours | | | |
-| German courses (usually assigned from semesters 1-4) | DE 202 | German 2 | | | | 4 Hours | | | |
-| German courses (usually assigned from semesters 1-4) | DE 303 | German 3 | | | | 4 Hours | | | |
-| German courses (usually assigned from semesters 1-4) | DE 404 | German 4 | | | | 4 Hours | | | |
+| English courses (usually assigned from semesters 1-4) | AS 102 | English for Academic Purposes | 0 | 2 | 0 | 2 | X | X | X |
+| English courses (usually assigned from semesters 1-4) | SM 101 | Scientific Methods | 0 | 2 | 0 | 2 | AS 102 | X | X |
+| English courses (usually assigned from semesters 1-4) | CPS 402 | Communication and Presentation Skills | 0 | 2 | 0 | 2 | SM 101 | X | X |
+| English courses (usually assigned from semesters 1-4) | RPW 401 | Research Paper Writing | 0 | 2 | 0 | 2 | CPS 402 | X | X |
+| German courses (usually assigned from semesters 1-4) | DE 101 | German 1 | 0 | 4 | 0 | 4 | X | X | X |
+| German courses (usually assigned from semesters 1-4) | DE 202 | German 2 | 0 | 4 | 0 | 4 | DE 101 | X | X |
+| German courses (usually assigned from semesters 1-4) | DE 303 | German 3 | 0 | 4 | 0 | 4 | DE 202 | X | X |
+| German courses (usually assigned from semesters 1-4) | DE 404 | German 4 | 0 | 4 | 0 | 4 | DE 303 | X | X |
+
+* The source table gives DMET 502 total hours as 0 in its semester-5 row and 6 in its semester-7 row. Contact-hour components sum to 6; the catalogue import stores 6.
 
 ## Evaluation database
 

@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import CreateOfferingCard from "@/components/course-offerings/createOfferingCard";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
-import SecondaryButton from "@/components/ui/secondaryButton";
+import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import OfferingSummaryCard from "@/components/course-offerings/offeringSummaryCard";
@@ -378,9 +379,16 @@ export default function CourseOfferingsPage() {
                     title="Course offerings & slots"
                     description="Manage term deliveries, assigned faculty, and timetable slots."
                     actions={
-                        <div
-                            inert={isFormOpen}
-                            className={`
+                        <>
+                            <Link
+                                href="/coordinator/students"
+                                className={secondaryButtonClasses({ size: "sm" })}
+                            >
+                                Student directory
+                            </Link>
+                            <div
+                                inert={isFormOpen}
+                                className={`
                                 transition-all
                                 ${isFormOpen
                                     ? "opacity-0 pointer-events-none scale-95 duration-150 ease-out"
@@ -395,7 +403,8 @@ export default function CourseOfferingsPage() {
                                     setIsCreating(true);
                                 }}
                             />
-                        </div>
+                            </div>
+                        </>
                     }
                 />
 

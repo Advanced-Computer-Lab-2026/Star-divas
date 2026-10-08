@@ -18,19 +18,23 @@ const ids = {
   administrator: new mongoose.Types.ObjectId("6701a2b3c4d5e6f7a8b9c103"),
 };
 
-const courses = [
-  ["CSEN 401", "Computer Programming Lab", 4, ["CSEN 202", "CSEN 301"], ["Winter"]],
-  ["CSEN 501", "Data Base I", 4, [], ["Winter", "Summer"]],
-  ["MATH 501", "Mathematics V (Discrete Math)", 4, [], ["Spring"]],
-  ["CSEN 601", "Computer System Architecture", 4, ["CSIS 402"], ["Winter", "Spring"]],
-  ["CSEN 602", "Operating Systems", 4, ["CSEN 301"], ["Spring"]],
-  ["CSEN 603", "Software Engineering", 4, [], ["Spring"]],
-  ["CSEN 701", "Embedded System Architecture", 4, [], ["Winter"]],
-  ["CSEN 702", "Microprocessors", 4, ["CSEN 601"], ["Spring"]],
-  ["CSEN 703", "Analysis and Design of Algorithms", 4, [], ["Winter"]],
-  ["CSEN 704", "Advanced Computer Lab", 4, [], ["Winter", "Spring"]],
-  ["CSEN 901", "Artificial Intelligence", 4, ["CSEN 301"], ["Winter", "Spring"]],
-  ["HUMA 1001", "Project Management", 2, [], ["Winter", "Spring"]],
+const requiredCatalogueCodes = [
+  "CSEN 102",
+  "CSEN 202",
+  "CSEN 301",
+  "CSEN 401",
+  "CSEN 501",
+  "MATH 501",
+  "CSIS 402",
+  "CSEN 601",
+  "CSEN 602",
+  "CSEN 603",
+  "CSEN 701",
+  "CSEN 702",
+  "CSEN 703",
+  "CSEN 704",
+  "CSEN 901",
+  "HUMA 1001",
 ];
 
 const completed = [
@@ -46,6 +50,26 @@ const completed = [
 await mongoose.connect(uri);
 const database = mongoose.connection.db;
 if (!database) throw new Error("MongoDB connection did not expose a database");
+
+const availableCourseCodes = new Set(
+  (
+    await database
+      .collection("courses")
+      .find(
+        { code: { $in: requiredCatalogueCodes } },
+        { projection: { _id: 0, code: 1 } }
+      )
+      .toArray()
+  ).map(({ code }) => code)
+);
+const missingCourseCodes = requiredCatalogueCodes.filter(
+  (code) => !availableCourseCodes.has(code)
+);
+if (missingCourseCodes.length > 0) {
+  throw new Error(
+    `Import the MET/DMET curriculum before seeding academic-history demo data. Missing: ${missingCourseCodes.join(", ")}`
+  );
+}
 
 await database.collection("terms").bulkWrite([
   {
@@ -85,34 +109,6 @@ await database.collection("terms").bulkWrite([
     },
   },
 ]);
-
-await database.collection("courses").bulkWrite(
-  courses.map(([code, title, creditHours, prerequisites, offeringSeasons]) => ({
-    updateOne: {
-      filter: { code },
-      update: {
-        $set: {
-          code,
-          title,
-          creditHours,
-          prerequisites,
-          offeringSeasons,
-          lectureHours: 2,
-          tutorialHours: 2,
-          labHours: 0,
-          totalHours: 4,
-          courseType: code.toString().startsWith("HUMA") ? "huma" : "core",
-          faculty: "MET",
-          placements: [
-            { major: "CS", semester: 7 },
-            { major: "DMET", semester: 7 },
-          ],
-        },
-      },
-      upsert: true,
-    },
-  }))
-);
 
 const staff = [
   {
@@ -271,6 +267,6 @@ await database.collection("mandatory_course_removal_requests").updateOne(
 );
 
 console.log(
-  "Academic-history seed complete: 10 advising students, staff, terms, courses, transcripts, preferences, and a mandatory removal."
+  "Academic-history seed complete: 10 advising students, staff, terms, transcripts, preferences, and a mandatory removal."
 );
 await mongoose.disconnect();

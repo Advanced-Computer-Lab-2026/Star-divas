@@ -72,7 +72,7 @@ One document per course in the catalogue. The curriculum hour columns and the ca
   tutorialHours: 2,
   labHours: 2,
   totalHours: 6,
-  creditHours: null,
+  creditHours: 6, // 2 lecture + 2 tutorial + 2 lab contact hours
   courseType: "core",
   faculty: "MET",
   placements: [
@@ -89,14 +89,22 @@ One document per course in the catalogue. The curriculum hour columns and the ca
 | `code` | Course code, unique. Example: `CSEN 102`, `CHEMp 102`. |
 | `title` | Course title from the curriculum table. |
 | `lectureHours`, `tutorialHours`, `labHours`, `totalHours` | Contact hours from the curriculum table. On that sheet, 2 hours means 1 lecture, 1 tutorial, or 1 lab. |
-| `creditHours` | Catalogue credit hours (requirements 18 and 128). The curriculum sheet does not give this number, so leave it empty until a real value exists. |
+| `creditHours` | Equals `lectureHours + tutorialHours + labHours`, as confirmed for the catalogue. It is calculated in the UI, validated by the API, and enforced by the Mongoose model. |
 | `courseType` | `core`, `elective`, or `huma`. |
 | `faculty` | Faculty that owns the course. Curriculum courses are MET. |
-| `placements` | Recommended semester for each major. A course can sit in different semesters per major. `DMET 502` is semester 5 for DMET and semester 7 for CS. |
-| `offeringSeasons` | Seasons the course is offered, such as Winter, Spring, or Summer. The curriculum sheet does not fill this. |
+| `placements` | At least one `{ major, semester }` placement, optionally with `semesterEnd` for a recommended range. Each major appears once. Recommendations do not restrict eligibility. `DMET 502` is semester 5 for DMET and semester 7 for CS; language courses are usually recommended for semesters 1–4. |
+| `offeringSeasons` | Unique seasons the course is offered (`Winter`, `Spring`, or `Summer`). An empty list means the curriculum does not specify seasons; English and German courses are available in all three seasons. |
 | `prerequisites` | Course codes that must be completed first. The sheet's three prerequisite columns are entries in this list. `X` means the list is empty. |
 
-`code` is the lookup key for catalogue create, update, delete, and CSV import. Import updates an existing code and creates a new one. It must not insert a second document for a code that already exists.
+`code` is the unique lookup key for catalogue create, update, and delete. The guarded curriculum loader updates an existing code or creates a new one in a single transaction, never inserting a duplicate code. It validates the whole batch before writing. The administrator CSV upload described by requirement 128 is separate and is not implemented by this loader.
+
+Requirements 18–21 are managed by administrators through `/admin/courses` and `/api/courses`. Electives and humanities courses use the same catalogue. The form records lecture, tutorial, and lab contact hours; `totalHours` is calculated as their sum. Prerequisites must refer to existing courses and cannot include the course itself. `src/data/metDmetCurriculum.ts` is imported with `npm run import:curriculum`; it requires `COURSE_CURRICULUM_IMPORT_CONFIRM=met-dmet-curriculum` and `MONGODB_URI`. Academic-history demo seeding must run after the curriculum import and does not overwrite catalogue values.
+
+The import calculates catalogue credit hours from the contact-hour sum. Offering seasons not specified by the curriculum remain empty. Only English and German courses have all three seasons, per the advising clarification; their listed 2/4 hours are stored as tutorial contact hours. English and German sequences are prerequisites in listed order, and semesters 1–4 are a recommendation, not a scheduling restriction. Elective/seminar `xxxx` rows have no unique course code and are not inserted as catalogue courses. The source lists DMET 502 twice with different placements and conflicting total-hour values (0 and 6); the import stores one code with both major placements and calculates the total as 6 from 2 lecture + 2 tutorial + 2 lab hours.
+
+Course create/update requests calculate and validate `creditHours` as the sum of contact hours; users cannot submit an independent credit-hour value. Existing catalogue records are synchronized by the guarded curriculum import.
+
+An administrator may change a course code only if the new code is unique. The course's `_id` remains stable and the code change runs transactionally across every structured code reference: `courses.prerequisites`, `course_offerings.courseCode`, `schedule_templates.slots.courseCode`, `schedules.assignedSlots.courseCode`, `schedule_swap_requests.registeredCourseCodes`, `slot_change_requests.courseCode`, `users.academicRecord` course-code fields, `users.preferences.ranked.value.courseCode`, `mandatory_course_removal_requests.courseCode`, `extra_hours_requests.courses.code`, `graduation_plans.terms.courses`, and `exit_exam_requests.courseCode`. ObjectId references and slot identifiers remain unchanged. Delete is rejected while any course or historical workflow data references the course. Multi-collection rename and delete require MongoDB transaction support.
 
 ## users
 
@@ -196,6 +204,8 @@ One document per person who can log in. Students keep their academic record on t
 | `preferences` | Latest term-scoped scheduling wishes and a note. `term` references `terms._id` (`mongoose.Schema.Types.ObjectId`, ref: `terms`). Ranked entries use unique continuous priorities and one of `preferDay`, `avoidDay`, `preferTimeRange`, `avoidTimeRange`, `preferGroup`, or `dayOff`. Day values use a timetable day; time-range values use `{ startTime, endTime }` in 24-hour `HH:mm`; group values use `{ courseCode?, groupNumber }`. They never override academic or scheduling rules. |
 | `walletBalance` | Current wallet amount. The payment lines themselves belong in `financial_records`. |
 | `inAdvisingSystem` | Advisors only. `false` after a coordinator removes them. Their old actions stay in `schedule_activity`. |
+
+Requirement 10: Administrators can activate or deactivate Normal Student and Advising Student accounts from the student directory. The status update changes only `accountStatus` (and clears an in-progress password-reset OTP when deactivating); it does not delete or rewrite academic, scheduling, workflow, advisor, or audit history. Only active administrators may use `PATCH /api/students/[studentId]/account-status`; coordinators can view account status but cannot change it.
 
 Credit-hour allowance and bachelor-project eligibility are calculated from semester, GPA, and `academicRecord`. They are not stored fields.
 

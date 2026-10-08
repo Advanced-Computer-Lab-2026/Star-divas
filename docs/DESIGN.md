@@ -431,7 +431,7 @@ Product UI screenshots inside demo-card grids retain native aspect ratios (typic
 
 ## Components
 
-> **No hover states documented.** Per the global no-hover policy (Step 6), every component spec below documents only Default and Active/Pressed states. Variants live as separate entries in the `components:` front matter.
+> Hover states are not used by default. The administrator course-catalogue table is a scoped exception: its interactive rows receive a subtle token-based surface transition so pointer users can identify them as clickable. Other component specs document Default and Active/Pressed states. Variants live as separate entries in the `components:` front matter.
 
 **`top-nav`** — A 64px-tall white bar pinned to the top of every page. The wordmark sits at left; primary horizontal menu (Platform, Solutions, Resources, Enterprise, Pricing) sits center-left in `{typography.body-md}`; the right cluster carries a "Book Demo" outline link, "Sign up for free" `{component.button-primary}`, and "Log In" text link. The nav stays light on every page — it does not invert over dark sections.
 
@@ -516,7 +516,7 @@ Product UI screenshots inside demo-card grids retain native aspect ratios (typic
 - Don't bold display-weight type. `{typography.display-xl}` and `{typography.display-lg}` are intentionally weight 400 / 500 — going to 700 reads as marketing-page-template.
 - Don't use `{rounded.pill}` outside the pricing surface. It's a sub-system signal, not a general radius option.
 - Don't repeat the same surface mode in two consecutive bands. The editorial pacing depends on rhythm: white → signature card → white → cream → dark → white. Two whites in a row read as a typography blog.
-- Don't add hover state styling beyond what the system already encodes. The system documents Default and Active/Pressed only.
+- Don't add hover state styling except for explicitly interactive elements that need a pointer affordance, such as the administrator course-catalogue table rows. Keep these treatments scoped, token-based, and subtle; the general system documents Default and Active/Pressed only.
 - Don't introduce additional accent colors beyond the documented signature card palette. The system's voltage already uses coral, forest, dark navy, cream, peach, mint, yellow, and mustard.
 
 ## Responsive Behavior
@@ -552,7 +552,7 @@ Product UI screenshots inside demo-card grids retain native aspect ratios (typic
 2. When adding a new component, decide first which sub-system it belongs to: the main editorial system (Haas, `{rounded.lg}`/`{rounded.md}`) or the pricing sub-system (Inter Display, `{rounded.pill}`).
 3. Variants of an existing component (`-active`, `-disabled`, `-focus`) live as separate entries in `components:` — never as nested state objects.
 4. Use `{token.refs}` everywhere prose mentions a color, a radius, a typography role, or a spacing value. Hex codes appear at most once next to the reference.
-5. Never document hover. The system documents Default and Active/Pressed states only.
+5. Document hover only for a specific, justified interaction exception; the administrator course-catalogue table is the current scoped exception. The system otherwise documents Default and Active/Pressed states only.
 6. Run `npx @google/design.md lint DESIGN.md` after edits — `broken-ref`, `contrast-ratio`, and `orphaned-tokens` warnings flag issues automatically.
 7. When in doubt about emphasis: bigger type before bolder type, signature surface card before solid accent.
 
@@ -566,7 +566,7 @@ Product UI screenshots inside demo-card grids retain native aspect ratios (typic
 ## Known Gaps
 
 - The exact hex values of pastel demo-grid surfaces (`{colors.signature-peach}`, `{colors.signature-mint}`, `{colors.signature-yellow}`, `{colors.signature-mustard}`) are inferred from screenshot pixel sampling. Some product launches may swap these surfaces seasonally.
-- Hover behavior across all components is not documented (per global no-hover policy).
+- Hover behavior is intentionally limited to the administrator course-catalogue table's interactive rows; other components follow the global no-hover policy.
 - Animation and transition timings are not in scope.
 - Form validation states beyond `text-input-focus` are not extracted — error and success states for inputs would need a dedicated form page to confirm.
 - The pricing comparison table's checkmark glyph and column-divider widths are described structurally but not formalized as tokens.
