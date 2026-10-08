@@ -33,6 +33,7 @@ import {
   enrichRemainingCourse,
   groupTranscriptBySeason,
 } from "@/utils/academicHistory.utils";
+import { isDeadlinePassed } from "@/utils/termDates";
 
 export class AcademicAuthenticationError extends Error {}
 export class AcademicAuthorizationError extends Error {}
@@ -279,7 +280,7 @@ export class AcademicHistoryService {
           ? preferences.updatedAt.toISOString()
           : null,
       advisingDeadline: deadline?.toISOString() ?? null,
-      deadlinePassed: deadline ? Date.now() > deadline.getTime() : false,
+      deadlinePassed: deadline ? isDeadlinePassed(deadline) : false,
     };
   }
 
@@ -298,7 +299,7 @@ export class AcademicHistoryService {
 
     const term = await this.terms.findById(input.termId);
     if (!term) throw new AcademicNotFoundError("Academic term not found");
-    if (now.getTime() >= term.advisingDeadline.getTime()) {
+    if (isDeadlinePassed(term.advisingDeadline, now)) {
       throw new AcademicDeadlineError(
         "The advising deadline has passed for this term"
       );

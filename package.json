@@ -9,7 +9,9 @@
     "lint": "eslint",
     "test": "tsx --test tests/**/*.test.ts",
     "seed:academic-history": "node scripts/seed-academic-history.mjs",
-    "seed:auth": "node --env-file=.env.local scripts/seed-auth.mjs"
+    "seed:auth": "node --env-file=.env.local scripts/seed-auth.mjs",
+    "create-user": "node --env-file=.env.local scripts/create-user.mjs",
+    "test-email": "node --env-file=.env.local scripts/test-email.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
