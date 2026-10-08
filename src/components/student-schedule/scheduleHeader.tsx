@@ -7,6 +7,7 @@ import Alert from "@/components/ui/alert";
 import StatusBadge from "@/components/ui/statusBadge";
 import PageHeader from "@/components/shared/pageHeader";
 import type { WeeklySchedule } from "@/types/schedule.types";
+import ScheduleDownloadAction from "./scheduleDownloadAction";
 
 const statusLabels: Record<ScheduleStatus, string> = {
   draft: "Draft", readyForStudentReview: "Ready for student review", processed: "Processed", reopened: "Reopened",
@@ -26,7 +27,21 @@ export default function ScheduleHeader({ schedule }: { schedule: WeeklySchedule 
             <p>Days off <span className="font-medium text-ink">{schedule.daysOff.length ? schedule.daysOff.join(", ") : "None"}</span></p>
           </div>
         )}
-        actions={<StatusBadge tone={schedule.status === "processed" ? "success" : "info"} dot>{statusLabels[schedule.status]}</StatusBadge>}
+        actions={(
+          <>
+            <StatusBadge tone={schedule.status === "processed" ? "success" : "info"} dot>
+              {statusLabels[schedule.status]}
+            </StatusBadge>
+            {!schedule.isStaffView && schedule.status === "processed" ? (
+              <ScheduleDownloadAction
+                studentId={schedule.student.studentId}
+                academicYear={schedule.term.academicYear}
+                season={schedule.term.season}
+                termId={schedule.term.id}
+              />
+            ) : null}
+          </>
+        )}
       />
       {schedule.status === "readyForStudentReview" ? (
         <Alert tone="info">
