@@ -1,6 +1,6 @@
 # Own wallet — requirement 89
 
-Implemented 9 October 2026 as stage 3 of the Profile plan. **Advising Students** can select Wallet or open `/student/wallet`. Functional verification remains deferred at the user's explicit request; implementation is not a claim of verified end-to-end completion.
+Implemented 9 October 2026 as stage 3 of the Profile plan. **Advising Students** can select Wallet or open `/student/wallet`. The Sprint 1 acceptance pass added focused service/HTTP tests for owner scoping, role denial, cursor binding, credit/debit interpretation, persisted balance, and private responses. The configured ledger is currently empty; its two documented indexes were provisioned and verified.
 
 ## Scope
 
@@ -35,7 +35,7 @@ Rules for future payment/refund owners:
 
 Example (fictional): a wallet at EGP 5,000 pays EGP 3,600. The payment row records a debit of 3,600 and resulting balance 1,400. Refunding it creates a separate credit of 3,600 and resulting balance 5,000; both rows remain in the history. A gateway payment or installment confirmation alone adds neither row to wallet history.
 
-No shared database records or index state were inspected or changed in this stage. The reader neither migrates ambiguous historical rows nor repairs balances. It uses persisted financial data only, with no demo fallback.
+The acceptance pass inspected the shared database without inserting ledger records. Because `financial_records` was empty, it safely provisioned the unique reference index and wallet pagination index declared below. The reader neither migrates ambiguous historical rows nor repairs balances. It uses persisted financial data only, with no demo fallback.
 
 ### Consistency boundary
 

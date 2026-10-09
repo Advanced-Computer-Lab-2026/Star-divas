@@ -14,12 +14,14 @@ import { validateCurriculumImport } from "@/validators/courseCurriculum.validato
 import {
   CourseAuthorizationError,
   CourseConflictError,
+  CourseImportValidationError,
   CourseNotFoundError,
   CoursePrerequisiteError,
   CourseReferencedError,
   CourseService,
   type CourseRepositoryPort,
 } from "@/services/course.service";
+import { validateCourseCsv } from "@/validators/courseImport.validator";
 import { courseCatalogueSchema } from "@/validators/course.validator";
 
 const validCourse: CourseCatalogueInput = {
@@ -70,9 +72,63 @@ function fakeRepository(
       totalHours: calculateTotalCourseHours(input),
     }),
     delete: async () => ({ kind: "deleted" }),
+    importMany: async () => undefined,
     ...overrides,
   };
 }
+
+const validCsv = [
+  "code,name,creditHours,courseType,faculty,major,recommendedSemester,offeringSeason,prerequisites",
+  'CSV 101,"CSV, Fundamentals",3,core,MET,CS,1,Winter,',
+  "CSV 202,Advanced CSV,4,elective,MET,CS|DMET,2|3,Winter|Spring,CSV 101",
+].join("\n");
+
+test("requirement 128 validates quoted CSV rows and required catalogue fields", () => {
+  const result = validateCourseCsv(validCsv);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.rows.length, 2);
+  assert.equal(result.rows[0].title, "CSV, Fundamentals");
+  assert.deepEqual(result.rows[1].placements, [
+    { major: "CS", semester: 2 },
+    { major: "DMET", semester: 3 },
+  ]);
+});
+
+test("requirement 128 rejects every write when any CSV row is invalid", async () => {
+  let writes = 0;
+  const service = new CourseService(fakeRepository({
+    importMany: async () => { writes += 1; },
+  }));
+  const invalidCsv = validCsv + "\nCSV 303,Broken,3,invalid,MET,CS,4,Winter,";
+  await assert.rejects(
+    service.importCsv(invalidCsv, administrator),
+    (error: unknown) => error instanceof CourseImportValidationError && error.errors.some(message => message.includes("Row 4")),
+  );
+  assert.equal(writes, 0);
+});
+
+test("requirement 128 upserts valid rows once and returns the refreshed catalogue", async () => {
+  let imported: CourseCatalogueInput[] = [];
+  const service = new CourseService(fakeRepository({
+    findExistingCodes: async () => [],
+    importMany: async rows => { imported = rows; },
+  }));
+  const result = await service.importCsv(validCsv, administrator);
+  assert.equal(result.importedCount, 2);
+  assert.equal(imported.length, 2);
+  assert.deepEqual(result.courses, [courseItem]);
+});
+
+test("requirement 128 reports prerequisites absent from both the file and catalogue", async () => {
+  const service = new CourseService(fakeRepository({
+    findExistingCodes: async () => [],
+  }));
+  const csv = validCsv.replace(",CSV 101", ",CSV 999");
+  await assert.rejects(
+    service.importCsv(csv, administrator),
+    (error: unknown) => error instanceof CourseImportValidationError && error.errors.some(message => message.includes("CSV 999")),
+  );
+});
 
 test("validates a complete catalogue course and its curriculum placements", () => {
   assert.equal(courseCatalogueSchema.safeParse(validCourse).success, true);

@@ -45,6 +45,7 @@ function createMockTerm(id: string): ITermDocument {
 function createMockOffering(termId: string, courseCode: string, isPublished = true): ICourseOfferingDocument {
   return {
     _id: new Types.ObjectId(),
+    courseId: new Types.ObjectId(),
     academicYear: "2026/2027",
     term: new Types.ObjectId(termId),
     season: "Winter",
@@ -178,6 +179,7 @@ test("Requirement 28: Service business rules", async (t) => {
   const setupService = (options: {
     existingTemplate?: boolean;
     mockOfferings?: ICourseOfferingDocument[];
+    missingCatalogueCourse?: boolean;
   }) => {
     const templateRepo = {
       exists: async () => !!options.existingTemplate,
@@ -201,6 +203,12 @@ test("Requirement 28: Service business rules", async (t) => {
       findByTermAndCourse: async (tId: string, code: string) => {
         const list = options.mockOfferings ?? [mockOfferingPublished, mockOfferingUnpublished];
         return list.find((o) => o.courseCode === code) ?? null;
+      },
+      findCourseById: async (id: string) => {
+        if (options.missingCatalogueCourse) return null;
+        const offering = (options.mockOfferings ?? [mockOfferingPublished, mockOfferingUnpublished])
+          .find((candidate) => candidate.courseId.toString() === id);
+        return offering ? { code: offering.courseCode } : null;
       },
     } as unknown as CourseOfferingRepository;
 
@@ -405,6 +413,33 @@ test("Requirement 28: Service business rules", async (t) => {
       /not published/i
     );
   });
+
+  await t.test("Rejects a published offering with a missing catalogue course", async () => {
+    const service = setupService({ missingCatalogueCourse: true });
+    await assert.rejects(
+      service.createScheduleTemplate(
+        {
+          term: termId,
+          faculty: "MET",
+          major: "CS",
+          semester: 7,
+          studyGroup: 1,
+          isPublished: false,
+          slots: [{
+            courseCode: "CSEN 701",
+            slotId: "CSEN 701-LEC-G1",
+            type: "lecture",
+            day: "Sunday",
+            startTime: "08:30",
+            endTime: "10:00",
+            room: "C6.201",
+          }],
+        },
+        createMockActor("coordinator")
+      ),
+      ScheduleTemplateValidationError
+    );
+  });
 });
 
 test("Requirement 29: Validator tests", async (t) => {
@@ -515,6 +550,11 @@ test("Requirement 29: Service business rules (Update schedule template)", async 
       findByTermAndCourse: async (tId: string, code: string) => {
         const list = [mockOfferingPublished, mockOfferingUnpublished];
         return list.find((o) => o.courseCode === code) ?? null;
+      },
+      findCourseById: async (id: string) => {
+        const offering = [mockOfferingPublished, mockOfferingUnpublished]
+          .find((candidate) => candidate.courseId.toString() === id);
+        return offering ? { code: offering.courseCode } : null;
       },
     } as unknown as CourseOfferingRepository;
 

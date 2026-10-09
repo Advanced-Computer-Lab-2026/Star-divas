@@ -7,9 +7,12 @@ import type {
   EligibleSwapGroup,
   ScheduleQuery,
   ScheduleReadRepository,
+  ScheduleOfferingRecord,
+  ScheduleTerm,
   ScheduleViewer,
   WeeklySchedule,
 } from "@/types/schedule.types";
+import type { IScheduleSlot } from "@/types/slot.types";
 import {
   getDaysOff,
   getUniversityDate,
@@ -19,8 +22,63 @@ import {
 
 export class ScheduleAccessError extends Error {}
 export class ScheduleUnavailableError extends Error {}
-export class ScheduleTermError extends Error {}
+export class ScheduleTermError extends Error {
+  constructor(message: string, readonly terms: ScheduleTerm[] = []) {
+    super(message);
+    this.name = "ScheduleTermError";
+  }
+}
 export class ScheduleDataError extends Error {}
+
+function slotSnapshotMatches(left: IScheduleSlot, right: IScheduleSlot): boolean {
+  return left.courseCode === right.courseCode
+    && left.slotId === right.slotId
+    && left.type === right.type
+    && left.day === right.day
+    && left.startTime === right.startTime
+    && left.endTime === right.endTime
+    && left.room === right.room;
+}
+
+function getSlotIntegrityIssue(
+  slots: IScheduleSlot[],
+  offeringRecords: ScheduleOfferingRecord[],
+  requireCompleteComponents: boolean,
+): string | null {
+  const offerings = new Map<string, ScheduleOfferingRecord>();
+  for (const offering of offeringRecords) {
+    if (offerings.has(offering.courseCode)) {
+      return `More than one published offering exists for ${offering.courseCode}.`;
+    }
+    offerings.set(offering.courseCode, offering);
+  }
+
+  const assignedByCourse = new Map<string, IScheduleSlot[]>();
+  for (const slot of slots) {
+    const offering = offerings.get(slot.courseCode);
+    if (!offering) return `No published offering exists for ${slot.courseCode}.`;
+    const canonicalSlot = offering.slots.find((candidate) => candidate.slotId === slot.slotId);
+    if (!canonicalSlot || !slotSnapshotMatches(slot, canonicalSlot)) {
+      return `Assigned slot ${slot.slotId} no longer matches the published offering.`;
+    }
+    assignedByCourse.set(slot.courseCode, [...(assignedByCourse.get(slot.courseCode) ?? []), slot]);
+  }
+
+  if (requireCompleteComponents) {
+    for (const [courseCode, assigned] of assignedByCourse) {
+      const offering = offerings.get(courseCode);
+      if (!offering) continue;
+      const requiredTypes = new Set(offering.slots.map((slot) => slot.type));
+      const assignedTypes = new Set(assigned.map((slot) => slot.type));
+      for (const type of requiredTypes) {
+        if (!assignedTypes.has(type)) {
+          return `${courseCode} is missing its required ${type} slot.`;
+        }
+      }
+    }
+  }
+  return null;
+}
 
 /** Requirements 31 through 34 and 49 reader: never changes schedules or capacities. */
 export class ScheduleService {
@@ -41,10 +99,10 @@ export class ScheduleService {
 
     const studentPromise = this.repository.findStudent(studentId);
     const termResolutionPromise = query.term
-      ? this.repository.findTerm(query.term).then((term) => ({ term, isAmbiguous: false }))
+      ? this.repository.findTerm(query.term).then((term) => ({ term, currentTerms: [] as ScheduleTerm[] }))
       : this.repository.findCurrentTerms(getUniversityDate(now)).then((terms) => ({
         term: terms[0] ?? null,
-        isAmbiguous: terms.length > 1,
+        currentTerms: terms,
       }));
     const [student, termResolution] = await Promise.all([
       studentPromise,
@@ -56,8 +114,11 @@ export class ScheduleService {
       throw new ScheduleAccessError("You do not have access to this schedule.");
     }
 
-    if (termResolution.isAmbiguous) {
-      throw new ScheduleTermError("More than one term is current. Open a schedule for a specific term.");
+    if (termResolution.currentTerms.length > 1) {
+      throw new ScheduleTermError(
+        "More than one academic term is currently active. Choose the term you want to view.",
+        termResolution.currentTerms,
+      );
     }
     const term = termResolution.term;
     if (!term) throw new ScheduleUnavailableError("No current academic term is available.");
@@ -70,13 +131,13 @@ export class ScheduleService {
 
     if (isStudent) {
       const processed = schedule.status === "processed";
-      // The schedule writer (req 79/80) certifies ALL academic/slot rules.
       // A draft/reopened record stays hidden even when an old valid flag remains.
+      // Published-offering completeness is independently checked below so a
+      // stale flag cannot expose a partial review-ready schedule.
       const reviewReady = student.role === "advisingStudent"
         && schedule.status === "readyForStudentReview"
         && schedule.validationStatus.isValid === true
-        && schedule.validationStatus.issues.length === 0
-        && schedule.assignedSlots.length > 0;
+        && schedule.validationStatus.issues.length === 0;
       if (!processed && !reviewReady) {
         throw new ScheduleUnavailableError("Your schedule is not available for viewing yet.");
       }
@@ -91,8 +152,9 @@ export class ScheduleService {
         "A processed standard-group schedule is required to preview destination groups.",
       );
     }
-    const [courses, templates] = await Promise.all([
+    const [courses, offerings, templates] = await Promise.all([
       this.repository.findCourses(courseCodes),
+      this.repository.findPublishedOfferings(term.id, courseCodes),
       loadsSwapGroups
         ? this.repository.findPublishedTemplates(term.id)
         : Promise.resolve([]),
@@ -101,19 +163,35 @@ export class ScheduleService {
     let totalRegisteredCreditHours: number | undefined;
     let eligibleSwapGroups: EligibleSwapGroup[] | undefined;
 
+    for (const courseCode of courseCodes) {
+      const course = courses.get(courseCode);
+      if (!course || !course.title.trim() || course.creditHours === null
+        || !Number.isFinite(course.creditHours) || course.creditHours <= 0) {
+        throw new ScheduleDataError(
+          `Catalogue information is incomplete for ${courseCode}. Contact the scheduling team.`,
+        );
+      }
+    }
+
+    const requiresCompleteComponents = schedule.status === "processed"
+      || schedule.status === "readyForStudentReview";
+    const slotIntegrityIssue = courseCodes.length === 0 && requiresCompleteComponents
+      ? "The completed schedule has no assigned course slots."
+      : getSlotIntegrityIssue(orderedSlots, offerings, requiresCompleteComponents);
+    if (slotIntegrityIssue) {
+      if (isStudent && schedule.status === "readyForStudentReview") {
+        throw new ScheduleUnavailableError("Your schedule is not available for viewing yet.");
+      }
+      throw new ScheduleDataError(`${slotIntegrityIssue} Contact the scheduling team.`);
+    }
+
     if (isStudent) {
-      registeredCourses = courseCodes.map((courseCode) => {
-        const course = courses.get(courseCode);
-        if (!course || !course.title.trim() || course.creditHours === null
-          || !Number.isFinite(course.creditHours) || course.creditHours <= 0) {
-          throw new ScheduleDataError(
-            `Credit-hour information is incomplete for ${courseCode}. Contact the scheduling team.`,
-          );
-        }
+      const studentCourses: RegisteredCourse[] = courseCodes.map((courseCode) => {
+        const course = courses.get(courseCode)!;
         return {
           courseCode,
           courseName: course.title,
-          creditHours: course.creditHours,
+          creditHours: course.creditHours!,
           // Requirement 33 uses the persisted schedule snapshot. Keeping this
           // assembly in the service prevents the browser from inventing links
           // between catalogue courses and assigned meetings.
@@ -129,7 +207,8 @@ export class ScheduleService {
             })),
         };
       });
-      totalRegisteredCreditHours = registeredCourses.reduce(
+      registeredCourses = studentCourses;
+      totalRegisteredCreditHours = studentCourses.reduce(
         (total, course) => total + course.creditHours,
         0,
       );
@@ -162,9 +241,15 @@ export class ScheduleService {
             );
           }
           seenGroups.add(template.studyGroup);
+          const templateIntegrityIssue = getSlotIntegrityIssue(template.slots, offerings, true);
+          if (templateIntegrityIssue) {
+            throw new ScheduleDataError(
+              `Destination group ${template.studyGroup} is inconsistent: ${templateIntegrityIssue}`,
+            );
+          }
           const slots = sortScheduleSlots(template.slots).map((slot) => ({
             ...slot,
-            courseName: courses.get(slot.courseCode)?.title || "Course name unavailable",
+            courseName: courses.get(slot.courseCode)!.title,
           }));
           return {
             templateId: template.id,
@@ -182,7 +267,7 @@ export class ScheduleService {
       id: schedule.id, student, term, studyGroup: schedule.studyGroup,
       status: schedule.status, version: schedule.version, isStaffView: !isStudent,
       slots: orderedSlots.map((slot) => ({
-        ...slot, courseName: courses.get(slot.courseCode)?.title || "Course name unavailable",
+        ...slot, courseName: courses.get(slot.courseCode)!.title,
       })),
       daysOff: getDaysOff(schedule.assignedSlots),
       registeredCourses,

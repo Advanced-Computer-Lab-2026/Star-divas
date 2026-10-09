@@ -66,7 +66,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const actor = await getAuthenticatedActor(request);
+    const actor = await getAuthenticatedActor(request, { allowDemo: false });
     const result = await scheduleAssignmentService.assignStudentToGroup(
       validationResult.data,
       actor

@@ -31,6 +31,22 @@ export class TermRepository {
     return Term.findOne({ academicYear, season }).exec();
   }
 
+  async findOverlapping(
+    termStart: Date,
+    termEnd: Date,
+    excludeId?: string
+  ): Promise<ITermDocument | null> {
+    await connectToDatabase();
+    const filter: Record<string, unknown> = {
+      termStart: { $lte: termEnd },
+      termEnd: { $gte: termStart },
+    };
+    if (excludeId && Types.ObjectId.isValid(excludeId)) {
+      filter._id = { $ne: new Types.ObjectId(excludeId) };
+    }
+    return Term.findOne(filter).sort({ termStart: 1 }).exec();
+  }
+
   async create(term: TermFields): Promise<ITermDocument> {
     await connectToDatabase();
     return Term.create(term);

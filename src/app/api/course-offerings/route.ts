@@ -8,7 +8,11 @@ import {
   courseOfferingService,
   OfferingConflictError,
   SlotValidationError,
+  OfferingAuthenticationError,
+  OfferingAuthorizationError,
+  OfferingReferenceError,
 } from "@/services/courseOffering.service";
+import { getAuthenticatedActor } from "@/lib/auth";
 
 /**
  * POST /api/course-offerings
@@ -19,7 +23,6 @@ export async function POST(request: Request) {
     let body: unknown;
     try {
       body = await request.json();
-      console.log("Received course offering:", body);
     } catch {
       return NextResponse.json(
         { error: "Invalid JSON payload in request body" },
@@ -38,9 +41,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const createdOffering = await courseOfferingService.createCourseOffering(
-      validationResult.data
-    );
+    const actor = await getAuthenticatedActor(request);
+    const createdOffering = await courseOfferingService.createCourseOffering(validationResult.data, actor);
 
     return NextResponse.json(
       {
@@ -56,6 +58,9 @@ export async function POST(request: Request) {
     if (error instanceof SlotValidationError) {
       return NextResponse.json({ error: error.message }, { status: 422 });
     }
+    if (error instanceof OfferingAuthenticationError) return NextResponse.json({ error: error.message }, { status: 401 });
+    if (error instanceof OfferingAuthorizationError) return NextResponse.json({ error: error.message }, { status: 403 });
+    if (error instanceof OfferingReferenceError) return NextResponse.json({ error: error.message }, { status: 422 });
 
     console.error("Error creating course offering:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -89,7 +94,8 @@ export async function GET(request: Request) {
 
     const offerings = await courseOfferingService.getOfferingsByTerm(
       validationResult.data.term,
-      validationResult.data.isPublished
+      validationResult.data.isPublished,
+      await getAuthenticatedActor(request),
     );
 
     return NextResponse.json(
@@ -101,6 +107,8 @@ export async function GET(request: Request) {
       { status: 200 }
     );
   } catch (error: unknown) {
+    if (error instanceof OfferingAuthenticationError) return NextResponse.json({ error: error.message }, { status: 401 });
+    if (error instanceof OfferingAuthorizationError) return NextResponse.json({ error: error.message }, { status: 403 });
     console.error("Error fetching course offerings:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

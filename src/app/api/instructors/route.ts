@@ -1,41 +1,31 @@
 import { NextResponse } from "next/server";
-import { courseOfferingRepository } from "@/repositories/courseOffering.repository";
+import { getAuthenticatedActor } from "@/lib/auth";
+import {
+  courseOfferingService, OfferingAuthenticationError, OfferingAuthorizationError,
+} from "@/services/courseOffering.service";
 
 export const runtime = "nodejs";
-
-const DEFAULT_INSTRUCTORS = [
-  "Dr. Slim Abdennadher",
-  "Dr. Haythem Ismail",
-  "Dr. Milad Ghantous",
-  "Dr. Amr El-Mougy",
-  "Dr. Mervat Abu-Elkheir",
-  "Dr. Hoda Hosny",
-  "Dr. Wassim Alexan",
-  "Eng. Nouran Hassan",
-  "Eng. Karim Soliman",
-  "Eng. Youssef Nabil",
-];
 
 /**
  * GET /api/instructors
  * Returns distinct instructor names aggregated from course offerings,
  * supplemented with standard academic staff names.
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const dbInstructors = await courseOfferingRepository.getDistinctInstructors();
-    const set = new Set<string>([...dbInstructors, ...DEFAULT_INSTRUCTORS]);
-    const sorted = Array.from(set).sort((a, b) => a.localeCompare(b));
+    const sorted = await courseOfferingService.getInstructorNames(await getAuthenticatedActor(request));
 
     return NextResponse.json(
       { success: true, data: sorted },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (err: unknown) {
+    if (err instanceof OfferingAuthenticationError) return NextResponse.json({ error: err.message }, { status: 401 });
+    if (err instanceof OfferingAuthorizationError) return NextResponse.json({ error: err.message }, { status: 403 });
     console.error("Error fetching aggregated instructors:", err);
     return NextResponse.json(
-      { success: true, data: DEFAULT_INSTRUCTORS.sort() },
-      { headers: { "Cache-Control": "no-store" } }
+      { error: "Internal server error" },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

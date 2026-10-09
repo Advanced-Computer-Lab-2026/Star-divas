@@ -14,6 +14,7 @@ import {
   TermAuthenticationError,
   TermAuthorizationError,
   TermConflictError,
+  TermDateRangeError,
   TermNotFoundError,
   TermService,
 } from "@/services/term.service";
@@ -58,6 +59,13 @@ test("validates the term date fields and teaching window", () => {
   assert.equal(
     createTermSchema.safeParse({
       ...validTerm,
+      academicYear: "2026/2028",
+    }).success,
+    false
+  );
+  assert.equal(
+    createTermSchema.safeParse({
+      ...validTerm,
       termStart: "2026-02-30",
     }).success,
     false
@@ -91,6 +99,7 @@ test("creates and serializes a term as UTC date-only values", async () => {
   let savedTerm: Parameters<TermRepository["create"]>[0] | undefined;
   const service = new TermService({
     findByAcademicYearAndSeason: async () => null,
+    findOverlapping: async () => null,
     create: async (input: Parameters<TermRepository["create"]>[0]) => {
       savedTerm = input;
       return {
@@ -139,6 +148,33 @@ test("rejects an existing academic year and season", async () => {
   );
 });
 
+test("rejects term dates outside the labelled academic year", async () => {
+  const service = new TermService({
+    findByAcademicYearAndSeason: async () => null,
+  } as never);
+
+  await assert.rejects(
+    service.createTerm({
+      ...validTerm,
+      academicYear: "2030/2031",
+    }, administrator),
+    TermDateRangeError
+  );
+});
+
+test("rejects creating an academic term whose date range overlaps another term", async () => {
+  const service = new TermService({
+    findByAcademicYearAndSeason: async () => null,
+    findOverlapping: async () => ({ academicYear: "2025/2026", season: "Summer" }),
+  } as never);
+
+  await assert.rejects(
+    service.createTerm(validTerm, administrator),
+    (error: unknown) => error instanceof TermConflictError
+      && error.message.includes("2025/2026 Summer")
+  );
+});
+
 test("validates all replacement dates when updating a term", () => {
   assert.equal(updateTermDatesSchema.safeParse(validTermDates).success, true);
   assert.equal(
@@ -162,6 +198,11 @@ test("updates dates for an existing term even after its deadline has passed", as
   let updatedId = "";
   let savedDates: Parameters<TermRepository["updateDates"]>[1] | undefined;
   const service = new TermService({
+    findById: async () => ({
+      _id: { toString: () => "term-id" },
+      academicYear: validTerm.academicYear,
+    }),
+    findOverlapping: async () => null,
     updateDates: async (
       id: string,
       dates: Parameters<TermRepository["updateDates"]>[1]
@@ -194,12 +235,41 @@ test("updates dates for an existing term even after its deadline has passed", as
 
 test("reports an unknown term when date updates match no term", async () => {
   const service = new TermService({
-    updateDates: async () => null,
+    findById: async () => null,
   } as never);
 
   await assert.rejects(
     service.updateTermDates("unknown-term", validTermDates, administrator),
     TermNotFoundError
+  );
+});
+
+test("rejects updating a term into another term's date range", async () => {
+  const service = new TermService({
+    findById: async () => ({
+      _id: { toString: () => "term-id" },
+      academicYear: validTerm.academicYear,
+    }),
+    findOverlapping: async () => ({ academicYear: "2027/2028", season: "Spring" }),
+  } as never);
+
+  await assert.rejects(
+    service.updateTermDates("term-id", validTermDates, administrator),
+    TermConflictError
+  );
+});
+
+test("rejects updating a term with dates outside its academic year", async () => {
+  const service = new TermService({
+    findById: async () => ({
+      _id: { toString: () => "term-id" },
+      academicYear: "2030/2031",
+    }),
+  } as never);
+
+  await assert.rejects(
+    service.updateTermDates("term-id", validTermDates, administrator),
+    TermDateRangeError
   );
 });
 
@@ -209,6 +279,8 @@ test("term endpoints accept current signed administrator sessions only", async (
   const originalFindById = userRepository.findById;
   const originalFindAll = termRepository.findAll;
   const originalFindByYearSeason = termRepository.findByAcademicYearAndSeason;
+  const originalFindOverlapping = termRepository.findOverlapping;
+  const originalFindTermById = termRepository.findById;
   const originalCreate = termRepository.create;
   const originalUpdateDates = termRepository.updateDates;
   const termDocument = {
@@ -232,6 +304,8 @@ test("term endpoints accept current signed administrator sessions only", async (
     actors[id] ?? null) as typeof userRepository.findById;
   termRepository.findAll = async () => [termDocument as never];
   termRepository.findByAcademicYearAndSeason = async () => null;
+  termRepository.findOverlapping = async () => null;
+  termRepository.findById = async () => termDocument as never;
   termRepository.create = async () => termDocument as never;
   termRepository.updateDates = async () => termDocument as never;
 
@@ -288,6 +362,8 @@ test("term endpoints accept current signed administrator sessions only", async (
     userRepository.findById = originalFindById;
     termRepository.findAll = originalFindAll;
     termRepository.findByAcademicYearAndSeason = originalFindByYearSeason;
+    termRepository.findOverlapping = originalFindOverlapping;
+    termRepository.findById = originalFindTermById;
     termRepository.create = originalCreate;
     termRepository.updateDates = originalUpdateDates;
   }

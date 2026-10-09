@@ -20,7 +20,7 @@ export default async function AdvisingScheduleWorkspacePage({
   ]);
 
   return (
-    <StudentScheduleScreen studentId={studentId} term={termId}>
+    <StudentScheduleScreen studentId={studentId} term={termId} termParam="termId">
       <section aria-labelledby="preferences-heading" className="space-y-4">
         <SectionHeading
           id="preferences-heading"

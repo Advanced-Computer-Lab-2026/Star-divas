@@ -3,11 +3,22 @@ import { connectToDatabase } from "@/lib/db";
 import { CourseOffering, type ICourseOfferingDocument } from "@/models/CourseOffering";
 import type { ICourseOffering } from "@/types/courseOffering.types";
 import { Types } from "mongoose";
+import { Term } from "@/models/Term";
+import { Course } from "@/models/Course";
 
 /**
  * Repository owning all database operations for CourseOfferings.
  */
 export class CourseOfferingRepository {
+  async findTermById(id: string) {
+    await connectToDatabase();
+    return Types.ObjectId.isValid(id) ? Term.findById(id).lean().exec() : null;
+  }
+
+  async findCourseById(id: string) {
+    await connectToDatabase();
+    return Types.ObjectId.isValid(id) ? Course.findById(id).select("code").lean().exec() : null;
+  }
   /**
    * Insert a new course offering document into MongoDB.
    */

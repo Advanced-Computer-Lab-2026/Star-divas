@@ -14,6 +14,25 @@ export class TermAuthenticationError extends Error {}
 export class TermAuthorizationError extends Error {}
 export class TermConflictError extends Error {}
 export class TermNotFoundError extends Error {}
+export class TermDateRangeError extends Error {}
+
+function assertDatesMatchAcademicYear(
+  academicYear: string,
+  termStart: Date,
+  termEnd: Date
+): void {
+  const [firstYear, secondYear] = academicYear.split("/").map(Number);
+  const permittedYears = new Set([firstYear, secondYear]);
+  if (
+    secondYear !== firstYear + 1
+    || !permittedYears.has(termStart.getUTCFullYear())
+    || !permittedYears.has(termEnd.getUTCFullYear())
+  ) {
+    throw new TermDateRangeError(
+      `Term dates must fall within academic year ${academicYear}`
+    );
+  }
+}
 
 function assertAdministrator(actor: IUserDocument | null): asserts actor is IUserDocument {
   if (!actor || actor.accountStatus !== "active") {
@@ -82,12 +101,22 @@ export class TermService {
       );
     }
 
+    const termStart = dateOnlyToUtcDate(input.termStart);
+    const termEnd = dateOnlyToUtcDate(input.termEnd);
+    assertDatesMatchAcademicYear(input.academicYear, termStart, termEnd);
+    const overlap = await this.terms.findOverlapping(termStart, termEnd);
+    if (overlap) {
+      throw new TermConflictError(
+        `Term dates overlap ${overlap.academicYear} ${overlap.season}`
+      );
+    }
+
     try {
       const term = await this.terms.create({
         academicYear: input.academicYear,
         season: input.season,
-        termStart: dateOnlyToUtcDate(input.termStart),
-        termEnd: dateOnlyToUtcDate(input.termEnd),
+        termStart,
+        termEnd,
         teachingStart: dateOnlyToUtcDate(input.teachingStart),
         teachingEnd: dateOnlyToUtcDate(input.teachingEnd),
         advisingDeadline: dateOnlyToUtcDate(input.advisingDeadline),
@@ -110,9 +139,22 @@ export class TermService {
     actor: IUserDocument | null
   ): Promise<AcademicTerm> {
     assertAdministrator(actor);
+
+    const existing = await this.terms.findById(id);
+    if (!existing) throw new TermNotFoundError("Academic term not found");
+    const termStart = dateOnlyToUtcDate(input.termStart);
+    const termEnd = dateOnlyToUtcDate(input.termEnd);
+    assertDatesMatchAcademicYear(existing.academicYear, termStart, termEnd);
+    const overlap = await this.terms.findOverlapping(termStart, termEnd, id);
+    if (overlap) {
+      throw new TermConflictError(
+        `Term dates overlap ${overlap.academicYear} ${overlap.season}`
+      );
+    }
+
     const term = await this.terms.updateDates(id, {
-      termStart: dateOnlyToUtcDate(input.termStart),
-      termEnd: dateOnlyToUtcDate(input.termEnd),
+      termStart,
+      termEnd,
       teachingStart: dateOnlyToUtcDate(input.teachingStart),
       teachingEnd: dateOnlyToUtcDate(input.teachingEnd),
       advisingDeadline: dateOnlyToUtcDate(input.advisingDeadline),

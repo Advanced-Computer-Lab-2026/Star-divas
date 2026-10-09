@@ -12,25 +12,29 @@ The Student Schedule vertical slice now implements:
 
 Requirement 34 is a read-only discovery feature. It does not submit or approve a whole-schedule swap; requirements 35 through 39 own that later workflow. Requirement 49 is also read-only and never changes a schedule, slot capacity, or workflow state.
 
-The reader and development preview use the protected weekly API and real MongoDB collections configured through the root `.env.local`; there is no production mock or in-memory fallback. The preview returns 404 in production.
+The reader uses the protected weekly API and real MongoDB collections configured through the root `.env.local`; there is no production mock or in-memory fallback.
+
+For a repeatable requirements 31-34 and 49 evaluation fixture, run `npm run seed:student-schedule` to preview the target records. Apply it only with `SCHEDULE_FIXTURE_CONFIRM=student-schedule` and `--apply`. The idempotent transactional seed uses the existing `demo.student1`, `demo.student2`, and `demo.advisor1` password hashes; it creates three complete catalogue/offering records, published groups 71 and 72, and processed Normal/Advising Student schedules. Group 72 has the same course set at different times, which makes the positive requirement-34 path demonstrable. Re-running repairs these tagged records without duplicating them.
+
+The fixture was applied to the configured database on 9 Oct 2026 for term `68df00000000000000000002` (Winter 2026/2027). Live protected-endpoint verification returned seven meetings, three registered courses, 12 credit hours, eligible destination group 72, a successful Advisor staff view of student `99-91002`, and a `200 application/pdf` processed-schedule download for student `99-91001`. The post-seed integrity audit reported no duplicate business keys or fixture-related dangling references/capacity errors. Four unrelated dangling legacy offering rows predated the fixture and remain deliberately untouched.
+
+On 9 Oct 2026, the configured database had three date-overlapping "current" terms: the real Winter 2026/2027 term and test terms labelled 2028/2029 and 2030/2031 whose dates were incorrectly set in October 2026. `scripts/repair-term-date-conflicts.mjs` transactionally normalized the legacy term values to MongoDB dates and aligned every test term with its academic year without changing IDs or references. The term service now rejects overlapping ranges on create and update. The schedule repository also returns every candidate if legacy corruption ever reappears; it no longer truncates the recovery selector to two terms.
 
 ## Routes
 
 - `/student/schedule`: the signed-in student's schedule.
 - `/students/<studentId>/schedule`: authorized staff view; students remain restricted to themselves by the service.
+- `/admin/students`: Administrator-owned student directory.
+- `/admin/students/<studentId>`: Administrator student details and schedule entry point.
+- `/admin/students/<studentId>/schedule`: Administrator read-only schedule view.
 - `/advising/students/<studentId>/schedule`: staff schedule workspace that reuses the reader.
 - `GET /api/schedules/weekly?studentId=<optional>&term=<optional>`: private read API.
 - `GET /api/schedules/weekly/pdf?term=<optional>`: private student-only processed-schedule PDF download.
-- `/student/schedule/preview`: development-only live-data preview for requirements 31 through 34.
 - `GET /api/health/database`: safe database connectivity check.
 
-Without `term`, the repository resolves the term containing today's Cairo calendar date. Zero matches returns 404 and multiple matches return 409, so the service never guesses. All schedule responses use `Cache-Control: private, no-store` and `Vary: Cookie`.
+Without `term`, the repository resolves the term containing today's Cairo calendar date. Zero matches returns 404. If multiple terms overlap, the 409 response includes the candidate term IDs, years and seasons; the page replaces the former retry-only error with an accessible Academic Term dropdown and **View selected term** action. The service never guesses between overlapping terms. All schedule responses use `Cache-Control: private, no-store` and `Vary: Cookie`.
 
-## Database-backed development preview
-
-The development preview preserves requirement 33's real-data verification path for student `00-00001` and term `68df00000000000000000002`. It now renders `StudentScheduleScreen`, which calls the same protected weekly API as the real page. It requires a valid session for that student or an authorized Administrator and returns 404 in production. It no longer constructs a trusted viewer or queries the repository directly.
-
-The existing Atlas preview records contain the linked user, term, catalogue rows, published offerings, one group template, and a processed schedule. Requirement 34 will show destinations there only when another published template in the same term has the exact course-code set and a different group number. This implementation did not add or alter preview records.
+The schedule reader is reachable from the role-appropriate UI rather than only by entering its URL. Normal and Advising Students use the **Schedule** navigation item, which opens `/student/schedule`. Advisor directory rows and Advisor/Coordinator advising-student details expose term-specific **View schedule** actions. Coordinator normal-student details use `/students/<studentId>/schedule`. Administrators use the dedicated `/admin/students` directory, `/admin/students/<studentId>` details, and `/admin/students/<studentId>/schedule` reader. Requirements 32-34 and 49 remain student-only sections/actions inside the shared reader; staff receive the requirement-31 read-only timetable only.
 
 ## Architecture and request flow
 
@@ -190,7 +194,6 @@ The reader queries templates by exact term ObjectId and `isPublished: true`. It 
 | `src/components/student-schedule/registeredCoursesCard.tsx` | Requirement 32 course and credit summary. |
 | `src/components/student-schedule/courseSlotDetails.tsx` | Requirement 33 selected-course lecture, tutorial, and lab details. |
 | `src/components/student-schedule/eligibleSwapGroupsCard.tsx` | Requirement 34 group tabs, group metadata, empty state, and full timetable. |
-| `src/app/student/schedule/preview/page.tsx` | Development-only preview through the protected weekly API and real MongoDB path. |
 | `src/app/advising/students/[studentId]/schedule/page.tsx` | Staff workspace that renders the actual schedule reader followed by read-only preferences. |
 | `tests/scheduleSwapGroups.test.ts` | Focused exact-set and service eligibility tests. |
 | `src/utils/schedulePdf.ts` | Token-colored, multipage PDF generation from the validated `WeeklySchedule` DTO. |
@@ -216,7 +219,6 @@ This section records every existing shared file changed for requirement 34 and w
 | `src/components/student-schedule/scheduleSlotCard.tsx` | Uses neutral surfaces and the shared badge primitive while keeping all course/type/time/room content. |
 | `src/components/student-schedule/registeredCoursesCard.tsx` | Preserves requirement 33 selectable course rows while aligning the existing card with current radius, spacing, surface, and typography tokens. |
 | `src/components/student-schedule/courseSlotDetails.tsx` | Preserves requirement 33 meeting details while replacing stale signature tints, sub-14px text, named spacing, and card radius with current tokens and `StatusBadge`. |
-| `src/app/student/schedule/preview/page.tsx` | Preserves the live-data preview but routes it through the protected weekly API, removing the direct repository/service import and authentication bypass. Requirement 34 destinations appear when the database contains matching published templates. |
 | `src/models/Schedule.ts` | Corrected the Mongoose registration name from `Schedule` to `schedules` and added the server-only guard; the collection, schema fields, and indexes are unchanged. |
 | `src/components/navigation/topNav.tsx` | Added the missing student Schedule link so requirements 31-34 are reachable after Login. |
 | `src/app/advising/students/[studentId]/schedule/page.tsx` | Replaced the placeholder-only draft area with the real staff schedule reader while retaining the requirement 58 preferences panel. |
@@ -323,3 +325,15 @@ Login is merged into `main` and issues the shared signed `guc_session` cookie co
 The requirement 35 owner should consume the returned `templateId` and `studyGroup` through a validated mutation service. It must re-evaluate eligibility, capacity, identity, term, workflow status, and conflicts on the server at submission time; the requirement 34 read result is display data, not authorization for a future swap.
 
 Before the evaluation demo, recheck the representative users, terms, courses, processed schedules, and published schedule templates in the real database. Keep at least one eligible exact match, extra/missing-course exclusions, a no-match empty state, authentication expiry/logout, and mobile layout in the demo checklist. Do not replace real database reads with a production mock fallback.
+
+## Integrity hardening and database cleanup — 9 Oct 2026
+
+The weekly reader, PDF endpoint, and group-assignment endpoint now require the signed `guc_session` and explicitly reject development identity headers. Live verification confirmed a forged `x-demo-user-email` request returns 401 while signed Normal Student, Advising Student, and Administrator sessions still return 200.
+
+Before returning a processed or review-ready schedule, the service now verifies every assigned slot against the corresponding published offering, including type, day, time, and room. A completed schedule must contain at least one assigned slot for every component type that the course offering defines. This prevents a stale `validationStatus` flag from exposing a partial Advising Student draft. Catalogue metadata is mandatory for staff views too, so corrupt records fail visibly rather than rendering `Course name unavailable`. Requirement 34 applies the same offering-snapshot and component-completeness checks to each destination template.
+
+Group assignment now compares old and new slot identities even when the group number did not change. It releases removed slots, reserves newly added slots, leaves unchanged slots alone, and aborts the transaction if a previous assignment cannot be released or a new seat is unavailable. This closes the capacity-drift case caused by updating a template while retaining its group number.
+
+The guarded Student Schedule seed keeps `users.studyGroup` unset and `schedules.studyGroup` null for Advising Students. The live transactional cleanup removed the invalid `HI`, `TEST`, `CSEN 999`, and `CSEN 666` test offering chains, preserved user accounts, reset the one Normal Student whose only processed schedule depended on invalid catalogue data, cleared numeric study groups from six Advising Student accounts and one Advising Student schedule, and reconciled one drifted slot counter from six to four actual assignments.
+
+Run `npm run audit:db-integrity` for the read-only check. It now validates cross-collection schedule/template slot references, compares every stored `assignedCount` with actual schedule references, reports over-capacity slots, and checks student-type/group consistency. The post-repair audit reported zero dangling references, duplicate business keys, invalid capacity arithmetic, broken slot references, capacity mismatches, or study-group violations. `npm run repair:db-integrity` requires `DB_INTEGRITY_REPAIR_CONFIRM=repair-schedule-integrity`; it performs its cleanup and reconciliation in one MongoDB transaction.

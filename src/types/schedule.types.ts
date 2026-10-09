@@ -41,6 +41,12 @@ export interface ScheduleCourse {
   creditHours: number | null;
 }
 
+/** Published offering slots used to verify persisted schedule/template snapshots. */
+export interface ScheduleOfferingRecord {
+  courseCode: string;
+  slots: IScheduleSlot[];
+}
+
 /** One assigned meeting shown after a student selects a registered course. */
 export type RegisteredCourseSlot = Omit<IScheduleSlot, "courseCode">;
 
@@ -123,6 +129,7 @@ export interface ScheduleReadRepository {
   findCurrentTerms(universityDate: string): Promise<ScheduleTerm[]>;
   findSchedule(studentId: string, termId: string): Promise<ScheduleRecord | null>;
   findCourses(courseCodes: string[]): Promise<Map<string, ScheduleCourse>>;
+  findPublishedOfferings(termId: string, courseCodes: string[]): Promise<ScheduleOfferingRecord[]>;
   findPublishedTemplates(termId: string): Promise<ScheduleTemplateRecord[]>;
 }
 

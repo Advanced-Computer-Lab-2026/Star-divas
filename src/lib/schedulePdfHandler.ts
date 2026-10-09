@@ -54,7 +54,13 @@ export function createSchedulePdfHandler(
       if (error instanceof ScheduleUnavailableError) {
         return NextResponse.json({ error: error.message }, { status: 404, headers: privateHeaders });
       }
-      if (error instanceof ScheduleTermError || error instanceof ScheduleDataError) {
+      if (error instanceof ScheduleTermError) {
+        return NextResponse.json(
+          { error: error.message, details: { terms: error.terms } },
+          { status: 409, headers: privateHeaders },
+        );
+      }
+      if (error instanceof ScheduleDataError) {
         return NextResponse.json({ error: error.message }, { status: 409, headers: privateHeaders });
       }
       console.error("Unable to download processed schedule:", error);

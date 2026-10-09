@@ -15,6 +15,7 @@ import { humanizeLabel } from "@/utils/format.utils";
 import CourseCatalogueDialog from "@/components/admin/courseCatalogueDialog";
 import CourseDetailsDialog from "@/components/admin/courseDetailsDialog";
 import CourseDeleteDialog from "@/components/admin/courseDeleteDialog";
+import CourseCsvImport from "@/components/admin/courseCsvImport";
 import type { CourseCatalogueItem } from "@/types/course.types";
 
 interface ApiResponse<T> {
@@ -194,6 +195,15 @@ export default function CourseCataloguePage() {
         />
 
         {successMessage ? <Alert tone="success">{successMessage}</Alert> : null}
+
+        <section aria-labelledby="catalogue-import-heading" className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4">
+          <SectionHeading id="catalogue-import-heading" title="Import course records" />
+          <CourseCsvImport onImported={result => {
+            setCourses(result.courses);
+            setSuccessMessage(`${result.importedCount} course record${result.importedCount === 1 ? "" : "s"} imported without duplicates.`);
+            setSelectedCourse(null);
+          }} />
+        </section>
 
         <section aria-labelledby="catalogue-list-heading" className="space-y-4">
           <SectionHeading

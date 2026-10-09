@@ -33,3 +33,19 @@ export function haveSameCourseCodeSet(
   const right = new Set(rightCodes);
   return left.size === right.size && [...left].every((code) => right.has(code));
 }
+
+/** Role-page links for requirement 31 staff entry points. */
+export function getAdvisingScheduleHref(studentId: string, termId?: string): string {
+  const path = `/advising/students/${encodeURIComponent(studentId)}/schedule`;
+  return termId ? `${path}?termId=${encodeURIComponent(termId)}` : path;
+}
+
+export function getStaffScheduleHref(studentId: string, termId?: string): string {
+  const path = `/students/${encodeURIComponent(studentId)}/schedule`;
+  return termId ? `${path}?term=${encodeURIComponent(termId)}` : path;
+}
+
+export function getAdminScheduleHref(studentId: string, termId?: string): string {
+  const path = `/admin/students/${encodeURIComponent(studentId)}/schedule`;
+  return termId ? `${path}?term=${encodeURIComponent(termId)}` : path;
+}
