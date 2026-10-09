@@ -25,6 +25,7 @@ export const PROTECTED_PATH_ROLES: ReadonlyArray<{
   roles: readonly UserRole[];
 }> = [
   { prefix: "/profile", roles: USER_ROLES },
+  { prefix: "/notifications", roles: USER_ROLES },
   { prefix: "/admin", roles: ["administrator"] },
   { prefix: "/coordinator", roles: ["coordinator", "administrator"] },
   { prefix: "/advisor", roles: ["advisor"] },

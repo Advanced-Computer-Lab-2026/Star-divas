@@ -218,7 +218,7 @@ for (const role of USER_ROLES) {
     const navigation = navigationForRole(role, "/profile");
     assert.equal(navigation.homeHref, ROLE_HOME_PATHS[role]);
     assert.ok(navigation.links.some(link => link.href === "/profile"));
-    if (role === "normalStudent") assert.deepEqual(navigation.links.map(link => link.href), ["/student/schedule", "/profile"]);
+    if (role === "normalStudent") assert.deepEqual(navigation.links.map(link => link.href), ["/student/schedule", "/profile", "/notifications"]);
   });
 }
 

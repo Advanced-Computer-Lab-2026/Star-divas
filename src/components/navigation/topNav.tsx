@@ -81,7 +81,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
                     <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-primary text-sm font-medium text-on-primary">G</span>
                     <span>GUC Advising</span>
                 </Link>
-                <nav className="ml-8 hidden items-center gap-6 xl:flex" aria-label="Main Navigation">
+                <nav className="ml-6 hidden items-center gap-4 xl:flex" aria-label="Main Navigation">
                     {navigation.links.map(link => <Link key={link.href} href={link.href}
                         aria-current={pathname === link.href ? "page" : undefined}
                         className={`flex min-h-11 items-center whitespace-nowrap text-sm active:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border ${pathname === link.href ? "font-medium text-ink" : "font-normal text-muted"}`}>

@@ -765,6 +765,7 @@ One document per in-app notification for users across all roles (requirements 5,
 | `recipientId` | Reference to `users._id` of the recipient (`mongoose.Schema.Types.ObjectId`, ref: `users`). |
 | `recipientEmail` | GUC email of the recipient (`users.email`). |
 | `recipientRole` | `normalStudent`, `advisingStudent`, `advisor`, `coordinator`, or `administrator` (requirement 117). |
+| `eventKey` | Stable domain-event identifier (maximum 200 characters), required by the server publisher. Unique per recipient; retries preserve the original content and read state. Optional on older stored records. |
 | `title` | Short summary title of the notification. |
 | `message` | Detailed body text of the alert. |
 | `category` | `schedule`, `swap`, `financial`, `academic`, or `system`. Used for UI icon badges and category filter tabs. |
@@ -773,8 +774,16 @@ One document per in-app notification for users across all roles (requirements 5,
 | `isRead` | `false` when new; set to `true` when marked as read (requirement 5). |
 | `createdAt` | Notification creation timestamp. |
 | `readAt` | Timestamp when marked as read. |
+| `updatedAt` | Mongoose update timestamp; publication retries do not change it. |
 
-Index on `{ recipientId: 1, isRead: 1, createdAt: -1 }` for unread badge counts and chronological feeds.
+Implemented by `src/models/Notification.ts`, registered as `notifications`. Indexes:
+
+- `{ recipientId: 1, createdAt: -1, _id: -1 }` for all notifications.
+- `{ recipientId: 1, isRead: 1, createdAt: -1, _id: -1 }` for unread counts and read-status pages.
+- `{ recipientId: 1, category: 1, createdAt: -1, _id: -1 }` for category pages (read status can further filter).
+- Unique `{ recipientId: 1, eventKey: 1 }`, partial on string event keys, for retry deduplication without colliding with legacy records.
+
+The feed queries only the authenticated recipient; role/email snapshots never grant access. Reads project only the UI fields. Mark-read filters by both notification and recipient IDs and changes only an unread record, preserving the first `readAt` on retries. There is no public create, delete, mark-all or arbitrary-recipient endpoint. Existing `advisor_emails` are a separate source and are not silently migrated. Shared database/index deployment and functional persistence verification remain pending; see [Notifications](NOTIFICATIONS.md).
 
 ## schedule_activity
 

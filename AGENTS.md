@@ -17,6 +17,7 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/DESIGN.md` | UI design system: color, type, and the exact spacing used on the schedule screen. Use `src/constants/design.ts` and `src/app/globals.css` rather than hardcoding colors |
 | `docs/STUDENT-SCHEDULE.md` | Student Schedule implementation, API/data contracts, verification, shared-file changes, and colleague handoff for requirements 31 onward |
 | `docs/PROFILE.md` | Own profile and assigned advisor (requirements 4 and 15), API/privacy contracts, shared navigation/session changes, setup and verification |
+| `docs/NOTIFICATIONS.md` | Own notification feed and mark-read (requirement 5), persistence, publisher integration, and deferred final-stage verification |
 | `.cursor/skills/ui-design-audit/` | UI consistency audit: `SKILL.md` workflow, `reference.md` rules and shared primitives, `scripts/audit.sh` drift scan. Use it before and after UI work |
 | `.cursor/skills/backend-design-audit/` | Backend consistency audit against `docs/ARCHITECTURE.md` and `docs/DATABASE.md`: `SKILL.md` workflow, `reference.md` layer rules, API contract conventions and feature slice map, `scripts/audit.sh` drift scan. Use it before and after backend work |
 
@@ -163,6 +164,8 @@ Verification completed:
 External integration note: the Login requirement still owns credential verification and issuing the signed session cookie, while later draft-schedule requirements own the full course/slot editor. Academic History provides the secure session integration seam and reusable staff preference panel for those features.
 
 ## Recent context
+
+- 9 Oct 2026: Added requirement 5 at `/notifications`, with a signed-session recipient feed, cursor pagination, category/read filters, unread count and owner-scoped idempotent mark-read. Added the documented notifications model/indexes and a server-only publisher with stable event-key deduplication; existing advisor membership/email flows are unchanged. Navigation includes Notifications for all roles and the UI follows the confirmed coral/cream style. Route types, TypeScript and targeted lint passed; functional tests, browser/Atlas verification and production build are deferred to the final stage at the user's explicit request. Do not report requirement 5 as end-to-end verified. See `docs/NOTIFICATIONS.md`; next implementation is requirement 89 (read-only wallet).
 
 - 9 Oct 2026: Fixed a non-interactive login when visiting the dev server through a LAN IP. `next.config.ts` now reads an explicit comma-separated `DEV_ALLOWED_ORIGINS` list from the local environment; `.env.example` and `docs/ARCHITECTURE.md` explain setup. The installed Next.js blocked LAN development resources while localhost worked. Keep the setting opt-in, do not commit local environment values, and do not use a wildcard to work around the restriction.
 
