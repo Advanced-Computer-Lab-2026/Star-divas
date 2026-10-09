@@ -223,7 +223,7 @@ for (const role of USER_ROLES) {
 }
 
 test("navigation preserves the real administrator role inside coordinator pages", () => {
-  assert.equal(navigationForRole("administrator", "/coordinator/students").portalLabel, "Admin Portal");
+  assert.equal(navigationForRole("administrator", "/coordinator/students").portalLabel, "Admin portal");
   assert.ok(navigationForRole("coordinator", "/advising/students/64-00001/schedule").links.some(link => link.href === "/advising/students/64-00001/transcript"));
 });
 

@@ -158,7 +158,7 @@ export default function AcademicHistoryView({
   if (!history) {
     return (
       <PageShell>
-        <PageHeader kicker={kicker} title="Academic history" />
+        <PageHeader kicker={kicker} title="Academic history" description="Completed, current and remaining courses." />
         <section className="py-section">
           {loadError ? (
             <RetryAlert message={loadError} onRetry={retry} />
@@ -186,7 +186,7 @@ export default function AcademicHistoryView({
         ) : null}
 
         <section aria-label="Academic summary">
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-hairline bg-hairline md:grid-cols-5">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-hairline bg-hairline md:grid-cols-5 [&>*:last-child]:col-span-2 md:[&>*:last-child]:col-span-1">
             {[
               ["Advisor", history.student.advisor?.fullName ?? "Not assigned"],
               ["Major", history.student.major],
@@ -401,7 +401,7 @@ export default function AcademicHistoryView({
                   <article key={course.code} className="rounded-md border border-hairline bg-canvas p-4">
                     <p className="text-sm font-medium text-ink">{course.code} · {course.title}</p>
                     <p className="mt-2 text-sm text-body">
-                      Reason: {course.reasons.map((reason) => reason === "failed" ? "Failed" : "Unattended").join(" and ")}
+                      Reason: {course.reasons.map((reason) => (reason === "failed" ? "failed" : "unattended")).join(" and ")}
                     </p>
                     <p className="mt-1 text-sm text-muted">{course.creditHours ?? "—"} credit hours</p>
                   </article>

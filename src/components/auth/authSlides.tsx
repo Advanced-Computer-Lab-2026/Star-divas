@@ -12,15 +12,16 @@ const SLIDES = [
 ] as const;
 
 const SLIDE_INTERVAL_MS = 4500;
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu"] as const;
+const DAYS = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"] as const;
 // Timetable preview: [column, first row, rows spanned, tone].
 const BLOCKS = [
-    [1, 1, 2, "bg-primary"],
-    [2, 3, 2, "bg-surface-strong"],
-    [3, 1, 2, "bg-surface-strong"],
-    [3, 4, 2, "bg-primary"],
-    [4, 3, 2, "bg-surface-strong"],
-    [5, 2, 3, "bg-surface-strong"],
+    [1, 2, 2, "bg-surface-strong"],
+    [2, 1, 2, "bg-primary"],
+    [3, 3, 2, "bg-surface-strong"],
+    [4, 1, 2, "bg-surface-strong"],
+    [4, 4, 2, "bg-primary"],
+    [5, 3, 2, "bg-surface-strong"],
+    [6, 2, 3, "bg-surface-strong"],
 ] as const;
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
@@ -61,12 +62,12 @@ export default function AuthSlides() {
             aria-label="About GUC Advising"
         >
             <div className="w-full max-w-[440px] rounded-md border border-hairline bg-canvas p-6" aria-hidden="true">
-                <div className="grid grid-cols-5 gap-2 text-sm text-muted">
+                <div className="grid grid-cols-6 gap-2 text-sm text-muted">
                     {DAYS.map((day) => (
                         <span key={day}>{day}</span>
                     ))}
                 </div>
-                <div className="mt-3 grid h-48 grid-cols-5 grid-rows-5 gap-2">
+                <div className="mt-3 grid h-48 grid-cols-6 grid-rows-5 gap-2">
                     {BLOCKS.map(([column, row, span, tone]) => (
                         <span
                             key={`${column}-${row}`}

@@ -185,7 +185,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
           >
             <p className={data.deadlinePassed ? undefined : "text-body"}>
               {data.advisingDeadline
-                ? `${data.deadlinePassed ? "Closed" : "Submit by"} ${formatCairoDateTime(data.advisingDeadline)}.`
+                ? `${data.deadlinePassed ? "Closed on" : "Submit by"} ${formatCairoDateTime(data.advisingDeadline)}.`
                 : data.term
                   ? "The advising deadline is not available."
                   : "There is no open advising term."}

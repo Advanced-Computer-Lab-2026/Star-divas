@@ -36,8 +36,8 @@ export const PROTECTED_PATH_ROLES: ReadonlyArray<{
 ];
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
-  normalStudent: "Normal Student",
-  advisingStudent: "Advising Student",
+  normalStudent: "Normal student",
+  advisingStudent: "Advising student",
   advisor: "Advisor",
   coordinator: "Coordinator",
   administrator: "Administrator",
