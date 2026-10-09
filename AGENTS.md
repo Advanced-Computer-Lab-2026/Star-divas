@@ -164,6 +164,8 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 9 Oct 2026: Fixed a non-interactive login when visiting the dev server through a LAN IP. `next.config.ts` now reads an explicit comma-separated `DEV_ALLOWED_ORIGINS` list from the local environment; `.env.example` and `docs/ARCHITECTURE.md` explain setup. The installed Next.js blocked LAN development resources while localhost worked. Keep the setting opt-in, do not commit local environment values, and do not use a wildcard to work around the restriction.
+
 - 9 Oct 2026: Implemented requirements 4 and 15 at `/profile` and `GET /api/profile/me` for all five roles. The read-only slice uses real sessions and narrow projections of existing users/current-term schedules; it never accepts a target user ID or demo identity. Added role-based My profile navigation, accessible mobile navigation, strict malformed-session handling, and 26 focused tests. No collection/schema or shared database records changed. See `docs/PROFILE.md` for exact contracts, integration ownership, and verification (158 main-suite passes; ten inherited legacy advisor-test failures also reproduced on unchanged `30daccb`). Notifications and Wallet remain subsequent stages.
 
 - 9 Oct 2026: Repaired missing optional WASM dependency entries in `package-lock.json` after a clean `npm ci` rejected the lockfile on `30daccb`. No `package.json` requirements or existing locked package versions changed. Verified a clean `npm ci --ignore-scripts`, tests, lint, and production build; retain these entries for reproducible installs.

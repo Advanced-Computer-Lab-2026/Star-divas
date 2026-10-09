@@ -155,6 +155,8 @@ Authentication (requirements 1–3): `POST /api/auth/login` verifies credentials
 
 ## Verification
 
+For local development, prefer the localhost URL printed by `npm run dev`. When opening the app through a LAN IP or another hostname, put that exact hostname in `DEV_ALLOWED_ORIGINS` in the ignored `.env.local` (comma-separated, no scheme or port) and restart the dev server. `next.config.ts` passes this explicit list to Next.js `allowedDevOrigins`; localhost remains allowed by default. Without this entry, Next.js 16.3.8 can serve the login HTML while blocking development resources, leaving the form non-interactive. Do not replace the list with a blanket wildcard. This setting applies only to development assets; it does not bypass login or change database permissions.
+
 From the repository root, run npm run lint. For a TypeScript check with generated App Router types, run node node_modules/next/dist/bin/next typegen, then node node_modules/typescript/bin/tsc --noEmit --incremental false. The production build command is npm run build; the existing layout uses next/font/google, which may require network access during a build.
 # Advisor directory display
 
