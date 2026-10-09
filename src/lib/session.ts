@@ -51,7 +51,9 @@ export function verifySessionToken(
   secret = process.env.SESSION_SECRET
 ): SessionPayload | null {
   if (!secret) return null;
-  const [payload, signature] = token.split(".");
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payload, signature] = parts;
   if (!payload || !signature) return null;
 
   const expected = sign(payload, secret);
@@ -66,7 +68,10 @@ export function verifySessionToken(
 
   try {
     const parsed = JSON.parse(decode(payload)) as SessionPayload;
-    if (!parsed.userId || parsed.expiresAt <= Date.now()) return null;
+    if (typeof parsed.userId !== "string" || !parsed.userId.trim()
+      || typeof parsed.expiresAt !== "number" || !Number.isFinite(parsed.expiresAt)
+      || parsed.expiresAt <= Date.now()
+      || (parsed.issuedAt !== undefined && (typeof parsed.issuedAt !== "number" || !Number.isFinite(parsed.issuedAt)))) return null;
     return parsed;
   } catch {
     return null;

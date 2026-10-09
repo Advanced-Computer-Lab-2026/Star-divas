@@ -14,6 +14,14 @@ export const NOTIFICATION_CATEGORIES = [
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
+export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> = {
+  schedule: "Schedule",
+  swap: "Group swaps",
+  financial: "Payments and wallet",
+  academic: "Academic",
+  system: "University updates",
+};
+
 export const NOTIFICATION_TYPES = [
   "swapUpdate",
   "slotChangeDecision",

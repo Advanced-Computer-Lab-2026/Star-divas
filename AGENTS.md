@@ -16,6 +16,9 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/ARCHITECTURE.md` | Application architecture, installed stack, layer boundaries, folder placement, and verification |
 | `docs/DESIGN.md` | UI design system: color, type, and the exact spacing used on the schedule screen. Use `src/constants/design.ts` and `src/app/globals.css` rather than hardcoding colors |
 | `docs/STUDENT-SCHEDULE.md` | Student Schedule implementation, API/data contracts, verification, shared-file changes, and colleague handoff for requirements 31 onward |
+| `docs/PROFILE.md` | Own profile and assigned advisor (requirements 4 and 15), API/privacy contracts, shared navigation/session changes, setup and verification |
+| `docs/NOTIFICATIONS.md` | Own notification feed and mark-read (requirement 5), persistence, publisher integration, and deferred final-stage verification |
+| `docs/WALLET.md` | Advising-student wallet reader (requirement 89), financial-record interpretation, payment-writer handoff, and deferred verification |
 | `.cursor/skills/ui-design-audit/` | UI consistency audit: `SKILL.md` workflow, `reference.md` rules and shared primitives, `scripts/audit.sh` drift scan. Use it before and after UI work |
 | `.cursor/skills/backend-design-audit/` | Backend consistency audit against `docs/ARCHITECTURE.md` and `docs/DATABASE.md`: `SKILL.md` workflow, `reference.md` layer rules, API contract conventions and feature slice map, `scripts/audit.sh` drift scan. Use it before and after backend work |
 
@@ -162,6 +165,16 @@ Verification completed:
 External integration note: the Login requirement still owns credential verification and issuing the signed session cookie, while later draft-schedule requirements own the full course/slot editor. Academic History provides the secure session integration seam and reusable staff preference panel for those features.
 
 ## Recent context
+
+- 9 Oct 2026: Added requirement 89 at `/student/wallet` and `GET /api/wallet/me`: advising-student-only balance and paginated transaction history with strict session ownership. Reuses `users.walletBalance` and introduces the documented FinancialRecord model/read repository; no financial mutations, seed, schema migration or shared index creation were run. The UI uses the confirmed coral/cream layout. Missing amounts are never replaced by invented zeroes. See `docs/WALLET.md` for the explicit wallet-movement contract and required payment-owner integration. TypeScript/targeted lint are the only execution checks in this stage; functional, browser/database and production verification remain deferred at the user's request. Do not start another feature without the user's instruction.
+
+- 9 Oct 2026: Added requirement 5 at `/notifications`, with a signed-session recipient feed, cursor pagination, category/read filters, unread count and owner-scoped idempotent mark-read. Added the documented notifications model/indexes and a server-only publisher with stable event-key deduplication; existing advisor membership/email flows are unchanged. Navigation includes Notifications for all roles and the UI follows the confirmed coral/cream style. Route types, TypeScript and targeted lint passed; functional tests, browser/Atlas verification and production build are deferred to the final stage at the user's explicit request. Do not report requirement 5 as end-to-end verified. See `docs/NOTIFICATIONS.md`; next implementation is requirement 89 (read-only wallet).
+
+- 9 Oct 2026: Fixed a non-interactive login when visiting the dev server through a LAN IP. `next.config.ts` now reads an explicit comma-separated `DEV_ALLOWED_ORIGINS` list from the local environment; `.env.example` and `docs/ARCHITECTURE.md` explain setup. The installed Next.js blocked LAN development resources while localhost worked. Keep the setting opt-in, do not commit local environment values, and do not use a wildcard to work around the restriction.
+
+- 9 Oct 2026: Implemented requirements 4 and 15 at `/profile` and `GET /api/profile/me` for all five roles. The read-only slice uses real sessions and narrow projections of existing users/current-term schedules; it never accepts a target user ID or demo identity. Added role-based My profile navigation, accessible mobile navigation, strict malformed-session handling, and 26 focused tests. No collection/schema or shared database records changed. See `docs/PROFILE.md` for exact contracts, integration ownership, and verification (158 main-suite passes; ten inherited legacy advisor-test failures also reproduced on unchanged `30daccb`). Notifications and Wallet remain subsequent stages.
+
+- 9 Oct 2026: Repaired missing optional WASM dependency entries in `package-lock.json` after a clean `npm ci` rejected the lockfile on `30daccb`. No `package.json` requirements or existing locked package versions changed. Verified a clean `npm ci --ignore-scripts`, tests, lint, and production build; retain these entries for reproducible installs.
 
 - 8 Oct 2026: On `/admin/course-offerings`, the header "Student directory" link now uses `secondaryButtonClasses({ size: "md" })` so it matches the 48px "Create course offering" CTA, and the CTA's animated wrapper is `flex` to remove inline line-box offset. Keep both header actions at the `md` size.
 

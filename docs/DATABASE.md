@@ -108,6 +108,8 @@ An administrator may change a course code only if the new code is unique. The co
 
 ## users
 
+Own Profile read contract (requirements 4 and 15, 9 Oct 2026): the profile repository selects only identity, role/account status, the current student fields, and `assignedAdvisorId` from this collection. The advisor reference is resolved against an advisor user and returned as name/email plus availability; assignment/history are never rewritten. Staff have no student section. The current schedule status comes from the existing `schedules` row for the student and current term, with term lookup shared with Student Schedule. Profile introduces no schema, collection, index, or migration. See [docs/PROFILE.md](PROFILE.md) for the public DTO, missing-data states, and verification.
+
 One document per person who can log in. Students keep their academic record on this document. Advisors, coordinators, and administrators use only the account fields, plus `inAdvisingSystem` for advisors.
 
 ```js
@@ -640,8 +642,19 @@ One document per financial transaction, payment attempt, deferred charge, or ref
 | `reversedBy` | Reference to `users._id` of the administrator or coordinator who refunded or cancelled the transaction (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` if not reversed (requirement 102). |
 | `receiptUrl` | Path or URL to the downloadable PDF receipt or deferred confirmation (requirement 94). |
 | `createdAt` | Transaction timestamp. |
+| `updatedAt` | Mongoose update timestamp. |
 
 Unique lookup index is `{ referenceNumber: 1 }`. A paid transaction cannot be refunded more than once (requirement 102).
+
+### Requirement 89 reader contract (9 October 2026)
+
+`src/models/FinancialRecord.ts` now implements this collection, registered as `financial_records`. It declares the unique reference index and `{ studentId: 1, settlementOption: 1, createdAt: -1, _id: -1 }` for wallet pages. Automatic collection/index creation is disabled for this reader; explicit provisioning is part of payment/evaluation integration, not a GET request.
+
+Money remains Number-in-EGP with at most two decimal places. Amounts must be positive; balances nonnegative. A missing current or historical resulting balance is not an implicit zero. `extraHoursRequestId` may be null for a movement unrelated to an extra-hours request; request-based writers must populate it. `term`, reversal details and receipts are optional.
+
+The reader selects `settlementOption: wallet`, `status: paid/refunded`, and record types `payment/refund/walletCredit/walletDebit`. Payments and wallet debits are money out; refunds and wallet credits are money in. Failed/cancelled/deferred records, installment charges and gateway payments are excluded. An original wallet payment remains a debit after its status becomes refunded; the actual wallet refund is a new credit with its own unique reference and post-refund balance.
+
+There must be **one effective wallet row per event**: a payment and a walletDebit are alternative representations, as are a refund and a walletCredit. Do not write both aliases for one movement. The reader cannot safely infer that different references represent one event. Refunds from gateway-origin payments must record their wallet destination on the separate credit row; the original gateway payment stays excluded. No historical data was normalized or modified. Full writer responsibilities, limitations and examples: [WALLET.md](WALLET.md).
 
 ## graduation_plans
 
@@ -763,6 +776,7 @@ One document per in-app notification for users across all roles (requirements 5,
 | `recipientId` | Reference to `users._id` of the recipient (`mongoose.Schema.Types.ObjectId`, ref: `users`). |
 | `recipientEmail` | GUC email of the recipient (`users.email`). |
 | `recipientRole` | `normalStudent`, `advisingStudent`, `advisor`, `coordinator`, or `administrator` (requirement 117). |
+| `eventKey` | Stable domain-event identifier (maximum 200 characters), required by the server publisher. Unique per recipient; retries preserve the original content and read state. Optional on older stored records. |
 | `title` | Short summary title of the notification. |
 | `message` | Detailed body text of the alert. |
 | `category` | `schedule`, `swap`, `financial`, `academic`, or `system`. Used for UI icon badges and category filter tabs. |
@@ -771,8 +785,16 @@ One document per in-app notification for users across all roles (requirements 5,
 | `isRead` | `false` when new; set to `true` when marked as read (requirement 5). |
 | `createdAt` | Notification creation timestamp. |
 | `readAt` | Timestamp when marked as read. |
+| `updatedAt` | Mongoose update timestamp; publication retries do not change it. |
 
-Index on `{ recipientId: 1, isRead: 1, createdAt: -1 }` for unread badge counts and chronological feeds.
+Implemented by `src/models/Notification.ts`, registered as `notifications`. Indexes:
+
+- `{ recipientId: 1, createdAt: -1, _id: -1 }` for all notifications.
+- `{ recipientId: 1, isRead: 1, createdAt: -1, _id: -1 }` for unread counts and read-status pages.
+- `{ recipientId: 1, category: 1, createdAt: -1, _id: -1 }` for category pages (read status can further filter).
+- Unique `{ recipientId: 1, eventKey: 1 }`, partial on string event keys, for retry deduplication without colliding with legacy records.
+
+The feed queries only the authenticated recipient; role/email snapshots never grant access. Reads project only the UI fields. Mark-read filters by both notification and recipient IDs and changes only an unread record, preserving the first `readAt` on retries. There is no public create, delete, mark-all or arbitrary-recipient endpoint. Existing `advisor_emails` are a separate source and are not silently migrated. Shared database/index deployment and functional persistence verification remain pending; see [Notifications](NOTIFICATIONS.md).
 
 ## schedule_activity
 

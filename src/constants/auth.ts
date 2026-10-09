@@ -1,5 +1,5 @@
 // src/constants/auth.ts
-import type { UserRole } from "./users";
+import { USER_ROLES, type UserRole } from "./users";
 
 /**
  * Authentication, password-reset, and role-routing constants.
@@ -24,10 +24,13 @@ export const PROTECTED_PATH_ROLES: ReadonlyArray<{
   prefix: string;
   roles: readonly UserRole[];
 }> = [
+  { prefix: "/profile", roles: USER_ROLES },
+  { prefix: "/notifications", roles: USER_ROLES },
   { prefix: "/admin", roles: ["administrator"] },
   { prefix: "/coordinator", roles: ["coordinator", "administrator"] },
   { prefix: "/advisor", roles: ["advisor"] },
   { prefix: "/advising", roles: ["advisor", "coordinator"] },
+  { prefix: "/student/wallet", roles: ["advisingStudent"] },
   { prefix: "/student", roles: ["normalStudent", "advisingStudent"] },
   { prefix: "/students", roles: ["advisor", "coordinator", "administrator"] },
 ];

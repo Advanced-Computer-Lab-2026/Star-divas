@@ -14,13 +14,20 @@ function readCookie(request: Request, name: string): string | null {
   if (!cookieHeader) return null;
   for (const item of cookieHeader.split(";")) {
     const [key, ...parts] = item.trim().split("=");
-    if (key === name) return decodeURIComponent(parts.join("="));
+    if (key === name) {
+      try {
+        return decodeURIComponent(parts.join("="));
+      } catch {
+        return null;
+      }
+    }
   }
   return null;
 }
 
 export async function getAuthenticatedActor(
-  request: Request
+  request: Request,
+  options: { allowDemo?: boolean } = {},
 ): Promise<IUserDocument | null> {
   const token = readCookie(request, SESSION_COOKIE_NAME);
   if (token) {
@@ -29,7 +36,7 @@ export async function getAuthenticatedActor(
   }
 
   const demoEmail = request.headers.get(DEMO_HEADER);
-  const demoAuthAllowed = process.env.NODE_ENV !== "production";
+  const demoAuthAllowed = options.allowDemo !== false && process.env.NODE_ENV !== "production";
   if (demoAuthAllowed && demoEmail) {
     return userRepository.findByEmail(demoEmail);
   }

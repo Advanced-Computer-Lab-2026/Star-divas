@@ -1,0 +1,132 @@
+# Own profile and assigned advisor
+
+Implemented 9 October 2026 for requirements **4 and 15**, the first stage of the Profile feature plan. The page is read-only. Subsequent implementation stages are [Notifications](NOTIFICATIONS.md) (requirement 5) and [Wallet](WALLET.md) (requirement 89). Their functional testing remains deferred to the final integration stage at the user's request.
+
+## Scope and role behavior
+
+Open **My profile** in the signed-in navigation, or visit `/profile`.
+
+| Role | Visible information |
+| --- | --- |
+| All five roles | Full name, GUC email, role |
+| Normal Student | Student ID, student type, major, current semester, academic standing, current academic term and schedule status |
+| Advising Student | The same student fields plus assigned advisor name and GUC email |
+| Advisor / Coordinator / Administrator | Account details only; no student-only sections |
+
+The owning account is resolved from the signed cookie and re-read on each API request. There is no profile selector or profile editing operation. A student's current academic data does not require a populated academic history or GPA.
+
+Missing fields use “Not recorded” or “Not declared.” Advisor states distinguish assigned, unassigned, and unavailable (missing, removed from advising, or inactive). Removed/inactive advisors retain their name and email with an explanatory notice; no assignment is deleted. Coordinator reassignment is reflected on the next read.
+
+Schedule status means the existing `schedules.status` value for the current term, not the separate approval/request workflow calculation. Current-term selection reuses the Student Schedule repository and Cairo calendar-date utility. No current term, overlapping current terms, missing student ID, and no schedule each have explicit states. A previous term's schedule is never silently substituted. Draft/reopened status can be displayed, but no timetable slots are fetched or returned.
+
+## API contract
+
+`GET /api/profile/me` takes no query parameters. The route resolves `getAuthenticatedActor(request, { allowDemo: false })`; demo identity headers cannot authenticate this endpoint, including during development.
+
+Success is `{ success: true, data: ProfileResponse }`. The authoritative discriminated types are in `src/types/profile.types.ts`. Staff receive `student: null`; normal students receive `student.advisor: null`.
+
+Example for an advising student (fictional values):
+
+```json
+{
+  "success": true,
+  "data": {
+    "fullName": "Example Student",
+    "email": "example.student@student.guc.edu.eg",
+    "role": "advisingStudent",
+    "student": {
+      "studentId": "64-12345",
+      "major": "CS",
+      "currentSemester": 7,
+      "academicStanding": "probation",
+      "schedule": {
+        "state": "available",
+        "term": {
+          "id": "000000000000000000000101",
+          "season": "Winter",
+          "academicYear": "2026/2027"
+        },
+        "status": "draft"
+      },
+      "advisor": {
+        "state": "assigned",
+        "fullName": "Example Advisor",
+        "email": "example.advisor@guc.edu.eg"
+      }
+    }
+  }
+}
+```
+
+| Status | Meaning |
+| --- | --- |
+| 200 | Own profile |
+| 400 | Unsupported query, including user/student identifiers; includes validation `details` |
+| 401 | Missing, malformed, expired, revoked, deleted-account, or inactive-account session |
+| 503 | Missing database configuration or database connection failure, with a safe user-facing message |
+| 500 | Unexpected error; generic response, diagnostic details only on the server |
+
+Responses use `Cache-Control: private, no-store` and `Vary: Cookie`. Output is allowlisted: passwords/hashes, reset OTPs, wallet balances, financial data, academic records, advisor history, and draft timetable slots are absent.
+
+## Layers and integration ownership
+
+| Layer | Files and responsibility |
+| --- | --- |
+| Page and UI | `src/app/profile/page.tsx`, `src/components/profile/profileView.tsx`, `profileDetails.tsx`: request/load/error/retry and role-specific rendering |
+| HTTP boundary | `src/app/api/profile/me/route.ts`, `src/lib/profileApi.ts`: session resolution, query validation, envelope, caching and error mapping |
+| Validation | `src/validators/profile.validator.ts`: strict empty query schema |
+| Service | `src/services/profile.service.ts`: self-only authorization, field allowlist, student/advisor/current-term rules; constructor injection for tests |
+| Runtime composition | `src/services/profileRuntime.service.ts`: server-only composition of ProfileRepository and the existing ScheduleRepository |
+| Persistence | `src/repositories/profile.repository.ts`: bounded lean projections over existing User and Schedule models |
+| Shared types | `src/types/profile.types.ts`: browser DTO and internal repository contracts |
+| Navigation | `src/utils/navigation.utils.ts`: pure role-aware link selection; `topNav.tsx`: verified actor and responsive rendering |
+
+Login owns credentials, cookies, active-account checks, and password-reset revocation. The Profile route uses that integration. Coordinators own advisor assignment/membership writes; Profile only reads the current reference. Term management owns dates; Schedule owns schedule status and timetable visibility. Future Notifications and Wallet slices should use their own bounded endpoints and services, not enlarge the profile DTO with unrelated collections.
+
+There is no new collection, schema migration, seed, database write, or production dependency.
+
+## Shared-file changes for review
+
+- `src/constants/auth.ts`: allows all five roles on `/profile`; existing landing routes are unchanged.
+- `src/lib/auth.ts`: optional `allowDemo: false` for strict session consumers, and safe handling of malformed cookie encoding. Other callers retain their previous demo option.
+- `src/lib/session.ts`: rejects extra token segments, empty/non-string user IDs, missing/non-finite/non-number expiry, and malformed optional issue times. Existing valid cookies remain compatible.
+- `src/components/navigation/topNav.tsx`: uses the existing `/api/auth/me` result to choose navigation by the current account rather than URL prefix. All roles gain My profile. Normal students see only their applicable links; administrators keep their portal while browsing the coordinator directory. Advisor/coordinator academic-detail links retain the selected student context.
+- Navigation retains full-load logout and restored-page session checks. Desktop navigation starts at 1280px to fit the links; narrower screens use a native modal dialog with Escape/focus restoration. Dead administrator Schedules/Requests links were removed.
+- `package-lock.json` was repaired in a separate prerequisite commit after `npm ci` rejected missing optional WASM entries on the integration baseline. No direct dependencies or existing locked versions were upgraded.
+
+The UI uses the existing PageShell, PageHeader, Alert, buttons and WorkflowStatusBadge. Colors, 1280px maximum width, 40px major-band spacing, responsive gutters and card styles come from shared tokens. No global CSS change was needed.
+
+### Confirmed visual reference (9 October 2026)
+
+The user clarified that the intended appearance is `docs/schedule-screen-ui.jpg`: coral/cream signature cards and a compact composition. The first implementation's four wide neutral cards did not capture that visual direction.
+
+`profileDetails.tsx` now places account and student details in a wider left column, with a full coral assigned-advisor card and a cream current-schedule card at right. These are information cards, not a dark page hero. Card headings use the existing 20px title token, fields retain the shared 14px detail-list pattern, cards use 24px padding/gaps, and the page retains 40px major-band spacing. At tablet widths the support cards sit together; phones use one column. Staff receive a compact cream account card without student-only information. The local `ProfileCard` component centralizes these three surface variants without changing shared components.
+
+Verified the styling revision with the existing 26 profile tests, targeted ESLint, TypeScript, production build and browser inspection. The UI scan's two signature-color leads are intentional full-card surfaces, permitted by the design rules and explicitly selected by the user. This is a presentation-only change; API, authorization and database behavior are unchanged.
+
+## Run and demonstrate
+
+1. Run `npm ci` in the repository.
+2. Set `MONGODB_URI` and a private `SESSION_SECRET` in the ignored root `.env.local`, following `.env.example`. Use your team's configured test database and existing login accounts.
+3. Run `npm run dev`, sign in normally, then select **My profile**.
+4. Sign in separately as each role and compare the field table above.
+5. For advising students, demonstrate assigned and unassigned advisors, then reassign through the coordinator workflow and reload the student's profile.
+6. Demonstrate a current schedule, no current schedule, and incomplete academic fields. Ensure test terms have unambiguous dates that include the current Cairo date.
+
+Profile does not create accounts or seed shared data automatically. The temporary validation database used during implementation contained fictional accounts only; its credentials and fixtures are not application defaults.
+
+## Verification record
+
+Baseline: branch `ProfileFeatureBranch` fast-forwarded from `88c6e2c` to fetched `origin/main` at `30daccb` before implementation, incorporating merged Login, Schedule, and directory work.
+
+- `npm test`: **158 passed**, including **26 new tests** in `tests/profile.test.ts`.
+- `npm run lint`: passed.
+- `npm run build`: passed, including TypeScript and both new routes.
+- New tests cover all roles, self-only access, missing fields, current-term selection/Cairo boundary, advisor lifecycle, private DTOs, strict sessions, token/cookie validation, errors/cache headers, navigation and rendered field visibility.
+- **84 live checks** passed against the production build, real login handlers, and an isolated local MongoDB with fictional records. These covered all five roles, reassignment, account deactivation, password-change revocation, tampered/expired cookies, rejected caller-selected identities, missing data, and private fields.
+- Browser checks passed at 1280px, 900px and 390px: no horizontal overflow; advising-student and administrator profiles; correct administrator navigation in the student directory; mobile menu opening/Escape/focus restoration; sign-out.
+- Targeted UI drift scan: **0 leads**. Manual backend trace confirms route → validator/service → repository → existing models, shared response envelopes and no new schema. The repository-wide backend scan still lists existing leads; profile hits for Zod formatting, the delegated handler's catch block, and importing shared DB error classes were inspected. The actual database repository and runtime composition are server-only.
+
+The older advisor `.cjs/.mjs` tests are **not included in `npm test`**. Explicitly running `node --test tests/*.test.cjs tests/*.test.mjs` gives 11 passes, 10 failures, and 2 skips. The exact same failures were reproduced in an untouched archive of `30daccb`: they expect the former demo/workspace actor behavior and older term-filter validation. They are not profile regressions; test discovery and updating these inherited expectations remain integration work. Do not report every repository suite as green.
+
+No live shared/Atlas database was modified or validated by this feature work. A walkthrough using the team's final evaluation accounts/data remains part of integration.

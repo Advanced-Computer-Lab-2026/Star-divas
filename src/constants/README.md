@@ -14,6 +14,7 @@ Reusable application values, standardized database enums, fixed financial rates,
 - [academic.ts](./academic.ts): Academic term seasons, transcript makeup seasons, course types, timetable slot types, and days of the week.
 - [workflows.ts](./workflows.ts): Normal & advising student workflow lifecycles, schedule statuses, audit activity actions, swap/slot-change request statuses, and graduation plan statuses.
 - [financial.ts](./financial.ts): Settlement options, transaction record types, currencies, settlement statuses, and hourly tuition fee rates.
+- [wallet.ts](./wallet.ts): Effective wallet-movement types, settled statuses and display labels; see the reader/writer contract in `docs/WALLET.md`.
 - [notifications.ts](./notifications.ts): In-app alert categories and event types.
 - [index.ts](./index.ts): Barrel export providing unified imports via `@/constants`.
 
