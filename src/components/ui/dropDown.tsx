@@ -308,6 +308,7 @@ export default function DropDown({
                 aria-haspopup="listbox"
                 aria-expanded={isOpen}
                 aria-controls={`${dropdownId}-list`}
+                aria-activedescendant={isOpen && highlightedIndex >= 0 ? `${dropdownId}-option-${highlightedIndex}` : undefined}
                 aria-labelledby={label ? `${dropdownId}-label` : undefined}
                 disabled={disabled}
                 onClick={() => setIsOpen((prev) => !prev)}
@@ -322,10 +323,10 @@ export default function DropDown({
           disabled:bg-surface-soft disabled:text-muted disabled:cursor-not-allowed
           ${
               error
-                  ? "border-error-border focus:border-error-border focus:ring-1 focus:ring-error-border"
+                  ? "border-error-border focus-visible:ring-1 focus-visible:ring-error-border"
                   : isOpen
                   ? "border-info-border ring-1 ring-info-border"
-                  : "border-hairline focus:border-info-border focus:ring-1 focus:ring-info-border"
+                  : "border-hairline focus-visible:border-info-border focus-visible:ring-1 focus-visible:ring-info-border"
           }
           ${className}
         `.trim().replace(/\s+/g, " ")}
@@ -378,6 +379,7 @@ export default function DropDown({
                             return (
                                 <li
                                     key={String(opt.value)}
+                                    id={`${dropdownId}-option-${idx}`}
                                     role="option"
                                     aria-selected={isSelected}
                                     aria-disabled={opt.disabled}

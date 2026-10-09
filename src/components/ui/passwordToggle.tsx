@@ -13,8 +13,7 @@ export default function PasswordToggle({ shown, onToggle, fieldLabel = "password
         <button
             type="button"
             onClick={onToggle}
-            aria-pressed={shown}
-            aria-label={`Show ${fieldLabel}`}
+            aria-label={`${shown ? "Hide" : "Show"} ${fieldLabel}`}
             className="inline-flex h-11 cursor-pointer items-center rounded-sm px-3 text-sm font-medium text-muted active:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border"
         >
             {shown ? "Hide" : "Show"}
