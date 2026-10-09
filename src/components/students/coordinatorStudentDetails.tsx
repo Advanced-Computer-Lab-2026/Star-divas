@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { formatCairoDateTime } from "@/components/advisors/advisorUi";
 import Alert from "@/components/ui/alert";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import PageHeader from "@/components/shared/pageHeader";
@@ -11,6 +10,7 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import StatusBadge from "@/components/ui/statusBadge";
 import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 import { AdvisingStudentDetailsView } from "@/components/advisors/advisingStudentDetails";
+import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 
 type StudentDetails = {
   studentId: string;
@@ -31,12 +31,6 @@ type StudentDetails = {
   blockingStep: string | null;
   lastUpdatedAt: string | null;
 };
-
-function readableLabel(value: string | null | undefined) {
-  if (!value) return "—";
-  const words = value.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
 
 export function CoordinatorStudentDetails({ studentId, termId }: { studentId: string; termId?: string }) {
   const [student, setStudent] = useState<StudentDetails | null>(null);
@@ -75,18 +69,18 @@ export function CoordinatorStudentDetails({ studentId, termId }: { studentId: st
   const details: Array<[string, string]> = student ? [
     ["Student ID", student.studentId],
     ["GUC email", student.email],
-    ["Student type", readableLabel(student.studentType)],
+    ["Student type", humanizeLabel(student.studentType)],
     ["Major", student.major ?? "Undeclared"],
     ["Current semester", student.currentSemester?.toString() ?? "—"],
-    ["Academic standing", readableLabel(student.academicStanding)],
-    ["Account status", readableLabel(student.accountStatus)],
+    ["Academic standing", humanizeLabel(student.academicStanding)],
+    ["Account status", humanizeLabel(student.accountStatus)],
     ["Assigned advisor", student.assignedAdvisorName ?? "Unassigned"],
     ["Advisor email", student.assignedAdvisorEmail ?? "—"],
     ["Academic term", student.academicTerm ? `${student.academicTerm.season} ${student.academicTerm.academicYear}` : "No current term"],
-    ["Schedule status", student.scheduleStatus ? readableLabel(student.scheduleStatus) : "No schedule"],
-    ["Pending requests", student.pendingRequestTypes?.length ? student.pendingRequestTypes.map(readableLabel).join(", ") : "None"],
-    ["Workflow status", readableLabel(student.workflowStatus)],
-    ["Blocking step", readableLabel(student.blockingStep)],
+    ["Schedule status", student.scheduleStatus ? humanizeLabel(student.scheduleStatus) : "No schedule"],
+    ["Pending requests", student.pendingRequestTypes?.length ? student.pendingRequestTypes.map(humanizeLabel).join(", ") : "None"],
+    ["Workflow status", humanizeLabel(student.workflowStatus)],
+    ["Blocking step", student.blockingStep ?? "—"],
     ["Last workflow update", student.lastUpdatedAt ? formatCairoDateTime(student.lastUpdatedAt) : "—"],
   ] : [];
 
@@ -102,7 +96,7 @@ export function CoordinatorStudentDetails({ studentId, termId }: { studentId: st
         description={student?.email}
         actions={
           <Link href="/coordinator/students" className={secondaryButtonClasses({ size: "sm" })}>
-            Back to student directory
+            Back to students
           </Link>
         }
       />

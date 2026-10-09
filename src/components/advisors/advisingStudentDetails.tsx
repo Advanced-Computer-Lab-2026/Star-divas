@@ -13,7 +13,8 @@ import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 import StatusBadge from "@/components/ui/statusBadge";
-import { advisorRequest, displayLabel, formatCairoDate, formatCairoDateTime } from "./advisorUi";
+import { formatCairoDate, formatCairoDateTime, formatSeason, humanizeLabel } from "@/utils/format.utils";
+import { advisorRequest } from "./advisorUi";
 
 export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: string; termId?: string }) {
   const [student, setStudent] = useState<AdvisingStudentDetails | null>(null);
@@ -49,7 +50,8 @@ export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: s
     finally { setBusy(false); }
   }
 
-  const backHref = options?.actor.role === "coordinator" ? "/coordinator/students" : "/advisor/students";
+  const isCoordinator = options?.actor.role === "coordinator";
+  const backHref = isCoordinator ? "/coordinator/students" : "/advisor/students";
   const termHistory = student?.termHistory?.length ? student.termHistory : student ? [{
     academicTerm: student.academicTerm ?? null, scheduleStatus: student.scheduleStatus ?? null,
     workflowStatus: student.workflowStatus ?? "notStarted", blockingStep: student.blockingStep ?? null,
@@ -61,7 +63,7 @@ export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: s
       title={student?.fullName || "Student details"}
       description={student?.email}
       meta={options?.demoMode && <p>Local demo using {options.actor.fullName} · {options.actor.email}</p>}
-      actions={<Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>Back to advising students</Link>}
+      actions={<Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>{isCoordinator ? "Back to students" : "Back to advising students"}</Link>}
     />
     <div className="space-y-section py-section">
     {(options?.demoMode || error || message || !student) && <div className="space-y-3">
@@ -76,21 +78,21 @@ export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: s
       <section className="space-y-4" aria-labelledby="schedule-progress-heading">
         <SectionHeading id="schedule-progress-heading" title="Schedule and requests" description="Schedule progress and requests for each academic term, newest first." />
         {termHistory.map((progress, index) => <dl key={progress.academicTerm?.id ?? index} className="grid gap-4 rounded-md border border-hairline bg-canvas p-6 sm:grid-cols-2 lg:grid-cols-3">
-          <div><dt className="text-caption text-muted">Academic term</dt><dd className="mt-1 text-sm text-ink">{progress.academicTerm ? `${progress.academicTerm.season} ${progress.academicTerm.academicYear}` : "No academic term"}</dd></div>
-          <div><dt className="text-caption text-muted">Schedule status</dt><dd className="mt-2">{progress.scheduleStatus ? <WorkflowStatusBadge status={progress.scheduleStatus} /> : <span className="text-sm text-muted">No schedule</span>}</dd></div>
-          <div><dt className="text-caption text-muted">Pending requests</dt><dd className="mt-1 text-sm text-ink">{progress.pendingRequestTypes.length ? progress.pendingRequestTypes.map(displayLabel).join(", ") : "None"}</dd></div>
-          <div><dt className="text-caption text-muted">Workflow status</dt><dd className="mt-2"><WorkflowStatusBadge status={progress.workflowStatus} /></dd></div>
-          <div><dt className="text-caption text-muted">Blocking step</dt><dd className="mt-1 text-sm text-ink">{progress.blockingStep ?? "—"}</dd></div>
-          <div><dt className="text-caption text-muted">Last workflow update</dt><dd className="mt-1 text-sm text-ink">{progress.workflowUpdatedAt ? formatCairoDateTime(progress.workflowUpdatedAt) : "—"}</dd></div>
+          <div><dt className="text-caption text-muted">Academic term</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.academicTerm ? `${progress.academicTerm.season} ${progress.academicTerm.academicYear}` : "No academic term"}</dd></div>
+          <div><dt className="text-caption text-muted">Schedule status</dt><dd className="mt-1">{progress.scheduleStatus ? <WorkflowStatusBadge status={progress.scheduleStatus} /> : <span className="text-sm text-muted">No schedule</span>}</dd></div>
+          <div><dt className="text-caption text-muted">Pending requests</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.pendingRequestTypes.length ? progress.pendingRequestTypes.map(humanizeLabel).join(", ") : "None"}</dd></div>
+          <div><dt className="text-caption text-muted">Workflow status</dt><dd className="mt-1"><WorkflowStatusBadge status={progress.workflowStatus} /></dd></div>
+          <div><dt className="text-caption text-muted">Blocking step</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.blockingStep ?? "—"}</dd></div>
+          <div><dt className="text-caption text-muted">Last workflow update</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.workflowUpdatedAt ? formatCairoDateTime(progress.workflowUpdatedAt) : "—"}</dd></div>
         </dl>)}
       </section>
       <section className="space-y-4" aria-labelledby="overview-heading">
         <SectionHeading id="overview-heading" title="Academic and advising overview" />
         <div className="rounded-md border border-hairline bg-canvas p-6">
-          <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{[
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[
             ["Major", student.major || "Undeclared"], ["Current semester", student.currentSemester ?? "—"],
-            ["GPA", student.gpa ?? "—"], ["Academic standing", displayLabel(student.academicStanding)],
-            ["Completed hours", student.academicRecord?.completedHours ?? "—"], ["Advising reason", displayLabel(student.advisingReason)],
+            ["GPA", student.gpa ?? "—"], ["Academic standing", humanizeLabel(student.academicStanding)],
+            ["Completed hours", student.academicRecord?.completedHours ?? "—"], ["Advising reason", humanizeLabel(student.advisingReason)],
             ["Assigned advisor", student.assignedAdvisorId?.fullName || "Unassigned"], ["Advisor email", student.assignedAdvisorId?.email || "—"],
           ].map(([label, value]) => <div key={label}><dt className="text-caption text-muted">{label}</dt><dd className={`mt-1 text-sm font-medium ${student.assignedAdvisorId?.inAdvisingSystem === false && (label === "Assigned advisor" || label === "Advisor email") ? "text-error" : "text-ink"}`}>{value}</dd>{label === "Assigned advisor" && student.assignedAdvisorId?.inAdvisingSystem === false && <div className="mt-2"><StatusBadge tone="error">Advisor removed</StatusBadge></div>}</div>)}</dl>
           {student.assignedAdvisorId && !student.assignedAdvisorId.inAdvisingSystem && <div className="mt-6"><Alert tone="error">The assigned advisor has been removed from the advising system. A coordinator can reassign this student.</Alert></div>}
@@ -118,11 +120,12 @@ export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: s
           <h3 className="text-base font-medium text-ink">{String(title)}</h3>
           <p className="mt-2 text-sm text-body">{Array.isArray(codes) && codes.length ? codes.join(", ") : "None recorded"}</p>
         </div>)}</div>
+        <h3 className="text-base font-medium text-ink">Completed course attempts</h3>
         <div className="overflow-x-auto rounded-md border border-hairline">
-          <table className="w-full border-collapse text-left text-sm"><caption className="border-b border-hairline px-4 py-3 text-left text-base font-medium text-ink">Completed course attempts</caption>
-            <thead className="bg-surface-soft text-muted"><tr>{["Course", "Grade", "Academic year", "Season"].map(label => <th scope="col" className="px-4 py-3 font-medium" key={label}>{label}</th>)}</tr></thead>
+          <table className="w-full border-collapse text-left text-sm"><caption className="sr-only">Completed course attempts</caption>
+            <thead className="bg-surface-soft text-muted"><tr>{["Course", "Grade", "Academic year", "Season"].map(label => <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium" key={label}>{label}</th>)}</tr></thead>
             <tbody className="divide-y divide-hairline">{student.academicRecord?.completed?.map((attempt, index) => <tr key={`${attempt.code}-${attempt.academicYear}-${attempt.season}-${index}`}>
-              <td className="px-4 py-3 font-medium text-ink">{attempt.code}</td><td className="px-4 py-3 text-body">{attempt.grade}</td><td className="px-4 py-3 text-body">{attempt.academicYear}</td><td className="px-4 py-3 text-body">{displayLabel(attempt.season)}</td>
+              <td className="px-4 py-3 font-medium text-ink">{attempt.code}</td><td className="px-4 py-3 text-body">{attempt.grade}</td><td className="px-4 py-3 text-body">{attempt.academicYear}</td><td className="px-4 py-3 text-body">{formatSeason(attempt.season)}</td>
             </tr>)}{!student.academicRecord?.completed?.length && <tr><td colSpan={4} className="px-4 py-3 text-muted">No completed attempts recorded.</td></tr>}</tbody>
           </table>
         </div>
