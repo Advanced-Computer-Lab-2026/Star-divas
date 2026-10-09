@@ -94,7 +94,15 @@ There is no new collection, schema migration, seed, database write, or productio
 - Navigation retains full-load logout and restored-page session checks. Desktop navigation starts at 1280px to fit the links; narrower screens use a native modal dialog with Escape/focus restoration. Dead administrator Schedules/Requests links were removed.
 - `package-lock.json` was repaired in a separate prerequisite commit after `npm ci` rejected missing optional WASM entries on the integration baseline. No direct dependencies or existing locked versions were upgraded.
 
-The UI uses the existing PageShell, PageHeader, SectionHeading, Alert, EmptyState, buttons and WorkflowStatusBadge. Colors, 1280px maximum width, 40px section spacing, responsive gutters and card styles come from shared tokens. No global CSS change was needed.
+The UI uses the existing PageShell, PageHeader, Alert, buttons and WorkflowStatusBadge. Colors, 1280px maximum width, 40px major-band spacing, responsive gutters and card styles come from shared tokens. No global CSS change was needed.
+
+### Confirmed visual reference (9 October 2026)
+
+The user clarified that the intended appearance is `docs/schedule-screen-ui.jpg`: coral/cream signature cards and a compact composition. The first implementation's four wide neutral cards did not capture that visual direction.
+
+`profileDetails.tsx` now places account and student details in a wider left column, with a full coral assigned-advisor card and a cream current-schedule card at right. These are information cards, not a dark page hero. Card headings use the existing 20px title token, fields retain the shared 14px detail-list pattern, cards use 24px padding/gaps, and the page retains 40px major-band spacing. At tablet widths the support cards sit together; phones use one column. Staff receive a compact cream account card without student-only information. The local `ProfileCard` component centralizes these three surface variants without changing shared components.
+
+Verified the styling revision with the existing 26 profile tests, targeted ESLint, TypeScript, production build and browser inspection. The UI scan's two signature-color leads are intentional full-card surfaces, permitted by the design rules and explicitly selected by the user. This is a presentation-only change; API, authorization and database behavior are unchanged.
 
 ## Run and demonstrate
 
