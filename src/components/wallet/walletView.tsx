@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import SectionHeading from "@/components/shared/sectionHeading";
 import PageShell from "@/components/shared/pageShell";
 import PageHeader from "@/components/shared/pageHeader";
 import Alert from "@/components/ui/alert";
@@ -81,7 +82,7 @@ export default function WalletView() {
       {wallet && history && <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <WalletSummary balance={wallet.balance} />
         <section aria-labelledby="wallet-history-heading" className="min-w-0 space-y-4">
-          <h2 id="wallet-history-heading" className="text-title-lg font-normal text-ink">Transaction history</h2>
+          <SectionHeading id="wallet-history-heading" title="Transaction history" />
           {history.state === "unavailable" ? <Alert tone="info">
             Your student ID is missing or incomplete, so we cannot show your transaction history.
             Contact university administration to update your account.

@@ -42,7 +42,8 @@ export function navigationForRole(role: UserRole, pathname: string) {
     homeHref: ROLE_HOME_PATHS[role],
     portalLabel: portalLabels[role],
     links: [
-      ...(contextualLinks ?? linksByRole[role]),
+      ...linksByRole[role],
+      ...(contextualLinks ?? []),
       { label: "My profile", href: "/profile" },
       { label: "Notifications", href: "/notifications" },
     ],

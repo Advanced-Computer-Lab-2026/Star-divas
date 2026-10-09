@@ -39,10 +39,10 @@ export default function ProfileView() {
     void load();
     return () => controller.abort();
   }, [attempt]);
-  const home = state.status === "ready" ? ROLE_HOME_PATHS[state.profile.role] : "/";
+  const home = state.status === "ready" ? ROLE_HOME_PATHS[state.profile.role] : null;
   return <PageShell>
     <PageHeader kicker="My account" title="My profile" description="Your university account and academic details."
-      actions={<Link href={home} className={secondaryButtonClasses({ size: "sm" })}>Back to workspace</Link>} />
+      actions={home ? <Link href={home} className={secondaryButtonClasses({ size: "sm" })}>Back to workspace</Link> : null} />
     <div aria-live="polite" aria-busy={state.status === "loading"}>
       {state.status === "loading" && <section className="py-section"><Alert>Loading your profile…</Alert></section>}
       {state.status === "error" && <section className="space-y-4 py-section">
