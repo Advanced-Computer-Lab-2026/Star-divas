@@ -18,6 +18,7 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/STUDENT-SCHEDULE.md` | Student Schedule implementation, API/data contracts, verification, shared-file changes, and colleague handoff for requirements 31 onward |
 | `docs/PROFILE.md` | Own profile and assigned advisor (requirements 4 and 15), API/privacy contracts, shared navigation/session changes, setup and verification |
 | `docs/NOTIFICATIONS.md` | Own notification feed and mark-read (requirement 5), persistence, publisher integration, and deferred final-stage verification |
+| `docs/WALLET.md` | Advising-student wallet reader (requirement 89), financial-record interpretation, payment-writer handoff, and deferred verification |
 | `.cursor/skills/ui-design-audit/` | UI consistency audit: `SKILL.md` workflow, `reference.md` rules and shared primitives, `scripts/audit.sh` drift scan. Use it before and after UI work |
 | `.cursor/skills/backend-design-audit/` | Backend consistency audit against `docs/ARCHITECTURE.md` and `docs/DATABASE.md`: `SKILL.md` workflow, `reference.md` layer rules, API contract conventions and feature slice map, `scripts/audit.sh` drift scan. Use it before and after backend work |
 
@@ -164,6 +165,8 @@ Verification completed:
 External integration note: the Login requirement still owns credential verification and issuing the signed session cookie, while later draft-schedule requirements own the full course/slot editor. Academic History provides the secure session integration seam and reusable staff preference panel for those features.
 
 ## Recent context
+
+- 9 Oct 2026: Added requirement 89 at `/student/wallet` and `GET /api/wallet/me`: advising-student-only balance and paginated transaction history with strict session ownership. Reuses `users.walletBalance` and introduces the documented FinancialRecord model/read repository; no financial mutations, seed, schema migration or shared index creation were run. The UI uses the confirmed coral/cream layout. Missing amounts are never replaced by invented zeroes. See `docs/WALLET.md` for the explicit wallet-movement contract and required payment-owner integration. TypeScript/targeted lint are the only execution checks in this stage; functional, browser/database and production verification remain deferred at the user's request. Do not start another feature without the user's instruction.
 
 - 9 Oct 2026: Added requirement 5 at `/notifications`, with a signed-session recipient feed, cursor pagination, category/read filters, unread count and owner-scoped idempotent mark-read. Added the documented notifications model/indexes and a server-only publisher with stable event-key deduplication; existing advisor membership/email flows are unchanged. Navigation includes Notifications for all roles and the UI follows the confirmed coral/cream style. Route types, TypeScript and targeted lint passed; functional tests, browser/Atlas verification and production build are deferred to the final stage at the user's explicit request. Do not report requirement 5 as end-to-end verified. See `docs/NOTIFICATIONS.md`; next implementation is requirement 89 (read-only wallet).
 

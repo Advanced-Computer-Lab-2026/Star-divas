@@ -9,6 +9,7 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
     { label: "Academic History", href: "/student/academic-history" },
     { label: "Transcript", href: "/student/transcript" },
     { label: "Preferences", href: "/student/preferences" },
+    { label: "Wallet", href: "/student/wallet" },
   ],
   advisor: [{ label: "Advising students", href: "/advisor/students" }],
   coordinator: [

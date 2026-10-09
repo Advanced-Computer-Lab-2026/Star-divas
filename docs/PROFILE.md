@@ -1,6 +1,6 @@
 # Own profile and assigned advisor
 
-Implemented 9 October 2026 for requirements **4 and 15**, the first stage of the Profile feature plan. The page is read-only. The next stage, notification feeds/read actions (requirement 5), is now implemented with functional testing deferred at the user's request; see [Notifications](NOTIFICATIONS.md). Wallet/ledger views (requirement 89) remain the next implementation stage.
+Implemented 9 October 2026 for requirements **4 and 15**, the first stage of the Profile feature plan. The page is read-only. Subsequent implementation stages are [Notifications](NOTIFICATIONS.md) (requirement 5) and [Wallet](WALLET.md) (requirement 89). Their functional testing remains deferred to the final integration stage at the user's request.
 
 ## Scope and role behavior
 

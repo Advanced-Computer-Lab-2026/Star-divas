@@ -642,8 +642,19 @@ One document per financial transaction, payment attempt, deferred charge, or ref
 | `reversedBy` | Reference to `users._id` of the administrator or coordinator who refunded or cancelled the transaction (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` if not reversed (requirement 102). |
 | `receiptUrl` | Path or URL to the downloadable PDF receipt or deferred confirmation (requirement 94). |
 | `createdAt` | Transaction timestamp. |
+| `updatedAt` | Mongoose update timestamp. |
 
 Unique lookup index is `{ referenceNumber: 1 }`. A paid transaction cannot be refunded more than once (requirement 102).
+
+### Requirement 89 reader contract (9 October 2026)
+
+`src/models/FinancialRecord.ts` now implements this collection, registered as `financial_records`. It declares the unique reference index and `{ studentId: 1, settlementOption: 1, createdAt: -1, _id: -1 }` for wallet pages. Automatic collection/index creation is disabled for this reader; explicit provisioning is part of payment/evaluation integration, not a GET request.
+
+Money remains Number-in-EGP with at most two decimal places. Amounts must be positive; balances nonnegative. A missing current or historical resulting balance is not an implicit zero. `extraHoursRequestId` may be null for a movement unrelated to an extra-hours request; request-based writers must populate it. `term`, reversal details and receipts are optional.
+
+The reader selects `settlementOption: wallet`, `status: paid/refunded`, and record types `payment/refund/walletCredit/walletDebit`. Payments and wallet debits are money out; refunds and wallet credits are money in. Failed/cancelled/deferred records, installment charges and gateway payments are excluded. An original wallet payment remains a debit after its status becomes refunded; the actual wallet refund is a new credit with its own unique reference and post-refund balance.
+
+There must be **one effective wallet row per event**: a payment and a walletDebit are alternative representations, as are a refund and a walletCredit. Do not write both aliases for one movement. The reader cannot safely infer that different references represent one event. Refunds from gateway-origin payments must record their wallet destination on the separate credit row; the original gateway payment stays excluded. No historical data was normalized or modified. Full writer responsibilities, limitations and examples: [WALLET.md](WALLET.md).
 
 ## graduation_plans
 
