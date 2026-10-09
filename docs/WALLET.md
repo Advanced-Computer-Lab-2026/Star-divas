@@ -115,3 +115,21 @@ Testing found and fixed a relative-tolerance error for extremely large fractiona
 The source audit confirmed the documented model, read-only repository and layer boundaries; existing signature-card UI choices are unchanged. Shared Atlas connectivity was verified read-only. Financial fixtures and indexes were exercised only in a disposable local database.
 
 The payment/refund owner still must agree to the writer contract, provision indexes and demonstrate atomic, idempotent balance/movement updates on evaluation data. This reader does not implement payment processing. See [PROFILE-VERIFICATION.md](PROFILE-VERIFICATION.md) for reproduction commands, detailed coverage, all handoffs and the separate inherited advisor test failures.
+
+## User-requested shared manual-test fixtures — 9 October 2026
+
+After the isolated verification above, the user explicitly requested records in the configured team MongoDB for manual requirement-89 testing. Batch `ACL-W89-20261009-A` was inserted into `aclmongodb` in one transaction: five financial records, two clearly labelled fictional extra-hours requests, and the corresponding balance/timestamp updates for two existing demo accounts. No application functionality, credentials, roles, assignments, schedules, or indexes changed.
+
+| Account | Current balance | Expected newest-first history |
+| --- | --- | --- |
+| `demo.student2@student.guc.edu.eg` | EGP 5,000 | Refund +3,600 → 5,000; original refunded payment −3,600 → 1,400; opening wallet credit +5,000 → 5,000 |
+| `demo.student4@student.guc.edu.eg` | EGP 1,400 | Payment −3,600 → 1,400; opening wallet credit +5,000 → 5,000 |
+| `demo.student6@student.guc.edu.eg` | EGP 0 | Empty history; account unchanged |
+
+The request-based payment/refund records reference newly inserted, same-student requests with existing term/course/advisor/coordinator references. Opening credits are standalone fixture adjustments and deliberately have no related request. These are wallet-reader fixtures, not execution of the future payment/refund/scheduling workflow. `demo.student1@student.guc.edu.eg` currently has role `normalStudent`, so it is useful for the denied-access check.
+
+One pre-existing malformed record (`6ac929750d0772256d4a3d8a`) contained the wallet search filter itself, including `$in` objects as field values. Its exact contents were backed up before removal; no legitimate existing financial transactions were replaced. Use Atlas's Filter box, not Insert Document, for query examples.
+
+Local artifacts are under `C:\Users\mosho\Documents\Codex\2026-10-09\i-x20\outputs\`: `wallet-manual-test-guide.txt`, `wallet-test-backup.json`, and `wallet-test-verification.json`. The guarded one-off helper is `work\wallet-manual-fixtures.cjs` in that same Codex workspace. Its `verify` mode checks the records; `cleanup` transactionally restores the exact pre-fixture state (including the backed-up malformed record) and refuses if relevant state has changed. It reads the ignored repository `.env.local`; no credentials are saved in artifacts.
+
+Verified through the running wallet API: expected balances/movements/references/request ownership/timestamps, stable repeat reads, current balance independent of a paginated historical balance, cross-account cursor rejection, and Normal Student/Advisor/signed-out denials. The user can now perform the browser walkthrough with the account matrix above.
