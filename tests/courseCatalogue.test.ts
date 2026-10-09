@@ -130,6 +130,26 @@ test("requirement 128 reports prerequisites absent from both the file and catalo
   );
 });
 
+test("requirement 128 reports the original CSV line for missing prerequisites after blank rows", async () => {
+  const service = new CourseService(fakeRepository({
+    findExistingCodes: async () => [],
+  }));
+  const [header, firstCourse, courseWithMissingPrerequisite] = validCsv.split("\n");
+  const csv = [
+    header,
+    firstCourse,
+    "",
+    courseWithMissingPrerequisite.replace(",CSV 101", ",CSV 999"),
+  ].join("\n");
+
+  await assert.rejects(
+    service.importCsv(csv, administrator),
+    (error: unknown) =>
+      error instanceof CourseImportValidationError &&
+      error.errors.some(message => message.includes("Row 4 (CSV 202)")),
+  );
+});
+
 test("validates a complete catalogue course and its curriculum placements", () => {
   assert.equal(courseCatalogueSchema.safeParse(validCourse).success, true);
   assert.equal(
