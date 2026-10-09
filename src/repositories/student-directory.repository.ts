@@ -1,14 +1,22 @@
 import "server-only";
 import { connectToDatabase } from "@/lib/db";
-import {
-  ExtraHoursRequestModel,
-  ScheduleModel,
-  SlotChangeRequestModel,
-  SwapRequestModel,
-} from "@/models/StudentWorkflow";
+import { Schedule } from "@/models/Schedule";
 import MandatoryCourseRemovalRequest from "@/models/MandatoryCourseRemovalRequest";
 import { User } from "@/models/User";
 import type { StudentDirectoryQuery } from "@/validators/student-directory.validator";
+
+interface DirectoryRequestRecord {
+  studentId?: string;
+  requesterStudentId?: string;
+  status: string;
+  coordinatorDecision?: string;
+  settlementStatus?: string;
+  updatedAt?: Date | null;
+  submittedAt?: Date | null;
+  resolvedAt?: Date | null;
+  completedAt?: Date | null;
+  expiresAt?: Date | null;
+}
 
 function escapeRegex(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -57,11 +65,11 @@ export async function findStudentDirectoryRecords(filters: StudentDirectoryQuery
   if (!currentTerm) return { students: studentsWithAdvisor, currentTerm: null, schedules: [], swapRequests: [], slotChangeRequests: [], removalRequests: [], extraHoursRequests: [], exitExamRequests: [], graduationPlans: [] };
 
   const [schedules, swapRequests, slotChangeRequests, removalRequests, extraHoursRequests, exitExamRequests, graduationPlans] = await Promise.all([
-    ScheduleModel.find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1 }).lean(),
-    SwapRequestModel.find({ requesterStudentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).lean(),
-    SlotChangeRequestModel.find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).lean(),
+    Schedule.find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1 }).lean(),
+    connection.connection.collection<DirectoryRequestRecord>("schedule_swap_requests").find({ requesterStudentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).toArray(),
+    connection.connection.collection<DirectoryRequestRecord>("slot_change_requests").find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).toArray(),
     MandatoryCourseRemovalRequest.find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).lean(),
-    ExtraHoursRequestModel.find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).lean(),
+    connection.connection.collection<DirectoryRequestRecord>("extra_hours_requests").find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).toArray(),
     connection.connection.collection("exit_exam_requests").find({ studentId: { $in: studentIds }, term: currentTerm._id, status: "pending" }).toArray(),
     connection.connection.collection("graduation_plans").find({ studentId: { $in: studentIds }, "terms.term": currentTerm._id, status: "submitted" }).toArray(),
   ]);

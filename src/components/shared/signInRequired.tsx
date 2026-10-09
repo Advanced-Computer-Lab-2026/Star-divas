@@ -1,4 +1,7 @@
+import Link from "next/link";
 import Alert from "@/components/ui/alert";
+import { secondaryButtonClasses } from "@/components/ui/secondaryButton";
+import { LOGIN_PATH } from "@/constants/auth";
 import PageHeader from "./pageHeader";
 import PageShell from "./pageShell";
 
@@ -15,8 +18,9 @@ export default function SignInRequired({
     return (
         <PageShell>
             <PageHeader kicker={kicker} title={title} />
-            <section className="py-section">
+            <section className="space-y-4 py-section">
                 <Alert tone="error">{message}</Alert>
+                <Link href={LOGIN_PATH} className={secondaryButtonClasses({ size: "sm" })}>Sign in</Link>
             </section>
         </PageShell>
     );

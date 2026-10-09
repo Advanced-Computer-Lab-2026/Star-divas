@@ -158,7 +158,7 @@ CourseOfferingSchema.index({ academicYear: 1, season: 1, courseCode: 1 });
 CourseOfferingSchema.index({ term: 1, isPublished: 1 });
 
 export const CourseOffering: Model<ICourseOfferingDocument> =
-  (mongoose.models.CourseOffering as Model<ICourseOfferingDocument>) ||
-  mongoose.model<ICourseOfferingDocument>("CourseOffering", CourseOfferingSchema, "course_offerings");
+  (mongoose.models.course_offerings as Model<ICourseOfferingDocument>) ||
+  mongoose.model<ICourseOfferingDocument>("course_offerings", CourseOfferingSchema, "course_offerings");
 
 export default CourseOffering;

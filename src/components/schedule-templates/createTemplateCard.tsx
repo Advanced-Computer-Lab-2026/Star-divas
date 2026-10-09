@@ -11,9 +11,11 @@ import SecondaryButton from "@/components/ui/secondaryButton";
 import { TextField } from "@/components/ui/textField";
 import DropDown from "@/components/ui/dropDown";
 import Alert from "@/components/ui/alert";
+import SelectableTile from "@/components/ui/selectableTile";
 import StatusBadge from "@/components/ui/statusBadge";
 import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import SectionHeading from "@/components/shared/sectionHeading";
+import EmptyState from "@/components/ui/emptyState";
 
 interface TermOption {
   id: string;
@@ -38,6 +40,7 @@ export interface CreateTemplateCardProps {
   onTemplateCreated?: (template: ScheduleTemplateDetail) => void;
   onTemplateUpdated?: (template: ScheduleTemplateDetail) => void;
   onCancel?: () => void;
+  terms?: TermOption[];
   selectedTermId?: string;
   onTermChange?: (termId: string) => void;
 }
@@ -68,13 +71,13 @@ export default function CreateTemplateCard({
   onTemplateCreated,
   onTemplateUpdated,
   onCancel,
+  terms = [],
   selectedTermId = "",
   onTermChange,
 }: CreateTemplateCardProps) {
   const effectiveTermId = initialData?.term || selectedTermId;
 
   // Form State
-  const [terms, setTerms] = useState<TermOption[]>([]);
   const [major, setMajor] = useState<Major>(initialData?.major ?? "CS");
   const [semester, setSemester] = useState<number>(initialData?.semester ?? 1);
   const [studyGroup, setStudyGroup] = useState<string>(
@@ -84,14 +87,20 @@ export default function CreateTemplateCard({
   const [selectedSlots, setSelectedSlots] = useState<IScheduleSlot[]>(initialData?.slots ?? []);
 
   // Published Course Offerings
-  const [offerings, setOfferings] = useState<CourseOfferingSummary[]>([]);
-  const [isLoadingOfferings, setIsLoadingOfferings] = useState<boolean>(false);
-  const [offeringsError, setOfferingsError] = useState<string | null>(null);
+  const [offeringsRevision, setOfferingsRevision] = useState(0);
+  const [offeringsResult, setOfferingsResult] = useState<{
+    key: string;
+    offerings: CourseOfferingSummary[];
+    error: string | null;
+  } | null>(null);
+  const offeringsKey = `${effectiveTermId}:${offeringsRevision}`;
+  const isLoadingOfferings = Boolean(effectiveTermId) && offeringsResult?.key !== offeringsKey;
+  const offerings = offeringsResult?.key === offeringsKey ? offeringsResult.offerings : [];
+  const offeringsError = offeringsResult?.key === offeringsKey ? offeringsResult.error : null;
 
   // Submission State
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const resetForm = () => {
     setMajor("CS");
@@ -100,107 +109,35 @@ export default function CreateTemplateCard({
     setIsPublished(false);
     setSelectedSlots([]);
     setFormError(null);
-    setSuccessMessage(null);
   };
 
-  // Fetch available academic terms
-  useEffect(() => {
-    let isCancelled = false;
-
-    const DEFAULT_TERMS: TermOption[] = [
-      {
-        id: "68df00000000000000000002",
-        label: "Winter 2026/2027",
-        academicYear: "2026/2027",
-        season: "Winter",
-      },
-      {
-        id: "6ac761fa88e083d9ef854c04",
-        label: "Spring 2027/2028",
-        academicYear: "2027/2028",
-        season: "Spring",
-      },
-      {
-        id: "6ac76f903871490d50208263",
-        label: "Winter 2028/2029",
-        academicYear: "2028/2029",
-        season: "Winter",
-      },
-    ];
-
-    fetch("/api/schedule-templates?meta=terms", { credentials: "same-origin" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (!isCancelled) {
-          if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
-            const mapped: TermOption[] = json.data.map((t: {
-              _id?: string;
-              id?: string;
-              academicYear: string;
-              season: string;
-              label?: string;
-            }) => ({
-              id: t._id || t.id || "",
-              label: t.label || `${t.season} ${t.academicYear}`,
-              academicYear: t.academicYear,
-              season: t.season,
-            }));
-            setTerms(mapped);
-            if (!selectedTermId && mapped.length > 0) {
-              onTermChange?.(mapped[0].id);
-            }
-          } else {
-            setTerms(DEFAULT_TERMS);
-            if (!selectedTermId) {
-              onTermChange?.(DEFAULT_TERMS[0].id);
-            }
-          }
-        }
-      })
-      .catch(() => {
-        if (!isCancelled) {
-          setTerms(DEFAULT_TERMS);
-          if (!selectedTermId) {
-            onTermChange?.(DEFAULT_TERMS[0].id);
-          }
-        }
-      });
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [selectedTermId, onTermChange]);
-
-  // Fetch published course offerings when term changes
+  // Fetch published course offerings when term changes or on retry
   useEffect(() => {
     if (!effectiveTermId) return;
 
     let isCancelled = false;
+    const loadError = "Could not load published course offerings for this term.";
 
     fetch(`/api/course-offerings?term=${encodeURIComponent(effectiveTermId)}&isPublished=true`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (!isCancelled) {
-          if (json?.success && Array.isArray(json.data)) {
-            setOfferings(json.data);
-          } else {
-            setOfferings([]);
-          }
-          setIsLoadingOfferings(false);
+      .then(async (res) => {
+        const json = res.ok ? await res.json() : null;
+        if (isCancelled) return;
+        if (res.ok && json?.success && Array.isArray(json.data)) {
+          setOfferingsResult({ key: offeringsKey, offerings: json.data, error: null });
+        } else {
+          setOfferingsResult({ key: offeringsKey, offerings: [], error: loadError });
         }
       })
       .catch(() => {
         if (!isCancelled) {
-          setOfferingsError("Could not load published course offerings for this term.");
-          setOfferings([]);
-          setIsLoadingOfferings(false);
+          setOfferingsResult({ key: offeringsKey, offerings: [], error: loadError });
         }
       });
 
     return () => {
       isCancelled = true;
     };
-  }, [effectiveTermId]);
+  }, [effectiveTermId, offeringsKey]);
 
   const activeTerm = terms.find((t) => t.id === effectiveTermId);
 
@@ -217,7 +154,6 @@ export default function CreateTemplateCard({
     room: string;
   }) => {
     setFormError(null);
-    setSuccessMessage(null);
     const existingIndex = selectedSlots.findIndex((s) => s.slotId === slot.slotId);
 
     if (existingIndex >= 0) {
@@ -245,7 +181,6 @@ export default function CreateTemplateCard({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    setSuccessMessage(null);
 
     if (!effectiveTermId) {
       setFormError("Please select an academic term.");
@@ -341,8 +276,8 @@ export default function CreateTemplateCard({
         title={
           title ??
           (mode === "edit"
-            ? "Edit Standard Schedule Template"
-            : "Create Standard Schedule Template")
+            ? "Edit schedule template"
+            : "Create schedule template")
         }
         description={
           mode === "edit"
@@ -352,15 +287,14 @@ export default function CreateTemplateCard({
       />
 
       {formError ? <Alert tone="error">{formError}</Alert> : null}
-      {successMessage ? <Alert tone="success">{successMessage}</Alert> : null}
       {detectedClash ? <Alert tone="error">{detectedClash.message}</Alert> : null}
 
       {/* Cohort Parameters Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Academic Term */}
         <div>
-          <label className="block text-sm font-medium text-ink mb-1">Academic Term</label>
           <DropDown
+            label="Academic term"
             value={effectiveTermId}
             disabled={mode === "edit"}
             helperText={mode === "edit" ? "Term is fixed for existing templates." : undefined}
@@ -379,8 +313,8 @@ export default function CreateTemplateCard({
 
         {/* Major */}
         <div>
-          <label className="block text-sm font-medium text-ink mb-1">Major</label>
           <DropDown
+            label="Major"
             value={major}
             options={MAJORS.map((m) => ({ label: m, value: m }))}
             onChange={(e) => setMajor(e.target.value as Major)}
@@ -389,8 +323,8 @@ export default function CreateTemplateCard({
 
         {/* Semester */}
         <div>
-          <label className="block text-sm font-medium text-ink mb-1">Semester</label>
           <DropDown
+            label="Semester"
             value={semester.toString()}
             options={Array.from({ length: 10 }, (_, i) => ({
               label: `Semester ${i + 1}`,
@@ -403,7 +337,7 @@ export default function CreateTemplateCard({
         {/* Study Group Number */}
         <div>
           <TextField
-            label="Study Group"
+            label="Study group"
             type="number"
             min={1}
             value={studyGroup}
@@ -414,7 +348,7 @@ export default function CreateTemplateCard({
       </div>
 
       {/* Publication Toggle */}
-      <div className="flex flex-wrap items-center gap-3 pt-2">
+      <div className="flex flex-wrap items-center gap-3">
         <SecondaryButton
           size="sm"
           role="switch"
@@ -426,7 +360,7 @@ export default function CreateTemplateCard({
             className={cx("h-2 w-2 rounded-full", isPublished ? "bg-success" : "bg-muted")}
             aria-hidden="true"
           />
-          {isPublished ? "Published template" : "Draft (unpublished)"}
+          {isPublished ? "Published" : "Draft"}
         </SecondaryButton>
         <span className="text-sm text-muted">
           Normal student schedules can be generated from published templates.
@@ -435,10 +369,11 @@ export default function CreateTemplateCard({
 
       {/* Selected Slots Summary */}
       <div className="border-t border-hairline pt-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-medium text-ink">
-            Template Slots ({selectedSlots.length})
-          </h3>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-baseline gap-2">
+            <h3 className="text-base font-medium text-ink">Template slots</h3>
+            <span className="text-sm font-medium text-muted">{selectedSlots.length}</span>
+          </div>
           {selectedSlots.length > 0 ? (
             <SecondaryButton
               size="sm"
@@ -450,29 +385,29 @@ export default function CreateTemplateCard({
         </div>
 
         {selectedSlots.length === 0 ? (
-          <p className="text-sm text-muted">
-            No slots selected yet. Browse the published course offerings below and select lecture,
-            tutorial, or lab slots to include in this group&apos;s schedule.
-          </p>
+          <EmptyState title="No slots selected yet">
+            Browse the published course offerings below and select lecture, tutorial, or lab slots
+            to include in this group&apos;s schedule.
+          </EmptyState>
         ) : (
           <div className="overflow-x-auto rounded-md border border-hairline">
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-soft text-muted border-b border-hairline">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Course</th>
-                  <th className="px-4 py-3 font-medium">Slot Type</th>
-                  <th className="px-4 py-3 font-medium">Day</th>
-                  <th className="px-4 py-3 font-medium">Time</th>
-                  <th className="px-4 py-3 font-medium">Room</th>
-                  <th className="px-4 py-3 font-medium">Slot ID</th>
-                  <th className="px-4 py-3 font-medium text-right">Action</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Course</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Slot type</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Day</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Time</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Room</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Slot ID</th>
+                  <th scope="col" className="px-4 py-3 font-medium text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline">
                 {selectedSlots.map((slot) => (
                   <tr key={slot.slotId} className="bg-canvas">
                     <td className="px-4 py-3 font-medium text-ink">{slot.courseCode}</td>
-                    <td className="px-4 py-3"><SlotTypeBadge type={slot.type} dot /></td>
+                    <td className="px-4 py-3"><SlotTypeBadge type={slot.type} /></td>
                     <td className="px-4 py-3 text-body">{slot.day}</td>
                     <td className="px-4 py-3 text-body">
                       {slot.startTime} &ndash; {slot.endTime}
@@ -500,22 +435,36 @@ export default function CreateTemplateCard({
       <div className="border-t border-hairline pt-6 space-y-4">
         <div>
           <h3 className="text-base font-medium text-ink">
-            Available Published Course Offerings
+            Available published course offerings
           </h3>
           <p className="text-sm text-muted mt-1">
-            Click on any available slot to add or remove it from the template.
+            Select any available slot to add it to the template, or select it again to remove it.
           </p>
         </div>
 
-        {isLoadingOfferings ? (
-          <Alert tone="neutral">Loading published course offerings...</Alert>
+        {!effectiveTermId ? (
+          <EmptyState title="No academic term selected">
+            Select an academic term to browse its published course offerings.
+          </EmptyState>
+        ) : isLoadingOfferings ? (
+          <Alert>Loading published course offerings…</Alert>
         ) : offeringsError ? (
-          <Alert tone="error">{offeringsError}</Alert>
-        ) : offerings.length === 0 ? (
-          <Alert tone="info">
-            No published course offerings found for this academic term. Courses must have published
-            offerings before their slots can be included in a schedule template.
+          <Alert tone="error">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <p>{offeringsError}</p>
+              <SecondaryButton
+                size="sm"
+                onClick={() => setOfferingsRevision((value) => value + 1)}
+              >
+                Retry
+              </SecondaryButton>
+            </div>
           </Alert>
+        ) : offerings.length === 0 ? (
+          <EmptyState title="No published course offerings">
+            Courses must have published offerings for this academic term before their slots can be
+            included in a schedule template.
+          </EmptyState>
         ) : (
           <div className="space-y-4">
             {offerings.map((offering) => {
@@ -548,35 +497,27 @@ export default function CreateTemplateCard({
                       {courseSlots.map((slot) => {
                         const isSelected = selectedSlots.some((s) => s.slotId === slot.slotId);
                         return (
-                          <div
+                          <SelectableTile
                             key={slot.slotId}
+                            selected={isSelected}
                             onClick={() => handleToggleSlot(offering.courseCode, slot)}
-                            aria-selected={isSelected}
-                            className={cx(
-                              "p-3 rounded-md border text-sm cursor-pointer select-none transition-colors",
-                              isSelected
-                                ? "border-border-strong bg-canvas ring-1 ring-border-strong"
-                                : "border-hairline bg-canvas active:bg-surface-soft"
-                            )}
                           >
-                            <div className="flex items-center justify-between mb-1 gap-2">
-                              <div className="flex items-center gap-2">
-                                <SlotTypeBadge type={slot.type} dot />
+                            <span className="flex items-center justify-between gap-2">
+                              <span className="flex items-center gap-2">
+                                <SlotTypeBadge type={slot.type} />
                                 <span className="font-medium text-ink">Group {slot.groupNumber}</span>
-                              </div>
-                              <StatusBadge
-                                tone={isSelected ? "default" : "neutral"}
-                              >
+                              </span>
+                              <StatusBadge tone={isSelected ? "default" : "neutral"}>
                                 {isSelected ? "Selected" : "Select"}
                               </StatusBadge>
-                            </div>
-                            <div className="text-body">
+                            </span>
+                            <span className="text-body">
                               {slot.day} &middot; {slot.startTime} &ndash; {slot.endTime}
-                            </div>
-                            <div className="text-muted text-caption mt-1">
+                            </span>
+                            <span className="text-caption text-muted">
                               Room: {slot.room} &middot; Capacity: {slot.maxCapacity}
-                            </div>
-                          </div>
+                            </span>
+                          </SelectableTile>
                         );
                       })}
                     </div>
@@ -607,10 +548,10 @@ export default function CreateTemplateCard({
           label={
             isSubmitting
               ? mode === "edit"
-                ? "Saving changes..."
-                : "Creating Template..."
+                ? "Saving changes…"
+                : "Creating template…"
               : submitButtonLabel ??
-                (mode === "edit" ? "Save changes" : "Create Schedule Template")
+                (mode === "edit" ? "Save changes" : "Create schedule template")
           }
           isLoading={isSubmitting}
           disabled={isSubmitting || selectedSlots.length === 0 || !!detectedClash}

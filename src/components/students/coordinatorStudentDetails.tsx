@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { formatCairoDateTime } from "@/components/advisors/advisorUi";
 import Alert from "@/components/ui/alert";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import PageHeader from "@/components/shared/pageHeader";
@@ -11,12 +10,15 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import StatusBadge from "@/components/ui/statusBadge";
 import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 import { AdvisingStudentDetailsView } from "@/components/advisors/advisingStudentDetails";
+import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
+import { getAdminScheduleHref, getStaffScheduleHref } from "@/utils/schedule.utils";
+import { STUDENT_TYPE_LABELS, type StudentType } from "./studentTypeLabels";
 
 type StudentDetails = {
   studentId: string;
   fullName: string;
   email: string;
-  studentType: "normalStudent" | "advisingStudent";
+  studentType: StudentType;
   major: string | null;
   currentSemester: number | null;
   assignedAdvisorName: string | null;
@@ -32,13 +34,15 @@ type StudentDetails = {
   lastUpdatedAt: string | null;
 };
 
-function readableLabel(value: string | null | undefined) {
-  if (!value) return "—";
-  const words = value.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-export function CoordinatorStudentDetails({ studentId, termId }: { studentId: string; termId?: string }) {
+export function CoordinatorStudentDetails({
+  studentId,
+  termId,
+  workspace = "coordinator",
+}: {
+  studentId: string;
+  termId?: string;
+  workspace?: "coordinator" | "administrator";
+}) {
   const [student, setStudent] = useState<StudentDetails | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -75,20 +79,24 @@ export function CoordinatorStudentDetails({ studentId, termId }: { studentId: st
   const details: Array<[string, string]> = student ? [
     ["Student ID", student.studentId],
     ["GUC email", student.email],
-    ["Student type", readableLabel(student.studentType)],
+    ["Student type", STUDENT_TYPE_LABELS[student.studentType]],
     ["Major", student.major ?? "Undeclared"],
     ["Current semester", student.currentSemester?.toString() ?? "—"],
-    ["Academic standing", readableLabel(student.academicStanding)],
-    ["Account status", readableLabel(student.accountStatus)],
+    ["Academic standing", humanizeLabel(student.academicStanding)],
+    ["Account status", humanizeLabel(student.accountStatus)],
     ["Assigned advisor", student.assignedAdvisorName ?? "Unassigned"],
     ["Advisor email", student.assignedAdvisorEmail ?? "—"],
     ["Academic term", student.academicTerm ? `${student.academicTerm.season} ${student.academicTerm.academicYear}` : "No current term"],
-    ["Schedule status", student.scheduleStatus ? readableLabel(student.scheduleStatus) : "No schedule"],
-    ["Pending requests", student.pendingRequestTypes?.length ? student.pendingRequestTypes.map(readableLabel).join(", ") : "None"],
-    ["Workflow status", readableLabel(student.workflowStatus)],
-    ["Blocking step", readableLabel(student.blockingStep)],
+    ["Schedule status", student.scheduleStatus ? humanizeLabel(student.scheduleStatus) : "No schedule"],
+    ["Pending requests", student.pendingRequestTypes?.length ? student.pendingRequestTypes.map(humanizeLabel).join(", ") : "None"],
+    ["Workflow status", humanizeLabel(student.workflowStatus)],
+    ["Blocking step", student.blockingStep ?? "—"],
     ["Last workflow update", student.lastUpdatedAt ? formatCairoDateTime(student.lastUpdatedAt) : "—"],
   ] : [];
+  const scheduleHref = workspace === "administrator"
+    ? getAdminScheduleHref(studentId, termId)
+    : getStaffScheduleHref(studentId, termId);
+  const directoryHref = workspace === "administrator" ? "/admin/students" : "/coordinator/students";
 
   if (student?.studentType === "advisingStudent" && isCoordinator) {
     return <AdvisingStudentDetailsView studentId={studentId} termId={termId} />;
@@ -100,11 +108,16 @@ export function CoordinatorStudentDetails({ studentId, termId }: { studentId: st
         kicker={`Student details · ${studentId}`}
         title={student?.fullName ?? "Student details"}
         description={student?.email}
-        actions={
-          <Link href="/coordinator/students" className={secondaryButtonClasses({ size: "sm" })}>
-            Back to student directory
+        actions={<>
+          <Link href={directoryHref} className={secondaryButtonClasses({ size: "sm" })}>
+            Back to students
           </Link>
-        }
+          {student?.scheduleStatus ? (
+            <Link href={scheduleHref} className={secondaryButtonClasses({ size: "sm" })}>
+              View schedule
+            </Link>
+          ) : null}
+        </>}
       />
 
       <section className="space-y-4 py-section" aria-labelledby="student-profile-heading">

@@ -21,6 +21,7 @@ import {
 import type { CourseCatalogueInput, CourseCatalogueItem } from "@/types/course.types";
 import { courseCatalogueSchema } from "@/validators/course.validator";
 import { calculateTotalCourseHours } from "@/utils/course.utils";
+import { humanizeLabel } from "@/utils/format.utils";
 
 interface CourseFormState {
   code: string;
@@ -267,7 +268,7 @@ export default function CourseCatalogueDialog({
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-6 p-6">
         <header className="space-y-2 border-b border-hairline pb-4">
-          <p className="text-caption text-muted">Administrator · Course catalogue</p>
+          <p className="text-caption text-muted">Course catalogue</p>
           <h2 id="course-dialog-title" className="text-title-lg font-normal text-ink">
             {mode === "edit" ? "Edit course" : "Create course"}
           </h2>
@@ -303,7 +304,7 @@ export default function CourseCatalogueDialog({
             label="Course type"
             value={form.courseType}
             options={COURSE_TYPES.map((type) => ({
-              label: type === "huma" ? "Huma" : type[0].toUpperCase() + type.slice(1),
+              label: humanizeLabel(type),
               value: type,
             }))}
             onChange={(event) => {

@@ -4,46 +4,116 @@
  * File overview: Controls the Student Schedule page states, including fetching,
  * loading, failures, refresh, and navigation back to the dashboard.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useStudentSchedule } from "@/hooks/useStudentSchedule";
 import type { ScheduleQuery } from "@/types/schedule.types";
 import Alert from "@/components/ui/alert";
+import DropDown from "@/components/ui/dropDown";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import StudentScheduleView from "./studentScheduleView";
 
-export default function StudentScheduleScreen({ children, ...query }: ScheduleQuery & { children?: ReactNode }) {
-  const { isLoading, data, error, refresh } = useStudentSchedule(query);
+function errorTitle(status: number): string {
+  if (status === 401) return "Sign in to view your schedule";
+  if (status === 403) return "Schedule access restricted";
+  if (status === 404) return "Schedule not available yet";
+  if (status === 409) return "Schedule data needs attention";
+  return "Unable to load schedule";
+}
+
+export default function StudentScheduleScreen({
+  children,
+  termParam = "term",
+  ...query
+}: ScheduleQuery & { children?: ReactNode; termParam?: "term" | "termId" }) {
+  const router = useRouter();
+  const { isLoading, isRefreshing, data, error, refresh } = useStudentSchedule(query);
+  const [selectedTerm, setSelectedTerm] = useState("");
+  const termChoices = error?.terms ?? [];
+  const activeSelectedTerm = termChoices.some((term) => term.id === selectedTerm)
+    ? selectedTerm
+    : termChoices[0]?.id ?? "";
+  const title = query.studentId ? "Student schedule" : "Weekly schedule";
+  const isBusy = isLoading || isRefreshing;
+  const refreshAction = (
+    <SecondaryButton size="sm" onClick={refresh} disabled={isBusy}>
+      {isBusy ? "Refreshing…" : "Refresh schedule"}
+    </SecondaryButton>
+  );
+  const isExpectedEmpty = error?.status === 404;
+  const needsTermChoice = error?.status === 409 && termChoices.length > 1;
+  const canRetry = error !== undefined
+    && !needsTermChoice
+    && (error.status === 0 || error.status === 409 || error.status >= 500);
+
+  function openSelectedTerm() {
+    if (!activeSelectedTerm) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("term");
+    url.searchParams.delete("termId");
+    url.searchParams.set(termParam, activeSelectedTerm);
+    router.push(`${url.pathname}?${url.searchParams.toString()}`);
+  }
+
   return (
-    <PageShell className="space-y-6">
-      <div className="flex justify-end">
-        <SecondaryButton size="sm" onClick={refresh} disabled={isLoading}>
-          {isLoading ? "Refreshing…" : "Refresh schedule"}
-        </SecondaryButton>
-      </div>
+    <PageShell>
+      <div className="space-y-section">
         {isLoading ? (
-          <div className="space-y-4">
-            <PageHeader title="Weekly schedule" description="View the latest timetable for the selected academic term." />
+          <>
+            <PageHeader
+              title={title}
+              description="View the latest timetable for the selected academic term."
+              actions={refreshAction}
+            />
             <Alert>Loading the latest schedule…</Alert>
-          </div>
+          </>
         ) : error ? (
-          <div className="space-y-4">
-            <PageHeader title={error.status === 401 ? "Sign in to view your schedule" : error.status === 403 ? "Schedule access restricted" : error.status === 404 ? "Schedule not available yet" : error.status === 409 ? "Schedule data needs attention" : "Unable to load schedule"} />
-            <Alert tone={error.status === 0 || error.status >= 500 ? "error" : "neutral"}>
-              <p>{error.message}</p>
-              {error.status === 404 ? <p className="mt-2">Your schedule will appear here when it is available for you to view.</p> : null}
-              {error.status === 0 || error.status >= 500 ? (
-                <div className="mt-4"><SecondaryButton size="sm" onClick={refresh}>Try again</SecondaryButton></div>
-              ) : null}
+          <>
+            <PageHeader title={title} actions={refreshAction} />
+            <Alert
+              tone={isExpectedEmpty ? "neutral" : needsTermChoice ? "info" : "error"}
+              title={needsTermChoice ? "Choose an academic term" : errorTitle(error.status)}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <p>{error.message}</p>
+                  {isExpectedEmpty ? (
+                    <p className="mt-2">Your schedule will appear here when it is available for you to view.</p>
+                  ) : null}
+                  {needsTermChoice ? (
+                    <div className="mt-4 grid items-end gap-4 md:grid-cols-[minmax(0,24rem)_auto]">
+                      <DropDown
+                        label="Academic term"
+                        value={activeSelectedTerm}
+                        onChange={(event) => setSelectedTerm(event.target.value)}
+                      >
+                        {termChoices.map((term) => (
+                          <option key={term.id} value={term.id}>{`${term.season} ${term.academicYear}`}</option>
+                        ))}
+                      </DropDown>
+                      <SecondaryButton size="sm" onClick={openSelectedTerm} disabled={!activeSelectedTerm}>
+                        View selected term
+                      </SecondaryButton>
+                    </div>
+                  ) : null}
+                </div>
+                {canRetry ? (
+                  <SecondaryButton size="sm" onClick={refresh} disabled={isRefreshing}>
+                    {isRefreshing ? "Retrying…" : "Retry"}
+                  </SecondaryButton>
+                ) : null}
+              </div>
             </Alert>
-          </div>
+          </>
         ) : data ? (
           <>
-            <StudentScheduleView schedule={data} />
+            <StudentScheduleView schedule={data} title={title} headerAction={refreshAction} />
             {children}
           </>
         ) : null}
+      </div>
     </PageShell>
   );
 }

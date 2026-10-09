@@ -68,7 +68,7 @@ export default function ProfileDetails({ profile }: { profile: ProfileResponse }
   const student = profile.student;
   return <div className={`grid items-start gap-6 py-section ${student ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : ""}`}>
     <div className="min-w-0 space-y-6">
-    <ProfileCard id="profile-identity-heading" title="Account details" surface={student ? "canvas" : "cream"}>
+    <ProfileCard id="profile-identity-heading" title="Account details">
       <dl className="grid gap-4 sm:grid-cols-2">
         <Detail label="Full name">{profile.fullName}</Detail>
         <Detail label="GUC email">{profile.email}</Detail>
@@ -78,7 +78,6 @@ export default function ProfileDetails({ profile }: { profile: ProfileResponse }
     {student && <ProfileCard id="profile-student-heading" title="Student details">
         <dl className="grid gap-4 sm:grid-cols-2">
           <Detail label="Student ID">{student.studentId}</Detail>
-          <Detail label="Student type">{USER_ROLE_LABELS[profile.role]}</Detail>
           <Detail label="Major">{student.major ?? "Not declared"}</Detail>
           <Detail label="Current semester">{student.currentSemester}</Detail>
           <Detail label="Academic standing">{student.academicStanding === "good" ? "Good academic standing" : student.academicStanding === "probation" ? "Probation" : null}</Detail>

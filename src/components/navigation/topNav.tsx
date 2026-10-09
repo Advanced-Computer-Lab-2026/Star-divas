@@ -16,6 +16,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
     const pathname = usePathname();
     const [viewer, setViewer] = useState<SessionUser | null>(null);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const [isSigningOut, setIsSigningOut] = useState(false);
     const dialogRef = useRef<HTMLDialogElement>(null);
     const isAuthPage = (AUTH_PATHS as readonly string[]).includes(pathname);
     const navigation = viewer ? navigationForRole(viewer.role, pathname) : {
@@ -23,6 +24,8 @@ export default function TopNav({ className = "" }: TopNavProps) {
     };
 
     const signOut = async () => {
+        if (isSigningOut) return;
+        setIsSigningOut(true);
         const response = await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
         window.location.assign(response?.ok ? LOGIN_PATH : "/api/auth/logout");
     };
@@ -74,6 +77,8 @@ export default function TopNav({ className = "" }: TopNavProps) {
 
     if (isAuthPage) return null;
 
+    const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
     return <header className={`sticky top-0 z-40 h-16 w-full border-b border-hairline bg-canvas text-ink ${className}`}>
         <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between px-4 md:px-6">
             <div className="flex items-center">
@@ -83,15 +88,15 @@ export default function TopNav({ className = "" }: TopNavProps) {
                 </Link>
                 <nav className="ml-6 hidden items-center gap-4 xl:flex" aria-label="Main Navigation">
                     {navigation.links.map(link => <Link key={link.href} href={link.href}
-                        aria-current={pathname === link.href ? "page" : undefined}
-                        className={`flex min-h-11 items-center whitespace-nowrap text-sm active:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border ${pathname === link.href ? "font-medium text-ink" : "font-normal text-muted"}`}>
+                        aria-current={isCurrent(link.href) ? "page" : undefined}
+                        className={`flex min-h-11 items-center whitespace-nowrap text-sm active:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border ${isCurrent(link.href) ? "font-medium text-ink" : "font-normal text-muted"}`}>
                         {link.label}
                     </Link>)}
                 </nav>
             </div>
             <div className="hidden items-center gap-4 xl:flex">
-                <StatusBadge>{navigation.portalLabel}</StatusBadge>
-                <SecondaryButton size="sm" onClick={signOut}>Sign Out</SecondaryButton>
+                {viewer ? <StatusBadge>{navigation.portalLabel}</StatusBadge> : null}
+                <SecondaryButton size="sm" onClick={signOut} disabled={isSigningOut}>{isSigningOut ? "Signing out…" : "Sign out"}</SecondaryButton>
             </div>
             <div className="xl:hidden">
                 <IconButton label="Open navigation menu" aria-expanded={isMobileMenuOpen} aria-controls="mobile-navigation" onClick={() => setIsMobileMenuOpen(true)}>
@@ -110,14 +115,14 @@ export default function TopNav({ className = "" }: TopNavProps) {
                 <nav className="flex flex-col gap-2" aria-label="Mobile Navigation">
                     {navigation.links.map(link => <Link key={link.href} href={link.href}
                         onClick={() => setIsMobileMenuOpen(false)}
-                        aria-current={pathname === link.href ? "page" : undefined}
-                        className={`flex min-h-11 items-center rounded-sm px-4 py-3 text-sm active:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border ${pathname === link.href ? "bg-surface-soft font-medium text-ink" : "font-normal text-muted"}`}>
+                        aria-current={isCurrent(link.href) ? "page" : undefined}
+                        className={`flex min-h-11 items-center rounded-sm px-4 py-3 text-sm active:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border ${isCurrent(link.href) ? "bg-surface-soft font-medium text-ink" : "font-normal text-muted"}`}>
                         {link.label}
                     </Link>)}
                 </nav>
                 <div className="flex items-center justify-between gap-4 border-t border-hairline pt-4">
-                    <span className="text-sm text-muted">{navigation.portalLabel}</span>
-                    <SecondaryButton size="sm" onClick={signOut}>Sign Out</SecondaryButton>
+                    <span className="text-sm text-muted">{viewer ? navigation.portalLabel : null}</span>
+                    <SecondaryButton size="sm" onClick={signOut} disabled={isSigningOut}>{isSigningOut ? "Signing out…" : "Sign out"}</SecondaryButton>
                 </div>
             </div>
         </dialog>

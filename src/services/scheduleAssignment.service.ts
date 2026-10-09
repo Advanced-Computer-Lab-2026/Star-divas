@@ -1,9 +1,9 @@
 // src/services/scheduleAssignment.service.ts
-import { Types } from "mongoose";
 import type { IUserDocument } from "@/models/User";
 import {
   scheduleAssignmentRepository,
   ScheduleAssignmentRepository,
+  SlotReservationConflictError,
 } from "@/repositories/scheduleAssignment.repository";
 import type {
   AssignStudentGroupInput,
@@ -150,10 +150,12 @@ export class ScheduleAssignmentService {
 
     // Existing schedule check
     const existingSchedule = await this.repo.findExistingSchedule(studentId, input.termId);
-    const isSameGroup = existingSchedule?.studyGroup === template.studyGroup;
+    const existingSlotKeys = new Set((existingSchedule?.assignedSlots ?? []).map(
+      (slot) => `${slot.courseCode}\u0000${slot.slotId}`,
+    ));
 
-    if (!isSameGroup) {
-      for (const tSlot of template.slots) {
+    for (const tSlot of template.slots) {
+      if (!existingSlotKeys.has(`${tSlot.courseCode}\u0000${tSlot.slotId}`)) {
         const offering = offerings.find((o) => o.courseCode === tSlot.courseCode);
         if (!offering) {
           throw new AssignmentDataError(
@@ -173,45 +175,30 @@ export class ScheduleAssignmentService {
           );
         }
       }
-
-      // 5. Adjust slot capacities
-      // Decrement previous schedule slots if reassigning
-      if (existingSchedule && existingSchedule.assignedSlots && existingSchedule.assignedSlots.length > 0) {
-        await this.repo.decrementSlotAssignedCounts(
-          input.termId,
-          existingSchedule.assignedSlots.map((s) => ({
-            courseCode: s.courseCode,
-            slotId: s.slotId,
-          }))
-        );
-      }
-
-      // Increment new template slots
-      await this.repo.incrementSlotAssignedCounts(
-        input.termId,
-        template.slots.map((s) => ({
-          courseCode: s.courseCode,
-          slotId: s.slotId,
-        }))
-      );
     }
 
     // 6. Calculate total credit hours from course catalogue
     const catalogueCourses = await this.repo.findCoursesByCodes(courseCodes);
+    const catalogueCodes = new Set(catalogueCourses.map((course) => course.code));
+    const missingCourseCodes = courseCodes.filter((code) => !catalogueCodes.has(code));
+    if (missingCourseCodes.length > 0) {
+      throw new AssignmentDataError(
+        `Cannot assign schedule: catalogue records are missing for ${missingCourseCodes.join(", ")}.`
+      );
+    }
     const creditMap = new Map(catalogueCourses.map((c) => [c.code, c.creditHours ?? 0]));
     const totalCreditHours = courseCodes.reduce((sum, code) => sum + (creditMap.get(code) ?? 0), 0);
 
-    // 7. Upsert processed Schedule
-    const newVersion = (existingSchedule?.version ?? 0) + 1;
-    const processedSchedule = await this.repo.upsertStudentSchedule({
+    // 7. Reserve capacities, upsert the processed schedule, and update the
+    // student's group in one transaction. The repository rechecks capacity.
+    let processedSchedule;
+    try {
+      processedSchedule = await this.repo.commitAssignment({
       studentId,
-      term: new Types.ObjectId(input.termId),
+      termId: input.termId,
       academicYear: template.academicYear,
       season: template.season,
-      studentType: "normalStudent",
       studyGroup: template.studyGroup,
-      status: "processed",
-      version: newVersion,
       totalCreditHours,
       assignedSlots: template.slots.map((s) => ({
         courseCode: s.courseCode,
@@ -222,10 +209,13 @@ export class ScheduleAssignmentService {
         endTime: s.endTime,
         room: s.room,
       })),
-    });
-
-    // 8. Update student user's studyGroup and workflowStatus
-    await this.repo.updateStudentUserGroup(studentId, template.studyGroup);
+      });
+    } catch (error) {
+      if (error instanceof SlotReservationConflictError) {
+        throw new AssignmentSlotCapacityExceededError(error.message);
+      }
+      throw error;
+    }
 
     const scheduleId =
       (processedSchedule as unknown as { _id?: { toString(): string } })._id?.toString() ??

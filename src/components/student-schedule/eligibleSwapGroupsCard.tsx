@@ -30,14 +30,12 @@ export default function EligibleSwapGroupsCard({ groups }: { groups: EligibleSwa
         </EmptyState>
       ) : (
         <div className="space-y-4 rounded-md border border-hairline bg-canvas p-6">
-          <ChipGroup role="tablist" aria-label="Destination groups" framed={false}>
+          <ChipGroup role="group" aria-label="Destination groups" framed={false}>
             {groups.map((group) => (
               <FilterChip
                 key={group.templateId}
-                id={`swap-group-tab-${group.templateId}`}
-                role="tab"
-                aria-selected={selected?.templateId === group.templateId}
-                aria-controls={`swap-group-panel-${group.templateId}`}
+                aria-pressed={selected?.templateId === group.templateId}
+                aria-controls="swap-group-panel"
                 selected={selected?.templateId === group.templateId}
                 onClick={() => setSelectedTemplateId(group.templateId)}
               >
@@ -47,12 +45,7 @@ export default function EligibleSwapGroupsCard({ groups }: { groups: EligibleSwa
           </ChipGroup>
 
           {selected ? (
-            <div
-              id={`swap-group-panel-${selected.templateId}`}
-              role="tabpanel"
-              aria-labelledby={`swap-group-tab-${selected.templateId}`}
-              className="space-y-4"
-            >
+            <div id="swap-group-panel" aria-live="polite" className="space-y-4">
               <p className="text-sm text-muted">
                 {selected.major} · Semester {selected.semester} · Days off:{" "}
                 <span className="font-medium text-ink">
@@ -65,7 +58,7 @@ export default function EligibleSwapGroupsCard({ groups }: { groups: EligibleSwa
                 description="Complete lecture, tutorial, and lab timetable for this destination group."
                 regionLabel={`Complete weekly schedule for destination group ${selected.studyGroup}`}
                 headingId={`swap-group-schedule-${selected.templateId}`}
-                headingLevel="h3"
+                level="h3"
               />
             </div>
           ) : null}

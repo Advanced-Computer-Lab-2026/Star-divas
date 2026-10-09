@@ -39,7 +39,10 @@ export function createWeeklyScheduleHandler(
         return NextResponse.json({ error: error.message }, { status: 404, headers });
       }
       if (error instanceof ScheduleTermError) {
-        return NextResponse.json({ error: error.message }, { status: 409, headers });
+        return NextResponse.json(
+          { error: error.message, details: { terms: error.terms } },
+          { status: 409, headers },
+        );
       }
       if (error instanceof ScheduleDataError) {
         return NextResponse.json({ error: error.message }, { status: 409, headers });

@@ -15,5 +15,5 @@ const schema = new Schema({
 }, { collection: "advisor_emails", timestamps: true });
 schema.index({ status: 1, createdAt: 1 });
 type AdvisorEmailRecord = InferSchemaType<typeof schema>;
-export const AdvisorEmail: Model<AdvisorEmailRecord> = (mongoose.models.AdvisorEmail as Model<AdvisorEmailRecord> | undefined)
-  ?? mongoose.model<AdvisorEmailRecord>("AdvisorEmail", schema);
+export const AdvisorEmail: Model<AdvisorEmailRecord> = (mongoose.models.advisor_emails as Model<AdvisorEmailRecord> | undefined)
+  ?? mongoose.model<AdvisorEmailRecord>("advisor_emails", schema, "advisor_emails");

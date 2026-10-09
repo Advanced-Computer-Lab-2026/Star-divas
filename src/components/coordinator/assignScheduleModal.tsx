@@ -1,10 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import DropDown from "@/components/ui/dropDown";
 import Alert from "@/components/ui/alert";
+import CreateSomethingButton from "@/components/ui/createSomethingButton";
+import IconButton, { CloseIcon } from "@/components/ui/iconButton";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
+import { humanizeLabel } from "@/utils/format.utils";
 import type { ScheduleTemplateSummary } from "@/types/scheduleTemplate.types";
 
 export interface StudentToAssign {
@@ -37,40 +40,66 @@ function AssignScheduleModalContent({
   onClose: () => void;
   onAssigned: (studentId: string, newGroup: number) => void;
 }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
   const [terms, setTerms] = useState<TermOption[]>([]);
   const [selectedTermId, setSelectedTermId] = useState<string>("");
+  const [termsReload, setTermsReload] = useState(0);
+  const [termsResult, setTermsResult] = useState<{ reload: number; error: string | null }>({
+    reload: -1,
+    error: null,
+  });
   const [templates, setTemplates] = useState<ScheduleTemplateSummary[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState<string>("");
-  const [loadingTemplates, setLoadingTemplates] = useState<boolean>(false);
+  const [templatesReload, setTemplatesReload] = useState(0);
+  const [templatesResult, setTemplatesResult] = useState<{ key: string; error: string | null }>({
+    key: "",
+    error: null,
+  });
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const hasCohort = Boolean(student.major && student.currentSemester);
+  const templatesKey = `${selectedTermId}|${templatesReload}`;
+  const loadingTerms = termsResult.reload !== termsReload;
+  const termsError = loadingTerms ? null : termsResult.error;
+  const loadingTemplates =
+    Boolean(selectedTermId) && hasCohort && templatesResult.key !== templatesKey;
+  const templatesError = loadingTemplates ? null : templatesResult.error;
 
   // 1. Fetch available terms
   useEffect(() => {
     let isCancelled = false;
     fetch("/api/schedule-templates?meta=terms")
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (!res.ok) throw new Error("terms");
+        return res.json();
+      })
       .then((json) => {
-        if (!isCancelled && json?.success && Array.isArray(json.data) && json.data.length > 0) {
-          const mapped: TermOption[] = json.data.map(
-            (t: { _id?: string; id?: string; academicYear: string; season: string; label?: string }) => ({
-              id: t._id || t.id || "",
-              label: t.label || `${t.season} ${t.academicYear}`,
-            })
-          );
-          setTerms(mapped);
-          setSelectedTermId((prev) => prev || mapped[0].id);
-        }
+        if (isCancelled) return;
+        if (!json?.success || !Array.isArray(json.data)) throw new Error("terms");
+        const mapped: TermOption[] = json.data.map(
+          (t: { _id?: string; id?: string; academicYear: string; season: string; label?: string }) => ({
+            id: t._id || t.id || "",
+            label: t.label || `${t.season} ${t.academicYear}`,
+          })
+        );
+        setTerms(mapped);
+        if (mapped.length > 0) setSelectedTermId((prev) => prev || mapped[0].id);
+        setTermsResult({ reload: termsReload, error: null });
       })
       .catch(() => {
-        // Fallback or ignore
+        if (!isCancelled) {
+          setTermsResult({ reload: termsReload, error: "Academic terms could not be loaded." });
+        }
       });
 
     return () => {
       isCancelled = true;
     };
-  }, []);
+  }, [termsReload]);
 
   // 2. Fetch published templates for the student's cohort in selected term
   useEffect(() => {
@@ -79,12 +108,16 @@ function AssignScheduleModalContent({
     }
 
     let isCancelled = false;
+    const key = `${selectedTermId}|${templatesReload}`;
 
     fetch(`/api/schedule-templates?term=${encodeURIComponent(selectedTermId)}`)
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (!res.ok) throw new Error("templates");
+        return res.json();
+      })
       .then((json) => {
         if (!isCancelled) {
-          setLoadingTemplates(false);
+          setTemplatesResult({ key, error: null });
           if (json?.success && Array.isArray(json.data)) {
             // Filter to student's major, semester, and MUST BE PUBLISHED (Req 30)
             const eligible = json.data.filter(
@@ -106,15 +139,16 @@ function AssignScheduleModalContent({
       })
       .catch(() => {
         if (!isCancelled) {
-          setLoadingTemplates(false);
-          setError("Failed to load schedule templates for this term.");
+          setTemplates([]);
+          setSelectedGroupId("");
+          setTemplatesResult({ key, error: "Schedule templates for this term could not be loaded." });
         }
       });
 
     return () => {
       isCancelled = true;
     };
-  }, [selectedTermId, student.major, student.currentSemester]);
+  }, [selectedTermId, templatesReload, student.major, student.currentSemester]);
 
   const selectedTemplate = templates.find(
     (t) => String(t.studyGroup) === selectedGroupId
@@ -124,6 +158,19 @@ function AssignScheduleModalContent({
     student.studyGroup !== undefined &&
     student.studyGroup !== null &&
     student.studyGroup > 0;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+    dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+    };
+  }, []);
+
+  function handleBackdropClick(event: MouseEvent<HTMLDialogElement>) {
+    if (event.target === event.currentTarget && !isSubmitting) onClose();
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,7 +199,7 @@ function AssignScheduleModalContent({
       }
 
       setSuccessMessage(
-        `Successfully assigned ${student.fullName} to Group ${selectedTemplate.studyGroup}.`
+        `Assigned ${student.fullName} to group ${selectedTemplate.studyGroup}.`
       );
 
       setTimeout(() => {
@@ -167,74 +214,99 @@ function AssignScheduleModalContent({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay/60 backdrop-blur-xs">
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-md border border-hairline bg-canvas p-6 space-y-6 text-ink shadow-lg">
-        {/* Header */}
-        <div className="flex items-start justify-between border-b border-hairline pb-4">
-          <div>
-            <span className="text-caption text-muted uppercase tracking-wider">
-              Requirement 30 &middot; Standard Schedule
-            </span>
-            <h2 className="text-title-lg font-medium text-ink mt-1">
+    <dialog
+      ref={dialogRef}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !isSubmitting) {
+          event.preventDefault();
+          onClose();
+        }
+      }}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!isSubmitting) onClose();
+      }}
+      onClick={handleBackdropClick}
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+      className="fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100vw_-_2rem)] max-w-[42rem] overflow-y-auto rounded-md border border-hairline bg-canvas p-0 text-ink backdrop:bg-overlay"
+    >
+      <div className="space-y-6 p-6">
+        <header className="flex items-start justify-between gap-4 border-b border-hairline pb-4">
+          <div className="space-y-2">
+            <p className="text-caption text-muted">Standard schedule</p>
+            <h2 id={titleId} className="text-title-lg font-normal text-ink">
               {isReassignment ? "Reassign student schedule group" : "Assign student schedule group"}
             </h2>
-            <p className="text-sm text-muted mt-1">
+            <p id={descriptionId} className="text-sm text-body">
               Create a processed schedule for this student from the published group template.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded p-1 text-muted hover:text-ink focus:outline-none"
-            aria-label="Close dialog"
-          >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+          <IconButton label="Close dialog" onClick={onClose} disabled={isSubmitting}>
+            <CloseIcon />
+          </IconButton>
+        </header>
 
-        {/* Student Profile Card */}
-        <div className="rounded-md border border-hairline bg-surface-soft p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+        <dl className="grid grid-cols-2 gap-4 rounded-md border border-hairline bg-surface-soft p-4 sm:grid-cols-4">
           <div>
-            <span className="text-caption text-muted block">Student</span>
-            <span className="font-medium text-ink block">{student.fullName}</span>
-            <span className="text-caption text-muted">{student.studentId}</span>
+            <dt className="text-caption text-muted">Student</dt>
+            <dd className="mt-1 text-sm font-medium text-ink">{student.fullName}</dd>
+            <dd className="text-caption text-muted">{student.studentId}</dd>
           </div>
           <div>
-            <span className="text-caption text-muted block">Cohort</span>
-            <span className="font-medium text-ink block">
-              {student.major ?? "Undeclared"} &middot; Sem {student.currentSemester ?? "—"}
-            </span>
+            <dt className="text-caption text-muted">Cohort</dt>
+            <dd className="mt-1 text-sm font-medium text-ink">
+              {student.major ?? "Undeclared"} · Semester {student.currentSemester ?? "—"}
+            </dd>
           </div>
           <div>
-            <span className="text-caption text-muted block">Current Group</span>
-            <span className="font-medium text-ink block">
+            <dt className="text-caption text-muted">Current group</dt>
+            <dd className="mt-1 text-sm font-medium text-ink">
               {student.studyGroup ? `Group ${student.studyGroup}` : "Unassigned"}
-            </span>
+            </dd>
           </div>
           <div>
-            <span className="text-caption text-muted block">Status</span>
-            <StatusBadge tone={student.studyGroup ? "success" : "neutral"} size="sm">
-              {student.studyGroup ? "Assigned" : "Pending"}
-            </StatusBadge>
+            <dt className="text-caption text-muted">Status</dt>
+            <dd className="mt-1">
+              <StatusBadge tone={student.studyGroup ? "success" : "neutral"} size="sm">
+                {student.studyGroup ? "Assigned" : "Pending"}
+              </StatusBadge>
+            </dd>
           </div>
-        </div>
+        </dl>
 
+        {termsError ? (
+          <Alert tone="error">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <span>{termsError}</span>
+              <SecondaryButton size="sm" onClick={() => setTermsReload((value) => value + 1)}>
+                Retry
+              </SecondaryButton>
+            </div>
+          </Alert>
+        ) : null}
+        {templatesError ? (
+          <Alert tone="error">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <span>{templatesError}</span>
+              <SecondaryButton size="sm" onClick={() => setTemplatesReload((value) => value + 1)}>
+                Retry
+              </SecondaryButton>
+            </div>
+          </Alert>
+        ) : null}
         {error ? <Alert tone="error">{error}</Alert> : null}
         {successMessage ? <Alert tone="success">{successMessage}</Alert> : null}
 
-        {/* Form Controls */}
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <DropDown
-                label="Academic Term"
+                label="Academic term"
                 value={selectedTermId}
                 options={terms.map((t) => ({ label: t.label, value: t.id }))}
                 onChange={(e) => {
                   setSelectedTermId(e.target.value);
-                  setLoadingTemplates(true);
                   setError(null);
                 }}
                 disabled={isSubmitting || terms.length === 0}
@@ -243,11 +315,11 @@ function AssignScheduleModalContent({
 
             <div>
               <DropDown
-                label="Target Study Group"
+                label="Target study group"
                 value={selectedGroupId}
                 options={
-                  templates.length === 0
-                    ? [{ label: loadingTemplates ? "Loading groups..." : "No published templates", value: "" }]
+                  loadingTemplates || templates.length === 0
+                    ? [{ label: loadingTemplates ? "Loading groups…" : "No published templates", value: "" }]
                     : templates.map((t) => ({
                         label: `Group ${t.studyGroup} (${t.totalSlots} slots)`,
                         value: String(t.studyGroup),
@@ -259,9 +331,15 @@ function AssignScheduleModalContent({
             </div>
           </div>
 
+          {loadingTerms ? <Alert>Loading academic terms…</Alert> : null}
+          {!loadingTerms && !termsError && terms.length === 0 ? (
+            <Alert tone="info">No academic terms are available yet.</Alert>
+          ) : null}
+          {loadingTemplates ? <Alert>Loading published templates…</Alert> : null}
+
           {/* Published Templates Availability Notice */}
-          {!loadingTemplates && templates.length === 0 && (
-            <Alert tone="neutral">
+          {selectedTermId && hasCohort && !loadingTemplates && !templatesError && templates.length === 0 && (
+            <Alert tone="info">
               No published standard schedule templates exist for{" "}
               <strong>
                 {student.major} Semester {student.currentSemester}
@@ -270,39 +348,41 @@ function AssignScheduleModalContent({
             </Alert>
           )}
 
-          {/* Selected Template Timetable Preview */}
-          {selectedTemplate && selectedTemplate.slots && selectedTemplate.slots.length > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-ink">
-                  Timetable preview &mdash; Group {selectedTemplate.studyGroup}
-                </span>
+          {!loadingTemplates && selectedTemplate && selectedTemplate.slots && selectedTemplate.slots.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-medium text-ink">
+                  Timetable preview, group {selectedTemplate.studyGroup}
+                </h3>
                 <span className="text-caption text-muted">
                   {selectedTemplate.slots.length} weekly slots
                 </span>
               </div>
 
-              <div className="max-h-48 overflow-y-auto rounded-md border border-hairline">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-surface-soft text-muted border-b border-hairline sticky top-0">
+              <div className="max-h-64 overflow-auto rounded-md border border-hairline">
+                <table className="w-full text-left text-sm">
+                  <caption className="sr-only">
+                    Weekly slots for group {selectedTemplate.studyGroup}
+                  </caption>
+                  <thead className="sticky top-0 bg-surface-soft text-muted">
                     <tr>
-                      <th className="px-3 py-2">Course</th>
-                      <th className="px-3 py-2">Type</th>
-                      <th className="px-3 py-2">Day</th>
-                      <th className="px-3 py-2">Time</th>
-                      <th className="px-3 py-2">Room</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Course</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Type</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Day</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Time</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Room</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline bg-canvas">
                     {selectedTemplate.slots.map((s) => (
                       <tr key={s.slotId}>
-                        <td className="px-3 py-2 font-medium text-ink">{s.courseCode}</td>
-                        <td className="px-3 py-2 capitalize text-body">{s.type}</td>
-                        <td className="px-3 py-2 text-body">{s.day}</td>
-                        <td className="px-3 py-2 text-body">
-                          {s.startTime} &ndash; {s.endTime}
+                        <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">{s.courseCode}</td>
+                        <td className="px-4 py-3 text-body">{humanizeLabel(s.type)}</td>
+                        <td className="px-4 py-3 text-body">{s.day}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-body">
+                          {s.startTime}–{s.endTime}
                         </td>
-                        <td className="px-3 py-2 text-muted">{s.room}</td>
+                        <td className="px-4 py-3 text-muted">{s.room}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -311,33 +391,32 @@ function AssignScheduleModalContent({
             </div>
           )}
 
-          {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-hairline">
-            <SecondaryButton size="md" onClick={onClose} disabled={isSubmitting}>
+          <footer className="flex flex-col-reverse gap-2 border-t border-hairline pt-4 sm:flex-row sm:justify-end">
+            <SecondaryButton size="sm" onClick={onClose} disabled={isSubmitting}>
               Cancel
             </SecondaryButton>
-            <button
+            <CreateSomethingButton
               type="submit"
+              showIcon={false}
+              isLoading={isSubmitting}
               disabled={
-                isSubmitting ||
                 loadingTemplates ||
                 !selectedTemplate ||
                 String(student.studyGroup) === selectedGroupId
               }
-              className="inline-flex items-center justify-center rounded-md bg-ink px-4 py-2 text-sm font-medium text-canvas transition-colors hover:bg-ink/90 active:bg-ink focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting
-                ? "Assigning schedule..."
+                ? "Assigning schedule…"
                 : String(student.studyGroup) === selectedGroupId
                 ? "Already in this group"
                 : isReassignment
-                ? `Reassign to Group ${selectedGroupId}`
-                : `Assign to Group ${selectedGroupId}`}
-            </button>
-          </div>
+                ? `Reassign to group ${selectedGroupId}`
+                : `Assign to group ${selectedGroupId}`}
+            </CreateSomethingButton>
+          </footer>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 }
 

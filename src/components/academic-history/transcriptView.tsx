@@ -7,20 +7,16 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import Alert from "@/components/ui/alert";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
+import EmptyState from "@/components/ui/emptyState";
+import SecondaryButton from "@/components/ui/secondaryButton";
+import { TRANSCRIPT_SEASONS } from "@/constants";
 import {
   DEMO_ADVISOR_EMAIL,
   DEMO_STUDENT_EMAIL,
   MOCK_TRANSCRIPTS,
 } from "@/data/mockAcademicHistory";
 import type { TranscriptResponse } from "@/types/academicHistory.types";
-
-const SEASONS = [
-  ["Winter", "Winter"],
-  ["Spring", "Spring"],
-  ["Summer", "Summer"],
-  ["firstMakeup", "First makeup"],
-  ["secondMakeup", "Second makeup"],
-] as const;
+import { SEASON_LABELS } from "@/utils/format.utils";
 
 const ALLOW_DEMO_FALLBACK = process.env.NODE_ENV === "development";
 
@@ -31,16 +27,12 @@ export default function TranscriptView({
   studentId: string;
   staffView?: boolean;
 }) {
-  const initialTranscript = ALLOW_DEMO_FALLBACK
-    ? MOCK_TRANSCRIPTS["2025/2026"]
-    : null;
-  const [transcript, setTranscript] = useState<TranscriptResponse | null>(
-    initialTranscript
-  );
-  const [selectedYear, setSelectedYear] = useState(
-    initialTranscript?.academicYear ?? ""
-  );
+  const [transcript, setTranscript] = useState<TranscriptResponse | null>(null);
+  const [selectedYear, setSelectedYear] = useState("");
+  const [attendedYears, setAttendedYears] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [noRecords, setNoRecords] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [usingFallback, setUsingFallback] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [pdfMessage, setPdfMessage] = useState("");
@@ -64,13 +56,27 @@ export default function TranscriptView({
     fetch(`/api/students/${encodeURIComponent(studentId)}/transcript${query}`, {
       headers: demoHeaders,
     })
-      .then((response) =>
-        response.ok ? response.json() : Promise.reject(new Error())
-      )
+      .then((response) => {
+        if (response.ok) return response.json();
+        if (response.status === 404 && !selectedYear) return { noRecords: true };
+        return Promise.reject(new Error());
+      })
       .then((result) => {
-        if (cancelled || !result?.data) return;
-        setTranscript(result.data);
-        setSelectedYear(result.data.academicYear);
+        if (cancelled) return;
+        if (result?.noRecords) {
+          setTranscript(null);
+          setAttendedYears([]);
+          setNoRecords(true);
+          setError("");
+          setUsingFallback(false);
+          return;
+        }
+        setNoRecords(false);
+        const data: TranscriptResponse | undefined = result?.data;
+        if (!data) throw new Error();
+        setTranscript(data);
+        setAttendedYears(data.attendedYears);
+        setSelectedYear(data.academicYear);
         setError("");
         setUsingFallback(false);
       })
@@ -80,7 +86,9 @@ export default function TranscriptView({
           const fallback =
             MOCK_TRANSCRIPTS[selectedYear] ?? MOCK_TRANSCRIPTS["2025/2026"];
           setTranscript(fallback);
+          setAttendedYears(fallback.attendedYears);
           setSelectedYear(fallback.academicYear);
+          setError("");
           setUsingFallback(true);
         } else {
           setTranscript(null);
@@ -90,7 +98,12 @@ export default function TranscriptView({
     return () => {
       cancelled = true;
     };
-  }, [demoHeaders, selectedYear, studentId]);
+  }, [demoHeaders, reloadKey, selectedYear, studentId]);
+
+  const retry = () => {
+    setError("");
+    setReloadKey((current) => current + 1);
+  };
 
   const downloadPdf = async () => {
     if (!transcript) return;
@@ -110,7 +123,7 @@ export default function TranscriptView({
       anchor.click();
       URL.revokeObjectURL(url);
     } catch {
-      setPdfMessage("PDF download requires a live academic database session.");
+      setPdfMessage("Could not download the PDF. Try again.");
     } finally {
       setIsDownloading(false);
     }
@@ -118,35 +131,38 @@ export default function TranscriptView({
 
   return (
     <PageShell>
-        <PageHeader
-          kicker={staffView ? "Advising student" : "My academics"}
-          title="Transcript"
-          description="Review results by attended academic year and download the displayed transcript."
-        />
+      <PageHeader
+        kicker={staffView ? "Advising student" : "My academics"}
+        title="Transcript"
+        description={
+          transcript
+            ? `${transcript.student.fullName} · ${transcript.student.studentId}`
+            : "Review results by attended academic year and download the displayed transcript."
+        }
+      />
 
+      <div className="space-y-section py-section">
         {usingFallback ? (
-          <div className="pt-section">
-            <Alert tone="info">Showing demonstration data while live records are unavailable.</Alert>
-          </div>
+          <Alert tone="info">Showing demonstration data while live records are unavailable.</Alert>
         ) : null}
 
-        <section aria-labelledby="transcript-heading" className="py-section">
+        <section aria-labelledby="transcript-heading" className="space-y-4">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <SectionHeading
               id="transcript-heading"
               title="Academic results"
               description="Regular and makeup results are grouped by season."
             />
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-end">
+            <div className="flex w-full flex-col gap-4 sm:w-auto sm:flex-row sm:items-end">
               <div className="w-full sm:w-56">
                 <DropDown
                   label="Academic year"
                   value={selectedYear}
-                  options={(transcript?.attendedYears ?? []).map((year) => ({
+                  options={attendedYears.map((year) => ({
                     label: year,
                     value: year,
                   }))}
-                  disabled={!transcript}
+                  disabled={attendedYears.length === 0 || (!transcript && !error)}
                   onChange={(event) => {
                     setSelectedYear(event.target.value);
                     setTranscript(null);
@@ -165,17 +181,26 @@ export default function TranscriptView({
           </div>
 
           {error ? (
-            <Alert tone="error" className="mt-4">{error}</Alert>
+            <Alert tone="error">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <p>{error}</p>
+                <SecondaryButton size="sm" onClick={retry}>
+                  Retry
+                </SecondaryButton>
+              </div>
+            </Alert>
+          ) : noRecords ? (
+            <EmptyState title="No transcript results yet">
+              Results appear here once the student has completed courses in an academic year.
+            </EmptyState>
           ) : !transcript ? (
-            <Alert className="mt-4">Loading transcript…</Alert>
+            <Alert>Loading transcript…</Alert>
           ) : null}
-          {pdfMessage ? (
-            <Alert tone="error" className="mt-4">{pdfMessage}</Alert>
-          ) : null}
+          {pdfMessage ? <Alert tone="error">{pdfMessage}</Alert> : null}
 
           {transcript ? (
-            <div className="mt-4 grid gap-3 lg:grid-cols-2">
-              {SEASONS.map(([key, label]) => {
+            <div className="grid gap-4 lg:grid-cols-2">
+              {TRANSCRIPT_SEASONS.map((key) => {
                 const courses = transcript.seasons[key];
                 return (
                   <article
@@ -184,7 +209,7 @@ export default function TranscriptView({
                   >
                     <div className="flex items-center justify-between border-b border-hairline bg-surface-soft px-4 py-3">
                       <h3 className="text-base font-medium text-ink">
-                        {label}
+                        {SEASON_LABELS[key]}
                       </h3>
                       <span className="text-sm text-muted">
                         {courses.length} {courses.length === 1 ? "result" : "results"}
@@ -222,6 +247,7 @@ export default function TranscriptView({
             </div>
           ) : null}
         </section>
+      </div>
     </PageShell>
   );
 }

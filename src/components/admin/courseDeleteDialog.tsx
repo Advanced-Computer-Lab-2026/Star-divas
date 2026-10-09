@@ -87,7 +87,7 @@ export default function CourseDeleteDialog({
     >
       <div className="space-y-6 p-6">
         <header className="space-y-2">
-          <p className="text-caption text-muted">Administrator · Course catalogue</p>
+          <p className="text-caption text-muted">Course catalogue</p>
           <h2 id="course-delete-title" className="text-title-lg font-normal text-ink">
             Delete course?
           </h2>

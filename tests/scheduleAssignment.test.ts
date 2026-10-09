@@ -14,6 +14,7 @@ import {
   AssignmentDataError,
 } from "@/services/scheduleAssignment.service";
 import type { ScheduleAssignmentRepository } from "@/repositories/scheduleAssignment.repository";
+import { SlotReservationConflictError } from "@/repositories/scheduleAssignment.repository";
 import type { IUserDocument } from "@/models/User";
 import type { IScheduleTemplateDocument } from "@/models/ScheduleTemplate";
 import type { ScheduleDocument } from "@/models/Schedule";
@@ -313,8 +314,7 @@ test("ScheduleAssignmentService: throws if slot capacity is exceeded", async () 
 test("ScheduleAssignmentService: successfully assigns normal student and creates processed schedule", async () => {
   const mockTemplate = createMockTemplate(true, 2);
   const mockOffering = createMockOffering("CSEN 701", "CSEN701-LEC-1", 10, 30);
-  let userUpdatedGroup: number | null = null;
-  let incremented = false;
+  let committedGroup: number | null = null;
 
   const mockRepo = {
     findStudentByStudentId: async () => createMockStudent("normalStudent"),
@@ -322,18 +322,12 @@ test("ScheduleAssignmentService: successfully assigns normal student and creates
     findCourseOfferingsForSlots: async () => [mockOffering],
     findExistingSchedule: async () => null,
     findCoursesByCodes: async () => [{ code: "CSEN 701", creditHours: 4 }],
-    incrementSlotAssignedCounts: async () => {
-      incremented = true;
-    },
-    decrementSlotAssignedCounts: async () => {},
-    upsertStudentSchedule: async (data: Record<string, unknown>) => {
+    commitAssignment: async (data: Record<string, unknown>) => {
+      committedGroup = data.studyGroup as number;
       return {
         _id: new Types.ObjectId(),
         ...data,
       } as unknown as ScheduleDocument;
-    },
-    updateStudentUserGroup: async (_id: string, group: number) => {
-      userUpdatedGroup = group;
     },
   } as unknown as ScheduleAssignmentRepository;
 
@@ -351,15 +345,13 @@ test("ScheduleAssignmentService: successfully assigns normal student and creates
   assert.equal(result.studyGroup, 2);
   assert.equal(result.totalCreditHours, 4);
   assert.equal(result.assignedSlotsCount, 1);
-  assert.equal(userUpdatedGroup, 2);
-  assert.equal(incremented, true);
+  assert.equal(committedGroup, 2);
 });
 
 test("ScheduleAssignmentService: reassigning from group 1 to group 2 decrements old slots and increments new slots", async () => {
   const mockTemplate = createMockTemplate(true, 2);
   const mockOffering = createMockOffering("CSEN 701", "CSEN701-LEC-1", 10, 30);
-  let decremented = false;
-  let incremented = false;
+  let commitCalls = 0;
 
   const existingSchedule = {
     _id: new Types.ObjectId(),
@@ -379,19 +371,13 @@ test("ScheduleAssignmentService: reassigning from group 1 to group 2 decrements 
     findCourseOfferingsForSlots: async () => [mockOffering],
     findExistingSchedule: async () => existingSchedule,
     findCoursesByCodes: async () => [{ code: "CSEN 701", creditHours: 4 }],
-    incrementSlotAssignedCounts: async () => {
-      incremented = true;
-    },
-    decrementSlotAssignedCounts: async () => {
-      decremented = true;
-    },
-    upsertStudentSchedule: async (data: Record<string, unknown>) => {
+    commitAssignment: async (data: Record<string, unknown>) => {
+      commitCalls += 1;
       return {
         _id: new Types.ObjectId(),
         ...data,
       } as unknown as ScheduleDocument;
     },
-    updateStudentUserGroup: async () => {},
   } as unknown as ScheduleAssignmentRepository;
 
   const service = new ScheduleAssignmentService(mockRepo);
@@ -405,6 +391,75 @@ test("ScheduleAssignmentService: reassigning from group 1 to group 2 decrements 
   );
 
   assert.equal(result.studyGroup, 2);
-  assert.equal(decremented, true);
-  assert.equal(incremented, true);
+  assert.equal(commitCalls, 1);
+});
+
+test("ScheduleAssignmentService: reports a seat lost during the atomic commit", async () => {
+  const mockTemplate = createMockTemplate(true, 2);
+  const mockOffering = createMockOffering("CSEN 701", "CSEN701-LEC-1", 29, 30);
+  const mockRepo = {
+    findStudentByStudentId: async () => createMockStudent("normalStudent"),
+    findTemplateByGroup: async () => mockTemplate,
+    findCourseOfferingsForSlots: async () => [mockOffering],
+    findExistingSchedule: async () => null,
+    findCoursesByCodes: async () => [{ code: "CSEN 701", creditHours: 4 }],
+    commitAssignment: async () => { throw new SlotReservationConflictError("Seat was taken."); },
+  } as unknown as ScheduleAssignmentRepository;
+  const service = new ScheduleAssignmentService(mockRepo);
+  await assert.rejects(
+    service.assignStudentToGroup({
+      studentId: "64-12345", termId: "68df00000000000000000002", studyGroup: 2,
+    }, createMockActor("coordinator")),
+    AssignmentSlotCapacityExceededError,
+  );
+});
+
+test("ScheduleAssignmentService: revalidates capacity when a same-group template changes slots", async () => {
+  const mockTemplate = createMockTemplate(true, 1);
+  const fullOffering = createMockOffering("CSEN 701", "CSEN701-LEC-1", 30, 30);
+  const existingSchedule = {
+    studyGroup: 1,
+    assignedSlots: [{ courseCode: "CSEN 701", slotId: "CSEN701-LEC-OLD" }],
+  } as unknown as ScheduleDocument;
+  const mockRepo = {
+    findStudentByStudentId: async () => createMockStudent("normalStudent", 1),
+    findTemplateByGroup: async () => mockTemplate,
+    findCourseOfferingsForSlots: async () => [fullOffering],
+    findExistingSchedule: async () => existingSchedule,
+  } as unknown as ScheduleAssignmentRepository;
+
+  await assert.rejects(
+    new ScheduleAssignmentService(mockRepo).assignStudentToGroup({
+      studentId: "64-12345",
+      termId: "68df00000000000000000002",
+      studyGroup: 1,
+    }, createMockActor("coordinator")),
+    AssignmentSlotCapacityExceededError,
+  );
+});
+
+test("ScheduleAssignmentService: rejects a template whose course is missing from the catalogue", async () => {
+  const mockTemplate = createMockTemplate(true, 2);
+  const mockOffering = createMockOffering("CSEN 701", "CSEN701-LEC-1", 10, 30);
+  let committed = false;
+  const mockRepo = {
+    findStudentByStudentId: async () => createMockStudent("normalStudent"),
+    findTemplateByGroup: async () => mockTemplate,
+    findCourseOfferingsForSlots: async () => [mockOffering],
+    findExistingSchedule: async () => null,
+    findCoursesByCodes: async () => [],
+    commitAssignment: async () => {
+      committed = true;
+      throw new Error("must not commit");
+    },
+  } as unknown as ScheduleAssignmentRepository;
+
+  const service = new ScheduleAssignmentService(mockRepo);
+  await assert.rejects(
+    service.assignStudentToGroup({
+      studentId: "64-12345", termId: "68df00000000000000000002", studyGroup: 2,
+    }, createMockActor("coordinator")),
+    AssignmentDataError,
+  );
+  assert.equal(committed, false);
 });

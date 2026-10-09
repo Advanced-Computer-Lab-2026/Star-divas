@@ -1,4 +1,5 @@
 import StatusBadge, { type StatusBadgeTone } from "@/components/ui/statusBadge";
+import { humanizeLabel } from "@/utils/format.utils";
 
 const WORKFLOW_STATUS_DISPLAY: Record<string, { label: string; tone: StatusBadgeTone }> = {
     scheduleAssigned: { label: "Schedule assigned", tone: "success" },
@@ -18,19 +19,14 @@ const WORKFLOW_STATUS_DISPLAY: Record<string, { label: string; tone: StatusBadge
     reopened: { label: "Reopened", tone: "info" },
 };
 
-function fallbackLabel(value: string) {
-    const spaced = value.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
-    return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
-
 export function workflowStatusLabel(status: string) {
-    return WORKFLOW_STATUS_DISPLAY[status]?.label ?? fallbackLabel(status);
+    return WORKFLOW_STATUS_DISPLAY[status]?.label ?? humanizeLabel(status);
 }
 
 /** Workflow status shown the same way in every student table. */
 export default function WorkflowStatusBadge({ status }: { status?: string | null }) {
     if (!status) return <span className="text-muted">—</span>;
-    const display = WORKFLOW_STATUS_DISPLAY[status] ?? { label: fallbackLabel(status), tone: "neutral" };
+    const display = WORKFLOW_STATUS_DISPLAY[status] ?? { label: humanizeLabel(status), tone: "neutral" };
     return (
         <StatusBadge tone={display.tone} className="whitespace-nowrap">
             {display.label}

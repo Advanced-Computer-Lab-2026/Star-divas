@@ -1,12 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId } from "react";
 import Alert from "@/components/ui/alert";
+import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
+import DisclosureButton from "@/components/ui/disclosureButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import SlotTypeBadge from "@/components/shared/slotTypeBadge";
+import OfferingDeleteControl from "@/components/course-offerings/offeringDeleteControl";
 import type { ICourseOffering } from "@/types/courseOffering.types";
 import { cx } from "@/utils/classNames";
+import { formatSeason } from "@/utils/format.utils";
 
 export interface OfferingSummaryCardProps {
     offering: ICourseOffering;
@@ -20,15 +24,6 @@ export interface OfferingSummaryCardProps {
     isDeleting?: boolean;
     deleteError?: string | null;
     className?: string;
-}
-
-function DetailItem({ label, children }: { label: string; children: React.ReactNode }) {
-    return (
-        <div>
-            <span className="block text-caption text-muted mb-1">{label}</span>
-            {children}
-        </div>
-    );
 }
 
 function ChevronDownIcon({ className = "h-4 w-4" }: { className?: string }) {
@@ -49,12 +44,8 @@ function ChevronDownIcon({ className = "h-4 w-4" }: { className?: string }) {
 }
 
 /**
- * OfferingSummaryCard Component strictly adhering to docs/DESIGN.md:
- * - Card displaying a course offering summary with in-place expandable details.
- * - Flat card with hairline border and 10px radius (rounded-md).
- * - Click anywhere on header to toggle expanded details.
- * - Displays course code, instructors, cohorts, publication status, capacity stats,
- *   management actions (Edit, Delete), and timetable slots when expanded.
+ * Course offering summary that expands in place to show details,
+ * management actions (Edit, Delete), and timetable slots.
  */
 export default function OfferingSummaryCard({
     offering,
@@ -70,7 +61,7 @@ export default function OfferingSummaryCard({
     className = "",
 }: OfferingSummaryCardProps) {
     const isExpanded = isExpandedProp ?? isSelectedProp ?? false;
-    const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+    const detailsId = useId();
 
     const offeringId = offering
         ? String(offering._id || (offering as { id?: string }).id || "")
@@ -89,11 +80,11 @@ export default function OfferingSummaryCard({
     const cohortsText =
         offering.eligibleCohorts && offering.eligibleCohorts.length > 0
             ? offering.eligibleCohorts
-                .map((c) => `${c.major} (Sem ${c.semester})`)
+                .map((c) => `${c.major} (Semester ${c.semester})`)
                 .join(", ")
             : "All majors";
 
-    const displayTerm = termName ?? `${offering.season} ${offering.academicYear}`;
+    const displayTerm = termName ?? `${formatSeason(offering.season)} ${offering.academicYear}`;
 
     const handleHeaderClick = () => {
         if (onToggle) {
@@ -108,29 +99,19 @@ export default function OfferingSummaryCard({
             className={cx(
                 "w-full rounded-md border text-left transition-colors duration-150 ease-out overflow-hidden",
                 isExpanded
-                    ? "border-border-strong bg-canvas shadow-xs"
-                    : "border-hairline bg-canvas hover:border-border-strong/60 active:bg-surface-soft",
+                    ? "border-border-strong bg-surface-soft"
+                    : "border-hairline bg-canvas active:bg-surface-soft",
                 className
             )}
         >
             {/* Header / Clickable summary row */}
-            <div
-                role="button"
-                tabIndex={0}
-                onClick={handleHeaderClick}
-                onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        handleHeaderClick();
-                    }
-                }}
-                aria-expanded={isExpanded}
-                className="p-5 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border"
-            >
+            <div className="relative p-4 cursor-pointer select-none">
                 <div className="flex items-start justify-between gap-4 mb-2">
                     <div className="flex flex-wrap items-center gap-3">
-                        <h3 className="text-lg font-medium text-ink">
-                            {offering.courseCode}
+                        <h3 className="text-title-md font-normal text-ink">
+                            <DisclosureButton expanded={isExpanded} controls={detailsId} onClick={handleHeaderClick}>
+                                {offering.courseCode}
+                            </DisclosureButton>
                         </h3>
                         <StatusBadge tone={offering.isPublished ? "success" : "neutral"} dot>
                             {offering.isPublished ? "Published" : "Draft"}
@@ -138,8 +119,8 @@ export default function OfferingSummaryCard({
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
-                        <span className="hidden sm:inline-block text-xs font-medium text-muted">
-                            {isExpanded ? "Click to collapse" : "Click to view details"}
+                        <span aria-hidden="true" className="hidden sm:inline-block text-sm text-muted">
+                            {isExpanded ? "Hide details" : "Show details"}
                         </span>
                         <div
                             className={cx(
@@ -177,6 +158,7 @@ export default function OfferingSummaryCard({
 
             {/* Smoothly animated expandable details section */}
             <div
+                id={detailsId}
                 inert={!isExpanded}
                 className={`
                     grid transition-all
@@ -189,7 +171,7 @@ export default function OfferingSummaryCard({
                 <div className="overflow-hidden">
                     <div
                         className={`
-                            border-t border-hairline bg-surface-soft/40 p-5 sm:p-6 space-y-6 transition-opacity
+                            border-t border-hairline bg-canvas p-6 space-y-6 transition-opacity
                             ${isExpanded ? "opacity-100 duration-500" : "opacity-0 duration-500"}
                         `}
                     >
@@ -197,23 +179,17 @@ export default function OfferingSummaryCard({
                             <Alert tone="error">{deleteError}</Alert>
                         ) : null}
 
-                        {/* Actions Toolbar */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-hairline">
-                            <div>
-                                <span className="text-xs uppercase tracking-wider font-semibold text-muted">
-                                    Offering Details & Management
-                                </span>
-                            </div>
+                        {/* Actions toolbar */}
+                        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-hairline">
+                            <h4 className="text-base font-medium text-ink">
+                                Offering details and management
+                            </h4>
 
                             <div className="flex flex-wrap items-center gap-2">
                                 {onEdit ? (
                                     <SecondaryButton
-                                        size="sm"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setIsConfirmingDelete(false);
-                                            onEdit(offering);
-                                        }}
+                                        size="md"
+                                        onClick={() => onEdit(offering)}
                                         disabled={isDeleting}
                                     >
                                         Edit offering
@@ -221,101 +197,70 @@ export default function OfferingSummaryCard({
                                 ) : null}
 
                                 {onDelete && offeringId ? (
-                                    isConfirmingDelete ? (
-                                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                                            <SecondaryButton
-                                                size="sm"
-                                                tone="danger"
-                                                onClick={() => {
-                                                    setIsConfirmingDelete(false);
-                                                    onDelete(offeringId);
-                                                }}
-                                                disabled={isDeleting}
-                                            >
-                                                {isDeleting ? "Deleting..." : "Confirm delete"}
-                                            </SecondaryButton>
-                                            <SecondaryButton
-                                                size="sm"
-                                                onClick={() => setIsConfirmingDelete(false)}
-                                                disabled={isDeleting}
-                                            >
-                                                Cancel
-                                            </SecondaryButton>
-                                        </div>
-                                    ) : (
-                                        <SecondaryButton
-                                            size="sm"
-                                            tone="danger"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                setIsConfirmingDelete(true);
-                                            }}
-                                            disabled={isDeleting || totalAssigned > 0}
-                                            title={
-                                                totalAssigned > 0
-                                                    ? `Cannot delete course offering: ${totalAssigned} student assignment(s) depend on it`
-                                                    : "Delete course offering"
-                                            }
-                                        >
-                                            Delete offering
-                                        </SecondaryButton>
-                                    )
+                                    <OfferingDeleteControl
+                                        onConfirm={() => onDelete(offeringId)}
+                                        assignedCount={totalAssigned}
+                                        isDeleting={isDeleting}
+                                    />
                                 ) : null}
                             </div>
                         </div>
 
-                        {/* Meta Breakdown Grid */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-md border border-hairline bg-canvas">
-                            <DetailItem label="Academic term">
-                                <span className="font-medium text-ink">{displayTerm}</span>
-                            </DetailItem>
-                            <DetailItem label="Eligible cohorts">
-                                <span className="text-body text-ink">{cohortsText}</span>
-                            </DetailItem>
-                            <DetailItem label="Assigned faculty">
-                                <span className="text-body text-ink">{instructorsText}</span>
-                            </DetailItem>
-                            <DetailItem label="Seats & enrollment">
-                                <span className="text-body text-ink">
+                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <div>
+                                <dt className="text-caption text-muted">Academic term</dt>
+                                <dd className="mt-1 text-sm font-medium text-ink">{displayTerm}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-caption text-muted">Eligible cohorts</dt>
+                                <dd className="mt-1 text-sm font-medium text-ink">{cohortsText}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-caption text-muted">Assigned faculty</dt>
+                                <dd className="mt-1 text-sm font-medium text-ink">{instructorsText}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-caption text-muted">Seats and enrollment</dt>
+                                <dd className="mt-1 text-sm font-medium text-ink">
                                     {totalRemaining} free / {totalCapacity} total ({totalAssigned} assigned)
-                                </span>
-                            </DetailItem>
-                        </div>
+                                </dd>
+                            </div>
+                        </dl>
 
                         {/* Timetable slots */}
-                        <div>
-                            <div className="flex items-baseline justify-between mb-3">
-                                <h4 className="text-sm font-semibold uppercase tracking-wider text-ink">
+                        <div className="space-y-4">
+                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                <h4 className="text-base font-medium text-ink">
                                     Timetable slots
                                 </h4>
-                                <span className="text-xs text-muted">
+                                <span className="text-caption text-muted">
                                     {totalSlots} {totalSlots === 1 ? "slot" : "slots"} configured
                                 </span>
                             </div>
 
                             {!offering.slots || offering.slots.length === 0 ? (
-                                <div className="p-4 rounded-md border border-hairline bg-canvas text-sm text-muted">
+                                <EmptyState>
                                     No timetable slots configured for this course offering.
-                                </div>
+                                </EmptyState>
                             ) : (
-                                <div className="space-y-2">
+                                <ul className="space-y-2">
                                     {offering.slots.map((slot) => (
-                                        <div
+                                        <li
                                             key={slot.slotId}
-                                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-md border border-hairline bg-canvas text-left text-sm"
+                                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-md border border-hairline bg-canvas text-left text-sm"
                                         >
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <SlotTypeBadge type={slot.type} dot />
                                                 <span className="font-medium text-ink">Group {slot.groupNumber}</span>
-                                                <span className="text-muted">·</span>
+                                                <span className="text-muted" aria-hidden="true">·</span>
                                                 <span className="text-ink">{slot.day}</span>
-                                                <span className="text-muted">·</span>
+                                                <span className="text-muted" aria-hidden="true">·</span>
                                                 <span className="text-muted">{slot.startTime} – {slot.endTime}</span>
-                                                <span className="text-muted">·</span>
+                                                <span className="text-muted" aria-hidden="true">·</span>
                                                 <span className="text-ink font-medium">Room {slot.room}</span>
                                             </div>
 
-                                            <div className="flex items-center gap-4 text-sm shrink-0">
+                                            <div className="flex flex-wrap items-center gap-4 text-sm shrink-0">
                                                 <div>
                                                     <span className="text-muted">Max: </span>
                                                     <span className="font-medium text-ink">{slot.maxCapacity}</span>
@@ -325,29 +270,19 @@ export default function OfferingSummaryCard({
                                                     <span className="font-medium text-ink">{slot.remainingCapacity}</span>
                                                 </div>
                                                 {(slot.assignedCount ?? 0) > 0 ? (
-                                                    <span
-                                                        className="text-xs text-muted px-2 py-0.5 rounded bg-surface-soft border border-hairline select-none"
-                                                        title="Slot has assigned students"
-                                                    >
+                                                    <StatusBadge tone="neutral">
                                                         {slot.assignedCount} assigned
-                                                    </span>
+                                                    </StatusBadge>
                                                 ) : null}
                                             </div>
-                                        </div>
+                                        </li>
                                     ))}
-                                </div>
+                                </ul>
                             )}
                         </div>
 
-                        {/* Bottom collapse action */}
-                        <div className="flex justify-end pt-2">
-                            <SecondaryButton
-                                size="sm"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleHeaderClick();
-                                }}
-                            >
+                        <div className="flex justify-end">
+                            <SecondaryButton size="md" onClick={handleHeaderClick}>
                                 Collapse details
                             </SecondaryButton>
                         </div>

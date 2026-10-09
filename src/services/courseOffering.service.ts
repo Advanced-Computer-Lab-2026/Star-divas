@@ -9,6 +9,7 @@ import type {
 } from "@/types/courseOffering.types";
 import type { ICourseOfferingDocument } from "@/models/CourseOffering";
 import type { ICourseOffering } from "@/types/courseOffering.types";
+import type { IUserDocument } from "@/models/User";
 import {
   validateTimeFormat,
   timeToMinutes as parseTimeToMinutes,
@@ -49,6 +50,21 @@ export class OfferingDeletionBlockedError extends Error {
     this.name = "OfferingDeletionBlockedError";
   }
 }
+
+export class OfferingAuthenticationError extends Error {}
+export class OfferingAuthorizationError extends Error {}
+export class OfferingReferenceError extends Error {}
+
+function assertAdministrator(actor: IUserDocument | null): asserts actor is IUserDocument {
+  if (!actor || actor.accountStatus !== "active") throw new OfferingAuthenticationError("Authentication required");
+  if (actor.role !== "administrator") throw new OfferingAuthorizationError("Administrator access is required");
+}
+
+const DEFAULT_INSTRUCTORS = [
+  "Dr. Slim Abdennadher", "Dr. Haythem Ismail", "Dr. Milad Ghantous",
+  "Dr. Amr El-Mougy", "Dr. Mervat Abu-Elkheir", "Dr. Hoda Hosny",
+  "Dr. Wassim Alexan", "Eng. Nouran Hassan", "Eng. Karim Soliman", "Eng. Youssef Nabil",
+];
 
 /**
  * Service orchestrating business logic and workflows for Course Offerings (Req 22 & 23).
@@ -105,11 +121,31 @@ export class CourseOfferingService {
     };
   }
 
+  async getInstructorNames(actor: IUserDocument | null): Promise<string[]> {
+    assertAdministrator(actor);
+    const stored = await this.repository.getDistinctInstructors();
+    return [...new Set([...stored, ...DEFAULT_INSTRUCTORS])].sort((left, right) => left.localeCompare(right));
+  }
+
   /**
    * Requirement 22: Create a course offering and its slots.
    */
-  async createCourseOffering(input: CreateCourseOfferingInput): Promise<CourseOfferingDetail> {
+  async createCourseOffering(input: CreateCourseOfferingInput, actor: IUserDocument | null): Promise<CourseOfferingDetail> {
+    assertAdministrator(actor);
     const normalizedCode = input.courseCode.trim().toUpperCase();
+
+    const [term, course] = await Promise.all([
+      this.repository.findTermById(input.term),
+      this.repository.findCourseById(input.courseId),
+    ]);
+    if (!term) throw new OfferingReferenceError("The selected academic term does not exist.");
+    if (!course) throw new OfferingReferenceError("The selected catalogue course does not exist.");
+    if (term.academicYear !== input.academicYear || term.season !== input.season) {
+      throw new OfferingReferenceError("Academic year and season must match the selected term.");
+    }
+    if (course.code !== normalizedCode) {
+      throw new OfferingReferenceError("Course code must match the selected catalogue course.");
+    }
 
     // 1. Enforce uniqueness: Only one offering per course per term
     const exists = await this.repository.exists(input.term, normalizedCode);
@@ -211,8 +247,10 @@ export class CourseOfferingService {
    */
   async getOfferingsByTerm(
     termId: string,
-    isPublished?: boolean
+    isPublished: boolean | undefined,
+    actor: IUserDocument | null,
   ): Promise<CourseOfferingSummary[]> {
+    assertAdministrator(actor);
     const offerings = await this.repository.findByTerm(termId, { isPublished });
     return offerings.map((doc) => this.toSummary(doc));
   }
@@ -220,7 +258,8 @@ export class CourseOfferingService {
   /**
    * Requirement 23: View details and slots of a specific course offering.
    */
-  async getOfferingDetails(id: string): Promise<CourseOfferingDetail> {
+  async getOfferingDetails(id: string, actor: IUserDocument | null): Promise<CourseOfferingDetail> {
+    assertAdministrator(actor);
     const offering = await this.repository.findById(id);
     if (!offering) {
       throw new OfferingNotFoundError(`Course offering with ID '${id}' not found.`);
@@ -234,11 +273,26 @@ export class CourseOfferingService {
    */
   async updateCourseOffering(
     id: string,
-    input: UpdateCourseOfferingInput
+    input: UpdateCourseOfferingInput,
+    actor: IUserDocument | null,
   ): Promise<CourseOfferingDetail> {
+    assertAdministrator(actor);
     const offering = await this.repository.findById(id);
     if (!offering) {
       throw new OfferingNotFoundError(`Course offering with ID '${id}' not found.`);
+    }
+    if (input.academicYear !== undefined || input.season !== undefined) {
+      const term = await this.repository.findTermById(offering.term.toString());
+      if (!term || (input.academicYear !== undefined && input.academicYear !== term.academicYear) ||
+        (input.season !== undefined && input.season !== term.season)) {
+        throw new OfferingReferenceError("Academic year and season must match the selected term.");
+      }
+    }
+    if (input.courseCode !== undefined) {
+      const course = await this.repository.findCourseById(offering.courseId.toString());
+      if (!course || input.courseCode.trim().toUpperCase() !== course.code) {
+        throw new OfferingReferenceError("Course code must match the selected catalogue course.");
+      }
     }
 
     // Requirement 27: Unpublishing is blocked when active/processed student schedules depend on it
@@ -395,7 +449,8 @@ export class CourseOfferingService {
    * Delete a course offering document (Requirement 26).
    * Blocked if any slot has assigned students (assignedCount > 0).
    */
-  async deleteCourseOffering(id: string): Promise<void> {
+  async deleteCourseOffering(id: string, actor: IUserDocument | null): Promise<void> {
+    assertAdministrator(actor);
     const offering = await this.repository.findById(id);
     if (!offering) {
       throw new OfferingNotFoundError(`Course offering with ID '${id}' not found.`);
@@ -419,7 +474,8 @@ export class CourseOfferingService {
    * Delete a single slot from a course offering (Requirement 26).
    * Blocked if the slot has assigned students (assignedCount > 0) or if it's the only slot.
    */
-  async deleteSlot(offeringId: string, slotId: string): Promise<CourseOfferingDetail> {
+  async deleteSlot(offeringId: string, slotId: string, actor: IUserDocument | null): Promise<CourseOfferingDetail> {
+    assertAdministrator(actor);
     const offering = await this.repository.findById(offeringId);
     if (!offering) {
       throw new OfferingNotFoundError(`Course offering with ID '${offeringId}' not found.`);

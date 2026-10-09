@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import SectionHeading from "@/components/shared/sectionHeading";
 import PageShell from "@/components/shared/pageShell";
 import PageHeader from "@/components/shared/pageHeader";
 import Alert from "@/components/ui/alert";
@@ -156,8 +157,8 @@ export default function NotificationsView() {
       actions={<SecondaryButton size="sm" disabled={busy || !current} onClick={refresh}>Refresh</SecondaryButton>} />
     <div className="grid items-start gap-6 py-section lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <section aria-labelledby="notification-feed-heading" className="min-w-0 space-y-4">
-        <h2 id="notification-feed-heading" className="text-title-lg font-normal text-ink">Your updates</h2>
-        <div className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4">
+        <SectionHeading id="notification-feed-heading" title="Your updates" />
+        <div className="flex flex-col gap-4 rounded-md border border-hairline bg-surface-soft p-4 lg:flex-row lg:items-end lg:justify-between">
           <ChipGroup framed={false} aria-label="Filter by read status">
             {statusOptions.map(option => <FilterChip key={option.value} selected={filters.status === option.value}
               aria-pressed={filters.status === option.value} disabled={busy}

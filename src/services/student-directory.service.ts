@@ -27,7 +27,9 @@ export async function listStudents(filters: StudentDirectoryQuery) {
       const schedule = schedulesByStudent.get(studentId)?.[0];
       const extraHours = (extraHoursByStudent.get(studentId) ?? []).map((request) => ({
         ...request,
-        status: request.coordinatorDecision === "pending" ? "pending" : request.settlementStatus,
+        status: request.coordinatorDecision === "pending"
+          ? "pending"
+          : request.settlementStatus ?? "awaitingPaymentChoice",
       }));
       const workflow = deriveStudentWorkflow({
         studentType: student.role as "normalStudent" | "advisingStudent",

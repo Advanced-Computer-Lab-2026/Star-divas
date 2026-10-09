@@ -2,14 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PDFDocument } from "pdf-lib";
 import { createSchedulePdfHandler } from "../src/lib/schedulePdfHandler";
+import { createWeeklyScheduleHandler } from "../src/lib/weeklyScheduleHandler";
 import {
   ScheduleAccessError,
   ScheduleDataError,
   ScheduleService,
+  ScheduleTermError,
   ScheduleUnavailableError,
 } from "../src/services/schedule.service";
 import type {
   ScheduleCourse,
+  ScheduleOfferingRecord,
   ScheduleReadRepository,
   ScheduleRecord,
   ScheduleStudent,
@@ -69,6 +72,14 @@ class FakeRepository implements ScheduleReadRepository {
   async findCurrentTerms() { return [term]; }
   async findSchedule() { return this.record; }
   async findCourses() { return courses; }
+  async findPublishedOfferings(_termId: string, requestedCodes: string[]): Promise<ScheduleOfferingRecord[]> {
+    const availableSlots = [this.record.assignedSlots, ...this.templates.map((item) => item.slots)].flat();
+    return requestedCodes.map((courseCode) => ({
+      courseCode,
+      slots: availableSlots.filter((slot, index, all) => slot.courseCode === courseCode
+        && all.findIndex((candidate) => candidate.courseCode === courseCode && candidate.slotId === slot.slotId) === index),
+    }));
+  }
   async findPublishedTemplates() { return this.templates; }
 }
 
@@ -113,6 +124,26 @@ test("an advising student can read a valid review-ready schedule and does not re
   assert.equal(result.eligibleSwapGroups, undefined);
 });
 
+test("an advising student cannot read a review-ready schedule missing a required slot type", async () => {
+  const student: ScheduleStudent = { ...normalStudent, role: "advisingStudent" };
+  const record = schedule({
+    studentType: "advisingStudent",
+    studyGroup: null,
+    status: "readyForStudentReview",
+    assignedSlots: slots.filter((slot) => slot.slotId !== "t1"),
+  });
+  const viewer: ScheduleViewer = { ...normalViewer, role: "advisingStudent" };
+  const repository = new FakeRepository(student, record);
+  repository.findPublishedOfferings = async () => [
+    { courseCode: "CSEN 701", slots: slots.filter((slot) => slot.courseCode === "CSEN 701") },
+    { courseCode: "CSEN 704", slots: slots.filter((slot) => slot.courseCode === "CSEN 704") },
+  ];
+  await assert.rejects(
+    new ScheduleService(repository).getWeeklySchedule(viewer, { term: term.id }),
+    ScheduleUnavailableError,
+  );
+});
+
 test("staff can inspect an advising draft without receiving student-only credit or swap fields", async () => {
   const student: ScheduleStudent = { ...normalStudent, role: "advisingStudent" };
   const record = schedule({ studentType: "advisingStudent", studyGroup: null, status: "draft" });
@@ -134,6 +165,62 @@ test("staff can inspect an advising draft without receiving student-only credit 
 test("requirement 32 rejects a stored total that disagrees with canonical course hours", async () => {
   const service = new ScheduleService(new FakeRepository(normalStudent, schedule({ totalCreditHours: 7 })));
   await assert.rejects(service.getWeeklySchedule(normalViewer, { term: term.id }), ScheduleDataError);
+});
+
+test("requirement 31 rejects assigned slots missing from published offerings", async () => {
+  const repository = new FakeRepository();
+  repository.findPublishedOfferings = async () => [];
+  await assert.rejects(
+    new ScheduleService(repository).getWeeklySchedule(normalViewer, { term: term.id }),
+    ScheduleDataError,
+  );
+});
+
+test("requirement 31 rejects missing catalogue data for staff views", async () => {
+  const student: ScheduleStudent = { ...normalStudent, role: "advisingStudent" };
+  const record = schedule({ studentType: "advisingStudent", studyGroup: null, status: "draft" });
+  const repository = new FakeRepository(student, record);
+  repository.findCourses = async () => new Map();
+  const staff: ScheduleViewer = {
+    userId: "6701a2b3c4d5e6f7a8b9c002",
+    role: "advisor",
+    accountStatus: "active",
+    inAdvisingSystem: true,
+  };
+  await assert.rejects(
+    new ScheduleService(repository).getWeeklySchedule(
+      staff,
+      { studentId: student.studentId, term: term.id },
+    ),
+    ScheduleDataError,
+  );
+});
+
+test("an ambiguous current term returns selectable terms instead of a retry-only error", async () => {
+  const springTerm: ScheduleTerm = {
+    id: "6701a2b3c4d5e6f7a8b9c0d2",
+    academicYear: "2026/2027",
+    season: "Spring",
+  };
+  const summerTerm: ScheduleTerm = {
+    id: "6701a2b3c4d5e6f7a8b9c0d3",
+    academicYear: "2026/2027",
+    season: "Summer",
+  };
+  const repository = new FakeRepository();
+  repository.findCurrentTerms = async () => [term, springTerm, summerTerm];
+  const service = new ScheduleService(repository);
+
+  await assert.rejects(
+    service.getWeeklySchedule(normalViewer, {}),
+    (error: unknown) => error instanceof ScheduleTermError && error.terms.length === 3,
+  );
+
+  const handler = createWeeklyScheduleHandler(async () => normalViewer, service);
+  const response = await handler(new Request("http://localhost/api/schedules/weekly"));
+  const body = await response.json();
+  assert.equal(response.status, 409);
+  assert.deepEqual(body.details.terms, [term, springTerm, summerTerm]);
 });
 
 test("requirement 49 allows a student to download only their processed schedule", async () => {

@@ -7,8 +7,10 @@ import { Types } from "mongoose";
 import { connectToDatabase, getDatabase } from "@/lib/db";
 import { Schedule } from "@/models/Schedule";
 import { ScheduleTemplate } from "@/models/ScheduleTemplate";
+import { CourseOffering } from "@/models/CourseOffering";
 import type {
   ScheduleCourse,
+  ScheduleOfferingRecord,
   ScheduleReadRepository,
   ScheduleRecord,
   ScheduleStudent,
@@ -46,7 +48,9 @@ export class ScheduleRepository implements ScheduleReadRepository {
         { termStart: { $lte: universityDate }, termEnd: { $gte: universityDate } },
         { termStart: { $lte: end }, termEnd: { $gte: start } },
       ],
-    }, { projection: { academicYear: 1, season: 1 } }).limit(2).toArray();
+    }, { projection: { academicYear: 1, season: 1 } })
+      .sort({ termStart: -1, academicYear: -1, season: 1 })
+      .toArray();
     return terms.map((term) => ({ id: term._id.toString(), academicYear: term.academicYear, season: term.season }));
   }
 
@@ -83,6 +87,31 @@ export class ScheduleRepository implements ScheduleReadRepository {
       title: course.title,
       creditHours: typeof course.creditHours === "number" ? course.creditHours : null,
     }]));
+  }
+
+  async findPublishedOfferings(
+    termId: string,
+    courseCodes: string[],
+  ): Promise<ScheduleOfferingRecord[]> {
+    if (!courseCodes.length) return [];
+    await connectToDatabase();
+    const offerings = await CourseOffering.find({
+      term: new Types.ObjectId(termId),
+      courseCode: { $in: courseCodes },
+      isPublished: true,
+    }, { courseCode: 1, slots: 1 }).lean().exec();
+    return offerings.map((offering) => ({
+      courseCode: offering.courseCode,
+      slots: offering.slots.map((slot) => ({
+        courseCode: offering.courseCode,
+        slotId: slot.slotId,
+        type: slot.type,
+        day: slot.day,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        room: slot.room,
+      })),
+    }));
   }
 
   async findPublishedTemplates(termId: string): Promise<ScheduleTemplateRecord[]> {

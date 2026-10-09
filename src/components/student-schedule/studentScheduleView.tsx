@@ -4,9 +4,9 @@
  */
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { SLOT_TYPES } from "@/constants";
-import StatusBadge from "@/components/ui/statusBadge";
+import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import type { WeeklySchedule as WeeklyScheduleData } from "@/types/schedule.types";
 import CourseSlotDetails from "./courseSlotDetails";
 import EligibleSwapGroupsCard from "./eligibleSwapGroupsCard";
@@ -14,7 +14,13 @@ import RegisteredCoursesCard from "./registeredCoursesCard";
 import ScheduleHeader from "./scheduleHeader";
 import WeeklySchedule from "./weeklySchedule";
 
-export default function StudentScheduleView({ schedule }: { schedule: WeeklyScheduleData }) {
+interface StudentScheduleViewProps {
+  schedule: WeeklyScheduleData;
+  title?: string;
+  headerAction?: ReactNode;
+}
+
+export default function StudentScheduleView({ schedule, title, headerAction }: StudentScheduleViewProps) {
   const [selectedCourseCode, setSelectedCourseCode] = useState<string | null>(null);
   const selectedCourse = schedule.registeredCourses?.find(
     (course) => course.courseCode === selectedCourseCode,
@@ -22,13 +28,18 @@ export default function StudentScheduleView({ schedule }: { schedule: WeeklySche
 
   return (
     <div className="space-y-section">
-      <ScheduleHeader schedule={schedule} />
-      <ul aria-label="Meeting types" className="flex flex-wrap gap-2">
-        {SLOT_TYPES.map((type) => (
-          <li key={type}><StatusBadge>{type}</StatusBadge></li>
-        ))}
-      </ul>
-      <WeeklySchedule slots={schedule.slots} />
+      <ScheduleHeader schedule={schedule} title={title} action={headerAction} />
+      <div className="space-y-4">
+        <ul aria-label="Meeting types" className="flex flex-wrap gap-2">
+          {SLOT_TYPES.map((type) => (
+            <li key={type}><SlotTypeBadge type={type} /></li>
+          ))}
+        </ul>
+        <WeeklySchedule
+          slots={schedule.slots}
+          title={schedule.isStaffView ? "Weekly timetable" : undefined}
+        />
+      </div>
       {!schedule.isStaffView && schedule.registeredCourses && schedule.totalRegisteredCreditHours !== undefined ? (
         <div className="grid items-start gap-6 lg:grid-cols-5">
           <div className={schedule.registeredCourses.length > 0 ? "min-w-0 lg:col-span-2" : "min-w-0 lg:col-span-5"}>

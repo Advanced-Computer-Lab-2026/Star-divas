@@ -7,7 +7,8 @@ import Alert from "@/components/ui/alert";
 import TextField from "@/components/ui/textField";
 import DropDown from "@/components/ui/dropDown";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
-import { CloseIcon } from "@/components/ui/iconButton";
+import IconButton, { CloseIcon } from "@/components/ui/iconButton";
+import OfferingDeleteControl from "@/components/course-offerings/offeringDeleteControl";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import { cx } from "@/utils/classNames";
@@ -101,26 +102,14 @@ function RemovableTag({
     onRemove: () => void;
 }) {
     return (
-        <span className="inline-flex items-center gap-1.5 rounded-sm border border-hairline bg-surface-soft py-0.5 pl-2.5 pr-1.5 text-sm text-ink">
+        <li className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-hairline bg-surface-soft py-1 pl-3 pr-1 text-sm text-ink">
             <span>{label}</span>
-            <button
-                type="button"
-                aria-label={removeLabel}
-                title={removeLabel}
-                onClick={onRemove}
-                className="inline-flex h-4 w-4 items-center justify-center border-0 bg-transparent text-error hover:opacity-80 active:opacity-60 cursor-pointer p-0 transition-opacity"
-            >
+            <IconButton size="sm" tone="danger" label={removeLabel} onClick={onRemove}>
                 <CloseIcon className="h-3 w-3" />
-            </button>
-        </span>
+            </IconButton>
+        </li>
     );
 }
-
-const DEFAULT_TERMS: TermOption[] = [
-    { id: "6701a2b3c4d5e6f7a8b9c0d1", name: "Winter 2026/2027 (Active)", academicYear: "2026/2027", season: "Winter" },
-    { id: "6701a2b3c4d5e6f7a8b9c0d3", name: "Summer 2025/2026", academicYear: "2025/2026", season: "Summer" },
-    { id: "6701a2b3c4d5e6f7a8b9c0d4", name: "Winter 2027/2028 (Upcoming)", academicYear: "2027/2028", season: "Winter" },
-];
 
 /**
  * Requirement 22: Comprehensive Course Offering Creation Card.
@@ -139,7 +128,7 @@ export default function CreateOfferingCard({
     title,
     submitButtonLabel,
     offeringId,
-    terms = DEFAULT_TERMS,
+    terms = [],
     courses,
     knownInstructors,
     initialData,
@@ -202,6 +191,7 @@ export default function CreateOfferingCard({
     const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
     const instructorContainerRef = useRef<HTMLDivElement>(null);
     const instructorInputId = useId();
+    const cohortsLabelId = useId();
 
     const filteredInstructorSuggestions = useMemo(() => {
         if (!knownInstructors || knownInstructors.length === 0) return [];
@@ -252,8 +242,6 @@ export default function CreateOfferingCard({
     const [formErrors, setFormErrors] = useState<Record<string, string>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitSuccess, setSubmitSuccess] = useState(false);
-    const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
-
     const cardRef = useRef<HTMLDivElement>(null);
     const activeSlot = slots.find((s) => s.id === activeSlotId);
     const isBuilderOpen = isAddingNew || activeSlot !== undefined;
@@ -493,7 +481,7 @@ export default function CreateOfferingCard({
             {/* Header: Title + Publication Switch */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-6 border-b border-hairline gap-3">
                 <div>
-                    <h2 className="text-title-md font-normal text-ink">
+                    <h2 className="text-title-lg font-normal text-ink">
                         {title ?? (mode === "edit" ? "Edit course offering" : "Create course offering")}
                     </h2>
                     <p className="text-sm text-body mt-1">
@@ -504,7 +492,7 @@ export default function CreateOfferingCard({
                 </div>
 
                 <SecondaryButton
-                    size="sm"
+                    size="md"
                     role="switch"
                     aria-checked={isPublished}
                     onClick={() => setIsPublished((prev) => !prev)}
@@ -514,7 +502,7 @@ export default function CreateOfferingCard({
                         className={cx("h-2 w-2 rounded-full", isPublished ? "bg-success" : "bg-muted")}
                         aria-hidden="true"
                     />
-                    {isPublished ? "Published" : "Draft (unpublished)"}
+                    {isPublished ? "Published" : "Draft"}
                 </SecondaryButton>
             </div>
 
@@ -527,20 +515,20 @@ export default function CreateOfferingCard({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Academic Term Selection */}
                     <DropDown
-                        label="Academic Term"
-                        placeholder="Select Academic Term"
+                        label="Academic term"
+                        placeholder="Select academic term"
                         options={terms.map((t) => ({ label: t.name, value: t.id }))}
                         value={term}
                         onChange={(e) => handleSelectTerm(e.target.value)}
                         error={formErrors.term}
-                        helperText="Database academic term"
+                        helperText="The term this offering belongs to."
                     />
 
                     {/* Course Code (DropDown if catalogue courses provided, otherwise TextField) */}
                     {courses && courses.length > 0 ? (
                         <DropDown
-                            label="Course Code"
-                            placeholder="Select Course"
+                            label="Course code"
+                            placeholder="Select course"
                             options={courses.map((c) => ({
                                 label: `${c.code}${c.name ? ` (${c.name})` : ""}`,
                                 value: c.code,
@@ -568,7 +556,7 @@ export default function CreateOfferingCard({
                         />
                     ) : (
                         <TextField
-                            label="Course Code"
+                            label="Course code"
                             placeholder="e.g. CSEN 701"
                             value={courseCode}
                             onChange={(e) => {
@@ -592,13 +580,13 @@ export default function CreateOfferingCard({
                                 }
                             }}
                             error={formErrors.courseCode}
-                            helperText="Catalogue code to offer"
+                            helperText="Catalogue course to offer"
                         />
                     )}
 
                     {/* Academic Year (auto-populated by term) */}
                     <TextField
-                        label="Academic Year"
+                        label="Academic year"
                         placeholder="2026/2027"
                         value={academicYear}
                         disabled={Boolean(matchedTerm?.academicYear)}
@@ -622,8 +610,8 @@ export default function CreateOfferingCard({
 
                     {/* Term Season (auto-populated by term) */}
                     <DropDown
-                        label="Term Season"
-                        placeholder="Select Season"
+                        label="Term season"
+                        placeholder="Select season"
                         options={TERM_SEASONS as unknown as string[]}
                         value={season}
                         disabled={Boolean(matchedTerm?.season)}
@@ -643,7 +631,7 @@ export default function CreateOfferingCard({
                     2. Assigned faculty & eligible cohorts
                 </h3>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Instructors Column */}
                     <div className="flex flex-col">
                         <label htmlFor={instructorInputId} className="text-sm font-medium text-ink mb-2 select-none">
@@ -654,6 +642,15 @@ export default function CreateOfferingCard({
                             <div ref={instructorContainerRef} className="flex-1 relative">
                                 <TextField
                                     id={instructorInputId}
+                                    role="combobox"
+                                    aria-autocomplete="list"
+                                    aria-expanded={isInstructorSuggestionsOpen && filteredInstructorSuggestions.length > 0}
+                                    aria-controls={`${instructorInputId}-listbox`}
+                                    aria-activedescendant={
+                                        isInstructorSuggestionsOpen && highlightedIndex >= 0
+                                            ? `${instructorInputId}-option-${highlightedIndex}`
+                                            : undefined
+                                    }
                                     placeholder="e.g. Dr. Slim Abdennadher"
                                     value={newInstructorInput}
                                     onFocus={() => {
@@ -703,9 +700,10 @@ export default function CreateOfferingCard({
 
                                 {isInstructorSuggestionsOpen && filteredInstructorSuggestions.length > 0 && (
                                     <ul
+                                        id={`${instructorInputId}-listbox`}
                                         role="listbox"
                                         aria-label="Instructor suggestions"
-                                        className="absolute z-50 left-0 right-0 mt-1 max-h-56 overflow-auto rounded-md border border-hairline bg-canvas shadow-lg py-1 text-sm focus:outline-none"
+                                        className="absolute z-50 left-0 right-0 mt-2 max-h-60 overflow-y-auto rounded-sm border border-hairline bg-canvas py-1 text-sm focus:outline-none"
                                     >
                                         {filteredInstructorSuggestions.map((name, index) => {
                                             const isHighlighted = index === highlightedIndex;
@@ -713,23 +711,19 @@ export default function CreateOfferingCard({
                                                 <li
                                                     key={name}
                                                     role="option"
+                                                    id={`${instructorInputId}-option-${index}`}
                                                     aria-selected={isHighlighted}
-                                                    onMouseEnter={() => setHighlightedIndex(index)}
                                                     onMouseDown={(e) => {
                                                         e.preventDefault();
                                                         handleAddInstructor(name);
                                                     }}
-                                                    className={`
-                                                        px-3 py-2 cursor-pointer flex items-center justify-between transition-colors
-                                                        ${
-                                                            isHighlighted
-                                                                ? "bg-surface-soft text-ink font-medium"
-                                                                : "text-ink hover:bg-surface-soft"
-                                                        }
-                                                    `}
+                                                    className={cx(
+                                                        "flex min-h-11 cursor-pointer items-center justify-between gap-4 px-3 text-sm text-ink transition-colors active:bg-surface-soft",
+                                                        isHighlighted && "bg-surface-soft font-medium ring-2 ring-inset ring-info-border"
+                                                    )}
                                                 >
                                                     <span>{name}</span>
-                                                    <span className="text-xs text-muted">Previously assigned</span>
+                                                    <span className="text-caption text-muted font-normal">Previously assigned</span>
                                                 </li>
                                             );
                                         })}
@@ -757,31 +751,31 @@ export default function CreateOfferingCard({
                             </span>
                         )}
 
-                        <div className="flex flex-wrap gap-2 mt-3">
-                            {instructors.length === 0 ? (
-                                <span className="text-sm text-muted">No instructors added yet</span>
-                            ) : (
-                                instructors.map((ins) => (
+                        {instructors.length === 0 ? (
+                            <p className="mt-3 text-sm text-muted">No instructors added yet</p>
+                        ) : (
+                            <ul className="mt-3 flex flex-wrap gap-2" aria-label="Assigned instructors">
+                                {instructors.map((ins) => (
                                     <RemovableTag
                                         key={ins}
                                         label={ins}
                                         removeLabel={`Remove instructor ${ins}`}
                                         onRemove={() => handleRemoveInstructor(ins)}
                                     />
-                                ))
-                            )}
-                        </div>
+                                ))}
+                            </ul>
+                        )}
                     </div>
 
                     {/* Eligible Cohorts Column */}
-                    <div className="flex flex-col">
-                        <span className="text-sm font-medium text-ink mb-2 select-none">
-                            Eligible major & semester cohorts
+                    <div role="group" aria-labelledby={cohortsLabelId} className="flex flex-col">
+                        <span id={cohortsLabelId} className="text-sm font-medium text-ink mb-2 select-none">
+                            Eligible major and semester cohorts
                         </span>
 
                         {/* Add Cohort Controls */}
                         <div className="flex gap-2">
-                            <div className="w-1/2">
+                            <div className="min-w-0 flex-1">
                                 <DropDown
                                     placeholder="Major"
                                     options={MAJORS as unknown as string[]}
@@ -789,11 +783,11 @@ export default function CreateOfferingCard({
                                     onChange={(e) => setCohortMajor(e.target.value as Major)}
                                 />
                             </div>
-                            <div className="w-1/3">
+                            <div className="min-w-0 flex-1">
                                 <DropDown
                                     placeholder="Semester"
                                     options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((s) => ({
-                                        label: `Sem ${s}`,
+                                        label: `Semester ${s}`,
                                         value: s,
                                     }))}
                                     value={cohortSemester}
@@ -815,20 +809,20 @@ export default function CreateOfferingCard({
                             </span>
                         )}
 
-                        <div className="flex flex-wrap gap-2 mt-3">
-                            {eligibleCohorts.length === 0 ? (
-                                <span className="text-sm text-muted">No cohorts added yet</span>
-                            ) : (
-                                eligibleCohorts.map((cohort, idx) => (
+                        {eligibleCohorts.length === 0 ? (
+                            <p className="mt-3 text-sm text-muted">No cohorts added yet</p>
+                        ) : (
+                            <ul className="mt-3 flex flex-wrap gap-2" aria-label="Eligible cohorts">
+                                {eligibleCohorts.map((cohort, idx) => (
                                     <RemovableTag
                                         key={`${cohort.major}-${cohort.semester}-${idx}`}
-                                        label={`${cohort.major} · Sem ${cohort.semester}`}
+                                        label={`${cohort.major} · Semester ${cohort.semester}`}
                                         removeLabel={`Remove cohort ${cohort.major} semester ${cohort.semester}`}
                                         onRemove={() => handleRemoveCohort(idx)}
                                     />
-                                ))
-                            )}
-                        </div>
+                                ))}
+                            </ul>
+                        )}
                     </div>
                 </div>
             </div>
@@ -902,13 +896,14 @@ export default function CreateOfferingCard({
 
                 {/* Trigger Button to add new slot (smoothly hides when builder is open) */}
                 <div
+                    inert={isBuilderOpen}
                     className={`
                         transition-all duration-300 ease-out mt-3
                         ${isBuilderOpen ? "opacity-0 pointer-events-none -translate-y-1 h-0 overflow-hidden mt-0" : "opacity-100 pointer-events-auto translate-y-0"}
                     `}
                 >
                     <SecondaryButton
-                        size="sm"
+                        size="md"
                         onClick={() => {
                             handleAddInstructor();
                             setActiveSlotId(null);
@@ -933,45 +928,17 @@ export default function CreateOfferingCard({
             <div className="flex flex-wrap items-center justify-between gap-2 pt-6 border-t border-hairline">
                 <div>
                     {mode === "edit" && onDelete && offeringId ? (
-                        isConfirmingDelete ? (
-                            <div className="flex items-center gap-2">
-                                <SecondaryButton
-                                    tone="danger"
-                                    onClick={() => {
-                                        setIsConfirmingDelete(false);
-                                        onDelete(offeringId);
-                                    }}
-                                    disabled={isSubmitting}
-                                >
-                                    Confirm delete
-                                </SecondaryButton>
-                                <SecondaryButton
-                                    onClick={() => setIsConfirmingDelete(false)}
-                                    disabled={isSubmitting}
-                                >
-                                    Cancel
-                                </SecondaryButton>
-                            </div>
-                        ) : (
-                            <SecondaryButton
-                                tone="danger"
-                                onClick={() => setIsConfirmingDelete(true)}
-                                disabled={isSubmitting || (slots.reduce((acc, s) => acc + (s.assignedCount || 0), 0)) > 0}
-                                title={
-                                    (slots.reduce((acc, s) => acc + (s.assignedCount || 0), 0)) > 0
-                                        ? `Cannot delete course offering: ${slots.reduce((acc, s) => acc + (s.assignedCount || 0), 0)} student assignment(s) depend on it`
-                                        : "Delete course offering"
-                                }
-                            >
-                                Delete offering
-                            </SecondaryButton>
-                        )
+                        <OfferingDeleteControl
+                            onConfirm={() => onDelete(offeringId)}
+                            assignedCount={slots.reduce((acc, s) => acc + (s.assignedCount || 0), 0)}
+                            disabled={isSubmitting}
+                        />
                     ) : null}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                     {onCancel ? (
-                        <SecondaryButton onClick={onCancel} disabled={isSubmitting}>
+                        <SecondaryButton size="md" onClick={onCancel} disabled={isSubmitting}>
                             Cancel
                         </SecondaryButton>
                     ) : null}
