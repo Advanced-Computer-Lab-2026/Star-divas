@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import AdvisingStudentsOnly from "@/components/academic-history/advisingStudentsOnly";
 import PreferencesEditor from "@/components/academic-history/preferencesEditor";
 import SignInRequired from "@/components/shared/signInRequired";
 import { DEMO_STUDENT_ID } from "@/data/mockAcademicHistory";
@@ -9,29 +10,37 @@ import {
 } from "@/lib/auth";
 
 export const metadata: Metadata = {
-  title: "Scheduling Preferences",
+  title: "Scheduling preferences",
 };
 
 export default async function StudentPreferencesPage() {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   const actor = token ? await getActorFromSessionToken(token) : null;
-  const studentId =
-    actor?.role === "advisingStudent" && actor.studentId
-      ? actor.studentId
-      : process.env.NODE_ENV === "development"
-        ? DEMO_STUDENT_ID
-        : null;
 
-  if (!studentId) {
+  if (actor?.role === "advisingStudent" && actor.studentId) {
+    return <PreferencesEditor studentId={actor.studentId} />;
+  }
+
+  if (actor) {
     return (
-      <SignInRequired
-        kicker="My schedule"
+      <AdvisingStudentsOnly
         title="Scheduling preferences"
-        message="Sign in with an advising-student account to edit preferences."
+        message="Scheduling preferences are available to advising students."
+        showScheduleLink={actor.role === "normalStudent"}
       />
     );
   }
 
-  return <PreferencesEditor studentId={studentId} />;
+  if (process.env.NODE_ENV === "development") {
+    return <PreferencesEditor studentId={DEMO_STUDENT_ID} />;
+  }
+
+  return (
+    <SignInRequired
+      kicker="My academics"
+      title="Scheduling preferences"
+      message="Sign in with an advising-student account to edit preferences."
+    />
+  );
 }
