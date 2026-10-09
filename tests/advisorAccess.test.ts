@@ -53,6 +53,17 @@ test("advising routes use the signed-in actor and preserve coordinator-only acti
     assert.equal((await assignStudent(request("advisor", body), context)).status, 403);
     assert.equal((await assignStudent(request("coordinator", body, "advisor"), context)).status, 200);
     assert.equal(assignedBy, actors.coordinator._id);
+    const lanRequest = request("coordinator", body);
+    lanRequest.headers.set("host", "192.168.1.16:3001");
+    lanRequest.headers.set("origin", "http://192.168.1.16:3001");
+    assert.equal((await assignStudent(lanRequest, context)).status, 200);
+    const forgedOrigin = request("coordinator", body);
+    forgedOrigin.headers.set("origin", "https://foreign.invalid");
+    forgedOrigin.headers.set("x-forwarded-host", "foreign.invalid");
+    assert.equal((await assignStudent(forgedOrigin, context)).status, 403);
+    const crossSite = request("coordinator", body);
+    crossSite.headers.set("sec-fetch-site", "cross-site");
+    assert.equal((await assignStudent(crossSite, context)).status, 403);
     assert.equal((await membership(request("advisor", { email: "own@guc.edu.eg", inAdvisingSystem: false }))).status, 403);
     assert.equal(membershipWrites, 0);
     const lookup = await getAdvisors(request("coordinator", undefined, "advisor", "/api/advisors?email=own@guc.edu.eg"));

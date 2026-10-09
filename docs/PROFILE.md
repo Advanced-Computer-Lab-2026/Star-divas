@@ -81,7 +81,7 @@ Responses use `Cache-Control: private, no-store` and `Vary: Cookie`. Output is a
 | Shared types | `src/types/profile.types.ts`: browser DTO and internal repository contracts |
 | Navigation | `src/utils/navigation.utils.ts`: pure role-aware link selection; `topNav.tsx`: verified actor and responsive rendering |
 
-Login owns credentials, cookies, active-account checks, and password-reset revocation. The Profile route uses that integration. Coordinators own advisor assignment/membership writes; Profile only reads the current reference. Term management owns dates; Schedule owns schedule status and timetable visibility. Future Notifications and Wallet slices should use their own bounded endpoints and services, not enlarge the profile DTO with unrelated collections.
+Login owns credentials, cookies, active-account checks, and password-reset revocation. The Profile route uses that integration. Coordinators own advisor assignment/membership writes; Profile only reads the current reference. Term management owns dates; Schedule owns schedule status and timetable visibility. Notifications and Wallet now use their own bounded endpoints and services; keep those collections out of the profile DTO.
 
 There is no new collection, schema migration, seed, database write, or production dependency.
 
@@ -129,4 +129,10 @@ Baseline: branch `ProfileFeatureBranch` fast-forwarded from `88c6e2c` to fetched
 
 The older advisor `.cjs/.mjs` tests are **not included in `npm test`**. Explicitly running `node --test tests/*.test.cjs tests/*.test.mjs` gives 11 passes, 10 failures, and 2 skips. The exact same failures were reproduced in an untouched archive of `30daccb`: they expect the former demo/workspace actor behavior and older term-filter validation. They are not profile regressions; test discovery and updating these inherited expectations remain integration work. Do not report every repository suite as green.
 
-No live shared/Atlas database was modified or validated by this feature work. A walkthrough using the team's final evaluation accounts/data remains part of integration.
+At the original profile-only stage, no live shared/Atlas database was modified or validated. The final stage below adds a read-only connectivity preflight; the team's evaluation-data walkthrough remains integration work.
+
+## Final combined verification — 9 October 2026
+
+The existing 84 production HTTP profile assertions were rerun successfully, alongside 121 notification/wallet assertions. The default suite now has 187 passes and one intentional opt-in persistence skip; the explicit local database run has 6 passes. Full lint and production build/TypeScript passed. Browser navigation across the three screens, responsive layouts, read persistence, wallet states, role menus and sign-out were verified using fictional local accounts.
+
+The team's Atlas connection now works and active accounts exist for all five roles. Shared inspection was read-only; the earlier temporary preview login does not exist there. No shared accounts, balances or notifications were changed. See [PROFILE-VERIFICATION.md](PROFILE-VERIFICATION.md) for exact test boundaries, remaining event/payment owner handoffs and the unchanged legacy advisor test failures.

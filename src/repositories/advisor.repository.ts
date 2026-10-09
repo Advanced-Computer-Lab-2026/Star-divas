@@ -6,6 +6,7 @@ import type { AdvisorActor, AdvisingWorkflowSnapshot } from "@/types/advisor.typ
 import { AdvisorEmail } from "@/models/AdvisorEmail";
 import { AdvisorError } from "@/services/advisor.errors";
 import type { WorkflowEvent } from "@/services/student-workflow";
+import { assignmentNotifications, membershipNotification } from "@/utils/advisingNotification.utils";
 
 // Explicit projections prevent exposing credentials and private preferences.
 const directoryFields = "fullName email studentId major currentSemester assignedAdvisorId workflowStatus blockingStep workflowUpdatedAt advisingReason accountStatus";
@@ -102,6 +103,8 @@ export class AdvisorRepository {
 
   async setMembership(email: string, added: boolean, actor: AdvisorActor) {
     const connection = await connectToDatabase();
+    const { notificationRepository } = await import("@/repositories/notification.repository");
+    await notificationRepository.preparePublication();
     const session = await connection.startSession();
     try {
       return await session.withTransaction(async () => {
@@ -116,6 +119,10 @@ export class AdvisorRepository {
           advisorId: advisor._id, recipientEmail: advisor.email,
           recipientName: advisor.fullName, added, staffId: actor._id,
         }], { session });
+        const notification = membershipNotification(String(event._id), {
+          id: String(advisor._id), email: advisor.email, fullName: advisor.fullName, role: "advisor",
+        }, added);
+        await notificationRepository.publishOnce(notification.input, notification.recipient, session);
         // Existing assignments remain visible for deliberate coordinator reassignment.
         // Historical schedule, request and audit documents are never deleted.
         if (!added) {
@@ -135,6 +142,8 @@ export class AdvisorRepository {
 
   async assignAdvisor(studentId: string, advisorId: string, actor: AdvisorActor) {
     const connection = await connectToDatabase();
+    const { notificationRepository } = await import("@/repositories/notification.repository");
+    await notificationRepository.preparePublication();
     const session = await connection.startSession();
     try {
       return await session.withTransaction(async () => {
@@ -154,11 +163,24 @@ export class AdvisorRepository {
         student.advisorHistory.push({ advisorId: advisor._id, assignedAt: now, unassignedAt: null });
         student.assignedAdvisorId = advisor._id;
         await student.save({ session });
-        await connection.connection.collection("schedule_activity").insertOne({
+        const activity = await connection.connection.collection("schedule_activity").insertOne({
           studentId, scheduleId: null, action: "assignAdvisor", previousAdvisorId,
           advisorId: advisor._id, staffId: new Types.ObjectId(actor._id),
           staffName: actor.fullName, staffEmail: actor.email, staffRole: actor.role, timestamp: now,
         }, { session });
+        const previousAdvisor = previousAdvisorId ? await User.findOne({ _id: previousAdvisorId, role: "advisor" })
+          .select("_id fullName email").session(session).lean().exec() : null;
+        const notifications = assignmentNotifications(String(activity.insertedId), {
+          id: String(student._id), email: student.email, fullName: student.fullName, role: "advisingStudent", studentId,
+        }, {
+          id: String(advisor._id), email: advisor.email, fullName: advisor.fullName, role: "advisor",
+        }, previousAdvisor ? {
+          id: String(previousAdvisor._id), email: previousAdvisor.email, fullName: previousAdvisor.fullName, role: "advisor",
+        } : null);
+        // Sequential writes join the assignment/history transaction; none survive a rollback.
+        for (const notification of notifications) {
+          await notificationRepository.publishOnce(notification.input, notification.recipient, session);
+        }
         return { studentId, advisor: { _id: advisor._id, fullName: advisor.fullName, email: advisor.email } };
       });
     } finally { await session.endSession(); }

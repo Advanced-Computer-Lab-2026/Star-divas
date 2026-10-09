@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { DatabaseConfigurationError, DatabaseConnectionError } from "@/lib/db";
+import { isSameOriginMutation } from "@/lib/sameOrigin";
 import {
   NotificationAuthenticationError, NotificationCursorError, NotificationNotFoundError,
   type NotificationService,
@@ -36,20 +37,6 @@ function queryValues(request: Request) {
     throw new NotificationCursorError("Query parameters must not be repeated.");
   }
   return Object.fromEntries(params);
-}
-
-/** Host is supplied by the browser, not a caller-controlled forwarded-host header. */
-function isSameOriginMutation(request: Request): boolean {
-  if (request.headers.get("sec-fetch-site") === "cross-site") return false;
-  const origin = request.headers.get("origin");
-  if (!origin || origin === "null") return false;
-  const requestUrl = new URL(request.url);
-  const host = request.headers.get("host") ?? requestUrl.host;
-  try {
-    return origin === new URL(requestUrl.protocol + "//" + host).origin;
-  } catch {
-    return false;
-  }
 }
 
 async function hasRequestBody(request: Request): Promise<boolean> {

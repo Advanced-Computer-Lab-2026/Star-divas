@@ -10,7 +10,7 @@ import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
-import { LOGIN_PATH, NOTIFICATION_CATEGORIES, NOTIFICATION_CATEGORY_LABELS } from "@/constants";
+import { LOGIN_PATH, NOTIFICATION_CATEGORIES, NOTIFICATION_CATEGORY_LABELS, NOTIFICATION_REFRESH_INTERVAL_MS } from "@/constants";
 import type {
   NotificationFeed, NotificationItem, NotificationReadResult, NotificationStatusFilter,
 } from "@/types/notification.types";
@@ -33,8 +33,10 @@ export default function NotificationsView() {
   const [revision, setRevision] = useState(0);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const mutation = useRef<AbortController | null>(null);
+  const readRevision = useRef(0);
   const params = new URLSearchParams({ status: filters.status, limit: "20" });
   if (filters.category) params.set("category", filters.category);
   const cursor = filters.cursors.at(-1);
@@ -46,28 +48,52 @@ export default function NotificationsView() {
   const busy = pendingId !== null;
 
   useEffect(() => {
-    const controller = new AbortController();
-    async function load() {
+    let controller: AbortController | null = null;
+    let disposed = false;
+    let hasLoaded = false;
+    async function load(background = false) {
+      if (disposed || controller || mutation.current || (background && document.visibilityState === "hidden")) return;
+      const request = new AbortController();
+      const startedAtRevision = readRevision.current;
+      controller = request;
+      function failed(message: string, signedOut = false) {
+        if (background && hasLoaded && !signedOut) setSyncError(message);
+        else setState({ status: "error", key, signedOut, message });
+      }
       try {
         const response = await fetch("/api/notifications?" + query, {
-          credentials: "same-origin", cache: "no-store", signal: controller.signal,
+          credentials: "same-origin", cache: "no-store", signal: request.signal,
         });
         const result = await response.json() as { data?: NotificationFeed; error?: string };
-        if (controller.signal.aborted) return;
-        if (response.ok && result.data) setState({ status: "ready", key, feed: result.data });
-        else setState({
-          status: "error", key, signedOut: response.status === 401,
-          message: result.error ?? "Unable to load your notifications. Please try again.",
-        });
+        // A response started before Mark as read must never restore its old unread state.
+        if (request.signal.aborted || startedAtRevision !== readRevision.current) return;
+        if (response.ok && result.data) {
+          hasLoaded = true;
+          setSyncError(null);
+          setState({ status: "ready", key, feed: result.data });
+        } else failed(result.error ?? "Unable to load your notifications. Please try again.", response.status === 401);
       } catch {
-        if (!controller.signal.aborted) setState({
-          status: "error", key, signedOut: false,
-          message: "Unable to load your notifications. Check your connection and try again.",
-        });
+        if (!request.signal.aborted && startedAtRevision === readRevision.current) {
+          failed("Unable to update your notifications. Check your connection or select Refresh to try again.");
+        }
+      } finally {
+        controller = null;
       }
     }
     void load();
-    return () => controller.abort();
+    const refreshVisible = () => { void load(true); };
+    const interval = window.setInterval(refreshVisible, NOTIFICATION_REFRESH_INTERVAL_MS);
+    window.addEventListener("focus", refreshVisible);
+    window.addEventListener("online", refreshVisible);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => {
+      disposed = true;
+      controller?.abort();
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshVisible);
+      window.removeEventListener("online", refreshVisible);
+      document.removeEventListener("visibilitychange", refreshVisible);
+    };
   }, [query, key]);
 
   useEffect(() => () => mutation.current?.abort(), []);
@@ -75,6 +101,7 @@ export default function NotificationsView() {
   function changeFilters(next: Partial<Pick<Filters, "category" | "status">>) {
     setFilters(value => ({ ...value, ...next, cursors: [null] }));
     setActionError(null);
+    setSyncError(null);
     setAnnouncement("");
   }
 
@@ -82,12 +109,14 @@ export default function NotificationsView() {
     setFilters(value => ({ ...value, cursors: [null] }));
     setRevision(value => value + 1);
     setActionError(null);
+    setSyncError(null);
     setAnnouncement("");
   }
 
   async function markRead(item: NotificationItem) {
     if (mutation.current || item.isRead) return;
     const controller = new AbortController();
+    readRevision.current++;
     mutation.current = controller;
     setPendingId(item.id);
     setActionError(null);
@@ -146,6 +175,7 @@ export default function NotificationsView() {
         </div>
         <p role="status" className="sr-only">{announcement}</p>
         {actionError && <Alert tone="error">{actionError}</Alert>}
+        {syncError && <Alert tone="error">{syncError}</Alert>}
         <div aria-busy={!current}>
           {!current && <Alert>Loading your notifications…</Alert>}
           {current?.status === "error" && <div className="space-y-4">

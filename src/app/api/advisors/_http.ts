@@ -4,13 +4,13 @@ import type { AdvisorActor } from "@/types/advisor.types";
 import type { AdvisorService } from "@/services/advisor.service";
 import { getAuthenticatedActor } from "@/lib/auth";
 import { DatabaseConnectionError } from "@/lib/db";
+import { isSameOriginMutation } from "@/lib/sameOrigin";
 
 // Every advising action uses the signed-in account, never a client workspace header.
 export async function advisorResponse(request: Request, work: (service: AdvisorService, actor: AdvisorActor) => Promise<unknown>) {
   try {
-    const url = new URL(request.url);
     if (request.method !== "GET") {
-      if (request.headers.get("origin") !== url.origin) throw new AdvisorError("A same-origin request is required", 403);
+      if (!isSameOriginMutation(request)) throw new AdvisorError("A same-origin request is required", 403);
     }
     const user = await getAuthenticatedActor(request);
     if (!user) throw new AdvisorError("Sign in to access the advising workspace", 401);
