@@ -338,13 +338,13 @@ export default function DropDown({
                     {selectedOption ? selectedOption.label : placeholder}
                 </span>
 
-                <div
-                    className={`ml-2 text-muted transition-transform duration-200 ease-out ${
+                <span
+                    className={`ml-2 inline-flex text-muted transition-transform duration-200 ease-out ${
                         isOpen ? "rotate-180 text-ink" : "rotate-0"
                     }`}
                 >
                     <ChevronDownIcon className="w-4 h-4" />
-                </div>
+                </span>
             </button>
 
             {/* Smooth Animated Options Dropdown Panel */}

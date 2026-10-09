@@ -10,10 +10,12 @@
 | `pageHeader.tsx` | Page title block (`kicker`, `title`, `description`, `meta`, `actions`). Workspace sub-navigation and demo-user lines go in `meta` |
 | `sectionHeading.tsx` | Section h2 with optional `count`, `description`, and `actions` |
 | `signInRequired.tsx` | The signed-out gate for student pages |
+| `slotTypeBadge.tsx` | Neutral lecture / tutorial / lab label, the same on every screen |
+| `workflowStatusBadge.tsx` | One label and tone map for workflow statuses |
 
 ```tsx
 <PageShell>
-  <PageHeader kicker="Admin" title="Course offerings & slots" actions={<CreateSomethingButton label="Create course offering" />} />
+  <PageHeader kicker="Administrator" title="Course offerings & slots" actions={<CreateSomethingButton label="Create course offering" />} />
   <section className="space-y-4 py-section" aria-labelledby="list-heading">
     <SectionHeading id="list-heading" title="Term course offerings" count={offerings.length} />
   </section>
