@@ -4,16 +4,13 @@ import { useEffect, useRef, type MouseEvent } from "react";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import type { CourseCatalogueItem } from "@/types/course.types";
+import { humanizeLabel } from "@/utils/format.utils";
 
 interface CourseDetailsDialogProps {
   course: CourseCatalogueItem;
   onClose: () => void;
   onEdit: (course: CourseCatalogueItem) => void;
   onDelete: (course: CourseCatalogueItem) => void;
-}
-
-function displayCourseType(value: CourseCatalogueItem["courseType"]): string {
-  return value === "huma" ? "Huma" : value[0].toUpperCase() + value.slice(1);
 }
 
 function placementLabel(
@@ -74,7 +71,7 @@ export default function CourseDetailsDialog({
               >
                 {course.code}
               </h2>
-              <StatusBadge>{displayCourseType(course.courseType)}</StatusBadge>
+              <StatusBadge>{humanizeLabel(course.courseType)}</StatusBadge>
             </div>
             <p className="text-sm text-body">{course.title}</p>
           </div>
@@ -87,7 +84,7 @@ export default function CourseDetailsDialog({
           <div>
             <dt className="text-caption text-muted">Credit hours</dt>
             <dd className="mt-1 text-sm font-medium text-ink">
-              {course.creditHours === null ? "Not set — legacy record" : course.creditHours}
+              {course.creditHours === null ? "Not set" : course.creditHours}
             </dd>
           </div>
           <div>

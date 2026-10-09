@@ -21,6 +21,7 @@ import {
 import type { CourseCatalogueInput, CourseCatalogueItem } from "@/types/course.types";
 import { courseCatalogueSchema } from "@/validators/course.validator";
 import { calculateTotalCourseHours } from "@/utils/course.utils";
+import { humanizeLabel } from "@/utils/format.utils";
 
 interface CourseFormState {
   code: string;
@@ -303,7 +304,7 @@ export default function CourseCatalogueDialog({
             label="Course type"
             value={form.courseType}
             options={COURSE_TYPES.map((type) => ({
-              label: type === "huma" ? "Huma" : type[0].toUpperCase() + type.slice(1),
+              label: humanizeLabel(type),
               value: type,
             }))}
             onChange={(event) => {

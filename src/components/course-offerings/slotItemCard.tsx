@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import IconButton, { CloseIcon } from "@/components/ui/iconButton";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
@@ -39,11 +39,13 @@ export default function SlotItemCard({
     };
 
     const assignedCount = slot.assignedCount ?? 0;
+    const isDeleteBlocked = Boolean(onRemove) && assignedCount > 0;
+    const blockedReasonId = useId();
 
     return (
         <div
             className={cx(
-                "relative flex flex-col gap-3 p-4 rounded-md border sm:flex-row sm:items-center sm:justify-between",
+                "relative flex flex-col gap-3 p-4 rounded-md border sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
                 "transition-all duration-200 ease-out",
                 isRemoving ? "opacity-0 -translate-y-1 scale-95" : "opacity-100 translate-y-0 scale-100",
                 isSelected
@@ -85,17 +87,20 @@ export default function SlotItemCard({
                         tone="danger"
                         size="md"
                         disabled={assignedCount > 0}
-                        title={
-                            assignedCount > 0
-                                ? "This slot can't be deleted while students are assigned to it"
-                                : `Delete ${slot.type} group ${slot.groupNumber}`
-                        }
+                        aria-describedby={isDeleteBlocked ? blockedReasonId : undefined}
                         onClick={handleRemoveClick}
                     >
                         <CloseIcon />
                     </IconButton>
                 ) : null}
             </div>
+
+            {isDeleteBlocked ? (
+                <p id={blockedReasonId} className="text-sm text-muted sm:basis-full">
+                    Delete is unavailable while {assignedCount}{" "}
+                    {assignedCount === 1 ? "student is" : "students are"} assigned.
+                </p>
+            ) : null}
         </div>
     );
 }

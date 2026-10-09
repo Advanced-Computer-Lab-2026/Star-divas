@@ -191,6 +191,7 @@ export default function CreateOfferingCard({
     const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
     const instructorContainerRef = useRef<HTMLDivElement>(null);
     const instructorInputId = useId();
+    const cohortsLabelId = useId();
 
     const filteredInstructorSuggestions = useMemo(() => {
         if (!knownInstructors || knownInstructors.length === 0) return [];
@@ -520,7 +521,7 @@ export default function CreateOfferingCard({
                         value={term}
                         onChange={(e) => handleSelectTerm(e.target.value)}
                         error={formErrors.term}
-                        helperText="Database academic term"
+                        helperText="The term this offering belongs to."
                     />
 
                     {/* Course Code (DropDown if catalogue courses provided, otherwise TextField) */}
@@ -579,7 +580,7 @@ export default function CreateOfferingCard({
                                 }
                             }}
                             error={formErrors.courseCode}
-                            helperText="Catalogue code to offer"
+                            helperText="Catalogue course to offer"
                         />
                     )}
 
@@ -767,9 +768,9 @@ export default function CreateOfferingCard({
                     </div>
 
                     {/* Eligible Cohorts Column */}
-                    <div className="flex flex-col">
-                        <span className="text-sm font-medium text-ink mb-2 select-none">
-                            Eligible major & semester cohorts
+                    <div role="group" aria-labelledby={cohortsLabelId} className="flex flex-col">
+                        <span id={cohortsLabelId} className="text-sm font-medium text-ink mb-2 select-none">
+                            Eligible major and semester cohorts
                         </span>
 
                         {/* Add Cohort Controls */}
