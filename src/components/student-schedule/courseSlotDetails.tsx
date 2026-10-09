@@ -5,6 +5,7 @@
 import { SLOT_TYPES } from "@/constants";
 import EmptyState from "@/components/ui/emptyState";
 import SlotTypeBadge from "@/components/shared/slotTypeBadge";
+import SectionHeading from "@/components/shared/sectionHeading";
 import type { RegisteredCourse } from "@/types/schedule.types";
 
 const TYPE_HEADINGS: Record<(typeof SLOT_TYPES)[number], string> = {
@@ -26,9 +27,7 @@ export default function CourseSlotDetails({ course }: CourseSlotDetailsProps) {
       aria-live="polite"
       className="space-y-4 rounded-md border border-hairline bg-canvas p-6"
     >
-      <h2 id="course-slot-details-title" className="text-title-lg font-normal text-ink">
-        Assigned course slots
-      </h2>
+      <SectionHeading id="course-slot-details-title" title="Assigned course slots" />
 
       {!course ? (
         <EmptyState title="No course selected">

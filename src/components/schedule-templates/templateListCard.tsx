@@ -139,6 +139,7 @@ export default function TemplateListCard({
 
   const renderTemplateRow = (tpl: ScheduleTemplateSummary) => {
     const isExpanded = expandedId === tpl.id;
+    const timetableRegionId = `template-timetable-${tpl.id}`;
     return (
       <div key={tpl.id} className="py-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -163,13 +164,19 @@ export default function TemplateListCard({
                 Edit template
               </SecondaryButton>
             ) : null}
-            <SecondaryButton size="sm" onClick={() => toggleExpand(tpl.id)}>
+            <SecondaryButton
+              size="sm"
+              aria-expanded={isExpanded}
+              aria-controls={timetableRegionId}
+              onClick={() => toggleExpand(tpl.id)}
+            >
               {isExpanded ? "Hide timetable" : "View timetable"}
             </SecondaryButton>
           </div>
         </div>
 
         <div
+          id={timetableRegionId}
           inert={!isExpanded}
           className={`
             grid transition-all
@@ -231,7 +238,7 @@ export default function TemplateListCard({
     <section aria-labelledby="schedule-templates-title" className="space-y-4">
       <SectionHeading
         id="schedule-templates-title"
-        title="Schedule templates"
+        title="Templates"
         count={filteredTemplates.length}
         description={
           activeTerm === "all"
@@ -241,7 +248,7 @@ export default function TemplateListCard({
       />
 
       {/* Filters Bar: Term, Semester, Study Group */}
-      <div className="grid grid-cols-1 gap-4 rounded-md border border-hairline bg-surface-soft p-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 rounded-md border border-hairline bg-surface-soft p-4 lg:grid-cols-3">
         <div>
           <DropDown
             label="Academic term"
