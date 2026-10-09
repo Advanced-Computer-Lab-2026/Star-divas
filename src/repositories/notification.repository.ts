@@ -1,5 +1,5 @@
 import "server-only";
-import { Types } from "mongoose";
+import { Types, type ClientSession } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { Notification, type NotificationDocument } from "@/models/Notification";
 import { User } from "@/models/User";
@@ -23,6 +23,12 @@ function toRecord(record: StoredNotification): NotificationRecord {
 }
 
 export class NotificationRepository implements NotificationRepositoryPort {
+  /** Provision before starting domain transactions, never inside one. */
+  async preparePublication(): Promise<void> {
+    await connectToDatabase();
+    await Notification.init();
+  }
+
   async findPage(recipientId: string, query: NotificationQuery): Promise<NotificationRecord[]> {
     await connectToDatabase();
     const cursor = query.cursor;
@@ -49,7 +55,7 @@ export class NotificationRepository implements NotificationRepositoryPort {
     // Only the first successful transition writes readAt; concurrent/repeated requests preserve it.
     const updated = await Notification.findOneAndUpdate(
       { ...ownerFilter, isRead: false }, { $set: { isRead: true, readAt: now } },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     ).select(projection).lean().exec();
     const record = updated ?? await Notification.findOne(ownerFilter).select(projection).lean().exec();
     return record ? toRecord(record) : null;
@@ -61,23 +67,24 @@ export class NotificationRepository implements NotificationRepositoryPort {
     return user ? { id: String(user._id), email: user.email, role: user.role } : null;
   }
 
-  async publishOnce(input: NotificationPublishInput, recipient: NotificationRecipient): Promise<NotificationRecord> {
+  async publishOnce(input: NotificationPublishInput, recipient: NotificationRecipient, session?: ClientSession): Promise<NotificationRecord> {
     await connectToDatabase();
     // Wait for declared indexes before relying on the event-key uniqueness constraint.
-    await Notification.init();
+    if (!session) await this.preparePublication();
     const filter = { recipientId: new Types.ObjectId(recipient.id), eventKey: input.eventKey };
     const now = new Date();
     try {
       const record = await Notification.findOneAndUpdate(filter, { $setOnInsert: {
         ...input, ...filter, recipientEmail: recipient.email, recipientRole: recipient.role,
         isRead: false, readAt: null, createdAt: now, updatedAt: now,
-      } }, { upsert: true, new: true, runValidators: true, timestamps: false })
+      } }, { upsert: true, returnDocument: "after", runValidators: true, timestamps: false, session })
         .select(projection).lean().exec();
       if (!record) throw new Error("Notification publication returned no record.");
       return toRecord(record);
     } catch (error) {
       // Two deliveries of one event may race; the winning record is the same result.
-      if (error && typeof error === "object" && "code" in error && error.code === 11000) {
+      // A transaction error must propagate so the domain change also rolls back.
+      if (!session && error && typeof error === "object" && "code" in error && error.code === 11000) {
         const existing = await Notification.findOne(filter).select(projection).lean().exec();
         if (existing) return toRecord(existing);
       }

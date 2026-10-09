@@ -1,6 +1,6 @@
 # Own wallet — requirement 89
 
-Implemented 9 October 2026 as stage 3 of the Profile plan. **Advising Students** can select Wallet or open `/student/wallet`. Functional verification remains deferred at the user's explicit request; implementation is not a claim of verified end-to-end completion.
+Implemented 9 October 2026 as stage 3 of the Profile plan. **Advising Students** can select Wallet or open `/student/wallet`. Final unit, real-MongoDB, production HTTP and browser verification passed on 9 October 2026. See [the combined verification record](PROFILE-VERIFICATION.md) for exact results and the payment-writer handoff.
 
 ## Scope
 
@@ -106,20 +106,12 @@ The exact wallet page prefix precedes the broader student prefix in `PROTECTED_P
 
 ## Source review and verification
 
-Route type generation, TypeScript and targeted ESLint passed. UI/backend scans were reviewed: the two UI leads are intentional full-card signature colors. Three backend leads are the established API-boundary pattern (Zod error formatting, importing database error classes, and the route delegating error handling to its handler factory); actual reads remain server-only and confined to the repository.
+Final verification passed: 187 default-suite tests, 6 opt-in persistence tests, 205 combined production HTTP assertions, lint and production build/TypeScript. The ordinary suite intentionally skips the database test when its explicit local URI is absent.
 
-The new model matches the documented financial collection and enums. Source review confirms only read queries in this slice. No new functional tests, full suite, production build, browser walkthrough, seed, shared-database probe or migration was performed, as requested.
+Wallet coverage includes all role boundaries, foreign IDs/cursors, effective movement filtering, stable equal-date pagination, unique financial references, current balance independent of history, zero/missing-data states, invalid money, unchanged ledger/account data during reads, and desktop/tablet/mobile browser navigation. Large balances, long references, missing resulting balances and sign-out behavior were exercised. API error mappings are tested; no live browser database outage was induced.
 
-### Deferred final-stage acceptance checks
+Testing found and fixed a relative-tolerance error for extremely large fractional amounts: material fractions below a piastre are now rejected instead of silently rounded, while harmless binary floating-point noise is accepted. The storage unit remains EGP.
 
-- Real login for Advising Students; reject all four other roles and forged/demo/expired/revoked cookies.
-- Two advising students with separate histories: guessed user/student IDs and foreign/tampered cursors cannot reveal the other wallet.
-- True zero and empty history; absent balance; missing student ID; missing resulting balance; invalid money/date/reference; database failure.
-- Refund credit, wallet debit, both aliases, retained refunded original debit, gateway-origin refund credit, and exclusion of failed/deferred/cancelled/non-wallet events.
-- Amount/date/reference/resulting balance correctness; no double rows from producer alias duplication.
-- More than 20 movements with equal timestamps; page forward/back, refresh and correct independent current balance.
-- Index deployment and payment-owner agreement on this contract; atomic writer behavior remains outside the reader.
-- Browser checks at 1280/900/390 pixels, keyboard navigation, long references, large balances, role navigation and session changes.
-- Notification functional/persistence checks plus the combined Profile/Notifications/Wallet regression suite, lint and production build.
+The source audit confirmed the documented model, read-only repository and layer boundaries; existing signature-card UI choices are unchanged. Shared Atlas connectivity was verified read-only. Financial fixtures and indexes were exercised only in a disposable local database.
 
-All three planned feature slices now have implementation code. The final verification stage remains pending; wait for the user's instruction before further work.
+The payment/refund owner still must agree to the writer contract, provision indexes and demonstrate atomic, idempotent balance/movement updates on evaluation data. This reader does not implement payment processing. See [PROFILE-VERIFICATION.md](PROFILE-VERIFICATION.md) for reproduction commands, detailed coverage, all handoffs and the separate inherited advisor test failures.

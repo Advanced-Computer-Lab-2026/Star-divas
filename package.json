@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --test tests/**/*.test.ts",
+    "test:profile:persistence": "node --import ./tests/support/serverOnly.mjs --import tsx --test tests/profilePersistence.test.ts tests/advisingNotificationsPersistence.test.ts",
     "seed:academic-history": "node scripts/seed-academic-history.mjs",
     "import:curriculum": "node --env-file=.env.local --import tsx scripts/import-course-curriculum.ts",
     "seed:auth": "node --env-file=.env.local scripts/seed-auth.mjs",

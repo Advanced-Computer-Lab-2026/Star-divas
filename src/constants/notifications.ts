@@ -14,6 +14,9 @@ export const NOTIFICATION_CATEGORIES = [
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
+/** Visible notification pages check for cross-account updates without a reload. */
+export const NOTIFICATION_REFRESH_INTERVAL_MS = 10_000;
+
 export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> = {
   schedule: "Schedule",
   swap: "Group swaps",

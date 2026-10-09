@@ -17,8 +17,9 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/DESIGN.md` | UI design system: color, type, and the exact spacing used on the schedule screen. Use `src/constants/design.ts` and `src/app/globals.css` rather than hardcoding colors |
 | `docs/STUDENT-SCHEDULE.md` | Student Schedule implementation, API/data contracts, verification, shared-file changes, and colleague handoff for requirements 31 onward |
 | `docs/PROFILE.md` | Own profile and assigned advisor (requirements 4 and 15), API/privacy contracts, shared navigation/session changes, setup and verification |
-| `docs/NOTIFICATIONS.md` | Own notification feed and mark-read (requirement 5), persistence, publisher integration, and deferred final-stage verification |
-| `docs/WALLET.md` | Advising-student wallet reader (requirement 89), financial-record interpretation, payment-writer handoff, and deferred verification |
+| `docs/NOTIFICATIONS.md` | Own notification feed and mark-read (requirement 5), persistence, publisher integration, and verification |
+| `docs/WALLET.md` | Advising-student wallet reader (requirement 89), financial-record interpretation, payment-writer handoff, and verification |
+| `docs/PROFILE-VERIFICATION.md` | Combined Profile/Notifications/Wallet final test results, guarded local persistence command, money fix, inherited test failures and teammate handoffs |
 | `.cursor/skills/ui-design-audit/` | UI consistency audit: `SKILL.md` workflow, `reference.md` rules and shared primitives, `scripts/audit.sh` drift scan. Use it before and after UI work |
 | `.cursor/skills/backend-design-audit/` | Backend consistency audit against `docs/ARCHITECTURE.md` and `docs/DATABASE.md`: `SKILL.md` workflow, `reference.md` layer rules, API contract conventions and feature slice map, `scripts/audit.sh` drift scan. Use it before and after backend work |
 
@@ -388,3 +389,16 @@ Updated requirements 11–14 and 50–53:
 - Final browser walkthrough and live preservation checks after removal/reassignment remain outstanding.
 
 Implementation details are documented in docs/ARCHITECTURE.md and docs/DATABASE.md.
+
+## Profile final verification — 9 October 2026
+
+- Completed the user-authorized final testing stage for requirements 4, 15, 5 and 89. Added notification/wallet tests and guarded local-MongoDB persistence tests. Default suite: 187 pass / 1 opt-in skip; persistence: 6 pass; production HTTP: 205 assertions pass; lint/build and browser flows pass. The separate legacy advisor suite still has its 10 pre-existing failures.
+- Fixed material sub-piastre amounts being accepted at very large values in normalizeWalletAmount; regression tests cover the boundary. Notification updates use returnDocument: "after" instead of deprecated new: true.
+- Team Atlas connectivity now succeeds; preflight was read-only. All mutations, index tests and fictional login fixtures used isolated local MongoDB. Do not present temporary preview credentials as real team logins or seed the shared DB to fill empty feeds/wallets.
+- Read docs/PROFILE-VERIFICATION.md for reproduction and integration handoffs. Event producers, atomic financial writers/index provisioning and the final evaluation-data walkthrough remain with their owners. No new feature was started; changes remain uncommitted for the user's review.
+
+## Notification delivery fix — 9 October 2026
+
+- User testing exposed a real cross-account integration gap: coordinator membership/assignment events were absent from notifications. The initial feed/publisher verification did not exercise this path. New events now publish in the existing advisor transaction, keyed by membership/audit event ID; student/new/previous advisor recipients are mapped in advisingNotification.utils.ts. A publication failure rolls back the domain change and every notification.
+- Notifications now refresh every 10 seconds while visible and on focus/reconnect, preserving filters/read state and rejecting stale pre-mutation responses. Shared sameOrigin.ts makes advising mutations work with real browser/LAN Host headers while rejecting foreign/cross-site origins.
+- Verified 189 default tests (2 opt-in skips), 10 replica-set persistence tests, production build/lint, and live browser auto-reception from coordinator API actions. Test databases were isolated; shared Atlas inspection was read-only. Existing historical events were not backfilled. See docs/NOTIFICATIONS.md before retesting or extending producers. No new feature or commit was started.
