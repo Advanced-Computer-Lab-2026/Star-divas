@@ -201,7 +201,7 @@ export default function TemplateStudentAssigner({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
-            <DropDown
+            <DropDown searchable
               label={`Student (${filteredStudents.length} ${filteredStudents.length === 1 ? "match" : "matches"})`}
               placeholder="Choose a student to assign"
               value={selectedStudentId}

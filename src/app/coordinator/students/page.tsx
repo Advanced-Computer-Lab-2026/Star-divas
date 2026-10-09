@@ -346,7 +346,7 @@ export default function CoordinatorStudentsPage({
   }
 
   return (
-    <PageShell>
+    <PageShell className="lg:max-w-none">
       <PageHeader
         kicker={workspace === "administrator" ? "Administrator workspace" : "Coordinator workspace"}
         title="Students"
@@ -386,7 +386,7 @@ export default function CoordinatorStudentsPage({
           />
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <DropDown
+            <DropDown searchable
               label="Student type"
               value={filters.studentType}
               onChange={(event) =>
@@ -401,7 +401,7 @@ export default function CoordinatorStudentsPage({
               <option value="advisingStudent">{STUDENT_TYPE_LABELS.advisingStudent}</option>
             </DropDown>
 
-            <DropDown
+            <DropDown searchable
               label="Advisor"
               value={filters.assignedAdvisorId}
               onChange={(event) =>
@@ -419,7 +419,7 @@ export default function CoordinatorStudentsPage({
               ))}
             </DropDown>
 
-            <DropDown
+            <DropDown searchable
               label="Major"
               value={filters.major}
               onChange={(event) =>
@@ -437,7 +437,7 @@ export default function CoordinatorStudentsPage({
               ))}
             </DropDown>
 
-            <DropDown
+            <DropDown searchable
               label="Semester"
               value={filters.semester}
               onChange={(event) =>
@@ -455,7 +455,7 @@ export default function CoordinatorStudentsPage({
               ))}
             </DropDown>
 
-            <DropDown
+            <DropDown searchable
               label="Academic standing"
               value={filters.academicStanding}
               onChange={(event) =>
@@ -473,7 +473,7 @@ export default function CoordinatorStudentsPage({
               ))}
             </DropDown>
 
-            <DropDown
+            <DropDown searchable
               label="Workflow status"
               value={filters.workflowStatus}
               onChange={(event) =>
@@ -491,7 +491,7 @@ export default function CoordinatorStudentsPage({
               ))}
             </DropDown>
 
-            <DropDown
+            <DropDown searchable
               label="Account status"
               value={filters.accountStatus}
               onChange={(event) =>
@@ -509,7 +509,7 @@ export default function CoordinatorStudentsPage({
               ))}
             </DropDown>
 
-            <DropDown
+            <DropDown searchable
               label="Blocking step"
               value={filters.blockingStep}
               onChange={(event) =>
@@ -561,7 +561,7 @@ export default function CoordinatorStudentsPage({
           </EmptyState>
         ) : (
           <div className="overflow-x-auto rounded-md border border-hairline">
-            <table className="w-full border-collapse text-left text-sm">
+            <table className="student-directory-table w-full border-collapse text-left text-sm">
               <caption className="sr-only">Student directory results</caption>
               <thead className="bg-surface-soft text-muted">
                 <tr>

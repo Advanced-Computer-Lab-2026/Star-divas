@@ -293,7 +293,7 @@ export default function CreateTemplateCard({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Academic Term */}
         <div>
-          <DropDown
+          <DropDown searchable
             label="Academic term"
             value={effectiveTermId}
             disabled={mode === "edit"}
@@ -313,7 +313,7 @@ export default function CreateTemplateCard({
 
         {/* Major */}
         <div>
-          <DropDown
+          <DropDown searchable
             label="Major"
             value={major}
             options={MAJORS.map((m) => ({ label: m, value: m }))}
@@ -323,7 +323,7 @@ export default function CreateTemplateCard({
 
         {/* Semester */}
         <div>
-          <DropDown
+          <DropDown searchable
             label="Semester"
             value={semester.toString()}
             options={Array.from({ length: 10 }, (_, i) => ({

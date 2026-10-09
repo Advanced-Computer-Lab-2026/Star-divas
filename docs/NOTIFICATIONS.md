@@ -4,6 +4,7 @@ Implemented 9 October 2026 as stage 2 of the Profile plan. All five roles can op
 
 ## Behavior and UI
 
+- Removed the legacy Membership notifications section from `/advisor/students` on 9 October 2026. Advisors read membership updates on `/notifications`; the directory no longer mounts or fetches the legacy panel. Coordinator email-status controls and the membership email outbox remain unchanged.
 - The feed displays only the signed-in recipient's messages, newest first.
 - Read/unread and category filters combine. The unread summary is the total across all categories, independent of filters.
 - The open feed checks for new updates every 10 seconds while visible, and when returning to the tab or reconnecting. It retains filters, pagination and existing content during background updates.
@@ -84,7 +85,7 @@ The publisher validates input, resolves recipient email/role from User, and upse
 
 This is not a public notification-creation endpoint. Producers own event relevance and durable delivery/retry: call after a committed domain change, preserve the event key, and retry from a durable event/outbox if a crash interrupts publication. The helper alone does not make a domain change and notification one transaction. Do not send unrelated notifications to real users to demonstrate the page.
 
-Coordinator membership and assignment actions now publish to this feed in their existing transactions; see the cross-account delivery fix below. The old membership panel still reads `advisor_emails`. Other requirements 117–121 integrations and email delivery remain separate work. Empty feeds are valid for users with no published events.
+Coordinator membership and assignment actions now publish to this feed in their existing transactions; see the cross-account delivery fix below. The advisor directory's old membership panel has been removed. Other requirements 117–121 integrations and email delivery remain separate work. Empty feeds are valid for users with no published events.
 
 ## Database and integration changes
 
@@ -116,7 +117,7 @@ The coordinator's own action does not notify the coordinator. Role access and ex
 
 - Pure event-to-notification mapping lives in src/utils/advisingNotification.utils.ts. Membership keys use the advisor_emails event ID; assignment keys use the schedule_activity event ID. Keys remain unique per recipient.
 - AdvisorRepository publishes through NotificationRepository inside the existing MongoDB transaction. Domain changes, audit/outbox records and all recipient notifications commit or roll back together. Notification indexes initialize before starting the transaction. Writes within one session are sequential. A failure after the first recipient insert was explicitly tested to leave no partial notifications or assignment change.
-- The existing membership panel and email outbox continue to operate. Email delivery is independent of the committed in-app event; email configuration does not prevent the feed notification. Other domain-event producers still require their owners' integration.
+- The email outbox continues to operate; the advisor directory's legacy membership panel was subsequently removed in favor of `/notifications`. Email delivery is independent of the committed in-app event; email configuration does not prevent the feed notification. Other domain-event producers still require their owners' integration.
 - NotificationRepository.publishOnce accepts an optional existing ClientSession for repository-level transactional composition. Transaction callers must call preparePublication before opening the transaction. Duplicate errors inside transactions propagate; the existing nontransactional publisher retry behavior remains unchanged.
 - The feed checks every 10 seconds while visible, and on focus, visibility return or restored connectivity. It preserves filters and pagination, avoids overlapping requests and aborts on unmount/query changes. Older pages remain older pages; Refresh returns to the newest page. A pre-mutation response cannot restore an unread state after Mark as read. Background errors preserve the current feed and show an update error; rejected sessions hide the data.
 - Advising mutations and notification mark-read now share src/lib/sameOrigin.ts. It compares Origin with the browser's Host rather than Next's internal hostname, while rejecting missing/null/foreign origins and cross-site requests. Forwarded-host values are not trusted. This fixed a reproduced 403 on a valid loopback request and covers the LAN setup.

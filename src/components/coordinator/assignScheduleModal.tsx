@@ -301,7 +301,7 @@ function AssignScheduleModalContent({
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <DropDown
+              <DropDown searchable
                 label="Academic term"
                 value={selectedTermId}
                 options={terms.map((t) => ({ label: t.label, value: t.id }))}
@@ -314,7 +314,7 @@ function AssignScheduleModalContent({
             </div>
 
             <div>
-              <DropDown
+              <DropDown searchable
                 label="Target study group"
                 value={selectedGroupId}
                 options={

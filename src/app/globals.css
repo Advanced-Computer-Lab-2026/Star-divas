@@ -128,6 +128,29 @@ body {
   transition: background-color 160ms ease;
 }
 
+/* Keep every student-directory column visible on desktop; smaller screens scroll. */
+.student-directory-table {
+  @apply min-w-[1200px] lg:min-w-0 lg:table-fixed;
+}
+
+@media (width >= 64rem) {
+  .student-directory-table th,
+  .student-directory-table td {
+    @apply min-w-0 px-2 whitespace-normal;
+    overflow-wrap: anywhere;
+  }
+
+  .student-directory-table td * {
+    @apply min-w-0 max-w-full whitespace-normal;
+    overflow-wrap: anywhere;
+  }
+
+  .student-directory-table td a,
+  .student-directory-table td button {
+    @apply h-auto min-h-11;
+  }
+}
+
 @media (hover: hover) {
   .course-catalogue-row:hover {
     background-color: var(--surface-soft);
