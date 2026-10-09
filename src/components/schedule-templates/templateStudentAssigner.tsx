@@ -31,6 +31,7 @@ export default function TemplateStudentAssigner({
   const [students, setStudents] = useState<StudentOption[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadIndex, setReloadIndex] = useState<number>(0);
 
   // Search query to filter students
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -73,7 +74,13 @@ export default function TemplateStudentAssigner({
     return () => {
       isCancelled = true;
     };
-  }, [template.major, template.semester]);
+  }, [template.major, template.semester, reloadIndex]);
+
+  const retryStudents = () => {
+    setLoading(true);
+    setError(null);
+    setReloadIndex((prev) => prev + 1);
+  };
 
   // Filter students based on search query
   const filteredStudents = useMemo(() => {
@@ -172,7 +179,14 @@ export default function TemplateStudentAssigner({
       {loading ? (
         <Alert tone="neutral">Loading eligible students for this cohort…</Alert>
       ) : error ? (
-        <Alert tone="error">{error}</Alert>
+        <Alert tone="error">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p>{error}</p>
+            <SecondaryButton size="sm" onClick={retryStudents}>
+              Retry
+            </SecondaryButton>
+          </div>
+        </Alert>
       ) : students.length === 0 ? (
         <EmptyState title="No eligible students">
           No normal students are currently enrolled in {template.major} semester {template.semester}.

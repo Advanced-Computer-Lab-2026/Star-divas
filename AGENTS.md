@@ -398,3 +398,12 @@ Implementation details are documented in docs/ARCHITECTURE.md and docs/DATABASE.
   - Saturday is a valid slot day (`docs/DATABASE.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`).
 
   The `ui-design-audit` skill now prefers fast, cheap subagents (Haiku 5.5 for audits), recognises full signature cards, and flags off-token text sizes and serif type. `bash .cursor/skills/ui-design-audit/scripts/audit.sh` should report 0.
+- 9 Oct 2026: Final Haiku 5.5 audit follow-up on `fix/ui-design-audit-findings`:
+  - New primitive `ui/disclosureButton` (expandable card headers), and `SectionHeading` gained `level="h3"`.
+  - The transcript shows an empty state when a student has no completed courses.
+  - The admin catalogue and terms errors have Retry, blocked deletes explain why in visible text, and term date labels share `src/components/admin/termDateFields.ts`.
+  - The Assign group dialog has loading and Retry states. Student-type labels come from `src/components/students/studentTypeLabels.ts`.
+  - The schedule template offerings panel shows loading and errors honestly. `useStudentSchedule` keeps the last data during background refetches (`isRefreshing`), so window focus no longer blanks the timetable.
+  - Nav, portal, role and tab-title copy is sentence case.
+
+  The scan reports 0. Lint, typecheck, 158 tests and the build pass.

@@ -21,6 +21,7 @@ export default function CoordinatorScheduleTemplatesPage() {
   const [isCreating, setIsCreating] = useState<boolean>(false);
   const [editingTemplate, setEditingTemplate] = useState<ScheduleTemplateSummary | null>(null);
   const [formInstanceKey, setFormInstanceKey] = useState<number>(0);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const isFormOpen = isCreating || editingTemplate !== null;
 
@@ -134,11 +135,13 @@ export default function CoordinatorScheduleTemplatesPage() {
 
   const handleTemplateCreated = () => {
     setIsCreating(false);
+    setSuccessMessage("Template created.");
     refreshTemplates();
   };
 
   const handleStartEdit = (tpl: ScheduleTemplateSummary) => {
     setIsCreating(false);
+    setSuccessMessage(null);
     setEditingTemplate(tpl);
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -147,6 +150,7 @@ export default function CoordinatorScheduleTemplatesPage() {
 
   const handleTemplateUpdated = () => {
     setEditingTemplate(null);
+    setSuccessMessage("Template saved.");
     refreshTemplates();
   };
 
@@ -170,6 +174,7 @@ export default function CoordinatorScheduleTemplatesPage() {
                 label="Create schedule template"
                 onClick={() => {
                   setEditingTemplate(null);
+                  setSuccessMessage(null);
                   setFormInstanceKey((prev) => prev + 1);
                   setIsCreating(true);
                 }}
@@ -188,6 +193,12 @@ export default function CoordinatorScheduleTemplatesPage() {
                 Retry
               </SecondaryButton>
             </div>
+          </Alert>
+        ) : null}
+
+        {successMessage ? (
+          <Alert tone="success" role="status">
+            {successMessage}
           </Alert>
         ) : null}
 

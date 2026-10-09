@@ -22,13 +22,16 @@ function errorTitle(status: number): string {
 }
 
 export default function StudentScheduleScreen({ children, ...query }: ScheduleQuery & { children?: ReactNode }) {
-  const { isLoading, data, error, refresh } = useStudentSchedule(query);
+  const { isLoading, isRefreshing, data, error, refresh } = useStudentSchedule(query);
   const title = query.studentId ? "Student schedule" : "Weekly schedule";
+  const isBusy = isLoading || isRefreshing;
   const refreshAction = (
-    <SecondaryButton size="sm" onClick={refresh} disabled={isLoading}>
-      {isLoading ? "Refreshing…" : "Refresh schedule"}
+    <SecondaryButton size="sm" onClick={refresh} disabled={isBusy}>
+      {isBusy ? "Refreshing…" : "Refresh schedule"}
     </SecondaryButton>
   );
+  const isExpectedEmpty = error?.status === 404;
+  const canRetry = error !== undefined && (error.status === 0 || error.status === 409 || error.status >= 500);
 
   return (
     <PageShell>
@@ -46,18 +49,20 @@ export default function StudentScheduleScreen({ children, ...query }: ScheduleQu
           <>
             <PageHeader title={title} actions={refreshAction} />
             <Alert
-              tone={error.status === 0 || error.status >= 500 ? "error" : "neutral"}
+              tone={isExpectedEmpty ? "neutral" : "error"}
               title={errorTitle(error.status)}
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <p>{error.message}</p>
-                  {error.status === 404 ? (
+                  {isExpectedEmpty ? (
                     <p className="mt-2">Your schedule will appear here when it is available for you to view.</p>
                   ) : null}
                 </div>
-                {error.status === 0 || error.status >= 500 ? (
-                  <SecondaryButton size="sm" onClick={refresh}>Retry</SecondaryButton>
+                {canRetry ? (
+                  <SecondaryButton size="sm" onClick={refresh} disabled={isRefreshing}>
+                    {isRefreshing ? "Retrying…" : "Retry"}
+                  </SecondaryButton>
                 ) : null}
               </div>
             </Alert>

@@ -35,7 +35,10 @@ export default function StudentScheduleView({ schedule, title, headerAction }: S
             <li key={type}><SlotTypeBadge type={type} /></li>
           ))}
         </ul>
-        <WeeklySchedule slots={schedule.slots} />
+        <WeeklySchedule
+          slots={schedule.slots}
+          title={schedule.isStaffView ? "Weekly timetable" : undefined}
+        />
       </div>
       {!schedule.isStaffView && schedule.registeredCourses && schedule.totalRegisteredCreditHours !== undefined ? (
         <div className="grid items-start gap-6 lg:grid-cols-5">

@@ -58,7 +58,7 @@ export default function EligibleSwapGroupsCard({ groups }: { groups: EligibleSwa
                 description="Complete lecture, tutorial, and lab timetable for this destination group."
                 regionLabel={`Complete weekly schedule for destination group ${selected.studyGroup}`}
                 headingId={`swap-group-schedule-${selected.templateId}`}
-                headingLevel="h3"
+                level="h3"
               />
             </div>
           ) : null}

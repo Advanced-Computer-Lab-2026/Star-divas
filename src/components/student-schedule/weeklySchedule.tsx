@@ -6,6 +6,7 @@ import { SPACING, TIMETABLE_DAYS } from "@/constants";
 import type { WeeklyScheduleSlot } from "@/types/schedule.types";
 import { getDaysOff, sortScheduleSlots } from "@/utils/schedule.utils";
 import EmptyState from "@/components/ui/emptyState";
+import SectionHeading from "@/components/shared/sectionHeading";
 import ScheduleSlotCard from "./scheduleSlotCard";
 
 interface WeeklyScheduleProps {
@@ -14,7 +15,7 @@ interface WeeklyScheduleProps {
   description?: string;
   regionLabel?: string;
   headingId?: string;
-  headingLevel?: "h2" | "h3";
+  level?: "h2" | "h3";
 }
 
 export default function WeeklySchedule({
@@ -23,22 +24,20 @@ export default function WeeklySchedule({
   description = "Meetings grouped by start time. All times are local to Cairo.",
   regionLabel = "Weekly schedule, scroll horizontally to see all days",
   headingId = "weekly-calendar-title",
-  headingLevel = "h2",
+  level = "h2",
 }: WeeklyScheduleProps) {
   const ordered = sortScheduleSlots(slots);
   const startTimes = [...new Set(ordered.map((slot) => slot.startTime))].sort();
   const daysOff = getDaysOff(slots);
-  const Heading = headingLevel;
 
   return (
-    <section aria-labelledby={headingId}>
-      <div className="mb-3">
-        <Heading id={headingId} className="text-title-lg font-normal text-ink">{title}</Heading>
-        <p className="mt-1 text-sm text-muted">{description}</p>
+    <section aria-labelledby={headingId} className="space-y-4">
+      <div>
+        <SectionHeading id={headingId} level={level} title={title} description={description} />
         <p className="mt-2 text-sm text-muted md:hidden">Scroll across to see every day.</p>
       </div>
       {slots.length === 0 ? (
-        <EmptyState title="No meetings assigned" className="mb-3">
+        <EmptyState title="No meetings assigned">
           No meetings are assigned to this schedule.
         </EmptyState>
       ) : null}
