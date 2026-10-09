@@ -20,7 +20,6 @@ import { advisorRequest } from "./advisorUi";
 import type { AdvisorActor, AdvisorSummary, AdvisorTerm, AdvisingStudentPage } from "@/types/advisor.types";
 
 interface Options { actor: AdvisorActor; advisors: AdvisorSummary[]; terms: AdvisorTerm[]; emailConfigured: boolean; demoMode?: boolean }
-interface EmailEvent { _id: string; recipientEmail: string; added: boolean; status: string; lastError: string | null; createdAt: string }
 const initialFilters = { search: "", advisorId: "", major: "", advisingReason: "", term: "", scheduleStatus: "", pendingRequestType: "" };
 
 export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolean }) {
@@ -35,10 +34,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
   const [email, setEmail] = useState("");
   const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
-  const [emailError, setEmailError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [emails, setEmails] = useState<EmailEvent[]>([]);
-  const [showAllMembershipNotifications, setShowAllMembershipNotifications] = useState(false);
   const [showAllAdvisors, setShowAllAdvisors] = useState(false);
   const [membershipFeedback, setMembershipFeedback] = useState("");
   const [membershipAdvisorId, setMembershipAdvisorId] = useState<string | null>(null);
@@ -62,15 +58,6 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
     });
     return () => controller.abort();
   }, [query, page, refresh]);
-
-  useEffect(() => {
-    if (!coordinator || options?.actor.role !== "coordinator") return;
-    const controller = new AbortController();
-    advisorRequest<EmailEvent[]>("/api/advisors/emails", { signal: controller.signal })
-      .then(events => { setEmails(events); setEmailError(""); })
-      .catch(reason => { if (!controller.signal.aborted) setEmailError(reason instanceof Error ? reason.message : "Unable to load notification emails"); });
-    return () => controller.abort();
-  }, [coordinator, options?.actor.role, refresh]);
 
   function updateFilters(nextFilters: typeof initialFilters) {
     setFilters(nextFilters);
@@ -126,7 +113,6 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
         </form>
         <div className="mt-4 space-y-3 empty:hidden">
           {actionError && <Alert tone="error">{actionError}</Alert>}
-          {emailError && <Alert tone="error"><div className="flex flex-wrap items-center justify-between gap-4"><span>Notification email status could not be loaded: {emailError}</span><SecondaryButton size="sm" onClick={() => { setEmailError(""); setRefresh(value => value + 1); }}>Retry</SecondaryButton></div></Alert>}
           {message && <Alert tone="success">{message}</Alert>}
         </div>
         {canManage && <div className="mt-6 border-t border-hairline pt-6">
@@ -159,21 +145,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
             </SecondaryButton>
           </div>}
         </div>}
-        {emails.length > 0 && <div className="mt-6 border-t border-hairline pt-6">
-          <h3 className="text-base font-medium text-ink">Recent membership notifications</h3>
-          <ul id="membership-notification-list" className="mt-3 divide-y divide-hairline rounded-md border border-hairline bg-canvas">{(showAllMembershipNotifications ? emails : emails.slice(0, 3)).map(event => <li key={event._id} className="flex flex-wrap items-center justify-between gap-4 p-4 text-sm">
-            <div>
-              <p className="text-ink">{event.recipientEmail} · {event.added ? "Added" : "Removed"}</p>
-              <p className="mt-1 text-muted"><time dateTime={event.createdAt}>{formatCairoDateTime(event.createdAt)}</time></p>
-            </div>
-            <StatusBadge tone="success" dot>Shown in profile</StatusBadge>
-          </li>)}</ul>
-          {emails.length > 3 && <div className="mt-4">
-            <SecondaryButton size="sm" aria-expanded={showAllMembershipNotifications} aria-controls="membership-notification-list" onClick={() => setShowAllMembershipNotifications(value => !value)}>
-              {showAllMembershipNotifications ? "Show less" : `Show all notifications (${emails.length})`}
-            </SecondaryButton>
-          </div>}
-        </div>}
+
       </div>
     </section>}
 

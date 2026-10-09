@@ -181,3 +181,5 @@ The coordinator's advisor directory in `src/components/advisors/advisorWorkspace
 ### Notification delivery regression fix (9 October 2026)
 
 The cross-account coordinator-to-advisor/student path is now covered through actual transactional repositories and browser reception. See docs/NOTIFICATIONS.md for recipient rules, event keys, rollback behavior, polling lifecycle and the historical-data boundary. Default tests: 189 pass / 2 opt-in skip; local replica-set persistence: 10 pass; lint/build pass. Initial feed-only verification missed these producer connections. No shared database writes were performed by the fix.
+
+Coordinator advisor management (9 Oct 2026): Removed the Recent membership notifications panel and Show all notifications control from `src/components/advisors/advisorWorkspace.tsx`, including its unused email-history fetch and state. Advisor directory expansion and membership controls remain available; notification delivery and the dedicated `/notifications` feed are unchanged.
