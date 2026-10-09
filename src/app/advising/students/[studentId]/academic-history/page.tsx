@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import AcademicHistoryView from "@/components/academic-history/academicHistoryView";
 
 export const metadata: Metadata = {
-  title: "Student Academic History",
+  title: "Student academic history",
 };
 
 export default async function AdvisingStudentAcademicHistoryPage({
