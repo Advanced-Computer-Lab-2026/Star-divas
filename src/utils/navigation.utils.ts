@@ -20,7 +20,7 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
   administrator: [
     { label: "Course catalogue", href: "/admin/courses" },
     { label: "Course offerings", href: "/admin/course-offerings" },
-    { label: "Student directory", href: "/coordinator/students" },
+    { label: "Student directory", href: "/admin/students" },
     { label: "Terms", href: "/admin/terms" },
   ],
 };

@@ -14,6 +14,7 @@ import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/seconda
 import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 import StatusBadge from "@/components/ui/statusBadge";
 import { formatCairoDate, formatCairoDateTime, formatSeason, humanizeLabel } from "@/utils/format.utils";
+import { getAdvisingScheduleHref } from "@/utils/schedule.utils";
 import { advisorRequest } from "./advisorUi";
 
 export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: string; termId?: string }) {
@@ -52,18 +53,25 @@ export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: s
 
   const isCoordinator = options?.actor.role === "coordinator";
   const backHref = isCoordinator ? "/coordinator/students" : "/advisor/students";
+  const selectedScheduleHref = getAdvisingScheduleHref(studentId, termId);
   const termHistory = student?.termHistory?.length ? student.termHistory : student ? [{
     academicTerm: student.academicTerm ?? null, scheduleStatus: student.scheduleStatus ?? null,
     workflowStatus: student.workflowStatus ?? "notStarted", blockingStep: student.blockingStep ?? null,
     pendingRequestTypes: student.pendingRequestTypes ?? [], workflowUpdatedAt: student.workflowUpdatedAt ?? null,
   }] : [];
+  const selectedTermHasSchedule = termId
+    ? termHistory.some((progress) => progress.academicTerm?.id === termId && progress.scheduleStatus)
+    : Boolean(student?.scheduleStatus);
   return <PageShell>
     <PageHeader
       kicker={`Advising student · ${studentId}`}
       title={student?.fullName || "Student details"}
       description={student?.email}
       meta={options?.demoMode && <p>Local demo using {options.actor.fullName} · {options.actor.email}</p>}
-      actions={<Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>{isCoordinator ? "Back to students" : "Back to advising students"}</Link>}
+      actions={<>
+        <Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>{isCoordinator ? "Back to students" : "Back to advising students"}</Link>
+        {selectedTermHasSchedule ? <Link href={selectedScheduleHref} className={secondaryButtonClasses({ size: "sm" })}>View schedule</Link> : null}
+      </>}
     />
     <div className="space-y-section py-section">
     {(options?.demoMode || error || message || !student) && <div className="space-y-3">
@@ -77,14 +85,24 @@ export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: s
     {student && <>
       <section className="space-y-4" aria-labelledby="schedule-progress-heading">
         <SectionHeading id="schedule-progress-heading" title="Schedule and requests" description="Schedule progress and requests for each academic term, newest first." />
-        {termHistory.map((progress, index) => <dl key={progress.academicTerm?.id ?? index} className="grid gap-4 rounded-md border border-hairline bg-canvas p-6 sm:grid-cols-2 lg:grid-cols-3">
+        {termHistory.map((progress, index) => <div key={progress.academicTerm?.id ?? index} className="rounded-md border border-hairline bg-canvas p-6">
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div><dt className="text-caption text-muted">Academic term</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.academicTerm ? `${progress.academicTerm.season} ${progress.academicTerm.academicYear}` : "No academic term"}</dd></div>
           <div><dt className="text-caption text-muted">Schedule status</dt><dd className="mt-1">{progress.scheduleStatus ? <WorkflowStatusBadge status={progress.scheduleStatus} /> : <span className="text-sm text-muted">No schedule</span>}</dd></div>
           <div><dt className="text-caption text-muted">Pending requests</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.pendingRequestTypes.length ? progress.pendingRequestTypes.map(humanizeLabel).join(", ") : "None"}</dd></div>
           <div><dt className="text-caption text-muted">Workflow status</dt><dd className="mt-1"><WorkflowStatusBadge status={progress.workflowStatus} /></dd></div>
           <div><dt className="text-caption text-muted">Blocking step</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.blockingStep ?? "—"}</dd></div>
           <div><dt className="text-caption text-muted">Last workflow update</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.workflowUpdatedAt ? formatCairoDateTime(progress.workflowUpdatedAt) : "—"}</dd></div>
-        </dl>)}
+          </dl>
+          {progress.scheduleStatus && progress.academicTerm ? <div className="mt-4 border-t border-hairline pt-4">
+            <Link
+              href={getAdvisingScheduleHref(studentId, progress.academicTerm.id)}
+              className={secondaryButtonClasses({ size: "sm" })}
+            >
+              View {formatSeason(progress.academicTerm.season)} schedule
+            </Link>
+          </div> : null}
+        </div>)}
       </section>
       <section className="space-y-4" aria-labelledby="overview-heading">
         <SectionHeading id="overview-heading" title="Academic and advising overview" />

@@ -11,7 +11,11 @@ import {
   SlotValidationError,
   OfferingUnpublishBlockedError,
   OfferingDeletionBlockedError,
+  OfferingAuthenticationError,
+  OfferingAuthorizationError,
+  OfferingReferenceError,
 } from "@/services/courseOffering.service";
+import { getAuthenticatedActor } from "@/lib/auth";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -20,7 +24,7 @@ interface RouteContext {
  * GET /api/course-offerings/[id]
  * Requirement 23: View details and all lecture, tutorial, and lab slots of a specific course offering.
  */
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
   try {
     const resolvedParams = await context.params;
     const validationResult = offeringIdParamSchema.safeParse(resolvedParams);
@@ -36,7 +40,8 @@ export async function GET(_request: Request, context: RouteContext) {
     }
 
     const offering = await courseOfferingService.getOfferingDetails(
-      validationResult.data.id
+      validationResult.data.id,
+      await getAuthenticatedActor(request),
     );
 
     return NextResponse.json(
@@ -47,6 +52,9 @@ export async function GET(_request: Request, context: RouteContext) {
       { status: 200 }
     );
   } catch (error: unknown) {
+    if (error instanceof OfferingAuthenticationError) return NextResponse.json({ error: error.message }, { status: 401 });
+    if (error instanceof OfferingAuthorizationError) return NextResponse.json({ error: error.message }, { status: 403 });
+    if (error instanceof OfferingReferenceError) return NextResponse.json({ error: error.message }, { status: 422 });
     if (error instanceof OfferingNotFoundError) {
       return NextResponse.json({ error: error.message }, { status: 404 });
     }
@@ -89,7 +97,8 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     const updated = await courseOfferingService.updateCourseOffering(
       paramValidation.data.id,
-      bodyValidation.data
+      bodyValidation.data,
+      await getAuthenticatedActor(request),
     );
 
     return NextResponse.json(
@@ -100,6 +109,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       { status: 200 }
     );
   } catch (error: unknown) {
+    if (error instanceof OfferingAuthenticationError) return NextResponse.json({ error: error.message }, { status: 401 });
+    if (error instanceof OfferingAuthorizationError) return NextResponse.json({ error: error.message }, { status: 403 });
+    if (error instanceof OfferingReferenceError) return NextResponse.json({ error: error.message }, { status: 422 });
     if (error instanceof OfferingNotFoundError) {
       return NextResponse.json({ error: error.message }, { status: 404 });
     }
@@ -141,7 +153,8 @@ export async function DELETE(request: Request, context: RouteContext) {
     if (slotId) {
       const updated = await courseOfferingService.deleteSlot(
         paramValidation.data.id,
-        slotId
+        slotId,
+        await getAuthenticatedActor(request),
       );
       return NextResponse.json(
         {
@@ -153,7 +166,7 @@ export async function DELETE(request: Request, context: RouteContext) {
       );
     }
 
-    await courseOfferingService.deleteCourseOffering(paramValidation.data.id);
+    await courseOfferingService.deleteCourseOffering(paramValidation.data.id, await getAuthenticatedActor(request));
     return NextResponse.json(
       {
         success: true,
@@ -162,6 +175,8 @@ export async function DELETE(request: Request, context: RouteContext) {
       { status: 200 }
     );
   } catch (error: unknown) {
+    if (error instanceof OfferingAuthenticationError) return NextResponse.json({ error: error.message }, { status: 401 });
+    if (error instanceof OfferingAuthorizationError) return NextResponse.json({ error: error.message }, { status: 403 });
     if (error instanceof OfferingNotFoundError) {
       return NextResponse.json({ error: error.message }, { status: 404 });
     }

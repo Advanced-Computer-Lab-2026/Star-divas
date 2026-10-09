@@ -11,10 +11,55 @@ import {
   SlotValidationError,
   OfferingUnpublishBlockedError,
   OfferingDeletionBlockedError,
+  OfferingAuthenticationError,
+  OfferingAuthorizationError,
+  OfferingReferenceError,
 } from "@/services/courseOffering.service";
 import type { CourseOfferingRepository } from "@/repositories/courseOffering.repository";
 import type { ICourseOfferingDocument } from "@/models/CourseOffering";
 import type { ICourseOffering, ISlot } from "@/types/courseOffering.types";
+import type { IUserDocument } from "@/models/User";
+
+const administrator = {
+  role: "administrator",
+  accountStatus: "active",
+} as IUserDocument;
+
+test("requirements 22-27 require an active administrator before repository access", async () => {
+  let reads = 0;
+  const service = new CourseOfferingService({
+    findByTerm: async () => { reads += 1; return []; },
+  } as unknown as CourseOfferingRepository);
+  await assert.rejects(service.getOfferingsByTerm("a".repeat(24), undefined, null), OfferingAuthenticationError);
+  await assert.rejects(service.getOfferingsByTerm("a".repeat(24), undefined, {
+    role: "coordinator", accountStatus: "active",
+  } as IUserDocument), OfferingAuthorizationError);
+  assert.equal(reads, 0);
+});
+
+test("requirement 22 rejects dangling term and course references before insert", async () => {
+  let writes = 0;
+  const service = new CourseOfferingService({
+    findTermById: async () => null,
+    findCourseById: async () => null,
+    create: async () => { writes += 1; return createMockOffering(); },
+  } as unknown as CourseOfferingRepository);
+  await assert.rejects(service.createCourseOffering({
+    academicYear: "2026/2027",
+    term: "a".repeat(24),
+    season: "Winter",
+    courseId: "b".repeat(24),
+    courseCode: "CSEN 704",
+    isPublished: false,
+    instructors: [],
+    eligibleCohorts: [{ major: "CS", semester: 7 }],
+    slots: [{
+      type: "lecture", groupNumber: 1, day: "Sunday", startTime: "08:00", endTime: "10:00",
+      room: "H1", maxCapacity: 30, assignedCount: 0,
+    }],
+  }, administrator), OfferingReferenceError);
+  assert.equal(writes, 0);
+});
 
 function createMockOffering(overrides: Partial<ICourseOffering> = {}): ICourseOfferingDocument {
   const id = new Types.ObjectId();
@@ -182,7 +227,7 @@ test("Requirement 27: unpublishing is blocked when active student schedules depe
     async () => {
       await service.updateCourseOffering(offering._id.toString(), {
         isPublished: false,
-      });
+      }, administrator);
     },
     (err: unknown) => {
       assert.ok(err instanceof OfferingUnpublishBlockedError);
@@ -219,7 +264,7 @@ test("Requirement 27: unpublishing succeeds when assignedCount is 0", async () =
 
   const updated = await service.updateCourseOffering(offering._id.toString(), {
     isPublished: false,
-  });
+  }, administrator);
 
   assert.equal(updated.isPublished, false);
 });
@@ -260,7 +305,7 @@ test("Requirement 25: slot update cannot reduce capacity below assigned-student 
             maxCapacity: 10, // Less than 15 assigned students!
           },
         ],
-      });
+      }, administrator);
     },
     (err: unknown) => {
       assert.ok(err instanceof SlotValidationError);
@@ -299,7 +344,7 @@ test("Requirement 25: slot update detects timetable collision within the offerin
             maxCapacity: 30,
           },
         ],
-      });
+      }, administrator);
     },
     (err: unknown) => {
       assert.ok(err instanceof SlotValidationError);
@@ -332,7 +377,7 @@ test("Requirement 25: slot update detects timetable collision within the offerin
             maxCapacity: 30,
           },
         ],
-      });
+      }, administrator);
     },
     (err: unknown) => {
       assert.ok(err instanceof SlotValidationError);
@@ -361,7 +406,7 @@ test("Requirement 25: slot update rejects startTime >= endTime", async () => {
             maxCapacity: 30,
           },
         ],
-      });
+      }, administrator);
     },
     (err: unknown) => {
       assert.ok(err instanceof SlotValidationError);
@@ -379,7 +424,7 @@ test("Requirement 25: updating non-existent course offering throws OfferingNotFo
     async () => {
       await service.updateCourseOffering("6701a2b3c4d5e6f7a8b9c0aa", {
         instructors: ["Dr. Someone"],
-      });
+      }, administrator);
     },
     (err: unknown) => {
       assert.ok(err instanceof OfferingNotFoundError);
@@ -423,7 +468,7 @@ test("Requirement 25: successful update modifies offering and recalculates slot 
         maxCapacity: 40, // Increased capacity from 30 to 40, retaining 10 assigned
       },
     ],
-  });
+  }, administrator);
 
   assert.deepEqual(updated.instructors, ["Dr. Slim", "Dr. Mervat"]);
   assert.equal(updated.slots[0].room, "H14");
@@ -455,7 +500,7 @@ test("Requirement 26: deleting course offering is blocked when active student as
 
   await assert.rejects(
     async () => {
-      await service.deleteCourseOffering(offering._id.toString());
+      await service.deleteCourseOffering(offering._id.toString(), administrator);
     },
     (err: unknown) => {
       assert.ok(err instanceof OfferingDeletionBlockedError);
@@ -486,7 +531,7 @@ test("Requirement 26: deleting course offering succeeds when assignedCount is 0"
   const repo = createMockRepo(offering);
   const service = new CourseOfferingService(repo);
 
-  await service.deleteCourseOffering(offering._id.toString());
+  await service.deleteCourseOffering(offering._id.toString(), administrator);
   const found = await repo.findById(offering._id.toString());
   assert.equal(found, null);
 });
@@ -497,7 +542,7 @@ test("Requirement 26: deleting non-existent course offering throws OfferingNotFo
 
   await assert.rejects(
     async () => {
-      await service.deleteCourseOffering(new Types.ObjectId().toString());
+      await service.deleteCourseOffering(new Types.ObjectId().toString(), administrator);
     },
     (err: unknown) => {
       assert.ok(err instanceof OfferingNotFoundError);
@@ -541,7 +586,7 @@ test("Requirement 26: deleting slot is blocked when assignedCount > 0", async ()
 
   await assert.rejects(
     async () => {
-      await service.deleteSlot(offering._id.toString(), "CSEN 704-LEC-G1");
+      await service.deleteSlot(offering._id.toString(), "CSEN 704-LEC-G1", administrator);
     },
     (err: unknown) => {
       assert.ok(err instanceof OfferingDeletionBlockedError);
@@ -584,7 +629,7 @@ test("Requirement 26: deleting slot succeeds when assignedCount is 0", async () 
   const repo = createMockRepo(offering);
   const service = new CourseOfferingService(repo);
 
-  const updated = await service.deleteSlot(offering._id.toString(), "CSEN 704-TUT-G1");
+  const updated = await service.deleteSlot(offering._id.toString(), "CSEN 704-TUT-G1", administrator);
   assert.equal(updated.slots.length, 1);
   assert.equal(updated.slots[0].slotId, "CSEN 704-LEC-G1");
 });
@@ -612,7 +657,7 @@ test("Requirement 26: deleting the only slot in a course offering throws SlotVal
 
   await assert.rejects(
     async () => {
-      await service.deleteSlot(offering._id.toString(), "CSEN 704-LEC-G1");
+      await service.deleteSlot(offering._id.toString(), "CSEN 704-LEC-G1", administrator);
     },
     (err: unknown) => {
       assert.ok(err instanceof SlotValidationError);
@@ -629,7 +674,7 @@ test("Requirement 26: deleting a non-existent slot throws SlotValidationError", 
 
   await assert.rejects(
     async () => {
-      await service.deleteSlot(offering._id.toString(), "NON-EXISTENT-SLOT");
+      await service.deleteSlot(offering._id.toString(), "NON-EXISTENT-SLOT", administrator);
     },
     (err: unknown) => {
       assert.ok(err instanceof SlotValidationError);

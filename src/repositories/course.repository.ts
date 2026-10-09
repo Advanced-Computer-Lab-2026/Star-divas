@@ -223,6 +223,27 @@ export class CourseRepository {
     return toCourseItem(course);
   }
 
+  async importMany(inputs: CourseCatalogueInput[]): Promise<void> {
+    const connection = await connectToDatabase();
+    const session = await connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await Course.bulkWrite(inputs.map(input => ({
+          updateOne: {
+            filter: { code: input.code },
+            update: {
+              $set: { ...input, totalHours: calculateTotalCourseHours(input) },
+              $setOnInsert: { createdAt: new Date() },
+            },
+            upsert: true,
+          },
+        })), { ordered: true, session });
+      });
+    } finally {
+      await session.endSession();
+    }
+  }
+
   async update(
     id: string,
     input: CourseCatalogueInput

@@ -10,10 +10,11 @@ import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
-import SecondaryButton from "@/components/ui/secondaryButton";
+import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import { TextField } from "@/components/ui/textField";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
+import { getAdvisingScheduleHref } from "@/utils/schedule.utils";
 import { STUDENT_TYPE_LABELS } from "@/components/students/studentTypeLabels";
 import { advisorRequest } from "./advisorUi";
 import MembershipNotifications from "./membershipNotifications";
@@ -217,7 +218,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
         {!loading && !error && directory?.students.length === 0 && <EmptyState>No advising students match these filters.</EmptyState>}
         {!loading && !error && !!directory?.students.length && <div className="overflow-x-auto rounded-md border border-hairline">
           <table className="w-full border-collapse text-left text-sm"><caption className="sr-only">Advising student results</caption>
-            <thead className="bg-surface-soft text-muted"><tr>{["Student", "Type / major", "Semester", "Assigned advisor", "Academic term", "Schedule status", "Pending requests", "Workflow status", "Blocking step", "Last update", "Details"].map(heading => <th scope="col" key={heading} className="whitespace-nowrap px-4 py-3 font-medium">{heading}</th>)}</tr></thead>
+            <thead className="bg-surface-soft text-muted"><tr>{["Student", "Type / major", "Semester", "Assigned advisor", "Academic term", "Schedule status", "Pending requests", "Workflow status", "Blocking step", "Last update", "Actions"].map(heading => <th scope="col" key={heading} className="whitespace-nowrap px-4 py-3 font-medium">{heading}</th>)}</tr></thead>
             <tbody className="divide-y divide-hairline">{directory.students.map(student => <tr key={student._id} className="align-top">
               <td className="px-4 py-3"><p className="whitespace-nowrap font-medium text-ink">{student.fullName}</p><p className="mt-1 whitespace-nowrap text-muted">{student.studentId}</p><p className="mt-1 whitespace-nowrap text-muted">{student.email}</p></td>
               <td className="px-4 py-3"><p className="whitespace-nowrap text-body">{STUDENT_TYPE_LABELS.advisingStudent}</p><p className="mt-1 text-muted">{student.major || "Undeclared"}</p></td>
@@ -229,7 +230,13 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
               <td className="px-4 py-3"><WorkflowStatusBadge status={student.workflowStatus} /></td>
               <td className="min-w-48 px-4 py-3 text-body">{student.blockingStep ?? "—"}</td>
               <td className="whitespace-nowrap px-4 py-3 text-body">{student.workflowUpdatedAt ? formatCairoDateTime(student.workflowUpdatedAt) : "—"}</td>
-              <td className="px-4 py-3"><Link className="inline-flex min-h-11 items-center whitespace-nowrap rounded-sm text-sm font-medium text-link active:text-link-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border" href={`/${coordinator ? "coordinator" : "advisor"}/students/${encodeURIComponent(student.studentId)}${student.academicTerm ? `?term=${encodeURIComponent(student.academicTerm.id)}` : ""}`}>Open student<span className="sr-only"> {student.fullName}</span></Link></td>
+              <td className="px-4 py-3"><div className="flex flex-col items-start gap-2">
+                <Link className={secondaryButtonClasses({ size: "sm" })} href={`/${coordinator ? "coordinator" : "advisor"}/students/${encodeURIComponent(student.studentId)}${student.academicTerm ? `?term=${encodeURIComponent(student.academicTerm.id)}` : ""}`}>Open details<span className="sr-only"> for {student.fullName}</span></Link>
+                {student.scheduleStatus && student.academicTerm ? <Link
+                  className={secondaryButtonClasses({ size: "sm" })}
+                  href={getAdvisingScheduleHref(student.studentId, student.academicTerm.id)}
+                >View schedule<span className="sr-only"> for {student.fullName}</span></Link> : null}
+              </div></td>
             </tr>)}</tbody>
           </table>
         </div>}

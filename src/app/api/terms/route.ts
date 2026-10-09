@@ -4,6 +4,7 @@ import {
   TermAuthenticationError,
   TermAuthorizationError,
   TermConflictError,
+  TermDateRangeError,
   termService,
 } from "@/services/term.service";
 import { createTermSchema } from "@/validators/term.validator";
@@ -19,6 +20,9 @@ function termErrorResponse(error: unknown): NextResponse {
   }
   if (error instanceof TermConflictError) {
     return NextResponse.json({ error: error.message }, { status: 409 });
+  }
+  if (error instanceof TermDateRangeError) {
+    return NextResponse.json({ error: error.message }, { status: 422 });
   }
 
   console.error("Academic term API error:", error);

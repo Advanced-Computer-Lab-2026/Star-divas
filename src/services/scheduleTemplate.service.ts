@@ -297,6 +297,15 @@ export class ScheduleTemplateService {
         );
       }
 
+      const catalogueCourse = await this.offeringRepo.findCourseById(
+        offering.courseId.toString()
+      );
+      if (!catalogueCourse || catalogueCourse.code !== slot.courseCode) {
+        throw new ScheduleTemplateValidationError(
+          `Course offering for ${slot.courseCode} is not linked to a matching catalogue course.`
+        );
+      }
+
       const matchingSlot = offering.slots.find((s) => s.slotId === slot.slotId);
       if (!matchingSlot) {
         throw new ScheduleTemplateValidationError(

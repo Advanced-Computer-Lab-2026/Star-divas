@@ -11,6 +11,7 @@ import StatusBadge from "@/components/ui/statusBadge";
 import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 import { AdvisingStudentDetailsView } from "@/components/advisors/advisingStudentDetails";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
+import { getAdminScheduleHref, getStaffScheduleHref } from "@/utils/schedule.utils";
 import { STUDENT_TYPE_LABELS, type StudentType } from "./studentTypeLabels";
 
 type StudentDetails = {
@@ -33,7 +34,15 @@ type StudentDetails = {
   lastUpdatedAt: string | null;
 };
 
-export function CoordinatorStudentDetails({ studentId, termId }: { studentId: string; termId?: string }) {
+export function CoordinatorStudentDetails({
+  studentId,
+  termId,
+  workspace = "coordinator",
+}: {
+  studentId: string;
+  termId?: string;
+  workspace?: "coordinator" | "administrator";
+}) {
   const [student, setStudent] = useState<StudentDetails | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -84,6 +93,10 @@ export function CoordinatorStudentDetails({ studentId, termId }: { studentId: st
     ["Blocking step", student.blockingStep ?? "—"],
     ["Last workflow update", student.lastUpdatedAt ? formatCairoDateTime(student.lastUpdatedAt) : "—"],
   ] : [];
+  const scheduleHref = workspace === "administrator"
+    ? getAdminScheduleHref(studentId, termId)
+    : getStaffScheduleHref(studentId, termId);
+  const directoryHref = workspace === "administrator" ? "/admin/students" : "/coordinator/students";
 
   if (student?.studentType === "advisingStudent" && isCoordinator) {
     return <AdvisingStudentDetailsView studentId={studentId} termId={termId} />;
@@ -95,11 +108,16 @@ export function CoordinatorStudentDetails({ studentId, termId }: { studentId: st
         kicker={`Student details · ${studentId}`}
         title={student?.fullName ?? "Student details"}
         description={student?.email}
-        actions={
-          <Link href="/coordinator/students" className={secondaryButtonClasses({ size: "sm" })}>
+        actions={<>
+          <Link href={directoryHref} className={secondaryButtonClasses({ size: "sm" })}>
             Back to students
           </Link>
-        }
+          {student?.scheduleStatus ? (
+            <Link href={scheduleHref} className={secondaryButtonClasses({ size: "sm" })}>
+              View schedule
+            </Link>
+          ) : null}
+        </>}
       />
 
       <section className="space-y-4 py-section" aria-labelledby="student-profile-heading">

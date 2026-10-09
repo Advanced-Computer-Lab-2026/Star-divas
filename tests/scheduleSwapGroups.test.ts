@@ -13,7 +13,12 @@ import type {
   ScheduleTerm,
   ScheduleViewer,
 } from "../src/types/schedule.types";
-import { haveSameCourseCodeSet } from "../src/utils/schedule.utils";
+import {
+  getAdvisingScheduleHref,
+  getAdminScheduleHref,
+  getStaffScheduleHref,
+  haveSameCourseCodeSet,
+} from "../src/utils/schedule.utils";
 
 const term: ScheduleTerm = {
   id: "6701a2b3c4d5e6f7a8b9c0d1",
@@ -75,7 +80,7 @@ function template(studyGroup: number, codes: string[]): ScheduleTemplateRecord {
     slots: codes.map((courseCode, index) => ({
       courseCode,
       slotId: `group-${studyGroup}-${index}`,
-      type: index === 2 ? "lab" : "lecture",
+      type: courseCode === "CSEN 704" ? "lab" : "lecture",
       day: ["Monday", "Tuesday", "Wednesday", "Thursday"][index] as
         | "Monday" | "Tuesday" | "Wednesday" | "Thursday",
       startTime: "10:00",
@@ -92,6 +97,14 @@ class FakeScheduleRepository implements ScheduleReadRepository {
   async findCurrentTerms() { return [term]; }
   async findSchedule() { return schedule; }
   async findCourses() { return courses; }
+  async findPublishedOfferings(_termId: string, requestedCodes: string[]) {
+    const availableSlots = [assignedSlots, ...this.templates.map((item) => item.slots)].flat();
+    return requestedCodes.map((courseCode) => ({
+      courseCode,
+      slots: availableSlots.filter((slot, index, all) => slot.courseCode === courseCode
+        && all.findIndex((candidate) => candidate.courseCode === courseCode && candidate.slotId === slot.slotId) === index),
+    }));
+  }
   async findPublishedTemplates() { return this.templates; }
 }
 
@@ -99,6 +112,21 @@ test("course-set comparison ignores ordering and repeated meetings but rejects e
   assert.equal(haveSameCourseCodeSet(courseCodes, ["CSEN 704", "CSEN 701", "CSEN 703", "CSEN 704"]), true);
   assert.equal(haveSameCourseCodeSet(courseCodes, ["CSEN 701", "CSEN 703"]), false);
   assert.equal(haveSameCourseCodeSet(courseCodes, [...courseCodes, "MATH 501"]), false);
+});
+
+test("requirement 31 staff links open the role-appropriate schedule page with its term", () => {
+  assert.equal(
+    getAdvisingScheduleHref("64-12345", term.id),
+    `/advising/students/64-12345/schedule?termId=${term.id}`,
+  );
+  assert.equal(
+    getStaffScheduleHref("64-12345", term.id),
+    `/students/64-12345/schedule?term=${term.id}`,
+  );
+  assert.equal(
+    getAdminScheduleHref("64-12345", term.id),
+    `/admin/students/64-12345/schedule?term=${term.id}`,
+  );
 });
 
 test("Requirement 34 returns only other groups with the exact same course-code set", async () => {

@@ -96,7 +96,7 @@ One document per course in the catalogue. The curriculum hour columns and the ca
 | `offeringSeasons` | Unique seasons the course is offered (`Winter`, `Spring`, or `Summer`). An empty list means the curriculum does not specify seasons; English and German courses are available in all three seasons. |
 | `prerequisites` | Course codes that must be completed first. The sheet's three prerequisite columns are entries in this list. `X` means the list is empty. |
 
-`code` is the unique lookup key for catalogue create, update, and delete. The guarded curriculum loader updates an existing code or creates a new one in a single transaction, never inserting a duplicate code. It validates the whole batch before writing. The administrator CSV upload described by requirement 128 is separate and is not implemented by this loader.
+`code` is the unique lookup key for catalogue create, update, and delete. The guarded curriculum loader updates an existing code or creates a new one in a single transaction, never inserting a duplicate code. It validates the whole batch before writing. Requirement 128 uses the separate administrator CSV endpoint at `POST /api/courses/import`; it validates every row and prerequisite before a transactional upsert, so an invalid row prevents all writes.
 
 Requirements 18–21 are managed by administrators through `/admin/courses` and `/api/courses`. Electives and humanities courses use the same catalogue. The form records lecture, tutorial, and lab contact hours; `totalHours` is calculated as their sum. Prerequisites must refer to existing courses and cannot include the course itself. `src/data/metDmetCurriculum.ts` is imported with `npm run import:curriculum`; it requires `COURSE_CURRICULUM_IMPORT_CONFIRM=met-dmet-curriculum` and `MONGODB_URI`. Academic-history demo seeding must run after the curriculum import and does not overwrite catalogue values.
 
@@ -218,6 +218,8 @@ The coordinator student directory derives workflow status, blocking step, and la
 One document per academic term. Offerings, advising, and whole-schedule swaps use these dates. Values are calendar dates stored as MongoDB dates at UTC midnight. Advising and swap deadlines remain open through the selected date in the `Africa/Cairo` time zone; an action is blocked on the following Cairo calendar day.
 
 Administrators create terms and may update the six date fields at any time, including after a term starts or a deadline passes. Updated deadlines take effect immediately; changing an elapsed deadline may therefore reopen the affected action until the revised deadline passes. Academic year and season identify the term and are not editable through the date-update operation.
+
+Term date ranges must not overlap, the two academic-year values must be consecutive, and term start/end dates must belong to one of those two years. Both creation and date updates enforce these rules because current-term schedule, profile, advising and directory reads require one unambiguous term. The 9 Oct 2026 data repair normalized all six legacy date-string fields to MongoDB `Date` values and moved three test terms into their labelled academic years while preserving their IDs and every reference. Winter 2026/2027 is now the only current term.
 
 ```js
 {
@@ -648,7 +650,7 @@ Unique lookup index is `{ referenceNumber: 1 }`. A paid transaction cannot be re
 
 ### Requirement 89 reader contract (9 October 2026)
 
-`src/models/FinancialRecord.ts` now implements this collection, registered as `financial_records`. It declares the unique reference index and `{ studentId: 1, settlementOption: 1, createdAt: -1, _id: -1 }` for wallet pages. Automatic collection/index creation is disabled for this reader; explicit provisioning is part of payment/evaluation integration, not a GET request.
+`src/models/FinancialRecord.ts` now implements this collection, registered as `financial_records`. It declares the unique reference index and `{ studentId: 1, settlementOption: 1, createdAt: -1, _id: -1 }` for wallet pages. Automatic collection/index creation is disabled for this reader; both indexes were explicitly provisioned on the configured empty collection during the 9 October Sprint 1 acceptance audit.
 
 Money remains Number-in-EGP with at most two decimal places. Amounts must be positive; balances nonnegative. A missing current or historical resulting balance is not an implicit zero. `extraHoursRequestId` may be null for a movement unrelated to an extra-hours request; request-based writers must populate it. `term`, reversal details and receipts are optional.
 
@@ -794,7 +796,7 @@ Implemented by `src/models/Notification.ts`, registered as `notifications`. Inde
 - `{ recipientId: 1, category: 1, createdAt: -1, _id: -1 }` for category pages (read status can further filter).
 - Unique `{ recipientId: 1, eventKey: 1 }`, partial on string event keys, for retry deduplication without colliding with legacy records.
 
-The feed queries only the authenticated recipient; role/email snapshots never grant access. Reads project only the UI fields. Mark-read filters by both notification and recipient IDs and changes only an unread record, preserving the first `readAt` on retries. There is no public create, delete, mark-all or arbitrary-recipient endpoint. Existing `advisor_emails` are a separate source and are not silently migrated. Shared database/index deployment and functional persistence verification remain pending; see [Notifications](NOTIFICATIONS.md).
+The feed queries only the authenticated recipient; role/email snapshots never grant access. Reads project only the UI fields. Mark-read filters by both notification and recipient IDs and changes only an unread record, preserving the first `readAt` on retries. There is no public create, delete, mark-all or arbitrary-recipient endpoint. Existing `advisor_emails` are a separate source and are not silently migrated. The configured collection and all documented indexes were verified during the Sprint 1 acceptance pass; the collection was empty, so seeded persistence/browser verification remains pending. See [Notifications](NOTIFICATIONS.md).
 
 ## schedule_activity
 
@@ -833,3 +835,9 @@ One document per recorded schedule lifecycle or advisor event (requirements 12, 
 | `timestamp` | ISO timestamp when the event was automatically recorded. |
 
 Indexes on `{ studentId: 1, timestamp: -1 }` for student advising history views and `{ action: 1, timestamp: -1 }` for global filtered audits.
+
+## Integrity audit and repair
+
+`npm run audit:db-integrity` is read-only. In addition to dangling references, duplicate business keys, required fields, and capacity arithmetic, it reconciles every `course_offerings.slots.assignedCount` with the number of `schedules.assignedSlots` references. It also reports schedule/template slots that do not resolve through the same term, course code, and slot ID, over-capacity assignments, numeric groups on Advising Students, and missing groups on Normal Student schedules.
+
+`npm run repair:db-integrity` is a guarded transactional repair. It requires `DB_INTEGRITY_REPAIR_CONFIRM=repair-schedule-integrity`. A dangling offering is relinked only when its term exists and its course code resolves unambiguously to a canonical catalogue course. Otherwise the invalid offering and dependent invalid templates/schedules are removed together, affected user assignment fields are recalculated or cleared, Advising Student groups are normalized, and all remaining capacity counters are rebuilt from schedule references. The transaction aborts if any remaining schedule slot is missing or actual assignments exceed capacity.

@@ -61,7 +61,11 @@ export const createTermSchema = z
     academicYear: z
       .string()
       .trim()
-      .regex(academicYearRegex, "Academic year must use YYYY/YYYY format"),
+      .regex(academicYearRegex, "Academic year must use YYYY/YYYY format")
+      .refine((value) => {
+        const [start, end] = value.split("/").map(Number);
+        return end === start + 1;
+      }, "Academic year must contain consecutive years"),
     season: z.enum(TERM_SEASONS),
     ...termDateShape,
   })

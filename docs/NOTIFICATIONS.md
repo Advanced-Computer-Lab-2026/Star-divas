@@ -1,6 +1,6 @@
 # Own notifications — requirement 5
 
-Implemented 9 October 2026 as stage 2 of the Profile plan. All five roles can open **Notifications** from their signed-in navigation. Functional testing is deferred to the final integration stage at the user's request; implementation is not a claim of verified end-to-end completion.
+Implemented 9 October 2026 as stage 2 of the Profile plan. All five roles can open **Notifications** from their signed-in navigation. The Sprint 1 acceptance pass added focused service/HTTP tests for owner-scoped listing, cursor binding, mark-read ownership, and cross-site mutation rejection. The configured collection and all four documented indexes were inspected; it is currently empty, so persisted mark-read behavior still requires a seeded browser walkthrough.
 
 ## Behavior and UI
 
@@ -95,7 +95,7 @@ Shared edits: add `/notifications` for all roles in protected paths; add the nav
 
 - Route type generation, TypeScript and targeted ESLint passed on 9 October 2026.
 - UI/backend source audit completed. The two UI scan leads are deliberate full signature-card surfaces. Five new backend scan leads were reviewed: delegated route error handling (2), API error-class imports (1), Zod error formatting (1), and a query-only status enum (1). No new confirmed layer/schema drift was found; the repository-wide scan still reports inherited leads. Routes delegate authorization/query work to service/repository layers.
-- Per the user's instruction, no new functional tests, full regression run, production build, browser walkthrough, account creation or shared MongoDB writes were performed for this stage.
+- The Sprint 1 acceptance suite now covers recipient-bound listing/cursors, owner-scoped mark-read, unread-count updates, and cross-site mutation rejection. The configured collection/index state was inspected without inserting notifications. A real seeded browser mark-read walkthrough remains outstanding.
 - Final-stage checks must cover all five roles; two recipients and guessed IDs; tampered/demo/expired/revoked cookies; absent/foreign origins; body/ID/query validation; equal-timestamp pagination; changing filters; empty and unavailable database states; concurrent repeated mark-read preserving readAt; publisher duplicate/concurrent deliveries; unsafe links; reload persistence; keyboard/mobile layouts and the wider navigation.
 - The prior profile-only verification remains in [PROFILE.md](PROFILE.md); it does not establish notification behavior. The Atlas access issue from local setup remains unresolved.
 - The subsequent requirement-89 wallet reader is now implemented; see [Wallet](WALLET.md). The final integration checks remain deferred. Wait for the user's instruction before moving on.

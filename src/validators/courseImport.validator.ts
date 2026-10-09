@@ -1,0 +1,130 @@
+import { courseCatalogueSchema } from "@/validators/course.validator";
+import type { CourseCatalogueInput } from "@/types/course.types";
+import type { CourseCsvImportValidation } from "@/types/courseImport.types";
+
+const REQUIRED_HEADERS = [
+  "code", "name", "creditHours", "courseType", "faculty", "major",
+  "recommendedSemester", "offeringSeason", "prerequisites",
+] as const;
+
+/** Parses RFC-4180-style quoted cells without accepting an incomplete quoted row. */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (quoted) {
+      if (character === '"' && text[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else if (character === '"') {
+        quoted = false;
+      } else {
+        cell += character;
+      }
+    } else if (character === '"' && cell.length === 0) {
+      quoted = true;
+    } else if (character === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (character === "\n") {
+      row.push(cell.replace(/\r$/, ""));
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += character;
+    }
+  }
+  if (quoted) throw new Error("The CSV ends inside a quoted value.");
+  row.push(cell.replace(/\r$/, ""));
+  if (row.some(value => value.trim()) || rows.length === 0) rows.push(row);
+  return rows;
+}
+function splitValues(value: string): string[] {
+  return value.split("|").map(item => item.trim()).filter(Boolean);
+}
+
+function parseNumber(value: string): number {
+  return value.trim() === "" ? Number.NaN : Number(value);
+}
+
+/**
+ * Validates the complete upload before persistence. Multi-value cells use `|`.
+ * Contact-hour columns are optional because requirement 128 only requires credit
+ * hours; when absent, the imported credit value is stored as lecture hours so the
+ * catalogue's existing derived-credit invariant remains intact.
+ */
+export function validateCourseCsv(input: string): CourseCsvImportValidation {
+  const errors: string[] = [];
+  let records: string[][];
+  try {
+    records = parseCsv(input.replace(/^\uFEFF/, ""));
+  } catch (error) {
+    return { rows: [], errors: [error instanceof Error ? error.message : "Invalid CSV file."] };
+  }
+  if (records.length < 2) return { rows: [], errors: ["Add a header row and at least one course row."] };
+
+  const headers = records[0].map(header => header.trim());
+  const duplicates = headers.filter((header, index) => header && headers.indexOf(header) !== index);
+  if (duplicates.length > 0) errors.push(`Header: duplicate column${duplicates.length > 1 ? "s" : ""} ${[...new Set(duplicates)].join(", ")}.`);
+  for (const header of REQUIRED_HEADERS) {
+    if (!headers.includes(header)) errors.push(`Header: missing required column ${header}.`);
+  }
+  if (errors.length > 0) return { rows: [], errors };
+
+  const column = (values: string[], name: string) => values[headers.indexOf(name)]?.trim() ?? "";
+  const rows: CourseCatalogueInput[] = [];
+  const codes = new Set<string>();
+  records.slice(1).forEach((values, offset) => {
+    const rowNumber = offset + 2;
+    if (values.every(value => !value.trim())) return;
+    if (values.length > headers.length && values.slice(headers.length).some(value => value.trim())) {
+      errors.push(`Row ${rowNumber}: contains more values than the header row.`);
+      return;
+    }
+
+    const creditHours = parseNumber(column(values, "creditHours"));
+    const hasContactColumns = ["lectureHours", "tutorialHours", "labHours"].some(name => headers.includes(name));
+    const lectureHours = hasContactColumns ? parseNumber(column(values, "lectureHours") || "0") : creditHours;
+    const tutorialHours = parseNumber(column(values, "tutorialHours") || "0");
+    const labHours = parseNumber(column(values, "labHours") || "0");
+    const majors = splitValues(column(values, "major"));
+    const semesters = splitValues(column(values, "recommendedSemester"));
+    if (majors.length !== semesters.length) {
+      errors.push(`Row ${rowNumber}: major and recommendedSemester must contain the same number of | separated values.`);
+      return;
+    }
+    const candidate = {
+      code: column(values, "code"),
+      title: column(values, "name"),
+      lectureHours,
+      tutorialHours,
+      labHours,
+      creditHours,
+      courseType: column(values, "courseType"),
+      faculty: column(values, "faculty"),
+      placements: majors.map((major, index) => ({ major, semester: parseNumber(semesters[index]) })),
+      offeringSeasons: splitValues(column(values, "offeringSeason")),
+      prerequisites: splitValues(column(values, "prerequisites")),
+    };
+    const parsed = courseCatalogueSchema.safeParse(candidate);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        errors.push(`Row ${rowNumber}${candidate.code ? ` (${candidate.code})` : ""}: ${issue.path.join(".") || "row"}: ${issue.message}`);
+      }
+      return;
+    }
+    if (codes.has(parsed.data.code)) {
+      errors.push(`Row ${rowNumber} (${parsed.data.code}): duplicate course code in this file.`);
+      return;
+    }
+    codes.add(parsed.data.code);
+    rows.push(parsed.data);
+  });
+  if (rows.length === 0 && errors.length === 0) errors.push("Add at least one non-empty course row.");
+  return { rows, errors };
+}

@@ -3,6 +3,8 @@ import { getAuthenticatedActor } from "@/lib/auth";
 import {
   TermAuthenticationError,
   TermAuthorizationError,
+  TermConflictError,
+  TermDateRangeError,
   TermNotFoundError,
   termService,
 } from "@/services/term.service";
@@ -54,6 +56,12 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
     if (error instanceof TermNotFoundError) {
       return NextResponse.json({ error: error.message }, { status: 404 });
+    }
+    if (error instanceof TermConflictError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    if (error instanceof TermDateRangeError) {
+      return NextResponse.json({ error: error.message }, { status: 422 });
     }
 
     console.error("Academic term update API error:", error);

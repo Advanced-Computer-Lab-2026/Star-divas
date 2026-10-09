@@ -167,7 +167,12 @@ function formatQueryString(filters: StudentFilterState) {
 
 const PAGE_SIZE = 20;
 
-export default function CoordinatorStudentsPage() {
+export default function CoordinatorStudentsPage({
+  workspace = "coordinator",
+}: {
+  workspace?: "coordinator" | "administrator";
+}) {
+  const directoryBasePath = workspace === "administrator" ? "/admin/students" : "/coordinator/students";
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -343,7 +348,7 @@ export default function CoordinatorStudentsPage() {
   return (
     <PageShell>
       <PageHeader
-        kicker="Coordinator workspace"
+        kicker={workspace === "administrator" ? "Administrator workspace" : "Coordinator workspace"}
         title="Students"
         description="Scheduling workflow progress and the next action for every GUC student."
       />
@@ -739,7 +744,7 @@ export default function CoordinatorStudentsPage() {
                         )}
 
                         <Link
-                          href={`/coordinator/students/${encodeURIComponent(
+                          href={`${directoryBasePath}/${encodeURIComponent(
                             student.studentId
                           )}${
                             student.academicTerm

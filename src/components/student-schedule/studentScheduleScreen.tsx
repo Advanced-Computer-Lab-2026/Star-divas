@@ -4,10 +4,12 @@
  * File overview: Controls the Student Schedule page states, including fetching,
  * loading, failures, refresh, and navigation back to the dashboard.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useStudentSchedule } from "@/hooks/useStudentSchedule";
 import type { ScheduleQuery } from "@/types/schedule.types";
 import Alert from "@/components/ui/alert";
+import DropDown from "@/components/ui/dropDown";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
@@ -21,8 +23,18 @@ function errorTitle(status: number): string {
   return "Unable to load schedule";
 }
 
-export default function StudentScheduleScreen({ children, ...query }: ScheduleQuery & { children?: ReactNode }) {
+export default function StudentScheduleScreen({
+  children,
+  termParam = "term",
+  ...query
+}: ScheduleQuery & { children?: ReactNode; termParam?: "term" | "termId" }) {
+  const router = useRouter();
   const { isLoading, isRefreshing, data, error, refresh } = useStudentSchedule(query);
+  const [selectedTerm, setSelectedTerm] = useState("");
+  const termChoices = error?.terms ?? [];
+  const activeSelectedTerm = termChoices.some((term) => term.id === selectedTerm)
+    ? selectedTerm
+    : termChoices[0]?.id ?? "";
   const title = query.studentId ? "Student schedule" : "Weekly schedule";
   const isBusy = isLoading || isRefreshing;
   const refreshAction = (
@@ -31,7 +43,19 @@ export default function StudentScheduleScreen({ children, ...query }: ScheduleQu
     </SecondaryButton>
   );
   const isExpectedEmpty = error?.status === 404;
-  const canRetry = error !== undefined && (error.status === 0 || error.status === 409 || error.status >= 500);
+  const needsTermChoice = error?.status === 409 && termChoices.length > 1;
+  const canRetry = error !== undefined
+    && !needsTermChoice
+    && (error.status === 0 || error.status === 409 || error.status >= 500);
+
+  function openSelectedTerm() {
+    if (!activeSelectedTerm) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("term");
+    url.searchParams.delete("termId");
+    url.searchParams.set(termParam, activeSelectedTerm);
+    router.push(`${url.pathname}?${url.searchParams.toString()}`);
+  }
 
   return (
     <PageShell>
@@ -49,14 +73,30 @@ export default function StudentScheduleScreen({ children, ...query }: ScheduleQu
           <>
             <PageHeader title={title} actions={refreshAction} />
             <Alert
-              tone={isExpectedEmpty ? "neutral" : "error"}
-              title={errorTitle(error.status)}
+              tone={isExpectedEmpty ? "neutral" : needsTermChoice ? "info" : "error"}
+              title={needsTermChoice ? "Choose an academic term" : errorTitle(error.status)}
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
+                <div className="min-w-0 flex-1">
                   <p>{error.message}</p>
                   {isExpectedEmpty ? (
                     <p className="mt-2">Your schedule will appear here when it is available for you to view.</p>
+                  ) : null}
+                  {needsTermChoice ? (
+                    <div className="mt-4 grid items-end gap-4 md:grid-cols-[minmax(0,24rem)_auto]">
+                      <DropDown
+                        label="Academic term"
+                        value={activeSelectedTerm}
+                        onChange={(event) => setSelectedTerm(event.target.value)}
+                      >
+                        {termChoices.map((term) => (
+                          <option key={term.id} value={term.id}>{`${term.season} ${term.academicYear}`}</option>
+                        ))}
+                      </DropDown>
+                      <SecondaryButton size="sm" onClick={openSelectedTerm} disabled={!activeSelectedTerm}>
+                        View selected term
+                      </SecondaryButton>
+                    </div>
                   ) : null}
                 </div>
                 {canRetry ? (

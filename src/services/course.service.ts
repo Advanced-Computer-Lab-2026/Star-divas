@@ -1,11 +1,18 @@
 import { courseRepository, type CourseDeleteResult, CourseRepository } from "@/repositories/course.repository";
 import type { IUserDocument } from "@/models/User";
 import type { CourseCatalogueInput, CourseCatalogueItem } from "@/types/course.types";
+import type { CourseImportResult } from "@/types/courseImport.types";
+import { validateCourseCsv } from "@/validators/courseImport.validator";
 
 export class CourseAuthenticationError extends Error {}
 export class CourseAuthorizationError extends Error {}
 export class CourseConflictError extends Error {}
 export class CoursePrerequisiteError extends Error {}
+export class CourseImportValidationError extends Error {
+  constructor(readonly errors: string[]) {
+    super("Correct the CSV row errors before importing.");
+  }
+}
 export class CourseNotFoundError extends Error {}
 
 export class CourseReferencedError extends Error {
@@ -47,6 +54,7 @@ export type CourseRepositoryPort = Pick<
   | "create"
   | "update"
   | "delete"
+  | "importMany"
 >;
 
 export class CourseService {
@@ -127,6 +135,35 @@ export class CourseService {
     if (result.kind === "referenced") {
       throw new CourseReferencedError(result.references);
     }
+  }
+
+  async importCsv(
+    csv: string,
+    actor: IUserDocument | null
+  ): Promise<CourseImportResult> {
+    assertAdministrator(actor);
+    const validation = validateCourseCsv(csv);
+    if (validation.errors.length > 0) {
+      throw new CourseImportValidationError(validation.errors);
+    }
+
+    const importedCodes = new Set(validation.rows.map(row => row.code));
+    const prerequisites = [...new Set(validation.rows.flatMap(row => row.prerequisites))];
+    const externalPrerequisites = prerequisites.filter(code => !importedCodes.has(code));
+    const existing = new Set(await this.courses.findExistingCodes(externalPrerequisites));
+    const missing = externalPrerequisites.filter(code => !existing.has(code));
+    if (missing.length > 0) {
+      const errors = validation.rows.flatMap((row, index) => row.prerequisites
+        .filter(code => missing.includes(code))
+        .map(code => `Row ${index + 2} (${row.code}): prerequisite ${code} is not in the catalogue or this file.`));
+      throw new CourseImportValidationError(errors);
+    }
+
+    await this.courses.importMany(validation.rows);
+    return {
+      importedCount: validation.rows.length,
+      courses: await this.courses.findAll(),
+    };
   }
 
   private async assertCourseCodeAvailable(
