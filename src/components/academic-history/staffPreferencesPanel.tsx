@@ -12,6 +12,7 @@ import type {
   PreferencesResponse,
   RankedPreference,
 } from "@/types/academicHistory.types";
+import { PREFERENCE_KIND_LABELS } from "@/constants";
 import { formatCairoDateTime } from "@/utils/format.utils";
 
 const ALLOW_DEMO_FALLBACK = process.env.NODE_ENV === "development";
@@ -32,15 +33,6 @@ function formatPreference(preference: RankedPreference): string {
       return `${preference.value.courseCode ?? "Any course"}, group ${preference.value.groupNumber}`;
   }
 }
-
-const PREFERENCE_LABELS: Record<RankedPreference["kind"], string> = {
-  preferDay: "Preferred day",
-  avoidDay: "Avoided day",
-  preferTimeRange: "Preferred time range",
-  avoidTimeRange: "Avoided time range",
-  preferGroup: "Preferred group",
-  dayOff: "Desired day off",
-};
 
 /** Read-only, priority-ordered preference card. The caller owns the section heading. */
 export function ReadOnlyPreferences({
@@ -70,7 +62,7 @@ export function ReadOnlyPreferences({
                 </span>
                 <div>
                   <p className="text-sm font-medium text-ink">
-                    {PREFERENCE_LABELS[preference.kind]}
+                    {PREFERENCE_KIND_LABELS[preference.kind]}
                   </p>
                   <p className="mt-1 text-sm text-body">{formatPreference(preference)}</p>
                 </div>

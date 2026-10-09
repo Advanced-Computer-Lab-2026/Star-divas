@@ -7,6 +7,7 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import Alert from "@/components/ui/alert";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
+import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import { TRANSCRIPT_SEASONS } from "@/constants";
 import {
@@ -30,6 +31,7 @@ export default function TranscriptView({
   const [selectedYear, setSelectedYear] = useState("");
   const [attendedYears, setAttendedYears] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [noRecords, setNoRecords] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [usingFallback, setUsingFallback] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -54,11 +56,22 @@ export default function TranscriptView({
     fetch(`/api/students/${encodeURIComponent(studentId)}/transcript${query}`, {
       headers: demoHeaders,
     })
-      .then((response) =>
-        response.ok ? response.json() : Promise.reject(new Error())
-      )
+      .then((response) => {
+        if (response.ok) return response.json();
+        if (response.status === 404 && !selectedYear) return { noRecords: true };
+        return Promise.reject(new Error());
+      })
       .then((result) => {
         if (cancelled) return;
+        if (result?.noRecords) {
+          setTranscript(null);
+          setAttendedYears([]);
+          setNoRecords(true);
+          setError("");
+          setUsingFallback(false);
+          return;
+        }
+        setNoRecords(false);
         const data: TranscriptResponse | undefined = result?.data;
         if (!data) throw new Error();
         setTranscript(data);
@@ -176,6 +189,10 @@ export default function TranscriptView({
                 </SecondaryButton>
               </div>
             </Alert>
+          ) : noRecords ? (
+            <EmptyState title="No transcript results yet">
+              Results appear here once the student has completed courses in an academic year.
+            </EmptyState>
           ) : !transcript ? (
             <Alert>Loading transcript…</Alert>
           ) : null}
