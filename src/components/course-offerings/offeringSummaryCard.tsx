@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useId } from "react";
 import Alert from "@/components/ui/alert";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
+import DisclosureButton from "@/components/ui/disclosureButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import OfferingDeleteControl from "@/components/course-offerings/offeringDeleteControl";
@@ -60,6 +61,7 @@ export default function OfferingSummaryCard({
     className = "",
 }: OfferingSummaryCardProps) {
     const isExpanded = isExpandedProp ?? isSelectedProp ?? false;
+    const detailsId = useId();
 
     const offeringId = offering
         ? String(offering._id || (offering as { id?: string }).id || "")
@@ -103,24 +105,13 @@ export default function OfferingSummaryCard({
             )}
         >
             {/* Header / Clickable summary row */}
-            <div
-                role="button"
-                tabIndex={0}
-                onClick={handleHeaderClick}
-                onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        handleHeaderClick();
-                    }
-                }}
-                aria-expanded={isExpanded}
-                className="p-4 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border"
-            >
+            <div className="relative p-4 cursor-pointer select-none">
                 <div className="flex items-start justify-between gap-4 mb-2">
                     <div className="flex flex-wrap items-center gap-3">
                         <h3 className="text-title-md font-normal text-ink">
-                            {offering.courseCode}
+                            <DisclosureButton expanded={isExpanded} controls={detailsId} onClick={handleHeaderClick}>
+                                {offering.courseCode}
+                            </DisclosureButton>
                         </h3>
                         <StatusBadge tone={offering.isPublished ? "success" : "neutral"} dot>
                             {offering.isPublished ? "Published" : "Draft"}
@@ -128,7 +119,7 @@ export default function OfferingSummaryCard({
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
-                        <span className="hidden sm:inline-block text-sm text-muted">
+                        <span aria-hidden="true" className="hidden sm:inline-block text-sm text-muted">
                             {isExpanded ? "Hide details" : "Show details"}
                         </span>
                         <div
@@ -167,6 +158,7 @@ export default function OfferingSummaryCard({
 
             {/* Smoothly animated expandable details section */}
             <div
+                id={detailsId}
                 inert={!isExpanded}
                 className={`
                     grid transition-all

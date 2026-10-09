@@ -9,7 +9,9 @@ import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
 import StatusBadge from "@/components/ui/statusBadge";
+import SecondaryButton from "@/components/ui/secondaryButton";
 import TextField from "@/components/ui/textField";
+import { humanizeLabel } from "@/utils/format.utils";
 import CourseCatalogueDialog from "@/components/admin/courseCatalogueDialog";
 import CourseDetailsDialog from "@/components/admin/courseDetailsDialog";
 import CourseDeleteDialog from "@/components/admin/courseDeleteDialog";
@@ -24,10 +26,6 @@ function redirectIfUnauthenticated(status: number): boolean {
   if (status !== 401) return false;
   window.location.replace("/api/auth/logout");
   return true;
-}
-
-function displayCourseType(value: CourseCatalogueItem["courseType"]): string {
-  return value === "huma" ? "Huma" : value[0].toUpperCase() + value.slice(1);
 }
 
 const SEMESTER_FILTER_OPTIONS = [
@@ -52,6 +50,7 @@ export default function CourseCataloguePage() {
   );
   const [courseToDelete, setCourseToDelete] =
     useState<CourseCatalogueItem | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,7 +89,13 @@ export default function CourseCataloguePage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadToken]);
+
+  function handleRetry() {
+    setLoadError("");
+    setIsLoading(true);
+    setReloadToken((token) => token + 1);
+  }
 
   const visibleCourses = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -221,7 +226,12 @@ export default function CourseCataloguePage() {
 
           {loadError ? (
             <Alert tone="error" title="Unable to load course catalogue">
-              {loadError}
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <span>{loadError}</span>
+                <SecondaryButton size="sm" onClick={handleRetry}>
+                  Retry
+                </SecondaryButton>
+              </div>
             </Alert>
           ) : isLoading ? (
             <Alert tone="neutral">Loading course catalogue…</Alert>
@@ -264,7 +274,6 @@ export default function CourseCataloguePage() {
                         key={course.id}
                         tabIndex={0}
                         aria-label={`View details for ${course.code}, ${course.title}`}
-                        aria-haspopup="dialog"
                         onClick={() => setSelectedCourse(course)}
                         onKeyDown={(event) => {
                           if (event.key === "Enter" || event.key === " ") {
@@ -284,7 +293,7 @@ export default function CourseCataloguePage() {
                         </td>
                         <td className="px-4 py-3">
                           <StatusBadge>
-                            {displayCourseType(course.courseType)}
+                            {humanizeLabel(course.courseType)}
                           </StatusBadge>
                         </td>
                         <td className="px-4 py-3 text-body">

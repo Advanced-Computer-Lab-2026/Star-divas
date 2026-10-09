@@ -13,23 +13,12 @@ import DropDown from "@/components/ui/dropDown";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import TextField from "@/components/ui/textField";
 import { TERM_SEASONS } from "@/constants";
+import { TERM_DATE_FIELDS } from "@/components/admin/termDateFields";
 import type { AcademicTerm, AcademicTermInput } from "@/types/term.types";
 import {
   createTermSchema,
   updateTermDatesSchema,
 } from "@/validators/term.validator";
-
-const DATE_FIELDS = [
-  { key: "termStart", label: "Term start date" },
-  { key: "termEnd", label: "Term end date" },
-  { key: "teachingStart", label: "Teaching start date" },
-  { key: "teachingEnd", label: "Teaching end date" },
-  { key: "advisingDeadline", label: "Advising deadline" },
-  {
-    key: "swapDeadline",
-    label: "Normal-student whole-schedule-swap deadline",
-  },
-] as const;
 
 const EMPTY_FORM: AcademicTermInput = {
   academicYear: "",
@@ -245,7 +234,7 @@ export default function AcademicTermDialog({
               />
             </>
           )}
-          {DATE_FIELDS.map(({ key, label }, index) => (
+          {TERM_DATE_FIELDS.map(({ key, label }, index) => (
             <TextField
               key={key}
               type="date"

@@ -9,16 +9,9 @@ import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import AcademicTermDialog from "@/components/admin/academicTermDialog";
+import { TERM_DATE_FIELDS } from "@/components/admin/termDateFields";
+import { formatCairoDate } from "@/utils/format.utils";
 import type { AcademicTerm } from "@/types/term.types";
-
-const DATE_FIELDS = [
-  { key: "termStart", label: "Term starts" },
-  { key: "termEnd", label: "Term ends" },
-  { key: "teachingStart", label: "Teaching starts" },
-  { key: "teachingEnd", label: "Teaching ends" },
-  { key: "advisingDeadline", label: "Advising deadline" },
-  { key: "swapDeadline", label: "Whole-schedule-swap deadline" },
-] as const;
 
 interface ApiResponse<T> {
   data?: T;
@@ -32,10 +25,7 @@ function redirectIfUnauthenticated(status: number): boolean {
 }
 
 function displayDate(value: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  }).format(new Date(`${value}T00:00:00.000Z`));
+  return formatCairoDate(`${value}T00:00:00.000Z`);
 }
 
 export default function AcademicTermsPage() {
@@ -46,6 +36,7 @@ export default function AcademicTermsPage() {
   const [dialogTerm, setDialogTerm] = useState<AcademicTerm | "create" | null>(
     null
   );
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,7 +75,13 @@ export default function AcademicTermsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadToken]);
+
+  function handleRetry() {
+    setLoadError("");
+    setIsLoading(true);
+    setReloadToken((token) => token + 1);
+  }
 
   function saveTerm(term: AcademicTerm, mode: "create" | "edit") {
     setTerms((current) =>
@@ -128,7 +125,12 @@ export default function AcademicTermsPage() {
 
           {loadError ? (
             <Alert tone="error" title="Unable to load terms">
-              {loadError}
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <span>{loadError}</span>
+                <SecondaryButton size="sm" onClick={handleRetry}>
+                  Retry
+                </SecondaryButton>
+              </div>
             </Alert>
           ) : isLoading ? (
             <Alert tone="neutral">Loading academic terms…</Alert>
@@ -144,14 +146,9 @@ export default function AcademicTermsPage() {
                   className="rounded-md border border-hairline bg-canvas p-6"
                 >
                   <div className="flex flex-col gap-4 border-b border-hairline pb-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <h3 className="text-title-md font-normal text-ink">
-                        {term.season} {term.academicYear}
-                      </h3>
-                      <p className="mt-1 text-sm text-muted">
-                        Academic term
-                      </p>
-                    </div>
+                    <h3 className="text-title-md font-normal text-ink">
+                      {term.season} {term.academicYear}
+                    </h3>
                     <SecondaryButton
                       size="sm"
                       onClick={() => {
@@ -165,7 +162,7 @@ export default function AcademicTermsPage() {
                   </div>
 
                   <dl className="grid gap-4 pt-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {DATE_FIELDS.map(({ key, label }) => (
+                    {TERM_DATE_FIELDS.map(({ key, label }) => (
                       <div key={key}>
                         <dt className="text-caption text-muted">{label}</dt>
                         <dd className="mt-1 text-sm font-medium text-ink">

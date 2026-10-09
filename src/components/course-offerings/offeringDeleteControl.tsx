@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import SecondaryButton from "@/components/ui/secondaryButton";
 
 export interface OfferingDeleteControlProps {
@@ -19,6 +19,7 @@ export default function OfferingDeleteControl({
 }: OfferingDeleteControlProps) {
     const [isConfirming, setIsConfirming] = useState(false);
     const isBlocked = assignedCount > 0;
+    const blockedReasonId = useId();
 
     if (isConfirming) {
         return (
@@ -45,20 +46,28 @@ export default function OfferingDeleteControl({
         );
     }
 
-    return (
+    const button = (
         <SecondaryButton
             size="md"
             tone="danger"
             onClick={() => setIsConfirming(true)}
             disabled={disabled || isDeleting || isBlocked}
-            title={
-                isBlocked
-                    ? `This offering can't be deleted while ${assignedCount} student ${assignedCount === 1 ? "assignment depends" : "assignments depend"} on it`
-                    : "Delete course offering"
-            }
+            aria-describedby={isBlocked ? blockedReasonId : undefined}
         >
             {isDeleting ? "Deleting…" : "Delete offering"}
         </SecondaryButton>
+    );
+
+    if (!isBlocked) return button;
+
+    return (
+        <div className="flex flex-wrap items-center gap-2">
+            {button}
+            <p id={blockedReasonId} className="text-sm text-muted">
+                Delete is unavailable while {assignedCount}{" "}
+                {assignedCount === 1 ? "student is" : "students are"} assigned.
+            </p>
+        </div>
     );
 }
 

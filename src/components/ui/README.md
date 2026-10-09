@@ -18,6 +18,7 @@ Every UI builds from these instead of hand-rolling equivalents. They implement `
 | `alert.tsx` | Error, success, info (demo-data notices), and neutral (loading) messages |
 | `emptyState.tsx` | Empty lists and panels |
 | `passwordToggle.tsx` | Show/hide control for a password `TextField`'s `trailing` slot (44px) |
+| `disclosureButton.tsx` | Text-only toggle in an expandable card's heading; stretches over the header row |
 | `selectableTile.tsx` | Multi-line toggle card (`aria-pressed`), for example picking a slot |
 
 ```tsx
