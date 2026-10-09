@@ -275,7 +275,7 @@ Completed for requirement 49:
 - Next.js route type generation: passed.
 - `tsc --noEmit --incremental false`: passed.
 - `npm run build`: passed and registered `/api/schedules/weekly/pdf` as a dynamic route.
-- Targeted UI audit before and after implementation: 0 findings.
+- Targeted UI audit before and after implementation: 0 scan findings at the time. The 9 Oct 2026 full audit found and fixed further issues the scan could not see (section title sizes, empty states, header actions).
 - Backend audit before and after implementation: completed. The repository-wide pre-existing findings remain; the two added scanner findings are false positives on the thin PDF route because authentication and `try/catch` error mapping live in `schedulePdfHandler`, matching the existing route-handler factory pattern.
 - Running development-server check: the PDF endpoint returned 401 with `{"error":"Sign in to download your schedule."}` before attempting a database read.
 - Live database health check: the configured Atlas URI could not be reached because DNS returned `querySrv ETIMEOUT`; no database document was changed.
@@ -296,7 +296,7 @@ Completed for requirement 34:
 - Next.js route type generation: passed.
 - `tsc --noEmit --incremental false`: passed.
 - `npm run build`: passed for all routes and pages.
-- Targeted UI audit for Student Schedule: 0 findings.
+- Targeted UI audit for Student Schedule: 0 scan findings (re-audited 9 Oct 2026).
 - Backend audit: completed; it reports repository-wide pre-existing findings. The requirement 34 template model follows the documented model/collection convention, and its repository uses the existing shared connection path. The audit's schedule repository connection warning is a text-scan false positive because this repository calls `getDatabase()` rather than a function literally named `connectToDatabase()`.
 
 The focused tests prove:

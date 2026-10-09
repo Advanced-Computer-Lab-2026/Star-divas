@@ -8,8 +8,8 @@ Section names in brackets refer to `docs/DESIGN.md`.
 - Text roles: `text-ink` for headings and strong values, `text-body` for running text, `text-muted` for captions and secondary info. `text-border-strong` is reserved for placeholders and disabled text.
 - Semantic colors carry meaning only: `error`, `error-border`, and `error-surface`; `success` and `success-border`; `info` and `info-border`. [Colors > Semantic]
 - Modal backdrops use the semantic `overlay` token, derived from `surface-dark`; do not add opacity modifiers to color utilities.
-- Signature colors (`signature-*`) are for full signature cards only, never for badges, chips, counters, or notices. [Colors > Signature Card Surfaces]
-- `surface-dark` and `on-dark` are for marketing-style hero cards only; app pages don't use dark hero panels.
+- Signature colors (`signature-*`) are for full signature cards only, never for badges, chips, dots, counters, text accents, or notices. [Colors > Signature Card Surfaces] Full information cards are allowed and user-confirmed on Profile, Notifications, and Wallet: `rounded-md border border-signature-coral bg-signature-coral p-6 text-on-primary` (coral) and `border-signature-cream bg-signature-cream p-6 text-ink` (cream).
+- `surface-dark`, `on-dark`, and `signature-forest` are for marketing-style hero cards only; app pages, including the auth screens, don't use dark hero panels.
 
 ## Typography [Typography]
 
@@ -23,6 +23,8 @@ Section names in brackets refer to `docs/DESIGN.md`.
 | Label / caption | `text-caption text-muted` or `text-sm text-muted` |
 
 - 14px floor: no `text-xs` or arbitrary sizes below 14px.
+- Only token sizes: `text-sm`, `text-base`, `text-caption`, `text-title-md`, `text-title-lg`, `text-display-md`. Tailwind defaults like `text-lg`, `text-xl`, and `text-4xl` are drift.
+- One typeface family (Haas with system fallbacks). No `font-serif` or `italic` display text.
 - Weights 400 to 500 only. No `font-semibold` or `font-bold`.
 - No `uppercase` or letter-spacing utilities on labels.
 - `TYPOGRAPHY` in `src/constants/design.ts` mirrors these classes.
@@ -30,6 +32,9 @@ Section names in brackets refer to `docs/DESIGN.md`.
 ## Layout [Layout]
 
 - Pages render inside `PageShell`, which provides `px-4 md:px-6`, `py-section` (40px), and a `max-w-[1280px]` centred column. Use `md:px-6`, never `sm:px-6`.
+- Exception: `/login` and `/forgot-password` use the split `AuthCard` frame (form left; light `AuthSlides` panel right on `lg`: `bg-surface-soft` with a hairline left border, a white timetable card, Haas `text-display-md` phrases, 44px dot controls, a Pause control, and no autoplay under `prefers-reduced-motion`). The panel's dot buttons are a carousel control with no shared primitive.
+- `TopNav` collapses into the menu sheet below 1280px (`xl`), not 768px as DESIGN.md's marketing nav does, because the role link sets plus My profile and Notifications don't fit a tablet row. Links come from the signed-in role (`src/utils/navigation.utils.ts`); on `/advising/students/[id]/*` the student's links are appended to the viewer's own links.
+- Timetable days run Saturday to Thursday. Saturday is a valid slot day (team decision, 9 Oct 2026); don't flag Saturday slots.
 - Every page starts with `PageHeader`, which takes `kicker`, `title`, `description`, `meta`, and `actions`.
 - Major sections sit 40px apart: either `space-y-section py-section` on a wrapper, or `py-section` per section. Don't mix the two in one page.
 - Within a section, use `space-y-4` between the heading and the content.
@@ -64,7 +69,12 @@ Hand-rolled equivalents of these are findings.
 | Text input | `ui/textField` | 44px, `rounded-sm`, label, helper text, and error |
 | Select | `ui/dropDown` | Never a native `<select>`. `<option>` children must be single strings: use template literals, not `{a} {b}` |
 | Filter pills / tabs | `ui/filterChip` + `ChipGroup` | `framed={false}` when the group already sits on a soft surface; `role="tab"` for tabs |
-| Status label | `ui/statusBadge` | `neutral`, `default`, `success`, `error`, `info`; optional `dot` |
+| Status label | `ui/statusBadge` | `neutral`, `default`, `success`, `error`, `info`; optional `dot`; `size="md"` (44px) only beside 44px controls |
+| Selectable card | `ui/selectableTile` | Multi-line toggle card (`aria-pressed`), `p-4`, selected = `border-border-strong bg-surface-soft`; content must be `span`s |
+| Password show/hide | `ui/passwordToggle` | Goes in `TextField`'s `trailing` slot; 44px |
+| Slot type label | `shared/slotTypeBadge` | Neutral `StatusBadge`; the same everywhere (Offerings, Templates, Schedule) |
+| Workflow status | `shared/workflowStatusBadge` | One label and tone map for workflow statuses |
+| Dates and enum labels | `@/utils/format.utils` | `formatCairoDateTime` ("6 Oct 2026, 12:15"), `formatCairoDate`, `humanizeLabel` (sentence case), `formatSeason` |
 | Notice / error / success / loading | `ui/alert` | `tone="error"` (role alert), `success`, `info` (demo-data notices), `neutral` (loading) |
 | Empty list | `ui/emptyState` | Optional `title`, `action`, `align` |
 | Page wrapper | `shared/pageShell` | |
