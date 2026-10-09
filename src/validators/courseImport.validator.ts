@@ -64,9 +64,9 @@ export function validateCourseCsv(input: string): CourseCsvImportValidation {
   try {
     records = parseCsv(input.replace(/^\uFEFF/, ""));
   } catch (error) {
-    return { rows: [], errors: [error instanceof Error ? error.message : "Invalid CSV file."] };
+    return { rows: [], rowNumbers: [], errors: [error instanceof Error ? error.message : "Invalid CSV file."] };
   }
-  if (records.length < 2) return { rows: [], errors: ["Add a header row and at least one course row."] };
+  if (records.length < 2) return { rows: [], rowNumbers: [], errors: ["Add a header row and at least one course row."] };
 
   const headers = records[0].map(header => header.trim());
   const duplicates = headers.filter((header, index) => header && headers.indexOf(header) !== index);
@@ -74,10 +74,11 @@ export function validateCourseCsv(input: string): CourseCsvImportValidation {
   for (const header of REQUIRED_HEADERS) {
     if (!headers.includes(header)) errors.push(`Header: missing required column ${header}.`);
   }
-  if (errors.length > 0) return { rows: [], errors };
+  if (errors.length > 0) return { rows: [], rowNumbers: [], errors };
 
   const column = (values: string[], name: string) => values[headers.indexOf(name)]?.trim() ?? "";
   const rows: CourseCatalogueInput[] = [];
+  const rowNumbers: number[] = [];
   const codes = new Set<string>();
   records.slice(1).forEach((values, offset) => {
     const rowNumber = offset + 2;
@@ -124,7 +125,8 @@ export function validateCourseCsv(input: string): CourseCsvImportValidation {
     }
     codes.add(parsed.data.code);
     rows.push(parsed.data);
+    rowNumbers.push(rowNumber);
   });
   if (rows.length === 0 && errors.length === 0) errors.push("Add at least one non-empty course row.");
-  return { rows, errors };
+  return { rows, rowNumbers, errors };
 }

@@ -2,6 +2,7 @@ import type { CourseCatalogueInput, CourseCatalogueItem } from "@/types/course.t
 
 export interface CourseCsvImportValidation {
   rows: CourseCatalogueInput[];
+  rowNumbers: number[];
   errors: string[];
 }
 export interface CourseImportResult {

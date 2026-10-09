@@ -155,7 +155,7 @@ export class CourseService {
     if (missing.length > 0) {
       const errors = validation.rows.flatMap((row, index) => row.prerequisites
         .filter(code => missing.includes(code))
-        .map(code => `Row ${index + 2} (${row.code}): prerequisite ${code} is not in the catalogue or this file.`));
+        .map(code => `Row ${validation.rowNumbers[index]} (${row.code}): prerequisite ${code} is not in the catalogue or this file.`));
       throw new CourseImportValidationError(errors);
     }
 
