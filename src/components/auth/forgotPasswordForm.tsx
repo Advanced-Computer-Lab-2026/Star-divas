@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Alert from "@/components/ui/alert";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
+import PasswordToggle from "@/components/ui/passwordToggle";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import TextField from "@/components/ui/textField";
 import {
@@ -38,7 +39,7 @@ async function postJson(
 }
 
 const backToLogin = (
-    <Link href={LOGIN_PATH} className="font-medium text-ink underline active:opacity-75">
+    <Link href={LOGIN_PATH} className="inline-flex min-h-11 items-center rounded-sm font-medium text-link active:text-link-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border">
         Back to log in
     </Link>
 );
@@ -53,6 +54,7 @@ export default function ForgotPasswordForm() {
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [showPasswords, setShowPasswords] = useState(false);
 
     const requestCode = async (isResend: boolean) => {
         setError(null);
@@ -168,7 +170,14 @@ export default function ForgotPasswordForm() {
                 <TextField
                     id="reset-new-password"
                     label="New password"
-                    type="password"
+                    type={showPasswords ? "text" : "password"}
+                    trailing={
+                        <PasswordToggle
+                            shown={showPasswords}
+                            onToggle={() => setShowPasswords((shown) => !shown)}
+                            fieldLabel="new passwords"
+                        />
+                    }
                     name="newPassword"
                     autoComplete="new-password"
                     helperText={`At least ${PASSWORD_MIN_LENGTH} characters, with a letter and a number.`}
@@ -180,7 +189,7 @@ export default function ForgotPasswordForm() {
                 <TextField
                     id="reset-confirm-password"
                     label="Confirm new password"
-                    type="password"
+                    type={showPasswords ? "text" : "password"}
                     name="confirmPassword"
                     autoComplete="new-password"
                     error={passwordMismatch}

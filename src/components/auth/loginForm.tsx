@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Alert from "@/components/ui/alert";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
+import PasswordToggle from "@/components/ui/passwordToggle";
 import TextField from "@/components/ui/textField";
 import { FORGOT_PASSWORD_PATH } from "@/constants/auth";
 import AuthCard from "./authCard";
@@ -71,14 +72,7 @@ export default function LoginForm({ passwordWasReset = false }: { passwordWasRes
                     name="password"
                     autoComplete="current-password"
                     trailing={
-                        <button
-                            type="button"
-                            onClick={() => setShowPassword((shown) => !shown)}
-                            aria-pressed={showPassword}
-                            className="h-9 cursor-pointer rounded-sm px-2 text-sm font-medium text-muted active:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border"
-                        >
-                            {showPassword ? "Hide" : "Show"}
-                        </button>
+                        <PasswordToggle shown={showPassword} onToggle={() => setShowPassword((shown) => !shown)} />
                     }
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
@@ -96,7 +90,7 @@ export default function LoginForm({ passwordWasReset = false }: { passwordWasRes
                 </CreateSomethingButton>
                 <Link
                     href={FORGOT_PASSWORD_PATH}
-                    className="flex min-h-11 items-center justify-center text-sm font-medium text-ink underline active:opacity-75"
+                    className="flex min-h-11 items-center justify-center rounded-sm text-sm font-medium text-link active:text-link-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border"
                 >
                     Forgot your password?
                 </Link>
