@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Academic Terms",
+  title: "Academic terms",
   description: "Create academic terms and manage their registration and advising dates.",
 };
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Course Catalogue",
+  title: "Course catalogue",
   description: "Create, view, update, and delete courses in the GUC catalogue.",
 };
 

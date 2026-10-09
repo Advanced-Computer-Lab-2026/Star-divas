@@ -66,7 +66,7 @@ export default function CourseDetailsDialog({
       <div className="space-y-6 p-6">
         <header className="flex flex-col gap-4 border-b border-hairline pb-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-2">
-            <p className="text-caption text-muted">Course catalogue · Full details</p>
+            <p className="text-caption text-muted">Course catalogue</p>
             <div className="flex flex-wrap items-center gap-2">
               <h2
                 id="course-details-title"
