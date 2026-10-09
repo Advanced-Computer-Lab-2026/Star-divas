@@ -8,6 +8,7 @@ import EmptyState from "@/components/ui/emptyState";
 import SectionHeading from "@/components/shared/sectionHeading";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
+import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import { cx } from "@/utils/classNames";
 import TemplateStudentAssigner from "./templateStudentAssigner";
 
@@ -45,6 +46,7 @@ export default function TemplateListCard({
   onEditTemplate,
   isLoading,
   error,
+  onRefresh,
 }: TemplateListCardProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -179,24 +181,24 @@ export default function TemplateListCard({
         >
           <div className="overflow-hidden">
             {tpl.slots && tpl.slots.length > 0 ? (
-              <div className="pt-3 space-y-4">
+              <div className="pt-4 space-y-4">
                 <div className="overflow-x-auto rounded-md border border-hairline">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-surface-soft text-muted border-b border-hairline">
+                    <thead className="bg-surface-soft text-muted">
                       <tr>
-                        <th className="px-4 py-3 font-medium">Course</th>
-                        <th className="px-4 py-3 font-medium">Type</th>
-                        <th className="px-4 py-3 font-medium">Day</th>
-                        <th className="px-4 py-3 font-medium">Time</th>
-                        <th className="px-4 py-3 font-medium">Room</th>
-                        <th className="px-4 py-3 font-medium">Slot ID</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Course</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Type</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Day</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Time</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Room</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Slot ID</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-hairline">
                       {tpl.slots.map((s) => (
                         <tr key={s.slotId} className="bg-canvas">
                           <td className="px-4 py-3 font-medium text-ink">{s.courseCode}</td>
-                          <td className="px-4 py-3 capitalize text-body">{s.type}</td>
+                          <td className="px-4 py-3"><SlotTypeBadge type={s.type} /></td>
                           <td className="px-4 py-3 text-body">{s.day}</td>
                           <td className="px-4 py-3 text-body">
                             {s.startTime} &ndash; {s.endTime}
@@ -209,15 +211,13 @@ export default function TemplateListCard({
                   </table>
                 </div>
 
-                {/* Requirement 30: Student assignment section */}
                 {tpl.isPublished ? (
                   <TemplateStudentAssigner template={tpl} />
                 ) : (
-                  <div className="mt-3">
-                    <Alert tone="neutral">
-                      This standard template is in <strong>Draft</strong>. Per Requirement 30, coordinators can only assign students to <strong>Published</strong> templates. Edit this template above to publish it before assigning students.
-                    </Alert>
-                  </div>
+                  <Alert tone="neutral">
+                    This template is a draft. Students can only be assigned to published templates.
+                    Edit the template to publish it before assigning students.
+                  </Alert>
                 )}
               </div>
             ) : null}
@@ -228,9 +228,10 @@ export default function TemplateListCard({
   };
 
   return (
-    <div className="rounded-md border border-hairline bg-canvas p-6 space-y-6">
+    <section aria-labelledby="schedule-templates-title" className="space-y-4">
       <SectionHeading
-        title="Created Schedule Templates"
+        id="schedule-templates-title"
+        title="Schedule templates"
         count={filteredTemplates.length}
         description={
           activeTerm === "all"
@@ -240,10 +241,10 @@ export default function TemplateListCard({
       />
 
       {/* Filters Bar: Term, Semester, Study Group */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-b border-hairline pb-5">
+      <div className="grid grid-cols-1 gap-4 rounded-md border border-hairline bg-surface-soft p-4 sm:grid-cols-3">
         <div>
           <DropDown
-            label="Academic Term"
+            label="Academic term"
             value={activeTerm}
             options={termOptions}
             onChange={(e) => handleTermChange(e.target.value)}
@@ -259,7 +260,7 @@ export default function TemplateListCard({
         </div>
         <div>
           <DropDown
-            label="Study Group"
+            label="Study group"
             value={activeGroup}
             options={groupOptions}
             onChange={(e) => handleGroupChange(e.target.value)}
@@ -268,29 +269,40 @@ export default function TemplateListCard({
       </div>
 
       {isLoading ? (
-        <Alert tone="neutral">Loading schedule templates...</Alert>
+        <Alert tone="neutral">Loading schedule templates…</Alert>
       ) : error ? (
-        <Alert tone="error">{error}</Alert>
+        <Alert tone="error">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p>{error}</p>
+            {onRefresh ? (
+              <SecondaryButton size="sm" onClick={onRefresh}>
+                Retry
+              </SecondaryButton>
+            ) : null}
+          </div>
+        </Alert>
       ) : templates.length === 0 ? (
-        <EmptyState title="No standard schedule templates created yet">
-          Use the creation form above to configure a weekly template for a study group.
+        <EmptyState title="No schedule templates created yet">
+          Use Create schedule template to configure a weekly template for a study group.
         </EmptyState>
       ) : filteredTemplates.length === 0 ? (
-        <div className="py-8 text-center space-y-3">
-          <p className="text-sm text-muted">
-            No schedule templates match the selected filters.
-          </p>
-          <SecondaryButton
-            size="sm"
-            onClick={() => {
-              handleTermChange("all");
-              handleSemesterChange("all");
-              handleGroupChange("all");
-            }}
-          >
-            Reset filters
-          </SecondaryButton>
-        </div>
+        <EmptyState
+          title="No matching schedule templates"
+          action={
+            <SecondaryButton
+              size="sm"
+              onClick={() => {
+                handleTermChange("all");
+                handleSemesterChange("all");
+                handleGroupChange("all");
+              }}
+            >
+              Clear filters
+            </SecondaryButton>
+          }
+        >
+          No schedule templates match the selected filters.
+        </EmptyState>
       ) : activeTerm === "all" ? (
         <div className="space-y-6">
           {termGroups.map((group, groupIdx) => (
@@ -301,11 +313,9 @@ export default function TemplateListCard({
                 groupIdx > 0 && "border-t border-hairline pt-6"
               )}
             >
-              <div className="flex items-center justify-between pb-1">
-                <span className="text-sm font-semibold tracking-wider uppercase text-ink">
-                  {group.termLabel}
-                </span>
-                <span className="text-caption text-muted">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-base font-medium text-ink">{group.termLabel}</h3>
+                <span className="text-sm text-muted">
                   {group.templates.length} {group.templates.length === 1 ? "template" : "templates"}
                 </span>
               </div>
@@ -321,6 +331,6 @@ export default function TemplateListCard({
           {filteredTemplates.map(renderTemplateRow)}
         </div>
       )}
-    </div>
+    </section>
   );
 }

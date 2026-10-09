@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Standard Schedule Templates | GUC Advising",
+  title: "Schedule templates | GUC Advising",
   description:
     "Coordinator management for normal student standard schedule templates by major, semester and study group.",
 };
