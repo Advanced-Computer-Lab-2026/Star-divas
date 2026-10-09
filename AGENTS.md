@@ -163,6 +163,8 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 9 Oct 2026: Repaired missing optional WASM dependency entries in `package-lock.json` after a clean `npm ci` rejected the lockfile on `30daccb`. No `package.json` requirements or existing locked package versions changed. Verified a clean `npm ci --ignore-scripts`, tests, lint, and production build; retain these entries for reproducible installs.
+
 - 8 Oct 2026: On `/admin/course-offerings`, the header "Student directory" link now uses `secondaryButtonClasses({ size: "md" })` so it matches the 48px "Create course offering" CTA, and the CTA's animated wrapper is `flex` to remove inline line-box offset. Keep both header actions at the `md` size.
 
 - 8 Oct 2026: Widened the `/coordinator/students` page container beyond the shared 1280px default and allowed table headings/dates to wrap so the account-status column fits without desktop horizontal scrolling. Narrow-screen tables retain their scroll container.
