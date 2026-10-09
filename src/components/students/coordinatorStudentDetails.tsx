@@ -11,12 +11,13 @@ import StatusBadge from "@/components/ui/statusBadge";
 import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 import { AdvisingStudentDetailsView } from "@/components/advisors/advisingStudentDetails";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
+import { STUDENT_TYPE_LABELS, type StudentType } from "./studentTypeLabels";
 
 type StudentDetails = {
   studentId: string;
   fullName: string;
   email: string;
-  studentType: "normalStudent" | "advisingStudent";
+  studentType: StudentType;
   major: string | null;
   currentSemester: number | null;
   assignedAdvisorName: string | null;
@@ -69,7 +70,7 @@ export function CoordinatorStudentDetails({ studentId, termId }: { studentId: st
   const details: Array<[string, string]> = student ? [
     ["Student ID", student.studentId],
     ["GUC email", student.email],
-    ["Student type", humanizeLabel(student.studentType)],
+    ["Student type", STUDENT_TYPE_LABELS[student.studentType]],
     ["Major", student.major ?? "Undeclared"],
     ["Current semester", student.currentSemester?.toString() ?? "—"],
     ["Academic standing", humanizeLabel(student.academicStanding)],

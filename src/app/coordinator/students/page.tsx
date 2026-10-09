@@ -16,7 +16,13 @@ import WorkflowStatusBadge, {
 } from "@/components/shared/workflowStatusBadge";
 import AssignScheduleModal, { StudentToAssign } from "@/components/coordinator/assignScheduleModal";
 import { StudentAccountStatusDialog } from "@/components/students/studentAccountStatusDialog";
-import type { AccountStatus } from "@/constants";
+import { STUDENT_TYPE_LABELS } from "@/components/students/studentTypeLabels";
+import {
+  ACADEMIC_STANDINGS,
+  ACCOUNT_STATUSES,
+  MAJORS,
+  type AccountStatus,
+} from "@/constants";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 
 type WorkflowStatus =
@@ -107,9 +113,7 @@ const WORKFLOW_STATUSES = [
   "reopened",
 ] as const;
 
-const MAJORS = ["CS", "DMET"] as const;
-const ACADEMIC_STANDINGS = ["good", "probation"] as const;
-const ACCOUNT_STATUSES = ["active", "inactive"] as const;
+const SEMESTERS = Array.from({ length: 10 }, (_, index) => index + 1);
 
 const BLOCKING_STEPS = [
   "Create a schedule",
@@ -388,8 +392,8 @@ export default function CoordinatorStudentsPage() {
               }
             >
               <option value="">All student types</option>
-              <option value="normalStudent">Normal students</option>
-              <option value="advisingStudent">Advising students</option>
+              <option value="normalStudent">{STUDENT_TYPE_LABELS.normalStudent}</option>
+              <option value="advisingStudent">{STUDENT_TYPE_LABELS.advisingStudent}</option>
             </DropDown>
 
             <DropDown
@@ -439,13 +443,11 @@ export default function CoordinatorStudentsPage() {
               }
             >
               <option value="">All semesters</option>
-              {Array.from({ length: 20 }, (_, index) => index + 1).map(
-                (semester) => (
-                  <option key={semester} value={String(semester)}>
-                    {semester}
-                  </option>
-                )
-              )}
+              {SEMESTERS.map((semester) => (
+                <option key={semester} value={String(semester)}>
+                  {semester}
+                </option>
+              ))}
             </DropDown>
 
             <DropDown
@@ -461,7 +463,7 @@ export default function CoordinatorStudentsPage() {
               <option value="">All standings</option>
               {ACADEMIC_STANDINGS.map((standing) => (
                 <option key={standing} value={standing}>
-                  {standing === "good" ? "Good" : "Probation"}
+                  {humanizeLabel(standing)}
                 </option>
               ))}
             </DropDown>
@@ -497,7 +499,7 @@ export default function CoordinatorStudentsPage() {
               <option value="">All account statuses</option>
               {ACCOUNT_STATUSES.map((status) => (
                 <option key={status} value={status}>
-                  {status === "active" ? "Active" : "Inactive"}
+                  {humanizeLabel(status)}
                 </option>
               ))}
             </DropDown>
@@ -584,10 +586,8 @@ export default function CoordinatorStudentsPage() {
                     </td>
 
                     <td className="px-4 py-3">
-                      <p className="text-body">
-                        {student.studentType === "normalStudent"
-                          ? "Normal"
-                          : "Advising"}
+                      <p className="whitespace-nowrap text-body">
+                        {STUDENT_TYPE_LABELS[student.studentType]}
                       </p>
                       <p className="mt-1 text-muted">
                         {student.major ?? "Undeclared"}

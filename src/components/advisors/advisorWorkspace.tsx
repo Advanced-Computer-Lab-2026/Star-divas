@@ -14,6 +14,7 @@ import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import { TextField } from "@/components/ui/textField";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
+import { STUDENT_TYPE_LABELS } from "@/components/students/studentTypeLabels";
 import { advisorRequest } from "./advisorUi";
 import MembershipNotifications from "./membershipNotifications";
 import type { AdvisorActor, AdvisorSummary, AdvisorTerm, AdvisingStudentPage } from "@/types/advisor.types";
@@ -98,34 +99,22 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
   const matchingAdvisors = options?.advisors.filter(advisor =>
     !advisorSearch || advisor.email.toLowerCase().includes(advisorSearch) || advisor.fullName.toLowerCase().includes(advisorSearch)
   ) ?? [];
-  const workspaceLinks = [
-    ...(coordinator ? [
-      { href: "/coordinator/students", label: "Students", active: false },
-      { href: "/coordinator/advisors", label: "Advisors", active: true },
-    ] : [{ href: "/advisor/students", label: "Advising students", active: true }]),
-  ];
   return <PageShell>
     <PageHeader
       kicker={coordinator ? "Coordinator workspace" : "Advisor workspace"}
       title={coordinator ? "Manage advisors" : "Advising students"}
       description={coordinator ? "Manage advisor membership and assign the right advisor to each student." : "Find any advising student and review their academic and advising details."}
-      meta={<>
-        <nav aria-label="Advising workspace" className="flex flex-wrap gap-6">
-          {workspaceLinks.map(link => <Link key={link.href} href={link.href} aria-current={link.active ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center rounded-sm text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border ${link.active ? "font-medium text-ink" : "text-muted active:text-ink"}`}>{link.label}</Link>)}
-        </nav>
-        {options?.demoMode && <p>Local demo using {options.actor.fullName} · {options.actor.email}</p>}
-      </>}
+      meta={options?.demoMode ? <p>Local demo using {options.actor.fullName} · {options.actor.email}</p> : undefined}
     />
 
     <div className="space-y-section py-section">
-    {!coordinator && <MembershipNotifications />}
     {(options?.demoMode || error) && <div className="space-y-3">
       {options?.demoMode && <Alert tone="info">
         Local-only demo data: changes stay in this development server&apos;s memory, reset when it restarts, and never reach MongoDB or send email.
       </Alert>}
       {error && <Alert tone="error"><div className="flex flex-wrap items-center justify-between gap-4"><span>{error}</span><SecondaryButton size="sm" onClick={() => { setLoading(true); setRefresh(value => value + 1); }}>Retry</SecondaryButton></div></Alert>}
     </div>}
+    {!coordinator && <MembershipNotifications />}
 
     {coordinator && <section className="space-y-4" aria-labelledby="membership-heading">
       <SectionHeading id="membership-heading" title="Add or remove an advisor"
@@ -138,7 +127,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
         </form>
         <div className="mt-4 space-y-3 empty:hidden">
           {actionError && <Alert tone="error">{actionError}</Alert>}
-          {emailError && <Alert tone="error">Notification email status could not be loaded: {emailError}</Alert>}
+          {emailError && <Alert tone="error"><div className="flex flex-wrap items-center justify-between gap-4"><span>Notification email status could not be loaded: {emailError}</span><SecondaryButton size="sm" onClick={() => { setEmailError(""); setRefresh(value => value + 1); }}>Retry</SecondaryButton></div></Alert>}
           {message && <Alert tone="success">{message}</Alert>}
         </div>
         {canManage && <div className="mt-6 border-t border-hairline pt-6">
@@ -156,7 +145,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
                 </StatusBadge>
                 <SecondaryButton size="sm" className="whitespace-nowrap" tone={advisor.inAdvisingSystem ? "danger" : "default"}
                   disabled={busy || !!membershipFeedback || (!advisor.inAdvisingSystem && advisor.accountStatus !== "active")}
-                  aria-label={`${advisor.inAdvisingSystem ? "Remove" : "Add"} ${advisor.fullName}`}
+                  aria-label={`${advisor.inAdvisingSystem ? "Remove advisor" : "Add advisor"} ${advisor.fullName}`}
                   onClick={() => changeMembership(advisor)}>
                   {membershipAdvisorId === advisor._id && busy ? (advisor.inAdvisingSystem ? "Removing…" : "Adding…") :
                     membershipAdvisorId === advisor._id && membershipFeedback ? membershipFeedback : advisor.inAdvisingSystem ? "Remove advisor" : "Add advisor"}
@@ -178,9 +167,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
               <p className="text-ink">{event.recipientEmail} · {event.added ? "Added" : "Removed"}</p>
               <p className="mt-1 text-muted"><time dateTime={event.createdAt}>{formatCairoDateTime(event.createdAt)}</time></p>
             </div>
-            <span title="Sent to the advisor's profile">
-              <StatusBadge tone="success" dot>Sent</StatusBadge>
-            </span>
+            <StatusBadge tone="success" dot>Shown in profile</StatusBadge>
           </li>)}</ul>
           {emails.length > 3 && <div className="mt-4">
             <SecondaryButton size="sm" aria-expanded={showAllMembershipNotifications} aria-controls="membership-notification-list" onClick={() => setShowAllMembershipNotifications(value => !value)}>
@@ -192,7 +179,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
     </section>}
 
     <section className="space-y-4" aria-labelledby="students-heading">
-      <SectionHeading id="students-heading" title="Advising students" count={directory?.total}
+      <SectionHeading id="students-heading" title="All advising students" count={directory?.total}
         description="All advising students, including those assigned to other advisors." />
       <form onSubmit={event => event.preventDefault()} className="rounded-md border border-hairline bg-surface-soft p-4">
         <TextField label="Search students" placeholder="Student ID, full name or GUC email" value={filters.search}
@@ -233,7 +220,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
             <thead className="bg-surface-soft text-muted"><tr>{["Student", "Type / major", "Semester", "Assigned advisor", "Academic term", "Schedule status", "Pending requests", "Workflow status", "Blocking step", "Last update", "Details"].map(heading => <th scope="col" key={heading} className="whitespace-nowrap px-4 py-3 font-medium">{heading}</th>)}</tr></thead>
             <tbody className="divide-y divide-hairline">{directory.students.map(student => <tr key={student._id} className="align-top">
               <td className="px-4 py-3"><p className="whitespace-nowrap font-medium text-ink">{student.fullName}</p><p className="mt-1 whitespace-nowrap text-muted">{student.studentId}</p><p className="mt-1 whitespace-nowrap text-muted">{student.email}</p></td>
-              <td className="px-4 py-3"><p className="text-body">Advising</p><p className="mt-1 text-muted">{student.major || "Undeclared"}</p></td>
+              <td className="px-4 py-3"><p className="whitespace-nowrap text-body">{STUDENT_TYPE_LABELS.advisingStudent}</p><p className="mt-1 text-muted">{student.major || "Undeclared"}</p></td>
               <td className="px-4 py-3 text-body">{student.currentSemester ?? "—"}</td>
               <td className="px-4 py-3 text-body"><p className={student.assignedAdvisorId?.inAdvisingSystem === false ? "whitespace-nowrap text-error" : "whitespace-nowrap text-body"}>{student.assignedAdvisorId?.fullName || "Unassigned"}</p>{student.assignedAdvisorId && <p className={student.assignedAdvisorId.inAdvisingSystem === false ? "mt-1 whitespace-nowrap text-error" : "mt-1 whitespace-nowrap text-muted"}>{student.assignedAdvisorId.email}</p>}{student.assignedAdvisorId && !student.assignedAdvisorId.inAdvisingSystem && <div className="mt-2"><StatusBadge tone="error" className="whitespace-nowrap">Advisor removed</StatusBadge></div>}</td>
               <td className="whitespace-nowrap px-4 py-3 text-body">{student.academicTerm ? `${student.academicTerm.season} ${student.academicTerm.academicYear}` : "No current term"}</td>
