@@ -267,7 +267,7 @@ export default function CourseCatalogueDialog({
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-6 p-6">
         <header className="space-y-2 border-b border-hairline pb-4">
-          <p className="text-caption text-muted">Administrator · Course catalogue</p>
+          <p className="text-caption text-muted">Course catalogue</p>
           <h2 id="course-dialog-title" className="text-title-lg font-normal text-ink">
             {mode === "edit" ? "Edit course" : "Create course"}
           </h2>

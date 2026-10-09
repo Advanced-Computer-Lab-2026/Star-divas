@@ -260,7 +260,7 @@ export default function SlotBuilderCard({
                 {/* Row 1: Type, Group Number, Day */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <DropDown
-                        label="Slot Type"
+                        label="Slot type"
                         value={type}
                         onChange={(e) => setType(e.target.value as SlotType)}
                         options={SLOT_TYPES.map((t) => ({
@@ -270,7 +270,7 @@ export default function SlotBuilderCard({
                     />
 
                     <TextField
-                        label="Group Number"
+                        label="Group number"
                         type="number"
                         min={1}
                         value={groupNumber}
@@ -279,7 +279,7 @@ export default function SlotBuilderCard({
                     />
 
                     <DropDown
-                        label="Day of Week"
+                        label="Day of week"
                         value={day}
                         onChange={(e) => setDay(e.target.value as TimetableDay)}
                         options={TIMETABLE_DAYS.map((d) => ({ label: d, value: d }))}
@@ -311,7 +311,7 @@ export default function SlotBuilderCard({
                 {/* Row 2: Start Time, End Time, Room, Max Capacity */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <TextField
-                        label="Start Time (24h)"
+                        label="Start time (24h)"
                         placeholder="08:15"
                         value={startTime}
                         error={errors.startTime}
@@ -319,7 +319,7 @@ export default function SlotBuilderCard({
                     />
 
                     <TextField
-                        label="End Time (24h)"
+                        label="End time (24h)"
                         placeholder="09:45"
                         value={endTime}
                         error={errors.endTime}
@@ -327,7 +327,7 @@ export default function SlotBuilderCard({
                     />
 
                     <TextField
-                        label="Room / Hall"
+                        label="Room or hall"
                         placeholder="e.g. H12 / C3.201"
                         value={room}
                         error={errors.room}
@@ -335,7 +335,7 @@ export default function SlotBuilderCard({
                     />
 
                     <TextField
-                        label="Max Capacity"
+                        label="Max capacity"
                         type="number"
                         min={initialData?.assignedCount !== undefined && initialData.assignedCount > 0 ? initialData.assignedCount : 1}
                         placeholder="e.g. 30"
@@ -354,9 +354,9 @@ export default function SlotBuilderCard({
             {/* Action Bar */}
             <div className="flex flex-wrap items-center justify-end gap-2 mt-6 pt-4 border-t border-hairline">
                 {onCancel ? (
-                    <SecondaryButton onClick={onCancel}>Cancel</SecondaryButton>
+                    <SecondaryButton size="md" onClick={onCancel}>Cancel</SecondaryButton>
                 ) : null}
-                <SecondaryButton type="submit">
+                <SecondaryButton size="md" type="submit">
                     {initialData ? "Update slot" : "Add slot to offering"}
                 </SecondaryButton>
             </div>

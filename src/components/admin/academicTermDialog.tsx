@@ -188,7 +188,7 @@ export default function AcademicTermDialog({
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-6 p-6">
         <header className="space-y-2 border-b border-hairline pb-4">
-          <p className="text-caption text-muted">Administrator</p>
+          <p className="text-caption text-muted">Academic terms</p>
           <h2 id="term-dialog-title" className="text-title-lg font-normal text-ink">
             {mode === "edit" ? "Edit academic term dates" : "Create academic term"}
           </h2>

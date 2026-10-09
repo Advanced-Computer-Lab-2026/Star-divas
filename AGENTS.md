@@ -90,7 +90,7 @@ Not implemented yet. Do these before a sprint deadline so the evaluation demo ru
 - **Read the database from `.env.local`.** Every feature must read and write the real MongoDB through `MONGODB_URI` in the root `.env.local` (loaded by Next.js, git-ignored), not mock data, in-memory demo repositories, or demo identity headers. Today, features fall back to mock or demo data when the database is missing or empty:
   - Academic History falls back to `src/data/mockAcademicHistory.ts`.
   - Advisors runs in-memory with `ADVISOR_DEMO_MODE=1`.
-  - Course Offerings falls back to `src/data/mockCourseOfferings.ts`.
+  - Course Offerings reads only live data now (its mock fallback was removed on 9 Oct 2026); `src/data/mockCourseOfferings.ts` is unused.
 
   `/coordinator/students` cannot load without a session.
 - **Seed the evaluation database from the same file.** `scripts/seed-academic-history.mjs` does not load `.env.local` itself; run it with `node --env-file=.env.local …` or make the script load it.
@@ -388,3 +388,13 @@ Updated requirements 11–14 and 50–53:
 - Final browser walkthrough and live preservation checks after removal/reassignment remain outstanding.
 
 Implementation details are documented in docs/ARCHITECTURE.md and docs/DATABASE.md.
+- 9 Oct 2026: Second UI design-consistency pass on `fix/ui-design-audit-findings`, covering every UI including Login, Profile, Notifications and Wallet. Changes:
+  - Primitives no longer have hover styles; danger buttons are solid tokens. `TextField` ids come from `useId` and its errors are linked to the input. New primitives: `ui/passwordToggle` and `ui/selectableTile`.
+  - `shared/slotTypeBadge` is now a neutral `StatusBadge` everywhere. `@/utils/format.utils` (`formatCairoDateTime`, `formatCairoDate`, `humanizeLabel`, `formatSeason`) is the one place for dates and enum labels.
+  - Login keeps its split layout, but the dark forest panel, serif type and mustard accents were replaced by a light `surface-soft` panel; the carousel has 44px dots, a Pause control, and no autoplay under reduced motion.
+  - The Assign group dialog is a native `<dialog>`. `/coordinator/students` is titled "Students", has client-side pagination, no longer embeds advisor membership (that lives on `/coordinator/advisors`), and its table scrolls instead of crushing at 1280px.
+  - The Course Offerings and Schedule Templates mock and fake-term fallbacks were removed. Academic History pages show a role-aware message to non-advising students, start in a loading state, and show the demo notice only when mock data is actually used. `ReadOnlyPreferences` now lives in `staffPreferencesPanel.tsx`.
+  - `TopNav` keeps the viewer's own links when a student's context links are added, and Sign out has a pending state.
+  - Saturday is a valid slot day (`docs/DATABASE.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`).
+
+  The `ui-design-audit` skill now prefers fast, cheap subagents (Haiku 5.5 for audits), recognises full signature cards, and flags off-token text sizes and serif type. `bash .cursor/skills/ui-design-audit/scripts/audit.sh` should report 0.

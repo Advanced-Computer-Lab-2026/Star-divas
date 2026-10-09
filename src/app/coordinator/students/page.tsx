@@ -2,8 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { formatCairoDateTime } from "@/components/advisors/advisorUi";
-import { AdvisorWorkspace } from "@/components/advisors/advisorWorkspace";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
@@ -19,6 +17,7 @@ import WorkflowStatusBadge, {
 import AssignScheduleModal, { StudentToAssign } from "@/components/coordinator/assignScheduleModal";
 import { StudentAccountStatusDialog } from "@/components/students/studentAccountStatusDialog";
 import type { AccountStatus } from "@/constants";
+import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 
 type WorkflowStatus =
   | "scheduleAssigned"
@@ -162,11 +161,7 @@ function formatQueryString(filters: StudentFilterState) {
   return params.toString();
 }
 
-function readableRequestType(value: string) {
-  return value
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/^./, (character) => character.toUpperCase());
-}
+const PAGE_SIZE = 20;
 
 export default function CoordinatorStudentsPage() {
   const [students, setStudents] = useState<Student[]>([]);
@@ -180,32 +175,25 @@ export default function CoordinatorStudentsPage() {
   const [filters, setFilters] = useState<StudentFilterState>(defaultFilters);
   const [reloadKey, setReloadKey] = useState(0);
   const [assignModalStudent, setAssignModalStudent] = useState<StudentToAssign | null>(null);
-  const [isCoordinator, setIsCoordinator] = useState(false);
   const [advisors, setAdvisors] = useState<
     Array<{ id: string; name: string }>
   >([]);
 
   const queryString = useMemo(() => formatQueryString(filters), [filters]);
+  const [pageState, setPageState] = useState({ query: queryString, page: 1 });
+  const totalPages = Math.max(1, Math.ceil(students.length / PAGE_SIZE));
+  const currentPage = Math.min(
+    pageState.query === queryString ? pageState.page : 1,
+    totalPages
+  );
+  const visibleStudents = students.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
+  );
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    fetch("/api/auth/me", {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (response) =>
-        response.ok ? response.json() : null
-      )
-      .then((result) => {
-        if (!controller.signal.aborted) {
-          setIsCoordinator(result?.user?.role === "coordinator");
-        }
-      })
-      .catch(() => {});
-
-    return () => controller.abort();
-  }, []);
+  function goToPage(page: number) {
+    setPageState({ query: queryString, page });
+  }
 
   useEffect(() => {
     let active = true;
@@ -349,28 +337,21 @@ export default function CoordinatorStudentsPage() {
   }
 
   return (
-    <PageShell className="max-w-[1400px]">
+    <PageShell>
       <PageHeader
         kicker="Coordinator workspace"
-        title="Scheduling workflows"
-        description="Current schedule progress and the next action for every GUC student."
+        title="Students"
+        description="Scheduling workflow progress and the next action for every GUC student."
       />
 
-      {isCoordinator && (
-        <AdvisorWorkspace
-          coordinator
-          membershipOnly
-          onMembershipChange={() => setReloadKey((value) => value + 1)}
-        />
-      )}
-
+      <div className="space-y-section py-section">
       {accountStatusMessage ? (
         <Alert tone="success">{accountStatusMessage}</Alert>
       ) : null}
 
       <section
         aria-labelledby="students-heading"
-        className="space-y-4 py-section"
+        className="space-y-4"
       >
         <SectionHeading
           id="students-heading"
@@ -566,21 +547,22 @@ export default function CoordinatorStudentsPage() {
             </div>
           </Alert>
         ) : loading ? (
-          <Alert>Loading student workflows…</Alert>
+          <Alert>Loading students…</Alert>
         ) : students.length === 0 ? (
           <EmptyState>
             No students match the current search and filters.
           </EmptyState>
         ) : (
           <div className="overflow-x-auto rounded-md border border-hairline">
-            <table className="w-full min-w-[1200px] border-collapse text-left text-sm lg:min-w-0 lg:table-fixed lg:[&_td]:min-w-0 lg:[&_td]:px-2 lg:[&_td]:whitespace-normal lg:[&_td]:[overflow-wrap:anywhere] lg:[&_th]:px-2 lg:[&_th]:whitespace-normal lg:[&_span]:whitespace-normal lg:[&_a]:whitespace-normal">
+            <table className="w-full border-collapse text-left text-sm">
+              <caption className="sr-only">Student directory results</caption>
               <thead className="bg-surface-soft text-muted">
                 <tr>
                   {COLUMNS.map((heading) => (
                     <th
                       key={heading}
                       scope="col"
-                      className="px-4 py-3 font-medium"
+                      className="whitespace-nowrap px-4 py-3 font-medium"
                     >
                       {heading}
                     </th>
@@ -589,16 +571,16 @@ export default function CoordinatorStudentsPage() {
               </thead>
 
               <tbody className="divide-y divide-hairline">
-                {students.map((student) => (
+                {visibleStudents.map((student) => (
                   <tr key={student.studentId} className="align-top">
                     <td className="px-4 py-3">
-                      <p className="font-medium text-ink">
+                      <p className="whitespace-nowrap font-medium text-ink">
                         {student.fullName}
                       </p>
                       <p className="mt-1 whitespace-nowrap text-muted">
                         {student.studentId}
                       </p>
-                      <p className="mt-1 text-muted">{student.email}</p>
+                      <p className="mt-1 whitespace-nowrap text-muted">{student.email}</p>
                     </td>
 
                     <td className="px-4 py-3">
@@ -619,7 +601,7 @@ export default function CoordinatorStudentsPage() {
                     <td className="px-4 py-3">
                       {student.studentType === "normalStudent" ? (
                         student.studyGroup ? (
-                          <span className="font-medium text-ink">Group {student.studyGroup}</span>
+                          <span className="whitespace-nowrap font-medium text-ink">Group {student.studyGroup}</span>
                         ) : (
                           <span className="text-muted">Unassigned</span>
                         )
@@ -634,8 +616,8 @@ export default function CoordinatorStudentsPage() {
                           <p
                             className={
                               student.assignedAdvisorRemoved
-                                ? "text-error"
-                                : "text-body"
+                                ? "whitespace-nowrap text-error"
+                                : "whitespace-nowrap text-body"
                             }
                           >
                             {student.assignedAdvisorName}
@@ -643,15 +625,15 @@ export default function CoordinatorStudentsPage() {
                           <p
                             className={
                               student.assignedAdvisorRemoved
-                                ? "mt-1 text-error"
-                                : "mt-1 text-muted"
+                                ? "mt-1 whitespace-nowrap text-error"
+                                : "mt-1 whitespace-nowrap text-muted"
                             }
                           >
                             {student.assignedAdvisorEmail}
                           </p>
                           {student.assignedAdvisorRemoved && (
                             <div className="mt-2">
-                              <StatusBadge tone="error">
+                              <StatusBadge tone="error" className="whitespace-nowrap">
                                 Advisor removed
                               </StatusBadge>
                             </div>
@@ -678,14 +660,14 @@ export default function CoordinatorStudentsPage() {
                           status={student.scheduleStatus}
                         />
                       ) : (
-                        <span className="text-muted">No schedule</span>
+                        <span className="whitespace-nowrap text-muted">No schedule</span>
                       )}
                     </td>
 
-                    <td className="px-4 py-3 text-body">
+                    <td className="min-w-48 px-4 py-3 text-body">
                       {student.pendingRequestTypes?.length
                         ? student.pendingRequestTypes
-                            .map(readableRequestType)
+                            .map(humanizeLabel)
                             .join(", ")
                         : "None"}
                     </td>
@@ -696,11 +678,11 @@ export default function CoordinatorStudentsPage() {
                       />
                     </td>
 
-                    <td className="min-w-40 px-4 py-3 text-body">
+                    <td className="min-w-48 px-4 py-3 text-body">
                       {student.blockingStep ?? "—"}
                     </td>
 
-                    <td className="px-4 py-3 text-body">
+                    <td className="whitespace-nowrap px-4 py-3 text-body">
                       {student.lastUpdatedAt
                         ? formatCairoDateTime(student.lastUpdatedAt)
                         : "—"}
@@ -715,6 +697,7 @@ export default function CoordinatorStudentsPage() {
                               : "neutral"
                           }
                           dot
+                          className="whitespace-nowrap"
                         >
                           {student.accountStatus === "active"
                             ? "Active"
@@ -724,6 +707,7 @@ export default function CoordinatorStudentsPage() {
                         {canManageAccounts ? (
                           <SecondaryButton
                             size="sm"
+                            className="whitespace-nowrap"
                             tone={
                               student.accountStatus === "active"
                                 ? "danger"
@@ -747,6 +731,7 @@ export default function CoordinatorStudentsPage() {
                         {student.studentType === "normalStudent" && (
                           <SecondaryButton
                             size="sm"
+                            className="whitespace-nowrap"
                             onClick={() => setAssignModalStudent(student)}
                           >
                             {student.studyGroup ? "Reassign group" : "Assign group"}
@@ -763,7 +748,7 @@ export default function CoordinatorStudentsPage() {
                                 )}`
                               : ""
                           }`}
-                          className="whitespace-nowrap font-medium text-link active:text-link-active"
+                          className="inline-flex min-h-11 items-center whitespace-nowrap rounded-sm text-sm font-medium text-link active:text-link-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border"
                         >
                           Open student
                           <span className="sr-only">
@@ -779,9 +764,32 @@ export default function CoordinatorStudentsPage() {
             </table>
           </div>
         )}
-      </section>
 
-      {/* Requirement 30: Assign Schedule Modal */}
+        {!loading && !error && totalPages > 1 ? (
+          <nav
+            aria-label="Student pages"
+            className="flex items-center justify-between gap-4 border-t border-hairline pt-4"
+          >
+            <SecondaryButton
+              disabled={currentPage <= 1}
+              onClick={() => goToPage(currentPage - 1)}
+            >
+              Previous
+            </SecondaryButton>
+            <p className="text-sm text-muted">
+              Page {currentPage} of {totalPages}
+            </p>
+            <SecondaryButton
+              disabled={currentPage >= totalPages}
+              onClick={() => goToPage(currentPage + 1)}
+            >
+              Next
+            </SecondaryButton>
+          </nav>
+        ) : null}
+      </section>
+      </div>
+
       <AssignScheduleModal
         student={assignModalStudent}
         isOpen={assignModalStudent !== null}

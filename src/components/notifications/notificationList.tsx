@@ -1,13 +1,11 @@
 import Link from "next/link";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
+import { formatCairoDateTime } from "@/utils/format.utils";
 import { NOTIFICATION_CATEGORY_LABELS } from "@/constants";
 import type { NotificationItem } from "@/types/notification.types";
 import { safeNotificationActionUrl } from "@/utils/notification.utils";
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo",
-});
 
 export default function NotificationList({ items, pendingId, onMarkRead }: {
   items: NotificationItem[];
@@ -17,7 +15,7 @@ export default function NotificationList({ items, pendingId, onMarkRead }: {
   return <ul className="divide-y divide-hairline rounded-md border border-hairline bg-canvas">
     {items.map(item => {
       const actionUrl = safeNotificationActionUrl(item.actionUrl);
-      return <li key={item.id} className="space-y-4 p-6">
+      return <li key={item.id} className="space-y-4 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-sm text-muted">{NOTIFICATION_CATEGORY_LABELS[item.category]}</span>
           <StatusBadge tone={item.isRead ? "neutral" : "info"} dot={!item.isRead}>
@@ -28,7 +26,7 @@ export default function NotificationList({ items, pendingId, onMarkRead }: {
           <h3 className="break-words text-title-md font-normal text-ink">{item.title}</h3>
           <p className="whitespace-pre-wrap break-words text-sm text-body">{item.message}</p>
           <time dateTime={item.createdAt} className="block text-sm text-muted">
-            {dateFormat.format(new Date(item.createdAt))} · Cairo
+            {formatCairoDateTime(item.createdAt)} · Cairo time
           </time>
         </div>
         {(!item.isRead || actionUrl) && <div className="flex flex-wrap gap-2">

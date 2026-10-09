@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import IconButton, { CloseIcon } from "@/components/ui/iconButton";
 import SecondaryButton from "@/components/ui/secondaryButton";
+import StatusBadge from "@/components/ui/statusBadge";
 import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import { cx } from "@/utils/classNames";
 import type { SlotFormData } from "./slotBuilderCard";
@@ -16,10 +17,9 @@ export interface SlotItemCardProps {
 }
 
 /**
- * Configured slot row inside the create-offering form. Clickable to edit:
+ * Configured slot row inside the create-offering form, with Edit and Delete controls:
  * - Content card: canvas, hairline border, 10px radius, 16px padding
  * - Selected state: border-strong outline on surface-soft (shared selection treatment)
- * - Color-coded type badge for lecture, tutorial, lab
  */
 export default function SlotItemCard({
     slot,
@@ -30,8 +30,7 @@ export default function SlotItemCard({
 }: SlotItemCardProps) {
     const [isRemoving, setIsRemoving] = useState(false);
 
-    const handleRemoveClick = (e: React.MouseEvent) => {
-        e.stopPropagation();
+    const handleRemoveClick = () => {
         setIsRemoving(true);
         // Graceful fade/collapse before actual deletion
         setTimeout(() => {
@@ -39,26 +38,17 @@ export default function SlotItemCard({
         }, 180);
     };
 
+    const assignedCount = slot.assignedCount ?? 0;
+
     return (
         <div
-            role="button"
-            tabIndex={0}
-            aria-pressed={isSelected}
-            onClick={() => onSelect?.(slot)}
-            onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onSelect?.(slot);
-                }
-            }}
             className={cx(
-                "relative flex items-center justify-between gap-3 p-4 rounded-md border cursor-pointer select-none",
+                "relative flex flex-col gap-3 p-4 rounded-md border sm:flex-row sm:items-center sm:justify-between",
                 "transition-all duration-200 ease-out",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border",
                 isRemoving ? "opacity-0 -translate-y-1 scale-95" : "opacity-100 translate-y-0 scale-100",
                 isSelected
                     ? "border-border-strong bg-surface-soft"
-                    : "border-hairline bg-canvas active:bg-surface-soft",
+                    : "border-hairline bg-canvas",
                 className
             )}
         >
@@ -71,51 +61,39 @@ export default function SlotItemCard({
                         {slot.day}, {slot.startTime} – {slot.endTime}
                     </span>
                     <span className="font-medium text-ink">Room: {slot.room}</span>
-                    <span className="text-muted">
-                        Max capacity: {slot.maxCapacity}
-                        {slot.assignedCount !== undefined && slot.assignedCount > 0
-                            ? ` (${slot.assignedCount} assigned)`
-                            : ""}
-                    </span>
+                    <span className="text-muted">Max capacity: {slot.maxCapacity}</span>
                 </div>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
+                {assignedCount > 0 ? (
+                    <StatusBadge tone="neutral">{assignedCount} assigned</StatusBadge>
+                ) : null}
+
                 <SecondaryButton
                     size="sm"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onSelect?.(slot);
-                    }}
+                    aria-pressed={isSelected}
+                    aria-label={`${isSelected ? "Editing" : "Edit"} ${slot.type} group ${slot.groupNumber}`}
+                    onClick={() => onSelect?.(slot)}
                 >
                     {isSelected ? "Editing" : "Edit"}
                 </SecondaryButton>
 
                 {onRemove ? (
-                    <div className="flex items-center gap-2">
-                        {(slot.assignedCount ?? 0) > 0 ? (
-                            <span
-                                className="text-xs text-muted px-2 py-0.5 rounded bg-surface-soft border border-hairline select-none"
-                                title="Slot has assigned students"
-                            >
-                                {slot.assignedCount} assigned
-                            </span>
-                        ) : null}
-                        <IconButton
-                            label={`Delete slot group ${slot.groupNumber}`}
-                            tone="danger"
-                            size="sm"
-                            disabled={(slot.assignedCount ?? 0) > 0}
-                            title={
-                                (slot.assignedCount ?? 0) > 0
-                                    ? "Slot cannot be deleted while students are assigned to it"
-                                    : `Delete slot group ${slot.groupNumber}`
-                            }
-                            onClick={handleRemoveClick}
-                        >
-                            <CloseIcon />
-                        </IconButton>
-                    </div>
+                    <IconButton
+                        label={`Delete ${slot.type} group ${slot.groupNumber}`}
+                        tone="danger"
+                        size="md"
+                        disabled={assignedCount > 0}
+                        title={
+                            assignedCount > 0
+                                ? "This slot can't be deleted while students are assigned to it"
+                                : `Delete ${slot.type} group ${slot.groupNumber}`
+                        }
+                        onClick={handleRemoveClick}
+                    >
+                        <CloseIcon />
+                    </IconButton>
                 ) : null}
             </div>
         </div>

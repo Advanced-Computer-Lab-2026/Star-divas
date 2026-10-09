@@ -1,4 +1,4 @@
-import React, { forwardRef } from "react";
+import React, { forwardRef, useId } from "react";
 
 export interface TextFieldProps
     extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -49,8 +49,10 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
         },
         ref
     ) => {
-        // Fallback unique id for label association if none provided
-        const inputId = id ?? (label ? label.toLowerCase().replace(/\s+/g, "-") : undefined);
+        const generatedId = useId();
+        const inputId = id ?? generatedId;
+        const messageId = `${inputId}-message`;
+        const message = error || helperText;
 
         return (
             <div className="flex flex-col w-full text-left">
@@ -68,6 +70,8 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                     ref={ref}
                     id={inputId}
                     disabled={disabled}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={message ? messageId : undefined}
                     className={`
             w-full h-11 px-4 py-3
             bg-canvas text-ink text-sm
@@ -91,9 +95,9 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                 </div>
 
                 {error ? (
-                    <p className="mt-1 text-sm text-error">{error}</p>
+                    <p id={messageId} className="mt-1 text-sm text-error">{error}</p>
                 ) : helperText ? (
-                    <p className="mt-1 text-sm text-muted">{helperText}</p>
+                    <p id={messageId} className="mt-1 text-sm text-muted">{helperText}</p>
                 ) : null}
             </div>
         );

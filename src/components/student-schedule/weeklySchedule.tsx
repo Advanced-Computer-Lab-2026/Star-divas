@@ -5,6 +5,7 @@
 import { SPACING, TIMETABLE_DAYS } from "@/constants";
 import type { WeeklyScheduleSlot } from "@/types/schedule.types";
 import { getDaysOff, sortScheduleSlots } from "@/utils/schedule.utils";
+import EmptyState from "@/components/ui/emptyState";
 import ScheduleSlotCard from "./scheduleSlotCard";
 
 interface WeeklyScheduleProps {
@@ -37,9 +38,9 @@ export default function WeeklySchedule({
         <p className="mt-2 text-sm text-muted md:hidden">Scroll across to see every day.</p>
       </div>
       {slots.length === 0 ? (
-        <p className="mb-3 rounded-md border border-hairline bg-surface-soft p-4 text-sm text-muted">
+        <EmptyState title="No meetings assigned" className="mb-3">
           No meetings are assigned to this schedule.
-        </p>
+        </EmptyState>
       ) : null}
       <div className="overflow-x-auto rounded-md border border-hairline focus-visible:outline-info-border"
         role="region" aria-label={regionLabel} tabIndex={0}>

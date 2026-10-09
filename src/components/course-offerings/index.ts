@@ -4,8 +4,8 @@ export * from "./createOfferingCard";
 export { default as OfferingSummaryCard } from "./offeringSummaryCard";
 export * from "./offeringSummaryCard";
 
-export { default as OfferingDetailsCard } from "./offeringDetailsCard";
-export * from "./offeringDetailsCard";
+export { default as OfferingDeleteControl } from "./offeringDeleteControl";
+export * from "./offeringDeleteControl";
 
 export { default as SlotBuilderCard } from "./slotBuilderCard";
 export * from "./slotBuilderCard";

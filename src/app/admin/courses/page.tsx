@@ -241,7 +241,7 @@ export default function CourseCataloguePage() {
                 <caption className="sr-only">Course catalogue results</caption>
                 <thead className="bg-surface-soft text-muted">
                   <tr>
-                    {["Course", "Type", "Recommended majors", "Credits"].map(
+                    {["Course", "Type", "Recommended majors", "Credit hours"].map(
                       (heading) => (
                         <th
                           scope="col"

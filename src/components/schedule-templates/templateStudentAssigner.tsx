@@ -4,6 +4,10 @@ import React, { useEffect, useMemo, useState } from "react";
 import type { ScheduleTemplateSummary } from "@/types/scheduleTemplate.types";
 import Alert from "@/components/ui/alert";
 import StatusBadge from "@/components/ui/statusBadge";
+import SecondaryButton from "@/components/ui/secondaryButton";
+import EmptyState from "@/components/ui/emptyState";
+import DropDown from "@/components/ui/dropDown";
+import { TextField } from "@/components/ui/textField";
 
 interface StudentOption {
   studentId: string;
@@ -55,6 +59,7 @@ export default function TemplateStudentAssigner({
             setStudents(json.students);
           } else {
             setStudents([]);
+            setError("Failed to load eligible normal students for this cohort.");
           }
         }
       })
@@ -115,7 +120,7 @@ export default function TemplateStudentAssigner({
       }
 
       setSubmitSuccess(
-        `Successfully assigned ${selectedStudent.fullName} (${selectedStudent.studentId}) to Group ${template.studyGroup}.`
+        `Assigned ${selectedStudent.fullName} (${selectedStudent.studentId}) to group ${template.studyGroup}.`
       );
 
       // Update student's local group
@@ -137,18 +142,26 @@ export default function TemplateStudentAssigner({
     }
   };
 
+  const studentOptions = filteredStudents.map((s) => ({
+    value: s.studentId,
+    label: `${s.fullName} (${s.studentId}) · ${s.studyGroup ? `Group ${s.studyGroup}` : "Unassigned"}`,
+  }));
+
   return (
-    <div className="rounded-md border border-hairline bg-surface-soft p-5 space-y-4 mt-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+    <section
+      aria-labelledby={`assign-students-${template.id}`}
+      className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-2 border-b border-hairline pb-4">
         <div>
-          <h4 className="text-sm font-semibold uppercase tracking-wider text-ink">
-            Assign Students &mdash; Group {template.studyGroup}
-          </h4>
-          <p className="text-caption text-muted mt-0.5">
-            Eligible normal students for {template.major} Semester {template.semester}
+          <h3 id={`assign-students-${template.id}`} className="text-base font-medium text-ink">
+            Assign students to group {template.studyGroup}
+          </h3>
+          <p className="mt-1 text-sm text-muted">
+            Eligible normal students for {template.major} semester {template.semester}
           </p>
         </div>
-        <span className="text-caption text-muted">
+        <span className="text-sm text-muted">
           {students.length} eligible {students.length === 1 ? "student" : "students"}
         </span>
       </div>
@@ -157,108 +170,70 @@ export default function TemplateStudentAssigner({
       {submitSuccess ? <Alert tone="success">{submitSuccess}</Alert> : null}
 
       {loading ? (
-        <Alert tone="neutral">Loading eligible students for this cohort...</Alert>
+        <Alert tone="neutral">Loading eligible students for this cohort…</Alert>
       ) : error ? (
         <Alert tone="error">{error}</Alert>
       ) : students.length === 0 ? (
-        <p className="text-sm text-muted">
-          No normal students are currently enrolled in {template.major} Semester {template.semester}.
-        </p>
+        <EmptyState title="No eligible students">
+          No normal students are currently enrolled in {template.major} semester {template.semester}.
+        </EmptyState>
       ) : (
         <form onSubmit={handleAssign} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Search Input Filter */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor={`search-${template.id}`}
-                className="text-caption font-medium uppercase tracking-wider text-muted block"
-              >
-                Search Students
-              </label>
-              <input
-                id={`search-${template.id}`}
-                type="text"
-                placeholder="Search by name, ID (e.g. 64-1234), or email..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-ink focus:outline-none"
-              />
-            </div>
-
-            {/* Selectable Dropdown */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor={`select-${template.id}`}
-                className="text-caption font-medium uppercase tracking-wider text-muted block"
-              >
-                Select Student ({filteredStudents.length} matches)
-              </label>
-              <select
-                id={`select-${template.id}`}
-                value={selectedStudentId}
-                onChange={(e) => {
-                  setSelectedStudentId(e.target.value);
-                  setSubmitError(null);
-                  setSubmitSuccess(null);
-                }}
-                disabled={isSubmitting}
-                className="w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
-              >
-                <option value="">-- Choose a student to assign --</option>
-                {filteredStudents.map((s) => (
-                  <option key={s.studentId} value={s.studentId}>
-                    {s.fullName} ({s.studentId}) &mdash;{" "}
-                    {s.studyGroup ? `Group ${s.studyGroup}` : "Unassigned"}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <TextField
+              label="Search students"
+              type="search"
+              placeholder="Name, ID (e.g. 64-1234), or email"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <DropDown
+              label={`Student (${filteredStudents.length} ${filteredStudents.length === 1 ? "match" : "matches"})`}
+              placeholder="Choose a student to assign"
+              value={selectedStudentId}
+              options={studentOptions}
+              disabled={isSubmitting}
+              onChange={(e) => {
+                setSelectedStudentId(e.target.value);
+                setSubmitError(null);
+                setSubmitSuccess(null);
+              }}
+            />
           </div>
 
-          {/* Selected Student Details Card & Submit Button */}
-          {selectedStudent && (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-hairline bg-canvas p-3">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-ink">
-                    {selectedStudent.fullName}
-                  </span>
-                  <span className="text-caption text-muted">
-                    ({selectedStudent.studentId})
-                  </span>
+          {selectedStudent ? (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-hairline bg-canvas p-4">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-ink">{selectedStudent.fullName}</span>
+                  <span className="text-sm text-muted">({selectedStudent.studentId})</span>
                   <StatusBadge
                     tone={isAlreadyInGroup ? "neutral" : selectedStudent.studyGroup ? "info" : "neutral"}
                     size="sm"
                   >
                     {isAlreadyInGroup
-                      ? `Already in Group ${template.studyGroup}`
+                      ? `Already in group ${template.studyGroup}`
                       : selectedStudent.studyGroup
-                      ? `Currently in Group ${selectedStudent.studyGroup}`
+                      ? `Currently in group ${selectedStudent.studyGroup}`
                       : "Unassigned"}
                   </StatusBadge>
                 </div>
-                <p className="text-caption text-muted">{selectedStudent.email}</p>
+                <p className="text-sm text-muted">{selectedStudent.email}</p>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="submit"
-                  disabled={isSubmitting || isAlreadyInGroup}
-                  className="inline-flex items-center justify-center rounded-md bg-ink px-4 py-2 text-sm font-medium text-canvas transition-colors hover:bg-ink/90 active:bg-ink focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isSubmitting
-                    ? "Assigning..."
-                    : isAlreadyInGroup
-                    ? `Already in Group ${template.studyGroup}`
-                    : selectedStudent.studyGroup
-                    ? `Reassign to Group ${template.studyGroup}`
-                    : `Assign to Group ${template.studyGroup}`}
-                </button>
-              </div>
+              <SecondaryButton type="submit" size="sm" disabled={isSubmitting || isAlreadyInGroup}>
+                {isSubmitting
+                  ? "Assigning…"
+                  : isAlreadyInGroup
+                  ? `Already in group ${template.studyGroup}`
+                  : selectedStudent.studyGroup
+                  ? `Reassign to group ${template.studyGroup}`
+                  : `Assign to group ${template.studyGroup}`}
+              </SecondaryButton>
             </div>
-          )}
+          ) : null}
         </form>
       )}
-    </div>
+    </section>
   );
 }

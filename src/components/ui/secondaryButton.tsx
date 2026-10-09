@@ -17,7 +17,7 @@ const SIZE_STYLES: Record<SecondaryButtonSize, string> = {
 
 const TONE_STYLES: Record<SecondaryButtonTone, string> = {
     default: "border-hairline bg-canvas text-ink active:bg-surface-soft",
-    danger: "border-error-border/40 bg-error-surface/60 text-error hover:bg-error-surface active:bg-error-surface",
+    danger: "border-error-border bg-canvas text-error active:bg-error-surface",
 };
 
 /**

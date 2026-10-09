@@ -4,7 +4,7 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import StudentScheduleScreen from "@/components/student-schedule/studentScheduleScreen";
 
 export const metadata: Metadata = {
-  title: "Advising Schedule Workspace",
+  title: "Advising schedule workspace",
 };
 
 export default async function AdvisingScheduleWorkspacePage({
@@ -21,7 +21,7 @@ export default async function AdvisingScheduleWorkspacePage({
 
   return (
     <StudentScheduleScreen studentId={studentId} term={termId}>
-      <section aria-labelledby="preferences-heading" className="space-y-4 pt-section">
+      <section aria-labelledby="preferences-heading" className="space-y-4">
         <SectionHeading
           id="preferences-heading"
           title="Scheduling preferences"

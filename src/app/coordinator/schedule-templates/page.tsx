@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from "react";
 import PageShell from "@/components/shared/pageShell";
 import PageHeader from "@/components/shared/pageHeader";
+import Alert from "@/components/ui/alert";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
+import SecondaryButton from "@/components/ui/secondaryButton";
 import CreateTemplateCard from "@/components/schedule-templates/createTemplateCard";
 import TemplateListCard from "@/components/schedule-templates/templateListCard";
 import type { ScheduleTemplateSummary } from "@/types/scheduleTemplate.types";
@@ -15,27 +17,6 @@ export interface TermOption {
   season: string;
 }
 
-const DEFAULT_TERMS: TermOption[] = [
-  {
-    id: "68df00000000000000000002",
-    label: "Winter 2026/2027",
-    academicYear: "2026/2027",
-    season: "Winter",
-  },
-  {
-    id: "6ac761fa88e083d9ef854c04",
-    label: "Spring 2027/2028",
-    academicYear: "2027/2028",
-    season: "Spring",
-  },
-  {
-    id: "6ac76f903871490d50208263",
-    label: "Winter 2028/2029",
-    academicYear: "2028/2029",
-    season: "Winter",
-  },
-];
-
 export default function CoordinatorScheduleTemplatesPage() {
   const [isCreating, setIsCreating] = useState<boolean>(false);
   const [editingTemplate, setEditingTemplate] = useState<ScheduleTemplateSummary | null>(null);
@@ -43,13 +24,14 @@ export default function CoordinatorScheduleTemplatesPage() {
 
   const isFormOpen = isCreating || editingTemplate !== null;
 
-  // Available academic terms
-  const [terms, setTerms] = useState<TermOption[]>(DEFAULT_TERMS);
+  const [terms, setTerms] = useState<TermOption[]>([]);
+  const [isLoadingTerms, setIsLoadingTerms] = useState<boolean>(true);
+  const [termsError, setTermsError] = useState<string | null>(null);
+  const [termsRefreshIndex, setTermsRefreshIndex] = useState<number>(0);
 
   // Creation card term state (independent from list view)
   const [createTermId, setCreateTermId] = useState<string>("");
 
-  // "Created Schedule Templates" list filter states
   const [viewTermId, setViewTermId] = useState<string>("all");
   const [viewSemester, setViewSemester] = useState<string>("all");
   const [viewGroup, setViewGroup] = useState<string>("all");
@@ -59,14 +41,17 @@ export default function CoordinatorScheduleTemplatesPage() {
   const [error, setError] = useState<string | null>(null);
   const [refreshIndex, setRefreshIndex] = useState<number>(0);
 
-  // Fetch available academic terms
   useEffect(() => {
     let isCancelled = false;
 
     fetch("/api/schedule-templates?meta=terms", { credentials: "same-origin" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (!isCancelled && json?.success && Array.isArray(json.data) && json.data.length > 0) {
+      .then(async (res) => {
+        const json = await res.json().catch(() => null);
+        if (isCancelled) return;
+        if (!res.ok || !json?.success || !Array.isArray(json.data)) {
+          setTerms([]);
+          setTermsError("Could not load academic terms.");
+        } else {
           const mapped: TermOption[] = json.data.map(
             (t: { _id?: string; id?: string; academicYear: string; season: string; label?: string }) => ({
               id: t._id || t.id || "",
@@ -76,19 +61,25 @@ export default function CoordinatorScheduleTemplatesPage() {
             })
           );
           setTerms(mapped);
-          setCreateTermId((prev) => prev || mapped[0].id);
+          if (mapped.length > 0) {
+            setCreateTermId((prev) => prev || mapped[0].id);
+          }
         }
+        setIsLoadingTerms(false);
       })
       .catch(() => {
-        // Fallback already in place
+        if (!isCancelled) {
+          setTerms([]);
+          setTermsError("Could not load academic terms.");
+          setIsLoadingTerms(false);
+        }
       });
 
     return () => {
       isCancelled = true;
     };
-  }, []);
+  }, [termsRefreshIndex]);
 
-  // Fetch templates for the list view based on viewTermId
   useEffect(() => {
     let isCancelled = false;
 
@@ -97,17 +88,18 @@ export default function CoordinatorScheduleTemplatesPage() {
         ? "/api/schedule-templates"
         : `/api/schedule-templates?term=${encodeURIComponent(viewTermId)}`;
 
-    fetch(url)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (!isCancelled) {
-          if (json?.success && Array.isArray(json.data)) {
-            setTemplates(json.data);
-          } else {
-            setTemplates([]);
-          }
-          setIsLoading(false);
+    fetch(url, { credentials: "same-origin" })
+      .then(async (res) => {
+        const json = await res.json().catch(() => null);
+        if (isCancelled) return;
+        if (res.ok && json?.success && Array.isArray(json.data)) {
+          setTemplates(json.data);
+          setError(null);
+        } else {
+          setTemplates([]);
+          setError(json?.error || "Could not load schedule templates.");
         }
+        setIsLoading(false);
       })
       .catch(() => {
         if (!isCancelled) {
@@ -122,6 +114,18 @@ export default function CoordinatorScheduleTemplatesPage() {
     };
   }, [viewTermId, refreshIndex]);
 
+  const refreshTemplates = () => {
+    setIsLoading(true);
+    setError(null);
+    setRefreshIndex((prev) => prev + 1);
+  };
+
+  const retryTerms = () => {
+    setIsLoadingTerms(true);
+    setTermsError(null);
+    setTermsRefreshIndex((prev) => prev + 1);
+  };
+
   const handleViewTermChange = (termId: string) => {
     setViewTermId(termId);
     setIsLoading(true);
@@ -130,8 +134,7 @@ export default function CoordinatorScheduleTemplatesPage() {
 
   const handleTemplateCreated = () => {
     setIsCreating(false);
-    setIsLoading(true);
-    setRefreshIndex((prev) => prev + 1);
+    refreshTemplates();
   };
 
   const handleStartEdit = (tpl: ScheduleTemplateSummary) => {
@@ -144,21 +147,20 @@ export default function CoordinatorScheduleTemplatesPage() {
 
   const handleTemplateUpdated = () => {
     setEditingTemplate(null);
-    setIsLoading(true);
-    setRefreshIndex((prev) => prev + 1);
+    refreshTemplates();
   };
 
   return (
     <PageShell>
       <div className="space-y-section">
         <PageHeader
-          kicker="Coordinator Portal"
-          title="Standard Schedule Templates"
+          kicker="Coordinator workspace"
+          title="Schedule templates"
           description="Create and organize fixed weekly timetable templates for normal student cohorts by major, semester, and study group."
           actions={
             <div
               inert={isFormOpen}
-              className={`transition-all ${
+              className={`flex transition-all ${
                 isFormOpen
                   ? "opacity-0 pointer-events-none scale-95 duration-150 ease-out"
                   : "opacity-100 pointer-events-auto scale-100 duration-400 ease-in-out delay-150"
@@ -176,66 +178,83 @@ export default function CoordinatorScheduleTemplatesPage() {
           }
         />
 
-        {/* Animated create/edit form; collapses to zero height when closed */}
-        <div
-          inert={!isFormOpen}
-          className={`grid transition-all ${
-            isFormOpen
-              ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-500 ease-out"
-              : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-800 ease-in-out"
-          }`}
-        >
-          <div className="overflow-hidden">
-            <div
-              className={`transition-opacity ${
-                isFormOpen ? "opacity-100 duration-500" : "opacity-0 duration-500"
-              }`}
-            >
-              {editingTemplate ? (
-                <CreateTemplateCard
-                  key={`edit-template-${editingTemplate.id}`}
-                  mode="edit"
-                  templateId={editingTemplate.id}
-                  title={`Edit standard schedule template: ${editingTemplate.major} Sem ${editingTemplate.semester} Group ${editingTemplate.studyGroup}`}
-                  initialData={{
-                    term: editingTemplate.term,
-                    major: editingTemplate.major,
-                    semester: editingTemplate.semester,
-                    studyGroup: editingTemplate.studyGroup,
-                    isPublished: editingTemplate.isPublished,
-                    slots: editingTemplate.slots,
-                  }}
-                  onTemplateUpdated={handleTemplateUpdated}
-                  onCancel={() => setEditingTemplate(null)}
-                />
-              ) : (
-                <CreateTemplateCard
-                  key={`create-template-${formInstanceKey}`}
-                  mode="create"
-                  selectedTermId={createTermId}
-                  onTermChange={setCreateTermId}
-                  onTemplateCreated={handleTemplateCreated}
-                  onCancel={() => setIsCreating(false)}
-                />
-              )}
+        {isLoadingTerms ? (
+          <Alert>Loading academic terms…</Alert>
+        ) : termsError ? (
+          <Alert tone="error">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <p>{termsError}</p>
+              <SecondaryButton size="sm" onClick={retryTerms}>
+                Retry
+              </SecondaryButton>
+            </div>
+          </Alert>
+        ) : null}
+
+        <div>
+          {/* Animated create/edit form; collapses to zero height (and zero spacing) when closed */}
+          <div
+            inert={!isFormOpen}
+            className={`grid transition-all ${
+              isFormOpen
+                ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-500 ease-out"
+                : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-800 ease-in-out"
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div
+                className={`pb-section transition-opacity ${
+                  isFormOpen ? "opacity-100 duration-500" : "opacity-0 duration-500"
+                }`}
+              >
+                {editingTemplate ? (
+                  <CreateTemplateCard
+                    key={`edit-template-${editingTemplate.id}`}
+                    mode="edit"
+                    templateId={editingTemplate.id}
+                    terms={terms}
+                    title={`Edit schedule template: ${editingTemplate.major} · Semester ${editingTemplate.semester} · Group ${editingTemplate.studyGroup}`}
+                    initialData={{
+                      term: editingTemplate.term,
+                      major: editingTemplate.major,
+                      semester: editingTemplate.semester,
+                      studyGroup: editingTemplate.studyGroup,
+                      isPublished: editingTemplate.isPublished,
+                      slots: editingTemplate.slots,
+                    }}
+                    onTemplateUpdated={handleTemplateUpdated}
+                    onCancel={() => setEditingTemplate(null)}
+                  />
+                ) : (
+                  <CreateTemplateCard
+                    key={`create-template-${formInstanceKey}`}
+                    mode="create"
+                    terms={terms}
+                    selectedTermId={createTermId}
+                    onTermChange={setCreateTermId}
+                    onTemplateCreated={handleTemplateCreated}
+                    onCancel={() => setIsCreating(false)}
+                  />
+                )}
+              </div>
             </div>
           </div>
-        </div>
 
-        <TemplateListCard
-          templates={templates}
-          terms={terms}
-          selectedTermId={viewTermId}
-          onTermChange={handleViewTermChange}
-          selectedSemester={viewSemester}
-          onSemesterChange={setViewSemester}
-          selectedGroup={viewGroup}
-          onGroupChange={setViewGroup}
-          onEditTemplate={handleStartEdit}
-          isLoading={isLoading}
-          error={error}
-          onRefresh={() => setRefreshIndex((prev) => prev + 1)}
-        />
+          <TemplateListCard
+            templates={templates}
+            terms={terms}
+            selectedTermId={viewTermId}
+            onTermChange={handleViewTermChange}
+            selectedSemester={viewSemester}
+            onSemesterChange={setViewSemester}
+            selectedGroup={viewGroup}
+            onGroupChange={setViewGroup}
+            onEditTemplate={handleStartEdit}
+            isLoading={isLoading}
+            error={error}
+            onRefresh={refreshTemplates}
+          />
+        </div>
       </div>
     </PageShell>
   );

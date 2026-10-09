@@ -5,7 +5,7 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import Alert from "@/components/ui/alert";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
-import { formatCairoDateTime } from "./advisorUi";
+import { formatCairoDateTime } from "@/utils/format.utils";
 
 type MembershipNotification = { id: string; added: boolean; createdAt: string };
 

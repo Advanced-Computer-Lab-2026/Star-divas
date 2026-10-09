@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { KeyboardEvent } from "react";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
@@ -12,17 +13,26 @@ import {
   DEMO_ADVISOR_EMAIL,
   DEMO_STUDENT_EMAIL,
   getMockAcademicHistory,
-  MOCK_PREFERENCES,
 } from "@/data/mockAcademicHistory";
 import type {
   AcademicHistoryResponse,
   CourseHistorySection,
   EnrichedCourse,
-  PreferencesResponse,
-  RankedPreference,
 } from "@/types/academicHistory.types";
+import { formatSeason } from "@/utils/format.utils";
+import StaffPreferencesPanel from "./staffPreferencesPanel";
 
 const ALLOW_DEMO_FALLBACK = process.env.NODE_ENV === "development";
+
+const SECTIONS = [
+  ["current", "Current"],
+  ["completed", "Completed"],
+  ["remaining", "Remaining"],
+] as const satisfies readonly (readonly [CourseHistorySection, string])[];
+
+const PANEL_ID = "course-history-panel";
+const tabId = (section: CourseHistorySection) => `course-history-tab-${section}`;
+const requestKey = (section: CourseHistorySection, page: number) => `${section}:${page}`;
 
 function CourseCard({ course }: { course: EnrichedCourse }) {
   return (
@@ -36,79 +46,16 @@ function CourseCard({ course }: { course: EnrichedCourse }) {
   );
 }
 
-function formatPreference(preference: RankedPreference): string {
-  switch (preference.kind) {
-    case "preferDay":
-    case "avoidDay":
-    case "dayOff":
-      return preference.value;
-    case "preferTimeRange":
-    case "avoidTimeRange":
-      return `${preference.value.startTime}–${preference.value.endTime}`;
-    case "preferGroup":
-      return `${preference.value.courseCode ?? "Any course"}, group ${preference.value.groupNumber}`;
-  }
-}
-
-const PREFERENCE_LABELS: Record<RankedPreference["kind"], string> = {
-  preferDay: "Preferred day",
-  avoidDay: "Avoided day",
-  preferTimeRange: "Preferred time range",
-  avoidTimeRange: "Avoided time range",
-  preferGroup: "Preferred group",
-  dayOff: "Desired day off",
-};
-
-export function ReadOnlyPreferences({
-  preferences,
-}: {
-  preferences: PreferencesResponse;
-}) {
+function RetryAlert({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <section aria-labelledby="preferences-heading" className="space-y-3">
-      <SectionHeading
-        id="preferences-heading"
-        title="Scheduling preferences"
-        description="Latest student requests, considered when academic rules allow."
-      />
-      <div className="rounded-md border border-hairline bg-canvas p-6">
-        {preferences.ranked.length === 0 ? (
-          <p className="text-sm text-muted">No scheduling preferences submitted.</p>
-        ) : (
-          <ol className="divide-y divide-hairline">
-            {[...preferences.ranked]
-              .sort((a, b) => a.priority - b.priority)
-              .map((preference) => (
-                <li
-                  key={`${preference.kind}-${preference.priority}`}
-                  className="flex gap-4 py-3 first:pt-0 last:pb-0"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-hairline text-sm font-medium text-ink">
-                    {preference.priority}
-                  </span>
-                  <div>
-                    <p className="text-sm font-medium text-ink">
-                      {PREFERENCE_LABELS[preference.kind]}
-                    </p>
-                    <p className="mt-1 text-sm text-body">{formatPreference(preference)}</p>
-                  </div>
-                </li>
-              ))}
-          </ol>
-        )}
-        {preferences.note ? (
-          <div className="mt-4 border-t border-hairline pt-4">
-            <p className="text-sm font-medium text-ink">Student note</p>
-            <p className="mt-1 text-sm text-body">{preferences.note}</p>
-          </div>
-        ) : null}
-        <p className="mt-4 text-sm text-muted">
-          {preferences.updatedAt
-            ? `Last updated ${new Date(preferences.updatedAt).toLocaleString()}`
-            : "Not submitted yet"}
-        </p>
+    <Alert tone="error">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p>{message}</p>
+        <SecondaryButton size="sm" onClick={onRetry}>
+          Retry
+        </SecondaryButton>
       </div>
-    </section>
+    </Alert>
   );
 }
 
@@ -122,19 +69,14 @@ export default function AcademicHistoryView({
   const [activeSection, setActiveSection] =
     useState<CourseHistorySection>("current");
   const [page, setPage] = useState(1);
-  const [history, setHistory] = useState<AcademicHistoryResponse | null>(
-    ALLOW_DEMO_FALLBACK
-      ? getMockAcademicHistory("current", 1)
-      : null
-  );
-  const [preferences, setPreferences] = useState<PreferencesResponse | null>(
-    ALLOW_DEMO_FALLBACK ? MOCK_PREFERENCES : null
-  );
+  const [history, setHistory] = useState<AcademicHistoryResponse | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [usingFallback, setUsingFallback] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const demoHeaders = useMemo(
     () =>
-      process.env.NODE_ENV === "development"
+      ALLOW_DEMO_FALLBACK
         ? {
             "x-demo-user-email": staffView
               ? DEMO_ADVISOR_EMAIL
@@ -149,33 +91,26 @@ export default function AcademicHistoryView({
     const historyUrl =
       `/api/students/${encodeURIComponent(studentId)}/academic-history` +
       `?section=${activeSection}&page=${page}&pageSize=10`;
-    Promise.all([
-      fetch(historyUrl, { headers: demoHeaders }).then((response) =>
-        response.ok ? response.json() : Promise.reject()
-      ),
-      staffView
-        ? fetch(`/api/students/${encodeURIComponent(studentId)}/preferences`, {
-            headers: demoHeaders,
-          }).then((response) =>
-            response.ok ? response.json() : Promise.reject()
-          )
-        : Promise.resolve(null),
-    ])
-      .then(([historyResult, preferenceResult]) => {
+    fetch(historyUrl, { headers: demoHeaders })
+      .then((response) =>
+        response.ok ? response.json() : Promise.reject(new Error())
+      )
+      .then((result) => {
         if (cancelled) return;
-        if (historyResult?.data) {
-          setHistory(historyResult.data);
-          if (historyResult.data.pagination.page !== page) {
-            setPage(historyResult.data.pagination.page);
-          }
-        }
-        if (preferenceResult?.data) setPreferences(preferenceResult.data);
+        const data: AcademicHistoryResponse | undefined = result?.data;
+        if (!data) throw new Error();
+        setHistory(data);
+        setLoadedKey(requestKey(activeSection, data.pagination.page));
+        setLoadError("");
         setUsingFallback(false);
+        if (data.pagination.page !== page) setPage(data.pagination.page);
       })
       .catch(() => {
         if (cancelled) return;
         if (ALLOW_DEMO_FALLBACK) {
           setHistory(getMockAcademicHistory(activeSection, page));
+          setLoadedKey(requestKey(activeSection, page));
+          setLoadError("");
           setUsingFallback(true);
         } else {
           setLoadError("Academic records could not be loaded.");
@@ -184,7 +119,39 @@ export default function AcademicHistoryView({
     return () => {
       cancelled = true;
     };
-  }, [activeSection, demoHeaders, page, staffView, studentId]);
+  }, [activeSection, demoHeaders, page, reloadKey, studentId]);
+
+  const retry = () => {
+    setLoadError("");
+    setReloadKey((current) => current + 1);
+  };
+
+  const selectSection = (section: CourseHistorySection) => {
+    if (section === activeSection) return;
+    setActiveSection(section);
+    setPage(1);
+    setLoadError("");
+  };
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const index = SECTIONS.findIndex(([section]) => section === activeSection);
+    const last = SECTIONS.length - 1;
+    const nextIndex =
+      event.key === "ArrowRight"
+        ? (index + 1) % SECTIONS.length
+        : event.key === "ArrowLeft"
+          ? (index - 1 + SECTIONS.length) % SECTIONS.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? last
+              : null;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const next = SECTIONS[nextIndex][0];
+    selectSection(next);
+    document.getElementById(tabId(next))?.focus();
+  };
 
   const kicker = staffView ? "Advising student" : "My academics";
 
@@ -193,35 +160,38 @@ export default function AcademicHistoryView({
       <PageShell>
         <PageHeader kicker={kicker} title="Academic history" />
         <section className="py-section">
-          <Alert tone={loadError ? "error" : "neutral"}>
-            {loadError || "Loading academic records…"}
-          </Alert>
+          {loadError ? (
+            <RetryAlert message={loadError} onRetry={retry} />
+          ) : (
+            <Alert>Loading academic records…</Alert>
+          )}
         </section>
       </PageShell>
     );
   }
 
+  const sectionReady = !loadError && loadedKey === requestKey(activeSection, page);
+
   return (
     <PageShell>
-        <PageHeader
-          kicker={kicker}
-          title="Academic history"
-          description={`${history.student.fullName} · ${history.student.studentId}`}
-        />
+      <PageHeader
+        kicker={kicker}
+        title="Academic history"
+        description={`${history.student.fullName} · ${history.student.studentId}`}
+      />
 
+      <div className="space-y-section py-section">
         {usingFallback ? (
-          <div className="pt-section">
-            <Alert tone="info">Showing demonstration data while live records are unavailable.</Alert>
-          </div>
+          <Alert tone="info">Showing demonstration data while live records are unavailable.</Alert>
         ) : null}
 
-        <section aria-label="Academic summary" className="py-section">
+        <section aria-label="Academic summary">
           <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-hairline bg-hairline md:grid-cols-5">
             {[
               ["Advisor", history.student.advisor?.fullName ?? "Not assigned"],
               ["Major", history.student.major],
               ["GPA", history.student.gpa.toFixed(2)],
-              ["Completed hours", String(history.student.completedHours)],
+              ["Completed credit hours", String(history.student.completedHours)],
               ["Current semester", String(history.student.currentSemester)],
             ].map(([label, value]) => (
               <div key={label} className="bg-canvas p-4">
@@ -232,156 +202,158 @@ export default function AcademicHistoryView({
           </div>
         </section>
 
-        <div className="space-y-section">
-          <section aria-label="Course history sections" className="space-y-4">
-            <ChipGroup role="tablist" aria-label="Course history sections">
-              {(
-                [
-                  ["current", "Current"],
-                  ["completed", "Completed"],
-                  ["remaining", "Remaining"],
-                ] as const
-              ).map(([section, label]) => (
-                <FilterChip
-                  key={section}
-                  role="tab"
-                  selected={activeSection === section}
-                  aria-selected={activeSection === section}
-                  onClick={() => {
-                    setActiveSection(section);
-                    setPage(1);
-                    setLoadError("");
-                  }}
-                >
-                  {label} ({history.counts[section]})
-                </FilterChip>
-              ))}
-            </ChipGroup>
+        <section aria-label="Course history sections" className="space-y-4">
+          <ChipGroup role="tablist" aria-label="Course history sections">
+            {SECTIONS.map(([section, label]) => (
+              <FilterChip
+                key={section}
+                id={tabId(section)}
+                role="tab"
+                selected={activeSection === section}
+                aria-selected={activeSection === section}
+                aria-controls={PANEL_ID}
+                tabIndex={activeSection === section ? 0 : -1}
+                onKeyDown={handleTabKeyDown}
+                onClick={() => selectSection(section)}
+              >
+                {label} ({history.counts[section]})
+              </FilterChip>
+            ))}
+          </ChipGroup>
 
+          <div
+            id={PANEL_ID}
+            role="tabpanel"
+            aria-labelledby={tabId(activeSection)}
+            className="space-y-4"
+          >
             {activeSection === "current" ? (
-              <div className="space-y-3">
-                <SectionHeading
-                  title="Current courses"
-                  count={history.counts.current}
-                  description="Courses registered in the current term."
-                />
-                {history.current.length === 0 ? (
-                  <EmptyState>No current courses are recorded.</EmptyState>
-                ) : (
-                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                    {history.current.map((course) => (
-                      <CourseCard key={course.code} course={course} />
-                    ))}
-                  </div>
-                )}
-              </div>
+              <SectionHeading
+                title="Current courses"
+                count={history.counts.current}
+                description="Courses registered in the current term."
+              />
+            ) : activeSection === "completed" ? (
+              <SectionHeading
+                title="Completed courses"
+                count={history.counts.completed}
+                description="Passed and attempted courses across attended years."
+              />
+            ) : (
+              <SectionHeading
+                title="Remaining courses"
+                count={history.counts.remaining}
+                description="Outstanding catalogue requirements and when they are offered."
+              />
+            )}
+
+            {loadError ? (
+              <RetryAlert message={loadError} onRetry={retry} />
+            ) : !sectionReady ? (
+              <Alert>Loading courses…</Alert>
             ) : null}
 
-            {activeSection === "completed" ? (
-              <div className="space-y-3">
-                <SectionHeading
-                  title="Completed courses"
-                  count={history.counts.completed}
-                  description="Passed and attempted courses across attended years."
-                />
-                {history.completed.length === 0 ? (
-                  <EmptyState>No completed courses are recorded.</EmptyState>
-                ) : (
-                  <div className="overflow-x-auto rounded-md border border-hairline">
-                    <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-                      <thead className="bg-surface-soft text-muted">
-                        <tr>
-                          {["Course", "Title", "Year", "Season", "Grade", "Hours"].map(
-                            (heading) => (
-                              <th key={heading} className="px-4 py-3 font-medium">
-                                {heading}
-                              </th>
-                            )
-                          )}
+            {sectionReady && activeSection === "current" ? (
+              history.current.length === 0 ? (
+                <EmptyState>No current courses are recorded.</EmptyState>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {history.current.map((course) => (
+                    <CourseCard key={course.code} course={course} />
+                  ))}
+                </div>
+              )
+            ) : null}
+
+            {sectionReady && activeSection === "completed" ? (
+              history.completed.length === 0 ? (
+                <EmptyState>No completed courses are recorded.</EmptyState>
+              ) : (
+                <div className="overflow-x-auto rounded-md border border-hairline">
+                  <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+                    <thead className="bg-surface-soft text-muted">
+                      <tr>
+                        {["Course", "Title", "Year", "Season", "Grade", "Credit hours"].map(
+                          (heading) => (
+                            <th key={heading} scope="col" className="px-4 py-3 font-medium">
+                              {heading}
+                            </th>
+                          )
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {history.completed.map((course, index) => (
+                        <tr
+                          key={`${course.code}-${course.academicYear}-${course.season}-${index}`}
+                        >
+                          <td className="px-4 py-3 font-medium text-ink">
+                            {course.code}
+                          </td>
+                          <td className="px-4 py-3 text-body">{course.title}</td>
+                          <td className="px-4 py-3 text-body">
+                            {course.academicYear}
+                          </td>
+                          <td className="px-4 py-3 text-body">
+                            {formatSeason(course.season)}
+                          </td>
+                          <td className="px-4 py-3 font-medium text-ink">
+                            {course.grade}
+                          </td>
+                          <td className="px-4 py-3 text-body">
+                            {course.creditHours ?? "—"}
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody className="divide-y divide-hairline">
-                        {history.completed.map((course, index) => (
-                          <tr
-                            key={`${course.code}-${course.academicYear}-${course.season}-${index}`}
-                          >
-                            <td className="px-4 py-3 font-medium text-ink">
-                              {course.code}
-                            </td>
-                            <td className="px-4 py-3 text-body">{course.title}</td>
-                            <td className="px-4 py-3 text-body">
-                              {course.academicYear}
-                            </td>
-                            <td className="px-4 py-3 text-body">{course.season}</td>
-                            <td className="px-4 py-3 font-medium text-ink">
-                              {course.grade}
-                            </td>
-                            <td className="px-4 py-3 text-body">
-                              {course.creditHours ?? "—"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
             ) : null}
 
-            {activeSection === "remaining" ? (
-              <div className="space-y-3">
-                <SectionHeading
-                  title="Remaining courses"
-                  count={history.counts.remaining}
-                  description="Outstanding catalogue requirements and when they are offered."
-                />
-                {history.remaining.length === 0 ? (
-                  <EmptyState>No remaining courses are recorded.</EmptyState>
-                ) : (
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {history.remaining.map((course) => (
-                      <article
-                        key={course.code}
-                        className="rounded-md border border-hairline bg-canvas p-4"
-                      >
-                        <div className="flex items-start justify-between gap-4">
-                          <div>
-                            <p className="text-sm font-medium text-ink">
-                              {course.code}
-                            </p>
-                            <p className="mt-1 text-sm text-body">{course.title}</p>
-                          </div>
-                          <span className="shrink-0 text-sm text-muted">
-                            {course.creditHours ?? "—"} hours
-                          </span>
+            {sectionReady && activeSection === "remaining" ? (
+              history.remaining.length === 0 ? (
+                <EmptyState>No remaining courses are recorded.</EmptyState>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {history.remaining.map((course) => (
+                    <article
+                      key={course.code}
+                      className="rounded-md border border-hairline bg-canvas p-4"
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <p className="text-sm font-medium text-ink">
+                            {course.code}
+                          </p>
+                          <p className="mt-1 text-sm text-body">{course.title}</p>
                         </div>
-                        <dl className="mt-4 grid gap-3 border-t border-hairline pt-4 sm:grid-cols-2">
-                          <div>
-                            <dt className="text-sm font-medium text-ink">
-                              Prerequisites
-                            </dt>
-                            <dd className="mt-1 text-sm text-body">
-                              {course.prerequisites.join(", ") || "None"}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-sm font-medium text-ink">
-                              Offering seasons
-                            </dt>
-                            <dd className="mt-1 text-sm text-body">
-                              {course.offeringSeasons.join(", ") ||
-                                "Not scheduled"}
-                            </dd>
-                          </div>
-                        </dl>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </div>
+                        <span className="shrink-0 text-sm text-muted">
+                          {course.creditHours ?? "—"} credit hours
+                        </span>
+                      </div>
+                      <dl className="mt-4 grid gap-4 border-t border-hairline pt-4 sm:grid-cols-2">
+                        <div>
+                          <dt className="text-caption text-muted">Prerequisites</dt>
+                          <dd className="mt-1 text-sm font-medium text-ink">
+                            {course.prerequisites.join(", ") || "None"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-caption text-muted">Offering seasons</dt>
+                          <dd className="mt-1 text-sm font-medium text-ink">
+                            {course.offeringSeasons.map(formatSeason).join(", ") ||
+                              "Not scheduled"}
+                          </dd>
+                        </div>
+                      </dl>
+                    </article>
+                  ))}
+                </div>
+              )
             ) : null}
 
-            {history.pagination.totalPages > 1 ? (
+            {sectionReady && history.pagination.totalPages > 1 ? (
               <nav
                 aria-label={`${activeSection} course pages`}
                 className="flex items-center justify-between border-t border-hairline pt-4"
@@ -410,17 +382,23 @@ export default function AcademicHistoryView({
                 </SecondaryButton>
               </nav>
             ) : null}
-          </section>
+          </div>
+        </section>
 
-          {staffView ? (
-            <section className="space-y-3">
-              <SectionHeading title="Mandatory candidates" count={history.mandatoryCandidates.length} description="Failed and unattended courses that must be considered first." />
-              {history.mandatoryCandidates.length === 0 ? (
-                <EmptyState>No failed or unattended mandatory candidates remain.</EmptyState>
-              ) : (
-                <div className="grid gap-3 md:grid-cols-2">
+        {staffView ? (
+          <section aria-labelledby="mandatory-heading" className="space-y-4">
+            <SectionHeading
+              id="mandatory-heading"
+              title="Mandatory candidates"
+              count={history.mandatoryCandidates.length}
+              description="Failed and unattended courses that must be considered first."
+            />
+            {history.mandatoryCandidates.length === 0 ? (
+              <EmptyState>No failed or unattended mandatory candidates remain.</EmptyState>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2">
                 {history.mandatoryCandidates.map((course) => (
-                  <article key={course.code} className="rounded-md border border-hairline bg-surface-soft p-4">
+                  <article key={course.code} className="rounded-md border border-hairline bg-canvas p-4">
                     <p className="text-sm font-medium text-ink">{course.code} · {course.title}</p>
                     <p className="mt-2 text-sm text-body">
                       Reason: {course.reasons.map((reason) => reason === "failed" ? "Failed" : "Unattended").join(" and ")}
@@ -428,15 +406,22 @@ export default function AcademicHistoryView({
                     <p className="mt-1 text-sm text-muted">{course.creditHours ?? "—"} credit hours</p>
                   </article>
                 ))}
-                </div>
-              )}
-            </section>
-          ) : null}
+              </div>
+            )}
+          </section>
+        ) : null}
 
-          {staffView && preferences ? (
-            <ReadOnlyPreferences preferences={preferences} />
-          ) : null}
-        </div>
+        {staffView ? (
+          <section aria-labelledby="preferences-heading" className="space-y-4">
+            <SectionHeading
+              id="preferences-heading"
+              title="Scheduling preferences"
+              description="Latest student requests, considered when academic rules allow."
+            />
+            <StaffPreferencesPanel studentId={studentId} />
+          </section>
+        ) : null}
+      </div>
     </PageShell>
   );
 }

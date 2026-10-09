@@ -3,6 +3,7 @@
  * select a course for the Requirement 33 assigned-slot detail panel.
  */
 import type { RegisteredCourse } from "@/types/schedule.types";
+import EmptyState from "@/components/ui/emptyState";
 import FilterChip from "@/components/ui/filterChip";
 
 interface RegisteredCoursesCardProps {
@@ -22,7 +23,7 @@ export default function RegisteredCoursesCard({
     <section aria-labelledby="registered-courses-title" className="rounded-md border border-hairline bg-canvas">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-hairline p-4">
         <div>
-          <h2 id="registered-courses-title" className="text-xl font-normal text-ink">
+          <h2 id="registered-courses-title" className="text-title-lg font-normal text-ink">
             Registered courses
           </h2>
           <p className="mt-1 text-sm text-muted">
@@ -30,13 +31,17 @@ export default function RegisteredCoursesCard({
           </p>
         </div>
         <p className="rounded-sm border border-hairline bg-surface-soft px-4 py-3 text-sm text-body">
-          Total <span className="ml-2 text-lg font-medium text-ink">{totalCreditHours}</span>
+          Total <span className="ml-2 text-base font-medium text-ink">{totalCreditHours}</span>
           <span className="ml-2">credit hours</span>
         </p>
       </div>
 
       {courses.length === 0 ? (
-        <p className="p-4 text-sm text-muted">No courses are registered for this schedule.</p>
+        <div className="p-4">
+          <EmptyState title="No registered courses">
+            No courses are registered for this schedule.
+          </EmptyState>
+        </div>
       ) : (
         <ul className="divide-y divide-hairline" aria-label="Registered course list">
           {courses.map((course) => (
@@ -55,7 +60,7 @@ export default function RegisteredCoursesCard({
                 <span className="text-sm text-muted">
                   <span className="font-medium text-ink">{course.creditHours}</span>{" "}
                   {course.creditHours === 1 ? "credit hour" : "credit hours"}
-                  <span className="ml-2 text-link">
+                  <span className="ml-2 text-muted">
                     {selectedCourseCode === course.courseCode ? "Selected" : "View slots"}
                   </span>
                 </span>

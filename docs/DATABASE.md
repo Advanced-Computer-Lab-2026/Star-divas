@@ -289,7 +289,7 @@ One document per course offered in an academic term (requirements 22–27). It d
 | `slots.slotId` | Unique identifier for the specific slot. |
 | `slots.type` | `lecture`, `tutorial`, or `lab`. |
 | `slots.groupNumber` | Group identifier for the slot (e.g. `1`, `2`). |
-| `slots.day` | Day of the week (`Sunday` through `Thursday`). |
+| `slots.day` | Day of the week (`Saturday` through `Thursday`; Saturday is a valid slot day). |
 | `slots.startTime`, `slots.endTime` | Slot timing in 24-hour format (e.g. `08:30`, `10:00`). |
 | `slots.room` | Room or lab location (e.g. `C6.201`). |
 | `slots.maxCapacity` | Total available seats for the slot. |
@@ -340,7 +340,7 @@ One document per standard schedule template created by Coordinators for normal s
 | `slots.courseCode` | Reference to `courses.code`. |
 | `slots.slotId` | Reference to the slot's `slotId` in `course_offerings.slots`. |
 | `slots.type` | `lecture`, `tutorial`, or `lab`. |
-| `slots.day` | Day of the week (`Sunday` through `Thursday`). |
+| `slots.day` | Day of the week (`Saturday` through `Thursday`; Saturday is a valid slot day). |
 | `slots.startTime`, `slots.endTime` | Slot timing in 24-hour format (e.g. `08:30`, `10:00`). |
 | `slots.room` | Room or lab location (e.g. `C6.201`). |
 
@@ -399,7 +399,7 @@ One document per student weekly schedule per academic term (requirements 30–33
 | `assignedSlots.courseCode` | Reference to `courses.code`. |
 | `assignedSlots.slotId` | Reference to the offering's `slotId` in `course_offerings.slots`. |
 | `assignedSlots.type` | `lecture`, `tutorial`, or `lab`. |
-| `assignedSlots.day` | Day of the week (`Sunday` through `Thursday`). |
+| `assignedSlots.day` | Day of the week (`Saturday` through `Thursday`; Saturday is a valid slot day). |
 | `assignedSlots.startTime`, `assignedSlots.endTime` | Slot timing in 24-hour format (e.g. `08:30`, `10:00`). |
 | `assignedSlots.room` | Room or lab location (e.g. `C6.201`). |
 

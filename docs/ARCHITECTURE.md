@@ -152,7 +152,7 @@ This hypothetical flow illustrates placement only. It is not implemented and doe
 Do not silently resolve these while implementing features:
 
 - Student IDs: root instructions and the users field description say xx-xxxxx, while the database format regex permits four or five trailing digits and requirements 50-51 say XX-XXXX with a five-digit example.
-- Timetable days: database standardized enums include Saturday, while the schedules assignedSlots.day description says Sunday through Thursday.
+- Timetable days: resolved 9 Oct 2026. Saturday is a valid slot day, so timetable days run Saturday through Thursday, matching the standardized enums.
 - UI/UX sprint differences are already recorded in the requirements and root instructions.
 
 Authentication (requirements 1–3): `POST /api/auth/login` verifies credentials through `AuthService` and issues the signed `guc_session` cookie; `src/lib/session.ts` signs and verifies tokens without database imports, and `src/lib/auth.ts` resolves the cookie to an active user for Route Handlers and pages. `src/proxy.ts` (the Next.js 16 name for middleware) redirects signed-out page requests to `/login` and keeps each role inside the prefixes listed in `src/constants/auth.ts`; it is a routing convenience, so every Route Handler must still call `getAuthenticatedActor`. Development-only demo identity headers are disabled in production.

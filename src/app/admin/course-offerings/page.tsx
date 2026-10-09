@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import CreateOfferingCard from "@/components/course-offerings/createOfferingCard";
+import Alert from "@/components/ui/alert";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
@@ -10,11 +11,9 @@ import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
+import SectionHeading from "@/components/shared/sectionHeading";
 import OfferingSummaryCard from "@/components/course-offerings/offeringSummaryCard";
-import {
-    DUMMY_TERMS,
-    DUMMY_OFFERINGS_BY_TERM,
-} from "@/data/mockCourseOfferings";
+import { formatSeason } from "@/utils/format.utils";
 import type { ICourseOffering, CreateCourseOfferingInput } from "@/types/courseOffering.types";
 import type { AcademicTerm } from "@/types/term.types";
 import type { TermOption } from "@/components/course-offerings/createOfferingCard";
@@ -25,6 +24,8 @@ const STATUS_FILTERS = [
     ["draft", "Draft"],
 ] as const;
 
+type LoadStatus = "loading" | "ready" | "error";
+
 function getOfferingId(offering: ICourseOffering | { id?: string; _id?: unknown } | null | undefined): string {
     if (!offering) return "";
     if (offering._id) return String(offering._id);
@@ -32,120 +33,115 @@ function getOfferingId(offering: ICourseOffering | { id?: string; _id?: unknown 
     return "";
 }
 
+function redirectIfUnauthenticated(status: number): boolean {
+    if (status !== 401) return false;
+    window.location.replace("/api/auth/logout");
+    return true;
+}
+
 export default function CourseOfferingsPage() {
     const [isCreating, setIsCreating] = useState(false);
     const [editingOffering, setEditingOffering] = useState<ICourseOffering | null>(null);
     const [overridesById, setOverridesById] = useState<Record<string, ICourseOffering>>({});
 
-    // Server-fetched terms from DB
+    // Incremented by Retry so every loader below runs again.
+    const [reloadToken, setReloadToken] = useState(0);
+
     const [fetchedTerms, setFetchedTerms] = useState<AcademicTerm[]>([]);
+    const [termsStatus, setTermsStatus] = useState<LoadStatus>("loading");
+    const [termsError, setTermsError] = useState("");
+    const [selectedTermId, setSelectedTermId] = useState<string>("");
 
-    // Selected Term ID (defaults to Winter 2026 Active: 6701a2b3c4d5e6f7a8b9c0d1)
-    const [selectedTermId, setSelectedTermId] = useState<string>("6701a2b3c4d5e6f7a8b9c0d1");
-
-    // Asynchronously fetch academic terms from the DB
     useEffect(() => {
         let isCancelled = false;
 
         fetch("/api/terms", { cache: "no-store", credentials: "same-origin" })
-            .then((res) => (res.ok ? res.json() : null))
-            .then((result) => {
-                if (!isCancelled && result?.data && Array.isArray(result.data) && result.data.length > 0) {
-                    setFetchedTerms(result.data);
-                    setSelectedTermId((prev) => {
-                        const exists = result.data.some((t: AcademicTerm) => t.id === prev);
-                        return exists ? prev : result.data[0].id;
-                    });
+            .then(async (res) => {
+                if (redirectIfUnauthenticated(res.status)) return;
+                const result = await res.json().catch(() => null);
+                if (!res.ok) {
+                    throw new Error(result?.error ?? "Unable to load academic terms");
                 }
+                if (!Array.isArray(result?.data)) {
+                    throw new Error("The server returned an invalid academic-term list");
+                }
+                if (isCancelled) return;
+                const terms: AcademicTerm[] = result.data;
+                setFetchedTerms(terms);
+                setSelectedTermId((prev) =>
+                    terms.some((t) => t.id === prev) ? prev : terms[0]?.id ?? ""
+                );
+                setTermsStatus("ready");
             })
-            .catch(() => {
-                // Silently fall back to dummy terms if unreachable
+            .catch((err: unknown) => {
+                if (isCancelled) return;
+                setTermsError(err instanceof Error ? err.message : "Unable to load academic terms");
+                setTermsStatus("error");
             });
 
         return () => {
             isCancelled = true;
         };
-    }, []);
+    }, [reloadToken]);
 
-    // Server-fetched catalogue courses from DB
+    // Catalogue courses and known instructors only feed the create/edit form.
     const [fetchedCourses, setFetchedCourses] = useState<
         Array<{ id: string; code: string; name?: string }>
     >([]);
-
-    // Asynchronously fetch catalogue courses
-    useEffect(() => {
-        let isCancelled = false;
-
-        fetch("/api/courses", { cache: "no-store", credentials: "same-origin" })
-            .then((res) => (res.ok ? res.json() : null))
-            .then((result) => {
-                if (!isCancelled && result?.data && Array.isArray(result.data) && result.data.length > 0) {
-                    setFetchedCourses(result.data);
-                }
-            })
-            .catch(() => {
-                // Silently fallback if unreachable
-            });
-
-        return () => {
-            isCancelled = true;
-        };
-    }, []);
-
-    // Server-fetched distinct instructors from DB
     const [fetchedInstructors, setFetchedInstructors] = useState<string[]>([]);
+    const [optionsError, setOptionsError] = useState(false);
 
-    // Asynchronously fetch distinct instructors
     useEffect(() => {
         let isCancelled = false;
 
-        fetch("/api/instructors", { cache: "no-store", credentials: "same-origin" })
-            .then((res) => (res.ok ? res.json() : null))
-            .then((result) => {
-                if (!isCancelled && result?.data && Array.isArray(result.data) && result.data.length > 0) {
-                    setFetchedInstructors(result.data);
-                }
-            })
-            .catch(() => {
-                // Silently fallback if unreachable
-            });
+        const loadList = <T,>(url: string, onLoad: (data: T[]) => void) =>
+            fetch(url, { cache: "no-store", credentials: "same-origin" })
+                .then(async (res) => {
+                    if (redirectIfUnauthenticated(res.status)) return;
+                    const result = await res.json().catch(() => null);
+                    if (!res.ok || !Array.isArray(result?.data)) {
+                        throw new Error(`Unable to load ${url}`);
+                    }
+                    if (!isCancelled) onLoad(result.data);
+                })
+                .catch(() => {
+                    if (!isCancelled) setOptionsError(true);
+                });
+
+        void loadList("/api/courses", setFetchedCourses);
+        void loadList("/api/instructors", setFetchedInstructors);
 
         return () => {
             isCancelled = true;
         };
-    }, []);
+    }, [reloadToken]);
 
-    const availableTerms: TermOption[] = useMemo(() => {
-        if (fetchedTerms.length > 0) {
-            return fetchedTerms.map((t) => ({
+    const availableTerms: TermOption[] = useMemo(
+        () =>
+            fetchedTerms.map((t) => ({
                 id: t.id,
-                name: `${t.season} ${t.academicYear}`,
+                name: `${formatSeason(t.season)} ${t.academicYear}`,
                 academicYear: t.academicYear,
                 season: t.season,
-            }));
-        }
-        return DUMMY_TERMS.map((t) => ({
-            id: t.id,
-            name: t.name,
-            academicYear: t.year,
-            season: t.season,
-        }));
-    }, [fetchedTerms]);
+            })),
+        [fetchedTerms]
+    );
 
-    // Optional status filter: 'all' | 'published' | 'draft'
     const [statusFilter, setStatusFilter] = useState<"all" | "published" | "draft">("all");
 
-    // User-created offerings stored in local state per term
+    // Offerings created in this session, kept until the next fetch returns them
     const [createdOfferingsByTerm, setCreatedOfferingsByTerm] = useState<
         Record<string, ICourseOffering[]>
     >({});
 
-    // Server-fetched offerings cached by term
     const [fetchedOfferingsByTerm, setFetchedOfferingsByTerm] = useState<
         Record<string, ICourseOffering[]>
     >({});
+    // A term with no entry is still loading.
+    const [offeringsStatusByTerm, setOfferingsStatusByTerm] = useState<
+        Record<string, { status: Exclude<LoadStatus, "loading">; error?: string }>
+    >({});
 
-    // Selected offering ID for right-side expanded detail
     const [selectedOfferingId, setSelectedOfferingId] = useState<string | null>(null);
 
     const isFormOpen = isCreating || editingOffering !== null;
@@ -154,37 +150,68 @@ export default function CourseOfferingsPage() {
         return availableTerms.find((t) => t.id === selectedTermId) ?? availableTerms[0];
     }, [availableTerms, selectedTermId]);
 
-    // Asynchronously fetch server offerings without triggering synchronous cascading renders
     useEffect(() => {
+        if (!selectedTermId) return;
         let isCancelled = false;
+        const termId = selectedTermId;
 
-        fetch(`/api/course-offerings?term=${selectedTermId}`)
-            .then((res) => (res.ok ? res.json() : null))
-            .then((data) => {
-                if (!isCancelled && data?.data && Array.isArray(data.data) && data.data.length > 0) {
-                    setFetchedOfferingsByTerm((prev) => ({
-                        ...prev,
-                        [selectedTermId]: data.data,
-                    }));
-                    // Clean up any user-created items that are now present in the fetched DB records
-                    setCreatedOfferingsByTerm((prev) => {
-                        const current = prev[selectedTermId];
-                        if (!current || current.length === 0) return prev;
-                        const fetchedIds = new Set(data.data.map(getOfferingId));
-                        const remaining = current.filter((o) => !fetchedIds.has(getOfferingId(o)));
-                        if (remaining.length === current.length) return prev;
-                        return { ...prev, [selectedTermId]: remaining };
-                    });
+        fetch(`/api/course-offerings?term=${encodeURIComponent(termId)}`, {
+            cache: "no-store",
+            credentials: "same-origin",
+        })
+            .then(async (res) => {
+                if (redirectIfUnauthenticated(res.status)) return;
+                const data = await res.json().catch(() => null);
+                if (!res.ok) {
+                    throw new Error(data?.error ?? "Unable to load course offerings");
                 }
+                if (!Array.isArray(data?.data)) {
+                    throw new Error("The server returned an invalid course-offering list");
+                }
+                if (isCancelled) return;
+                const fetched: ICourseOffering[] = data.data;
+                setFetchedOfferingsByTerm((prev) => ({ ...prev, [termId]: fetched }));
+                setCreatedOfferingsByTerm((prev) => {
+                    const current = prev[termId];
+                    if (!current || current.length === 0) return prev;
+                    const fetchedIds = new Set(fetched.map(getOfferingId));
+                    const remaining = current.filter((o) => !fetchedIds.has(getOfferingId(o)));
+                    if (remaining.length === current.length) return prev;
+                    return { ...prev, [termId]: remaining };
+                });
+                setOfferingsStatusByTerm((prev) => ({ ...prev, [termId]: { status: "ready" } }));
             })
-            .catch(() => {
-                // Silently fall back to dummy data if server is unreachable
+            .catch((err: unknown) => {
+                if (isCancelled) return;
+                setOfferingsStatusByTerm((prev) => ({
+                    ...prev,
+                    [termId]: {
+                        status: "error",
+                        error: err instanceof Error ? err.message : "Unable to load course offerings",
+                    },
+                }));
             });
 
         return () => {
             isCancelled = true;
         };
-    }, [selectedTermId]);
+    }, [selectedTermId, reloadToken]);
+
+    const handleRetry = () => {
+        if (termsStatus === "error") {
+            setTermsError("");
+            setTermsStatus("loading");
+        }
+        if (offeringsStatusByTerm[selectedTermId]?.status === "error") {
+            setOfferingsStatusByTerm((prev) => {
+                const next = { ...prev };
+                delete next[selectedTermId];
+                return next;
+            });
+        }
+        setOptionsError(false);
+        setReloadToken((n) => n + 1);
+    };
 
     const updateOfferingInState = (offeringId: string, updatedDoc: ICourseOffering) => {
         setOverridesById((prev) => ({
@@ -205,15 +232,11 @@ export default function CourseOfferingsPage() {
         }));
     };
 
-    // Derive offerings for current term: user-created + fetched + fallback dummy data with overrides
+    // Offerings for the current term: session-created first, then fetched, with edit overrides
     const offerings = useMemo(() => {
         const created = createdOfferingsByTerm[selectedTermId] ?? [];
-        const fetched = fetchedOfferingsByTerm[selectedTermId];
-        const base = (fetched && fetched.length > 0)
-            ? fetched
-            : (DUMMY_OFFERINGS_BY_TERM[selectedTermId] ?? []);
+        const base = fetchedOfferingsByTerm[selectedTermId] ?? [];
 
-        // Deduplicate by unique offering ID so an offering is never rendered twice
         const seenIds = new Set<string>();
         const uniqueOfferings: ICourseOffering[] = [];
 
@@ -241,19 +264,17 @@ export default function CourseOfferingsPage() {
         setEditingOffering(null);
     };
 
-    // Filter offerings by status if selected
     const filteredOfferings = useMemo(() => {
         if (statusFilter === "all") return offerings;
         if (statusFilter === "published") return offerings.filter((o) => o.isPublished);
         return offerings.filter((o) => !o.isPublished);
     }, [offerings, statusFilter]);
 
-
-    // Callback when a new offering is created via the form
     const handleOfferingCreated = async (payload: CreateCourseOfferingInput) => {
         const res = await fetch("/api/course-offerings", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
             body: JSON.stringify(payload),
         });
         const result = await res.json().catch(() => null);
@@ -287,65 +308,25 @@ export default function CourseOfferingsPage() {
         setIsCreating(false);
     };
 
-    // Callback when an offering is updated via edit form (Requirement 25)
     const handleOfferingUpdated = async (payload: CreateCourseOfferingInput) => {
         if (!editingOffering) return;
         const offeringId = getOfferingId(editingOffering);
 
-        const isMongoId = /^[0-9a-fA-F]{24}$/.test(offeringId);
-        if (isMongoId) {
-            const res = await fetch(`/api/course-offerings/${offeringId}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-            });
-            const result = await res.json().catch(() => null);
+        const res = await fetch(`/api/course-offerings/${offeringId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify(payload),
+        });
+        const result = await res.json().catch(() => null);
 
-            if (!res.ok) {
-                // If it's a domain validation error (400) or unpublish blocked error (409), throw so user sees it
-                if (res.status === 400 || res.status === 409) {
-                    throw new Error(result?.error || "Failed to update course offering");
-                }
-                // If 404 (mock offering with non-persisted ID), fallback to local state
-                if (res.status === 404) {
-                    const fallbackDoc: ICourseOffering = {
-                        ...editingOffering,
-                        ...payload,
-                        _id: offeringId,
-                        slots: payload.slots?.map((s, idx) => ({
-                            ...s,
-                            slotId: s.slotId || `${payload.courseCode}-${s.type.toUpperCase()}-G${s.groupNumber || idx + 1}`,
-                            assignedCount: s.assignedCount ?? 0,
-                            remainingCapacity: s.maxCapacity - (s.assignedCount || 0),
-                        })) || [],
-                    };
-                    updateOfferingInState(offeringId, fallbackDoc);
-                    setSelectedOfferingId(offeringId);
-                    setEditingOffering(null);
-                    return;
-                }
-                throw new Error(result?.error || "Failed to update course offering");
-            }
+        if (!res.ok) {
+            throw new Error(result?.error || "Failed to update course offering");
+        }
 
-            if (result?.data) {
-                const newDoc: ICourseOffering = result.data;
-                updateOfferingInState(offeringId, newDoc);
-                setSelectedOfferingId(offeringId);
-            }
-        } else {
-            // Non-Mongo ObjectId (fallback/dummy offering): update local state directly
-            const fallbackDoc: ICourseOffering = {
-                ...editingOffering,
-                ...payload,
-                _id: offeringId,
-                slots: payload.slots?.map((s, idx) => ({
-                    ...s,
-                    slotId: s.slotId || `${payload.courseCode}-${s.type.toUpperCase()}-G${s.groupNumber || idx + 1}`,
-                    assignedCount: s.assignedCount ?? 0,
-                    remainingCapacity: s.maxCapacity - (s.assignedCount || 0),
-                })) || [],
-            };
-            updateOfferingInState(offeringId, fallbackDoc);
+        if (result?.data) {
+            const newDoc: ICourseOffering = result.data;
+            updateOfferingInState(offeringId, newDoc);
             setSelectedOfferingId(offeringId);
         }
 
@@ -364,30 +345,22 @@ export default function CourseOfferingsPage() {
         }
     }, [deleteOfferingError]);
 
-    // Callback when an offering is deleted (Requirement 26)
     const handleDeleteOffering = async (offeringId: string) => {
         setIsDeletingOffering(true);
         setDeleteOfferingError(null);
 
         try {
-            const isMongoId = /^[0-9a-fA-F]{24}$/.test(offeringId);
-            if (isMongoId) {
-                const res = await fetch(`/api/course-offerings/${offeringId}`, {
-                    method: "DELETE",
-                });
-                const result = await res.json().catch(() => null);
+            const res = await fetch(`/api/course-offerings/${offeringId}`, {
+                method: "DELETE",
+                credentials: "same-origin",
+            });
+            const result = await res.json().catch(() => null);
 
-                if (!res.ok) {
-                    if (res.status === 409 || res.status === 400) {
-                        throw new Error(result?.error || "Failed to delete course offering");
-                    }
-                    if (res.status !== 404) {
-                        throw new Error(result?.error || "Failed to delete course offering");
-                    }
-                }
+            // 404 means the offering is already gone, so it is removed from the list too.
+            if (!res.ok && res.status !== 404) {
+                throw new Error(result?.error || "Failed to delete course offering");
             }
 
-            // Remove from overrides, created, and fetched offerings
             setOverridesById((prev) => {
                 const next = { ...prev };
                 delete next[offeringId];
@@ -420,7 +393,6 @@ export default function CourseOfferingsPage() {
         }
     };
 
-
     const handleStartEdit = (offering: ICourseOffering) => {
         setIsCreating(false);
         setEditingOffering(offering);
@@ -429,10 +401,30 @@ export default function CourseOfferingsPage() {
         }
     };
 
+    const offeringsState = offeringsStatusByTerm[selectedTermId];
+    const loadError =
+        termsStatus === "error"
+            ? termsError
+            : offeringsState?.status === "error"
+                ? offeringsState.error ?? "Unable to load course offerings"
+                : "";
+    const isLoadingList =
+        termsStatus === "loading" || (Boolean(selectedTermId) && !offeringsState);
+    const hasNoTerms = termsStatus === "ready" && availableTerms.length === 0;
+    const canCreate = termsStatus === "ready" && availableTerms.length > 0;
+
+    const retryButton = (
+        <SecondaryButton size="sm" onClick={handleRetry}>
+            Retry
+        </SecondaryButton>
+    );
+
     return (
         <PageShell>
+            <div className="space-y-section">
+                <div>
                 <PageHeader
-                    kicker="Admin"
+                    kicker="Administrator"
                     title="Course offerings & slots"
                     description="Manage term deliveries, assigned faculty, and timetable slots."
                     actions={
@@ -443,24 +435,26 @@ export default function CourseOfferingsPage() {
                             >
                                 Student directory
                             </Link>
-                            <div
-                                inert={isFormOpen}
-                                className={`
-                                flex transition-all
-                                ${isFormOpen
-                                    ? "opacity-0 pointer-events-none scale-95 duration-150 ease-out"
-                                    : "opacity-100 pointer-events-auto scale-100 duration-400 ease-in-out delay-150"
-                                }
-                            `}
-                        >
-                            <CreateSomethingButton
-                                label="Create course offering"
-                                onClick={() => {
-                                    setEditingOffering(null);
-                                    setIsCreating(true);
-                                }}
-                            />
-                            </div>
+                            {canCreate ? (
+                                <div
+                                    inert={isFormOpen}
+                                    className={`
+                                    flex transition-all
+                                    ${isFormOpen
+                                        ? "opacity-0 pointer-events-none scale-95 duration-150 ease-out"
+                                        : "opacity-100 pointer-events-auto scale-100 duration-400 ease-in-out delay-150"
+                                    }
+                                `}
+                                >
+                                    <CreateSomethingButton
+                                        label="Create course offering"
+                                        onClick={() => {
+                                            setEditingOffering(null);
+                                            setIsCreating(true);
+                                        }}
+                                    />
+                                </div>
+                            ) : null}
                         </>
                     }
                 />
@@ -520,7 +514,7 @@ export default function CourseOfferingsPage() {
                                     onDelete={handleDeleteOffering}
                                     onCancel={() => setEditingOffering(null)}
                                 />
-                            ) : (
+                            ) : canCreate ? (
                                 <CreateOfferingCard
                                     key={`create-offering-${selectedTermId}`}
                                     mode="create"
@@ -535,70 +529,110 @@ export default function CourseOfferingsPage() {
                                     onSubmit={handleOfferingCreated}
                                     onCancel={() => setIsCreating(false)}
                                 />
-                            )}
+                            ) : null}
                         </div>
                     </div>
                 </div>
-
-                <div className="space-y-6 pt-section">
-                {/* Filter bar: academic term and publication status */}
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 bg-surface-soft border border-hairline rounded-md">
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full lg:w-auto">
-                        <div className="w-full sm:w-80">
-                            <DropDown
-                                placeholder="Select academic term"
-                                options={availableTerms.map((t) => ({
-                                    label: `Academic term: ${t.name}`,
-                                    value: t.id,
-                                }))}
-                                value={selectedTermId}
-                                onChange={(e) => handleTermChange(e.target.value)}
-                            />
-                        </div>
-
-                        <ChipGroup framed={false} role="group" aria-label="Publication status">
-                            {STATUS_FILTERS.map(([value, label]) => (
-                                <FilterChip
-                                    key={value}
-                                    selected={statusFilter === value}
-                                    aria-pressed={statusFilter === value}
-                                    onClick={() => setStatusFilter(value)}
-                                >
-                                    {label}
-                                </FilterChip>
-                            ))}
-                        </ChipGroup>
-                    </div>
-
-                    <div className="whitespace-nowrap text-sm text-muted">
-                        Showing <span className="font-medium text-ink">{filteredOfferings.length}</span> {filteredOfferings.length === 1 ? "course offering" : "course offerings"}
-                    </div>
                 </div>
 
-                {/* Offering list with in-place expandable details */}
-                <section
-                    aria-labelledby="term-offerings-heading"
-                    className="flex flex-col space-y-4"
-                >
-                    <div className="flex items-baseline justify-between gap-2">
-                        <h2 id="term-offerings-heading" className="text-title-md font-normal text-ink">
-                            Term course offerings
-                        </h2>
-                        <span className="text-sm text-muted">
-                            {currentTerm?.season} {currentTerm?.academicYear}
-                        </span>
-                    </div>
+                {optionsError ? (
+                    <Alert tone="error">
+                        <div className="flex flex-wrap items-center justify-between gap-4">
+                            <span>
+                                Catalogue courses or instructor suggestions could not be loaded. The form still works, but its lists may be incomplete.
+                            </span>
+                            {retryButton}
+                        </div>
+                    </Alert>
+                ) : null}
 
-                    {filteredOfferings.length === 0 ? (
+                <section aria-labelledby="term-offerings-heading" className="space-y-4">
+                    <SectionHeading
+                        id="term-offerings-heading"
+                        title="Term course offerings"
+                        count={isLoadingList || loadError ? undefined : filteredOfferings.length}
+                        description={currentTerm ? currentTerm.name : undefined}
+                    />
+
+                    {/* Filter bar: academic term and publication status */}
+                    {availableTerms.length > 0 ? (
+                        <div className="flex flex-col gap-4 rounded-md border border-hairline bg-surface-soft p-4 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="flex w-full flex-col gap-4 sm:flex-row sm:items-center lg:w-auto">
+                                <div className="w-full sm:w-80">
+                                    <DropDown
+                                        label="Academic term"
+                                        placeholder="Select academic term"
+                                        options={availableTerms.map((t) => ({
+                                            label: t.name,
+                                            value: t.id,
+                                        }))}
+                                        value={selectedTermId}
+                                        onChange={(e) => handleTermChange(e.target.value)}
+                                    />
+                                </div>
+
+                                <ChipGroup framed={false} role="group" aria-label="Publication status">
+                                    {STATUS_FILTERS.map(([value, label]) => (
+                                        <FilterChip
+                                            key={value}
+                                            selected={statusFilter === value}
+                                            aria-pressed={statusFilter === value}
+                                            onClick={() => setStatusFilter(value)}
+                                        >
+                                            {label}
+                                        </FilterChip>
+                                    ))}
+                                </ChipGroup>
+                            </div>
+
+                            {!isLoadingList && !loadError ? (
+                                <div className="whitespace-nowrap text-sm text-muted">
+                                    Showing <span className="font-medium text-ink">{filteredOfferings.length}</span> {filteredOfferings.length === 1 ? "course offering" : "course offerings"}
+                                </div>
+                            ) : null}
+                        </div>
+                    ) : null}
+
+                    {loadError ? (
+                        <Alert tone="error" title="Unable to load course offerings">
+                            <div className="flex flex-wrap items-center justify-between gap-4">
+                                <span>{loadError}</span>
+                                {retryButton}
+                            </div>
+                        </Alert>
+                    ) : isLoadingList ? (
+                        <Alert tone="neutral">Loading course offerings…</Alert>
+                    ) : hasNoTerms ? (
+                        <EmptyState
+                            title="No academic terms yet"
+                            action={
+                                <Link href="/admin/terms" className={secondaryButtonClasses({ size: "sm" })}>
+                                    Go to academic terms
+                                </Link>
+                            }
+                        >
+                            Create an academic term before adding course offerings.
+                        </EmptyState>
+                    ) : filteredOfferings.length === 0 ? (
                         <EmptyState
                             align="center"
                             action={
-                                <SecondaryButton size="sm" onClick={() => setIsCreating(true)}>
-                                    Create the first offering for this term
-                                </SecondaryButton>
+                                offerings.length === 0 ? (
+                                    <SecondaryButton
+                                        size="sm"
+                                        onClick={() => {
+                                            setEditingOffering(null);
+                                            setIsCreating(true);
+                                        }}
+                                    >
+                                        Create the first offering for this term
+                                    </SecondaryButton>
+                                ) : undefined
                             }
                         >
-                            No course offerings found for {currentTerm?.name}.
+                            {offerings.length === 0
+                                ? `No course offerings found for ${currentTerm?.name ?? "this term"}.`
+                                : "No course offerings match this publication status."}
                         </EmptyState>
                     ) : (
                         <div className="space-y-4">
@@ -629,7 +663,7 @@ export default function CourseOfferingsPage() {
                         </div>
                     )}
                 </section>
-                </div>
+            </div>
         </PageShell>
     );
 }

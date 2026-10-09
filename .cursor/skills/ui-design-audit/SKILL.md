@@ -9,6 +9,10 @@ Report-only by default. Do not edit code unless the user asks for fixes.
 
 `docs/DESIGN.md` is the source of truth. The rules in [reference.md](reference.md) are this repo's reading of it plus the shared primitives that implement it. If DESIGN.md and reference.md disagree, DESIGN.md wins; say so in the report.
 
+## Subagents
+
+Prefer faster, cheaper subagents for audit work: the scan and file reading are mechanical, and a small model covers them well. Run the audit with **Haiku 5.5** subagents (`model: claude-haiku-5-5-thinking-high`, `subagent_type: explore`, read-only), one per route family, in parallel. Give each one this skill's rules (reference.md), the saved scan output, its exact scope, and the report format in step 6. Keep the cross-UI comparison, the severity calls, and the final report in the parent agent, and spot-check the subagents' High findings against the code before reporting them.
+
 ## Workflow
 
 ```
@@ -23,7 +27,7 @@ Audit progress:
 
 ### 1. Scope the UIs
 
-List routes with `rg --files src/app -g 'page.tsx'`. Treat each route family as a separate UI. Do not suggest linking UIs together unless the user asks. `src/app/page.tsx` is the Create Next App placeholder until the Login page replaces it, so leave it out of scope.
+List routes with `rg --files src/app -g 'page.tsx'`. Treat each route family as a separate UI. `src/app/page.tsx` only redirects each role to its home, so leave it out of scope.
 
 ### 2. Run the drift scan
 
@@ -53,7 +57,7 @@ Build a short matrix of the same element across UIs (page header, filter bar, ta
 
 ### 5. (Optional) Look at it in the browser
 
-If a dev server can run, check each UI at about 1280px, about 900px, and 390px. Without MongoDB, academic pages fall back to mock data. Start with `ADVISOR_DEMO_MODE=1 npm run dev` to get in-memory Advisors and Coordinator data. Check for layout wrap at mid widths, the mobile menu, and collapsed panels that stay focusable.
+If a dev server can run, check each UI at about 1280px, about 900px, and 390px. Every page requires a session (`src/proxy.ts`), so sign in through `/login` with test accounts the user provides for each role; don't forge session cookies. The database is shared: view pages and open dialogs, but don't save, create, or delete anything. Check for layout wrap at mid widths (tables crushing their cells), the mobile menu, dialogs closing on Escape, and collapsed panels that stay focusable.
 
 ### 6. Write the report
 

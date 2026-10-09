@@ -8,6 +8,7 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import Alert from "@/components/ui/alert";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
+import EmptyState from "@/components/ui/emptyState";
 import IconButton, { ArrowIcon } from "@/components/ui/iconButton";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import TextField from "@/components/ui/textField";
@@ -20,6 +21,7 @@ import type {
   RankedPreference,
 } from "@/types/academicHistory.types";
 import type { PreferenceKind } from "@/constants";
+import { formatCairoDateTime } from "@/utils/format.utils";
 
 const DEMO_HEADERS =
   process.env.NODE_ENV === "development"
@@ -42,26 +44,16 @@ function renumber(items: RankedPreference[]): RankedPreference[] {
 }
 
 export default function PreferencesEditor({ studentId }: { studentId: string }) {
-  const initialData: PreferencesResponse = ALLOW_DEMO_FALLBACK
-    ? MOCK_PREFERENCES
-    : {
-        studentId,
-        term: null,
-        ranked: [],
-        note: "",
-        updatedAt: null,
-        advisingDeadline: null,
-        deadlinePassed: false,
-      };
-  const [data, setData] = useState<PreferencesResponse>(initialData);
-  const [ranked, setRanked] = useState<RankedPreference[]>(initialData.ranked);
-  const [note, setNote] = useState(initialData.note);
+  const [data, setData] = useState<PreferencesResponse | null>(null);
+  const [ranked, setRanked] = useState<RankedPreference[]>([]);
+  const [note, setNote] = useState("");
   const [newKind, setNewKind] = useState<PreferenceKind>("preferDay");
-  const [message, setMessage] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [saveResult, setSaveResult] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [usingFallback, setUsingFallback] = useState(false);
-  const [isLoaded, setIsLoaded] = useState(ALLOW_DEMO_FALLBACK);
-  const canEdit = isLoaded && Boolean(data.term) && !data.deadlinePassed;
+  const canEdit = Boolean(data?.term) && !data?.deadlinePassed;
 
   useEffect(() => {
     let cancelled = false;
@@ -70,27 +62,30 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
     })
       .then((response) => (response.ok ? response.json() : Promise.reject()))
       .then((result) => {
-        if (cancelled || !result?.data) return;
+        if (cancelled) return;
+        if (!result?.data) throw new Error();
         setData(result.data);
         setRanked(result.data.ranked);
         setNote(result.data.note);
+        setLoadError("");
         setUsingFallback(false);
-        setIsLoaded(true);
       })
       .catch(() => {
-        if (!cancelled) {
-          if (ALLOW_DEMO_FALLBACK) {
-            setUsingFallback(true);
-          } else {
-            setMessage("Preferences could not be loaded.");
-            setIsLoaded(false);
-          }
+        if (cancelled) return;
+        if (ALLOW_DEMO_FALLBACK) {
+          setData(MOCK_PREFERENCES);
+          setRanked(MOCK_PREFERENCES.ranked);
+          setNote(MOCK_PREFERENCES.note);
+          setLoadError("");
+          setUsingFallback(true);
+        } else {
+          setLoadError("Preferences could not be loaded.");
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [studentId]);
+  }, [reloadKey, studentId]);
 
   const updateItem = (index: number, item: RankedPreference) => {
     setRanked((current) =>
@@ -109,9 +104,9 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
   };
 
   const save = async () => {
-    if (!canEdit || !data.term) return;
+    if (!canEdit || !data?.term) return;
     setIsSaving(true);
-    setMessage("");
+    setSaveResult(null);
     try {
       const response = await fetch(`/api/students/${encodeURIComponent(studentId)}/preferences`, {
         method: "PUT",
@@ -128,14 +123,15 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
       const result = await response.json().catch(() => null);
       if (!response.ok) throw new Error(result?.error ?? "Could not save preferences");
       if (result?.data) setData(result.data);
-      setMessage("Preferences saved.");
+      setSaveResult({ tone: "success", message: "Preferences saved." });
       setUsingFallback(false);
     } catch {
-      setMessage(
-        ALLOW_DEMO_FALLBACK
+      setSaveResult({
+        tone: "error",
+        message: ALLOW_DEMO_FALLBACK
           ? "Live saving is unavailable. Your edits remain on this page."
-          : "Preferences could not be saved."
-      );
+          : "Preferences could not be saved.",
+      });
     } finally {
       setIsSaving(false);
     }
@@ -143,31 +139,61 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
 
   return (
     <PageShell>
-        <PageHeader
-          kicker="My schedule"
-          title="Scheduling preferences"
-          description="Rank what matters most. Preferences are considered when feasible and cannot override mandatory courses, prerequisites, capacity, clashes, or credit-hour rules."
-        />
+      <PageHeader
+        kicker="My academics"
+        title="Scheduling preferences"
+        description="Rank what matters most. Preferences are considered when feasible and cannot override mandatory courses, prerequisites, capacity, clashes, or credit-hour rules."
+      />
 
-        <section aria-label="Advising deadline" className="py-section">
+      {!data ? (
+        <section className="py-section">
+          {loadError ? (
+            <Alert tone="error">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <p>{loadError}</p>
+                <SecondaryButton
+                  size="sm"
+                  onClick={() => {
+                    setLoadError("");
+                    setReloadKey((current) => current + 1);
+                  }}
+                >
+                  Retry
+                </SecondaryButton>
+              </div>
+            </Alert>
+          ) : (
+            <Alert>Loading preferences…</Alert>
+          )}
+        </section>
+      ) : (
+      <div className="space-y-section py-section">
+        {usingFallback ? (
+          <Alert tone="info">Showing demonstration data while live records are unavailable.</Alert>
+        ) : null}
+
+        <section aria-label="Advising deadline">
           <Alert
             tone={data.deadlinePassed ? "error" : "neutral"}
-            title={data.deadlinePassed ? "Advising deadline passed" : "Preferences are open"}
+            title={
+              data.deadlinePassed
+                ? "Advising deadline passed"
+                : data.term && data.advisingDeadline
+                  ? "Preferences are open"
+                  : "Advising deadline unavailable"
+            }
           >
             <p className={data.deadlinePassed ? undefined : "text-body"}>
               {data.advisingDeadline
-                ? `${data.deadlinePassed ? "Closed" : "Submit by"} ${new Date(data.advisingDeadline).toLocaleString()}.`
-                : "The advising deadline is not available."}
+                ? `${data.deadlinePassed ? "Closed" : "Submit by"} ${formatCairoDateTime(data.advisingDeadline)}.`
+                : data.term
+                  ? "The advising deadline is not available."
+                  : "There is no open advising term."}
               {data.updatedAt
-                ? ` Last saved ${new Date(data.updatedAt).toLocaleString()}.`
+                ? ` Last saved ${formatCairoDateTime(data.updatedAt)}.`
                 : " No preferences have been submitted yet."}
             </p>
           </Alert>
-          {usingFallback ? (
-            <div className="mt-3">
-              <Alert tone="info">Showing demonstration data while live preferences are unavailable.</Alert>
-            </div>
-          ) : null}
         </section>
 
         <section aria-labelledby="ranked-heading" className="space-y-4">
@@ -177,9 +203,12 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
             description="Use the arrow controls to put the most important request first."
           />
 
-          <ol className="space-y-3">
+          {ranked.length === 0 ? (
+            <EmptyState>No preferences added yet. Add one below to start your priority order.</EmptyState>
+          ) : (
+          <ol className="space-y-4">
             {ranked.map((preference, index) => (
-              <li key={`${preference.kind}-${index}`} className="rounded-md border border-hairline bg-canvas p-6">
+              <li key={`${preference.kind}-${index}`} className="rounded-md border border-hairline bg-canvas p-4">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-hairline text-sm font-medium text-ink">
                     {index + 1}
@@ -214,7 +243,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
 
                     {preference.kind === "preferTimeRange" ||
                     preference.kind === "avoidTimeRange" ? (
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-2 gap-4">
                         <TextField
                           label="Start time"
                           type="time"
@@ -243,7 +272,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
                     ) : null}
 
                     {preference.kind === "preferGroup" ? (
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-2 gap-4">
                         <TextField
                           label="Course code"
                           value={preference.value.courseCode ?? ""}
@@ -287,8 +316,9 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
               </li>
             ))}
           </ol>
+          )}
 
-          <div className="grid gap-3 rounded-md border border-hairline bg-surface-soft p-4 sm:grid-cols-[1fr_auto] sm:items-end">
+          <div className="grid gap-4 rounded-md border border-hairline bg-surface-soft p-4 sm:grid-cols-[1fr_auto] sm:items-end">
             <DropDown
               label="Add a preference"
               value={newKind}
@@ -309,7 +339,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
           </div>
         </section>
 
-        <section className="py-section">
+        <section aria-label="Note and save" className="space-y-4">
           <TextField
             label="Optional note"
             value={note}
@@ -318,7 +348,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
             helperText={`${note.length}/1000 characters`}
             onChange={(event) => setNote(event.target.value)}
           />
-          <div className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <CreateSomethingButton
               label="Save preferences"
               showIcon={false}
@@ -326,9 +356,11 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
               disabled={!canEdit}
               onClick={save}
             />
-            {message ? <p role="status" className="text-sm text-body">{message}</p> : null}
           </div>
+          {saveResult ? <Alert tone={saveResult.tone}>{saveResult.message}</Alert> : null}
         </section>
+      </div>
+      )}
     </PageShell>
   );
 }
