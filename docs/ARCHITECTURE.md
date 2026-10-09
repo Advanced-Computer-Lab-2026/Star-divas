@@ -1,6 +1,6 @@
 # Application architecture
 
-The Next.js application root is the repository root. This guide defines the intended layer boundaries. Implemented vertical slices currently include Course Offerings, Academic History, Academic Terms, and Course Catalogue; folder README examples remain documentation only and do not define additional features.
+The Next.js application root is the repository root. This guide defines the intended layer boundaries. Implemented vertical slices include Course Offerings, Academic History, Academic Terms, Course Catalogue, Login, Student Schedule, the student/advisor directories, and Own Profile; folder README examples remain documentation only and do not define additional features.
 
 Before significant application work, read [root instructions](../AGENTS.md), [requirements](REQUIREMENTS.md), [database specifications](DATABASE.md), and [team assignments](TODO.md). These remain the project specifications. Folder README examples do not authorize new features or change those specifications.
 
@@ -27,6 +27,8 @@ Package manager: npm, with package-lock.json. Local tools are Node.js 20.19.6 an
 The app uses src/app, strict TypeScript, and the @/* import alias for src/*. React Compiler is enabled in next.config.ts. Tailwind is wired through PostCSS and app/globals.css. ESLint uses Next.js Core Web Vitals and TypeScript configurations. Request validation should normally use Zod schemas located in src/validators.
 
 ## Application flow
+
+Own Profile (requirements 4 and 15): `/profile` calls `GET /api/profile/me` through a strict signed-session boundary. `ProfileService` enforces self-only access and constructs an allowlisted role-specific DTO; `ProfileRepository` reads projected fields from the existing User and Schedule models. Server-only runtime composition injects the existing ScheduleRepository for Cairo-date current-term resolution. The feature has no write operations, profile collection, academic-history dependency, or demo fallback. Navigation uses the verified current account rather than the URL prefix and includes My profile for all five roles. See [Profile contracts and handoff](PROFILE.md) for missing-data states, privacy, shared-file changes and test evidence.
 
 Advising Open student details show one Schedule and requests card per academic term with schedule/request records, newest first. Each card contains Academic term, Schedule status, Pending requests, Workflow status, Blocking step, and Last workflow update, calculated independently from that term's records. The repository discovers term references across schedules and all five request collections, including request-only terms, then reads scoped snapshots. These fields were moved out of the common academic overview to avoid duplicates. Current profile/academic data and assignment history remain; historical GPA or semester values are not fabricated because users store only their current profile. The selected term is included when present; students without term records fall back to the current term. Added a test for cross-term request isolation.
 

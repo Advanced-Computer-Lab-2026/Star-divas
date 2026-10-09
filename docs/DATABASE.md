@@ -108,6 +108,8 @@ An administrator may change a course code only if the new code is unique. The co
 
 ## users
 
+Own Profile read contract (requirements 4 and 15, 9 Oct 2026): the profile repository selects only identity, role/account status, the current student fields, and `assignedAdvisorId` from this collection. The advisor reference is resolved against an advisor user and returned as name/email plus availability; assignment/history are never rewritten. Staff have no student section. The current schedule status comes from the existing `schedules` row for the student and current term, with term lookup shared with Student Schedule. Profile introduces no schema, collection, index, or migration. See [docs/PROFILE.md](PROFILE.md) for the public DTO, missing-data states, and verification.
+
 One document per person who can log in. Students keep their academic record on this document. Advisors, coordinators, and administrators use only the account fields, plus `inAdvisingSystem` for advisors.
 
 ```js

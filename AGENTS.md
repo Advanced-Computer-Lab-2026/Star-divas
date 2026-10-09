@@ -16,6 +16,7 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/ARCHITECTURE.md` | Application architecture, installed stack, layer boundaries, folder placement, and verification |
 | `docs/DESIGN.md` | UI design system: color, type, and the exact spacing used on the schedule screen. Use `src/constants/design.ts` and `src/app/globals.css` rather than hardcoding colors |
 | `docs/STUDENT-SCHEDULE.md` | Student Schedule implementation, API/data contracts, verification, shared-file changes, and colleague handoff for requirements 31 onward |
+| `docs/PROFILE.md` | Own profile and assigned advisor (requirements 4 and 15), API/privacy contracts, shared navigation/session changes, setup and verification |
 | `.cursor/skills/ui-design-audit/` | UI consistency audit: `SKILL.md` workflow, `reference.md` rules and shared primitives, `scripts/audit.sh` drift scan. Use it before and after UI work |
 | `.cursor/skills/backend-design-audit/` | Backend consistency audit against `docs/ARCHITECTURE.md` and `docs/DATABASE.md`: `SKILL.md` workflow, `reference.md` layer rules, API contract conventions and feature slice map, `scripts/audit.sh` drift scan. Use it before and after backend work |
 
@@ -162,6 +163,8 @@ Verification completed:
 External integration note: the Login requirement still owns credential verification and issuing the signed session cookie, while later draft-schedule requirements own the full course/slot editor. Academic History provides the secure session integration seam and reusable staff preference panel for those features.
 
 ## Recent context
+
+- 9 Oct 2026: Implemented requirements 4 and 15 at `/profile` and `GET /api/profile/me` for all five roles. The read-only slice uses real sessions and narrow projections of existing users/current-term schedules; it never accepts a target user ID or demo identity. Added role-based My profile navigation, accessible mobile navigation, strict malformed-session handling, and 26 focused tests. No collection/schema or shared database records changed. See `docs/PROFILE.md` for exact contracts, integration ownership, and verification (158 main-suite passes; ten inherited legacy advisor-test failures also reproduced on unchanged `30daccb`). Notifications and Wallet remain subsequent stages.
 
 - 9 Oct 2026: Repaired missing optional WASM dependency entries in `package-lock.json` after a clean `npm ci` rejected the lockfile on `30daccb`. No `package.json` requirements or existing locked package versions changed. Verified a clean `npm ci --ignore-scripts`, tests, lint, and production build; retain these entries for reproducible installs.
 
