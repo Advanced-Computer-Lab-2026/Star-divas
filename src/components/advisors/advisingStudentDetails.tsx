@@ -120,7 +120,7 @@ export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: s
         <SectionHeading id="assignment-heading" title="Assign or reassign advisor"
           description="Changing the advisor preserves this student's schedules, requests, plans and assignment history." />
         <form onSubmit={assign} className="rounded-md border border-hairline bg-surface-soft p-6">
-          <DropDown label="Active advisor" value={advisorId} disabled={busy} onChange={event => { setAdvisorId(event.target.value); setSavedAdvisorId(null); setMessage(""); }}>
+          <DropDown searchable label="Active advisor" value={advisorId} disabled={busy} onChange={event => { setAdvisorId(event.target.value); setSavedAdvisorId(null); setMessage(""); }}>
             <option value="">Choose an advisor</option>{options.advisors.filter(advisor => advisor.inAdvisingSystem && advisor.accountStatus === "active").map(advisor => <option key={advisor._id} value={advisor._id}>{`${advisor.fullName} · ${advisor.email}`}</option>)}
           </DropDown>
           <div className="mt-4 flex flex-wrap items-center justify-end gap-2" aria-live="polite">

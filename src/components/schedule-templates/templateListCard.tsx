@@ -250,7 +250,7 @@ export default function TemplateListCard({
       {/* Filters Bar: Term, Semester, Study Group */}
       <div className="grid grid-cols-1 gap-4 rounded-md border border-hairline bg-surface-soft p-4 lg:grid-cols-3">
         <div>
-          <DropDown
+          <DropDown searchable
             label="Academic term"
             value={activeTerm}
             options={termOptions}
@@ -258,7 +258,7 @@ export default function TemplateListCard({
           />
         </div>
         <div>
-          <DropDown
+          <DropDown searchable
             label="Semester"
             value={activeSemester}
             options={semesterOptions}
@@ -266,7 +266,7 @@ export default function TemplateListCard({
           />
         </div>
         <div>
-          <DropDown
+          <DropDown searchable
             label="Study group"
             value={activeGroup}
             options={groupOptions}
