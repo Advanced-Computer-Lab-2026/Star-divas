@@ -37,6 +37,67 @@ test("requirements 22-27 require an active administrator before repository acces
   assert.equal(reads, 0);
 });
 
+test("coordinators can list published offerings for the schedule template builder", async () => {
+  const coordinator = { role: "coordinator", accountStatus: "active" } as IUserDocument;
+  const filters: Array<{ isPublished?: boolean } | undefined> = [];
+  const service = new CourseOfferingService({
+    findByTerm: async (_term: string, filter?: { isPublished?: boolean }) => {
+      filters.push(filter);
+      return [createMockOffering()];
+    },
+  } as unknown as CourseOfferingRepository);
+
+  const offerings = await service.getOfferingsByTerm("a".repeat(24), true, coordinator);
+  assert.equal(offerings.length, 1);
+  assert.deepEqual(filters, [{ isPublished: true }]);
+});
+
+test("coordinators cannot read drafts or write course offerings", async () => {
+  const coordinator = { role: "coordinator", accountStatus: "active" } as IUserDocument;
+  const draft = createMockOffering({ isPublished: false });
+  let repositoryCalls = 0;
+  const service = new CourseOfferingService({
+    findByTerm: async () => { repositoryCalls += 1; return []; },
+    findById: async () => draft,
+    create: async () => { repositoryCalls += 1; return draft; },
+    update: async () => { repositoryCalls += 1; return draft; },
+    delete: async () => { repositoryCalls += 1; return true; },
+  } as unknown as CourseOfferingRepository);
+
+  await assert.rejects(service.getOfferingsByTerm("a".repeat(24), false, coordinator), OfferingAuthorizationError);
+  await assert.rejects(service.getOfferingsByTerm("a".repeat(24), undefined, coordinator), OfferingAuthorizationError);
+  await assert.rejects(service.getOfferingDetails(draft._id.toString(), coordinator), OfferingNotFoundError);
+  assert.throws(() => service.authorizeOfferingManagement(coordinator), OfferingAuthorizationError);
+  await assert.rejects(service.createCourseOffering({
+    academicYear: "2026/2027",
+    term: "a".repeat(24),
+    season: "Winter",
+    courseId: "b".repeat(24),
+    courseCode: "CSEN 704",
+    isPublished: true,
+    instructors: [],
+    eligibleCohorts: [{ major: "CS", semester: 7 }],
+    slots: [],
+  }, coordinator), OfferingAuthorizationError);
+  await assert.rejects(
+    service.updateCourseOffering(draft._id.toString(), { isPublished: true }, coordinator),
+    OfferingAuthorizationError,
+  );
+  await assert.rejects(service.deleteCourseOffering(draft._id.toString(), coordinator), OfferingAuthorizationError);
+  await assert.rejects(service.deleteSlot(draft._id.toString(), "CSEN 704-LEC-G1", coordinator), OfferingAuthorizationError);
+  assert.equal(repositoryCalls, 0);
+});
+
+test("coordinators can read a published offering's details", async () => {
+  const coordinator = { role: "coordinator", accountStatus: "active" } as IUserDocument;
+  const published = createMockOffering({ isPublished: true });
+  const service = new CourseOfferingService({
+    findById: async () => published,
+  } as unknown as CourseOfferingRepository);
+  const detail = await service.getOfferingDetails(published._id.toString(), coordinator);
+  assert.equal(detail.courseCode, "CSEN 704");
+});
+
 test("requirement 22 rejects dangling term and course references before insert", async () => {
   let writes = 0;
   const service = new CourseOfferingService({

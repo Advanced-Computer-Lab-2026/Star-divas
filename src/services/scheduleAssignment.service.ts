@@ -59,11 +59,37 @@ export class AssignmentSlotCapacityExceededError extends Error {
   }
 }
 
+export class AssignmentAlreadyInGroupError extends Error {
+  constructor(message = "This student is already in that group.") {
+    super(message);
+    this.name = "AssignmentAlreadyInGroupError";
+  }
+}
+
 export class AssignmentDataError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "AssignmentDataError";
   }
+}
+
+interface ComparableSlot {
+  courseCode: string;
+  slotId: string;
+  day?: string;
+  startTime?: string;
+  endTime?: string;
+  room?: string;
+}
+
+function slotKey(slot: ComparableSlot): string {
+  return [slot.courseCode, slot.slotId, slot.day, slot.startTime, slot.endTime, slot.room].join("\u0000");
+}
+
+function haveSameSlots(current: readonly ComparableSlot[], next: readonly ComparableSlot[]): boolean {
+  const currentKeys = new Set(current.map(slotKey));
+  const nextKeys = new Set(next.map(slotKey));
+  return currentKeys.size === nextKeys.size && [...nextKeys].every((key) => currentKeys.has(key));
 }
 
 export class ScheduleAssignmentService {
@@ -75,17 +101,22 @@ export class ScheduleAssignmentService {
    * Requirement 30: Coordinator assign or reassign normal students to a standard schedule group.
    * A student's processed schedule is created from the assigned group's published template.
    */
-  async assignStudentToGroup(
-    input: AssignStudentGroupInput,
-    actor: IUserDocument | null
-  ): Promise<AssignStudentGroupResult> {
-    // 1. Authorization checks
+  /** Authorizes group assignment before the request body is parsed. */
+  authorizeAssignment(actor: IUserDocument | null): void {
     if (!actor) {
       throw new AssignmentAuthenticationError();
     }
     if (actor.role !== "coordinator" && actor.role !== "administrator") {
       throw new AssignmentAuthorizationError();
     }
+  }
+
+  async assignStudentToGroup(
+    input: AssignStudentGroupInput,
+    actor: IUserDocument | null
+  ): Promise<AssignStudentGroupResult> {
+    // 1. Authorization checks
+    this.authorizeAssignment(actor);
 
     // 2. Student validation
     const student = await this.repo.findStudentByStudentId(input.studentId);
@@ -144,12 +175,21 @@ export class ScheduleAssignmentService {
       );
     }
 
+    // Re-submitting the current group is only meaningful after its template slots changed;
+    // otherwise it would create an identical schedule version.
+    const existingSchedule = await this.repo.findExistingSchedule(studentId, input.termId);
+    if (
+      existingSchedule &&
+      existingSchedule.studyGroup === template.studyGroup &&
+      haveSameSlots(existingSchedule.assignedSlots ?? [], template.slots)
+    ) {
+      throw new AssignmentAlreadyInGroupError();
+    }
+
     // 4. Capacity checking across all template slots
     const courseCodes = Array.from(new Set(template.slots.map((s) => s.courseCode)));
     const offerings = await this.repo.findCourseOfferingsForSlots(input.termId, courseCodes);
 
-    // Existing schedule check
-    const existingSchedule = await this.repo.findExistingSchedule(studentId, input.termId);
     const existingSlotKeys = new Set((existingSchedule?.assignedSlots ?? []).map(
       (slot) => `${slot.courseCode}\u0000${slot.slotId}`,
     ));

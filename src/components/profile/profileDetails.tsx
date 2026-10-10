@@ -1,5 +1,6 @@
 import React, { type ReactNode } from "react";
 import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
+import { STUDENT_TYPE_LABELS } from "@/components/students/studentTypeLabels";
 import Alert from "@/components/ui/alert";
 import { USER_ROLE_LABELS } from "@/constants";
 import type { AssignedAdvisor, ProfileResponse, ProfileSchedule } from "@/types/profile.types";
@@ -66,6 +67,9 @@ function AdvisorDetails({ advisor }: { advisor: AssignedAdvisor }) {
 /** Presentation only: neither academic history nor credentials are required here. */
 export default function ProfileDetails({ profile }: { profile: ProfileResponse }) {
   const student = profile.student;
+  const studentType = profile.role === "normalStudent" || profile.role === "advisingStudent"
+    ? STUDENT_TYPE_LABELS[profile.role]
+    : null;
   return <div className={`grid items-start gap-6 py-section ${student ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : ""}`}>
     <div className="min-w-0 space-y-6">
     <ProfileCard id="profile-identity-heading" title="Account details">
@@ -78,6 +82,7 @@ export default function ProfileDetails({ profile }: { profile: ProfileResponse }
     {student && <ProfileCard id="profile-student-heading" title="Student details">
         <dl className="grid gap-4 sm:grid-cols-2">
           <Detail label="Student ID">{student.studentId}</Detail>
+          <Detail label="Student type">{studentType}</Detail>
           <Detail label="Major">{student.major ?? "Not declared"}</Detail>
           <Detail label="Current semester">{student.currentSemester}</Detail>
           <Detail label="Academic standing">{student.academicStanding === "good" ? "Good academic standing" : student.academicStanding === "probation" ? "Probation" : null}</Detail>

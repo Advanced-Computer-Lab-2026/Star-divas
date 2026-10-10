@@ -20,6 +20,9 @@ import { getAuthenticatedActor } from "@/lib/auth";
  */
 export async function POST(request: Request) {
   try {
+    const actor = await getAuthenticatedActor(request);
+    courseOfferingService.authorizeOfferingManagement(actor);
+
     let body: unknown;
     try {
       body = await request.json();
@@ -41,7 +44,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const actor = await getAuthenticatedActor(request);
     const createdOffering = await courseOfferingService.createCourseOffering(validationResult.data, actor);
 
     return NextResponse.json(

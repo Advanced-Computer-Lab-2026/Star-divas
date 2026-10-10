@@ -393,6 +393,8 @@ export class ScheduleTemplateService {
     label: string;
     academicYear: string;
     season: string;
+    termStart: string;
+    termEnd: string;
   }>> {
     if (!actor) {
       throw new ScheduleTemplateAuthenticationError("Sign in to view academic terms.");
@@ -413,6 +415,8 @@ export class ScheduleTemplateService {
       label: `${t.season} ${t.academicYear}`,
       academicYear: t.academicYear,
       season: t.season,
+      termStart: new Date(t.termStart).toISOString().slice(0, 10),
+      termEnd: new Date(t.termEnd).toISOString().slice(0, 10),
     }));
   }
 

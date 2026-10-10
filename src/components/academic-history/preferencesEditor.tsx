@@ -35,6 +35,45 @@ function renumber(items: RankedPreference[]): RankedPreference[] {
   return items.map((item, index) => ({ ...item, priority: index + 1 }));
 }
 
+type RowErrors = Partial<Record<"startTime" | "endTime" | "groupNumber", string>>;
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function validatePreference(preference: RankedPreference): RowErrors {
+  const errors: RowErrors = {};
+  if (preference.kind === "preferTimeRange" || preference.kind === "avoidTimeRange") {
+    const { startTime, endTime } = preference.value;
+    if (!TIME_PATTERN.test(startTime)) errors.startTime = "Enter a start time.";
+    if (!TIME_PATTERN.test(endTime)) errors.endTime = "Enter an end time.";
+    else if (!errors.startTime && endTime <= startTime) {
+      errors.endTime = "End time must be after the start time.";
+    }
+  }
+  if (preference.kind === "preferGroup") {
+    const { groupNumber } = preference.value;
+    if (!Number.isInteger(groupNumber) || groupNumber < 1) {
+      errors.groupNumber = "Enter a group number of 1 or more.";
+    }
+  }
+  return errors;
+}
+
+/** Collects the readable messages from a flattened Zod validation response. */
+function serverValidationMessages(result: unknown): string[] {
+  const body = (result as { details?: { body?: { formErrors?: unknown; fieldErrors?: unknown } } })
+    ?.details?.body;
+  if (!body) return [];
+  const fieldMessages = body.fieldErrors && typeof body.fieldErrors === "object"
+    ? Object.values(body.fieldErrors as Record<string, unknown>).flat()
+    : [];
+  const formMessages = Array.isArray(body.formErrors) ? body.formErrors : [];
+  const messages = [...formMessages, ...fieldMessages]
+    .filter((message): message is string => typeof message === "string")
+    .map((message) => message.trim().replace(/\.$/, ""))
+    .filter(Boolean);
+  return [...new Set(messages)];
+}
+
 export default function PreferencesEditor({ studentId }: { studentId: string }) {
   const [data, setData] = useState<PreferencesResponse | null>(null);
   const [ranked, setRanked] = useState<RankedPreference[]>([]);
@@ -45,6 +84,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
   const [saveResult, setSaveResult] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [recordIncomplete, setRecordIncomplete] = useState(false);
+  const [rowErrors, setRowErrors] = useState<Record<number, RowErrors>>({});
   const canEdit = Boolean(data?.term) && !data?.deadlinePassed;
 
   useEffect(() => {
@@ -87,6 +127,12 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
         itemIndex === index ? { ...item, priority: existing.priority } : existing
       )
     );
+    setRowErrors((current) => {
+      if (!current[index]) return current;
+      const next = { ...current };
+      delete next[index];
+      return next;
+    });
   };
 
   const moveItem = (index: number, direction: -1 | 1) => {
@@ -95,12 +141,28 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
     const next = [...ranked];
     [next[index], next[target]] = [next[target], next[index]];
     setRanked(renumber(next));
+    setRowErrors({});
+  };
+
+  const removeItem = (index: number) => {
+    setRanked((current) => renumber(current.filter((_, itemIndex) => itemIndex !== index)));
+    setRowErrors({});
   };
 
   const save = async () => {
     if (!canEdit || !data?.term) return;
-    setIsSaving(true);
     setSaveResult(null);
+    const errors: Record<number, RowErrors> = {};
+    ranked.forEach((preference, index) => {
+      const rowError = validatePreference(preference);
+      if (Object.keys(rowError).length > 0) errors[index] = rowError;
+    });
+    setRowErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setSaveResult({ tone: "error", message: "Fix the highlighted preferences before saving." });
+      return;
+    }
+    setIsSaving(true);
     try {
       const response = await fetch(`/api/students/${encodeURIComponent(studentId)}/preferences`, {
         method: "PUT",
@@ -112,7 +174,18 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
         }),
       });
       const result = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(result?.error ?? "Could not save preferences");
+      if (!response.ok) {
+        const messages = serverValidationMessages(result);
+        setSaveResult({
+          tone: "error",
+          message: messages.length > 0
+            ? `Preferences could not be saved. ${messages.join(". ")}.`
+            : response.status === 422 && typeof result?.error === "string"
+              ? `Preferences could not be saved. ${result.error.replace(/\.$/, "")}.`
+              : "Preferences could not be saved.",
+        });
+        return;
+      }
       if (result?.data) setData(result.data);
       setSaveResult({ tone: "success", message: "Preferences saved." });
     } catch {
@@ -162,9 +235,9 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
             tone={data.deadlinePassed ? "error" : "neutral"}
             title={
               data.deadlinePassed
-                ? "Advising deadline passed"
+                ? `Advising deadline passed${data.termLabel ? ` for ${data.termLabel}` : ""}`
                 : data.term && data.advisingDeadline
-                  ? "Preferences are open"
+                  ? `Preferences${data.termLabel ? ` for ${data.termLabel}` : ""} are open`
                   : "Advising deadline unavailable"
             }
           >
@@ -233,6 +306,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
                           label="Start time"
                           type="time"
                           value={preference.value.startTime}
+                          error={rowErrors[index]?.startTime}
                           disabled={!canEdit}
                           onChange={(event) =>
                             updateItem(index, {
@@ -245,6 +319,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
                           label="End time"
                           type="time"
                           value={preference.value.endTime}
+                          error={rowErrors[index]?.endTime}
                           disabled={!canEdit}
                           onChange={(event) =>
                             updateItem(index, {
@@ -259,9 +334,10 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
                     {preference.kind === "preferGroup" ? (
                       <div className="grid grid-cols-2 gap-4">
                         <TextField
-                          label="Course code"
+                          label="Course code (optional)"
                           value={preference.value.courseCode ?? ""}
                           placeholder="CSEN 704"
+                          helperText="Leave blank for any course."
                           disabled={!canEdit}
                           onChange={(event) =>
                             updateItem(index, {
@@ -274,7 +350,8 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
                           label="Group"
                           type="number"
                           min={1}
-                          value={preference.value.groupNumber}
+                          value={Number.isNaN(preference.value.groupNumber) ? "" : preference.value.groupNumber}
+                          error={rowErrors[index]?.groupNumber}
                           disabled={!canEdit}
                           onChange={(event) =>
                             updateItem(index, {
@@ -293,7 +370,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
                     <IconButton label={`Move priority ${index + 1} down`} disabled={index === ranked.length - 1 || !canEdit} onClick={() => moveItem(index, 1)}>
                       <ArrowIcon direction="down" />
                     </IconButton>
-                    <SecondaryButton size="sm" tone="danger" aria-label={`Remove priority ${index + 1}`} disabled={!canEdit} onClick={() => setRanked((current) => renumber(current.filter((_, itemIndex) => itemIndex !== index)))}>
+                    <SecondaryButton size="sm" tone="danger" aria-label={`Remove priority ${index + 1}`} disabled={!canEdit} onClick={() => removeItem(index)}>
                       Remove
                     </SecondaryButton>
                   </div>

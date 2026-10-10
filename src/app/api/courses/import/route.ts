@@ -9,6 +9,7 @@ const MAX_CSV_BYTES = 2 * 1024 * 1024;
 export async function POST(request: Request) {
   try {
     const actor = await getAuthenticatedActor(request);
+    courseService.authorizeCatalogueManagement(actor);
     const contentLength = Number(request.headers.get("content-length") ?? "0");
     if (Number.isFinite(contentLength) && contentLength > MAX_CSV_BYTES) {
       return NextResponse.json({ error: "CSV files must be 2 MB or smaller." }, { status: 413 });

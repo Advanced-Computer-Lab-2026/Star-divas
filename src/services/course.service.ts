@@ -62,6 +62,11 @@ export class CourseService {
     private readonly courses: CourseRepositoryPort = courseRepository
   ) {}
 
+  /** Authorizes catalogue writes before the request body is parsed. */
+  authorizeCatalogueManagement(actor: IUserDocument | null): void {
+    assertAdministrator(actor);
+  }
+
   async listCourses(actor: IUserDocument | null): Promise<CourseCatalogueItem[]> {
     assertAdministrator(actor);
     return this.courses.findAll();

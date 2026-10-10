@@ -9,7 +9,8 @@ import {
   ROLE_HOME_PATHS,
 } from "@/constants";
 import type { IUserDocument } from "@/models/User";
-import type { SessionUser } from "@/types/auth.types";
+import { nextSessionIssuedAt } from "@/lib/session";
+import type { LoginResult, SessionUser } from "@/types/auth.types";
 import type {
   LoginInput,
   PasswordResetConfirmInput,
@@ -46,6 +47,7 @@ type AuthUser = Pick<
   | "accountStatus"
   | "resetOtp"
   | "studentId"
+  | "sessionsRevokedAt"
 > & { _id: { toString(): string } };
 
 export interface AuthUserStore {
@@ -118,7 +120,7 @@ export class AuthService {
   }
 
   /** Requirement 1: GUC email + password, active accounts only. */
-  async login(input: LoginInput): Promise<SessionUser> {
+  async login(input: LoginInput): Promise<LoginResult> {
     const user = await this.users.findByEmail(input.email);
     const passwordMatches = await bcrypt
       .compare(input.password, user?.passwordHash ?? DUMMY_HASH)
@@ -132,7 +134,13 @@ export class AuthService {
         403
       );
     }
-    return toSessionUser(user);
+    return {
+      user: toSessionUser(user),
+      sessionIssuedAt: nextSessionIssuedAt(
+        user.sessionsRevokedAt,
+        this.now().getTime()
+      ),
+    };
   }
 
   /**

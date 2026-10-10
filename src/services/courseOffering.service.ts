@@ -55,9 +55,31 @@ export class OfferingAuthenticationError extends Error {}
 export class OfferingAuthorizationError extends Error {}
 export class OfferingReferenceError extends Error {}
 
-function assertAdministrator(actor: IUserDocument | null): asserts actor is IUserDocument {
+function assertActive(actor: IUserDocument | null): asserts actor is IUserDocument {
   if (!actor || actor.accountStatus !== "active") throw new OfferingAuthenticationError("Authentication required");
+}
+
+function assertAdministrator(actor: IUserDocument | null): asserts actor is IUserDocument {
+  assertActive(actor);
   if (actor.role !== "administrator") throw new OfferingAuthorizationError("Administrator access is required");
+}
+
+/**
+ * Coordinators build schedule templates from published offerings, so they may
+ * read published offerings only; drafts and every write stay administrator-only.
+ */
+function assertOfferingReader(
+  actor: IUserDocument | null,
+  publishedOnly: boolean,
+): asserts actor is IUserDocument {
+  assertActive(actor);
+  if (actor.role === "administrator") return;
+  if (actor.role === "coordinator" && publishedOnly) return;
+  throw new OfferingAuthorizationError(
+    actor.role === "coordinator"
+      ? "Coordinators can only view published course offerings"
+      : "Administrator access is required",
+  );
 }
 
 const DEFAULT_INSTRUCTORS = [
@@ -119,6 +141,11 @@ export class CourseOfferingService {
       courseId: doc.courseId.toString(),
       _id: doc._id.toString(),
     };
+  }
+
+  /** Authorizes offering writes before the request body is parsed. */
+  authorizeOfferingManagement(actor: IUserDocument | null): void {
+    assertAdministrator(actor);
   }
 
   async getInstructorNames(actor: IUserDocument | null): Promise<string[]> {
@@ -250,7 +277,7 @@ export class CourseOfferingService {
     isPublished: boolean | undefined,
     actor: IUserDocument | null,
   ): Promise<CourseOfferingSummary[]> {
-    assertAdministrator(actor);
+    assertOfferingReader(actor, isPublished === true);
     const offerings = await this.repository.findByTerm(termId, { isPublished });
     return offerings.map((doc) => this.toSummary(doc));
   }
@@ -259,9 +286,9 @@ export class CourseOfferingService {
    * Requirement 23: View details and slots of a specific course offering.
    */
   async getOfferingDetails(id: string, actor: IUserDocument | null): Promise<CourseOfferingDetail> {
-    assertAdministrator(actor);
+    assertOfferingReader(actor, true);
     const offering = await this.repository.findById(id);
-    if (!offering) {
+    if (!offering || (actor.role !== "administrator" && !offering.isPublished)) {
       throw new OfferingNotFoundError(`Course offering with ID '${id}' not found.`);
     }
     return this.toDetail(offering);

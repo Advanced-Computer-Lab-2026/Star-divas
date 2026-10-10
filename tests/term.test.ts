@@ -21,6 +21,7 @@ import {
 import {
   cairoDateString,
   isDeadlinePassed,
+  pickDefaultTerm,
 } from "@/utils/termDates";
 import {
   createTermSchema,
@@ -53,6 +54,25 @@ const administrator = {
   role: "administrator",
   accountStatus: "active",
 } as unknown as IUserDocument;
+
+test("forms default to the current, then next upcoming, then latest past term", () => {
+  type Term = { id: string; termStart?: string; termEnd?: string };
+  const past: Term = { id: "past", termStart: "2025-09-14", termEnd: "2026-01-22" };
+  const current: Term = { id: "current", termStart: "2026-09-13", termEnd: "2027-01-21" };
+  const soon: Term = { id: "soon", termStart: "2027-02-07", termEnd: "2027-06-10" };
+  const farFuture: Term = { id: "far-future", termStart: "2099-06-01", termEnd: "2099-08-31" };
+  const now = new Date("2026-10-11T09:00:00.000Z");
+
+  assert.equal(pickDefaultTerm([farFuture, past, soon, current], now)?.id, "current");
+  assert.equal(pickDefaultTerm([farFuture, past, soon], now)?.id, "soon");
+  assert.equal(pickDefaultTerm<Term>([past, { id: "older", termStart: "2024-09-15", termEnd: "2025-01-23" }], now)?.id, "past");
+  assert.equal(pickDefaultTerm<Term>([{ id: "undated" }, { id: "second" }], now)?.id, "undated");
+  assert.equal(pickDefaultTerm([], now), undefined);
+  assert.equal(
+    pickDefaultTerm<Term>([{ id: "starts-today", termStart: "2026-10-11T00:00:00.000Z", termEnd: "2027-01-01" }, soon], now)?.id,
+    "starts-today"
+  );
+});
 
 test("validates the term date fields and teaching window", () => {
   assert.equal(createTermSchema.safeParse(validTerm).success, true);
@@ -336,6 +356,24 @@ test("term endpoints accept current signed administrator sessions only", async (
       request("/api/terms", "coordinator")
     );
     assert.equal(forbidden.status, 403);
+
+    const unauthenticatedCreate = await createTermRoute(
+      request("/api/terms", undefined, { academicYear: "bad" })
+    );
+    assert.equal(unauthenticatedCreate.status, 401);
+    assert.equal((await unauthenticatedCreate.json()).details, undefined);
+
+    const forbiddenCreate = await createTermRoute(
+      request("/api/terms", "coordinator", { academicYear: "bad" })
+    );
+    assert.equal(forbiddenCreate.status, 403);
+    assert.equal((await forbiddenCreate.json()).details, undefined);
+
+    const forbiddenUpdate = await updateTermRoute(
+      request("/api/terms/term-id", "coordinator", {}),
+      { params: Promise.resolve({ id: "term-id" }) }
+    );
+    assert.equal(forbiddenUpdate.status, 403);
 
     const listed = await listTermsRoute(request("/api/terms", "admin"));
     assert.equal(listed.status, 200);

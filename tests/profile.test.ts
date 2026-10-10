@@ -222,8 +222,11 @@ for (const role of USER_ROLES) {
   });
 }
 
-test("navigation preserves the real administrator role inside coordinator pages", () => {
-  assert.equal(navigationForRole("administrator", "/coordinator/students").portalLabel, "Admin portal");
+test("administrator navigation uses only the admin student directory", () => {
+  const admin = navigationForRole("administrator", "/admin/students");
+  assert.equal(admin.portalLabel, "Admin portal");
+  assert.deepEqual(admin.links.filter(link => link.label === "Student directory").map(link => link.href), ["/admin/students"]);
+  assert.equal(admin.links.some(link => link.href.startsWith("/coordinator")), false);
   assert.ok(navigationForRole("coordinator", "/advising/students/64-00001/schedule").links.some(link => link.href === "/advising/students/64-00001/transcript"));
 });
 

@@ -17,12 +17,18 @@ export async function POST(request: Request) {
   if (!parsed.success) return validationErrorResponse(parsed.error.issues);
 
   try {
-    const user = await authService.login(parsed.data);
-    const expiresAt = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000);
+    const { user, sessionIssuedAt } = await authService.login(parsed.data);
+    const expiresAt = new Date(sessionIssuedAt + SESSION_MAX_AGE_SECONDS * 1000);
     const response = NextResponse.json({ user });
     response.cookies.set({
       ...sessionCookieOptions(),
-      value: createSessionToken(user.id, expiresAt, undefined, user.role),
+      value: createSessionToken(
+        user.id,
+        expiresAt,
+        undefined,
+        user.role,
+        sessionIssuedAt
+      ),
     });
     return response;
   } catch (error) {

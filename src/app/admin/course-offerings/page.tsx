@@ -16,6 +16,7 @@ import OfferingSummaryCard from "@/components/course-offerings/offeringSummaryCa
 import { formatSeason } from "@/utils/format.utils";
 import type { ICourseOffering, CreateCourseOfferingInput } from "@/types/courseOffering.types";
 import type { AcademicTerm } from "@/types/term.types";
+import { pickDefaultTerm } from "@/utils/termDates";
 import type { TermOption } from "@/components/course-offerings/createOfferingCard";
 
 const STATUS_FILTERS = [
@@ -69,7 +70,7 @@ export default function CourseOfferingsPage() {
                 const terms: AcademicTerm[] = result.data;
                 setFetchedTerms(terms);
                 setSelectedTermId((prev) =>
-                    terms.some((t) => t.id === prev) ? prev : terms[0]?.id ?? ""
+                    terms.some((t) => t.id === prev) ? prev : pickDefaultTerm(terms)?.id ?? ""
                 );
                 setTermsStatus("ready");
             })
@@ -125,6 +126,8 @@ export default function CourseOfferingsPage() {
                 name: `${formatSeason(t.season)} ${t.academicYear}`,
                 academicYear: t.academicYear,
                 season: t.season,
+                termStart: t.termStart,
+                termEnd: t.termEnd,
             })),
         [fetchedTerms]
     );
@@ -149,7 +152,7 @@ export default function CourseOfferingsPage() {
     const isFormOpen = isCreating || editingOffering !== null;
 
     const currentTerm = useMemo(() => {
-        return availableTerms.find((t) => t.id === selectedTermId) ?? availableTerms[0];
+        return availableTerms.find((t) => t.id === selectedTermId) ?? pickDefaultTerm(availableTerms);
     }, [availableTerms, selectedTermId]);
 
     useEffect(() => {
@@ -432,7 +435,7 @@ export default function CourseOfferingsPage() {
                     actions={
                         <>
                             <Link
-                                href="/coordinator/students"
+                                href="/admin/students"
                                 className={secondaryButtonClasses({ size: "md" })}
                             >
                                 Student directory

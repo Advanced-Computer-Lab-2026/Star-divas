@@ -11,6 +11,7 @@ import {
   AssignmentTemplateNotFoundError,
   AssignmentTemplateNotPublishedError,
   AssignmentSlotCapacityExceededError,
+  AssignmentAlreadyInGroupError,
   AssignmentDataError,
 } from "@/services/scheduleAssignment.service";
 
@@ -27,7 +28,11 @@ function mapErrorToResponse(error: unknown) {
   if (error instanceof AssignmentInvalidStudentRoleError) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
-  if (error instanceof AssignmentTemplateNotPublishedError || error instanceof AssignmentSlotCapacityExceededError) {
+  if (
+    error instanceof AssignmentTemplateNotPublishedError ||
+    error instanceof AssignmentSlotCapacityExceededError ||
+    error instanceof AssignmentAlreadyInGroupError
+  ) {
     return NextResponse.json({ error: error.message }, { status: 409 });
   }
   if (error instanceof AssignmentDataError) {
@@ -45,6 +50,9 @@ function mapErrorToResponse(error: unknown) {
  */
 export async function POST(request: Request) {
   try {
+    const actor = await getAuthenticatedActor(request);
+    scheduleAssignmentService.authorizeAssignment(actor);
+
     let body: unknown;
     try {
       body = await request.json();
@@ -66,7 +74,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const actor = await getAuthenticatedActor(request);
     const result = await scheduleAssignmentService.assignStudentToGroup(
       validationResult.data,
       actor

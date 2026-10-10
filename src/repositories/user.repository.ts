@@ -58,6 +58,15 @@ export class UserRepository {
     ).exec();
   }
 
+  /** Rejects every session issued at or before `revokedAt` (sign out everywhere). */
+  async revokeSessions(id: Types.ObjectId | string, revokedAt: Date): Promise<void> {
+    await connectToDatabase();
+    await User.updateOne(
+      { _id: id },
+      { $max: { sessionsRevokedAt: revokedAt } }
+    ).exec();
+  }
+
   async updatePreferences(
     studentId: string,
     preferences: SchedulingPreferences

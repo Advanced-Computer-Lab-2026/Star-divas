@@ -19,6 +19,7 @@ import {
   haveSameCourseCodeSet,
   sortScheduleSlots,
 } from "@/utils/schedule.utils";
+import { isRemovedAdvisor, REMOVED_ADVISOR_MESSAGE } from "@/services/advisor.errors";
 
 export class ScheduleAccessError extends Error {}
 export class ScheduleUnavailableError extends Error {}
@@ -85,9 +86,10 @@ export class ScheduleService {
   constructor(private readonly repository: ScheduleReadRepository) {}
 
   async getWeeklySchedule(viewer: ScheduleViewer, query: ScheduleQuery, now = new Date()): Promise<WeeklySchedule> {
-    if (viewer.accountStatus !== "active" || (viewer.role === "advisor" && viewer.inAdvisingSystem !== true)) {
+    if (viewer.accountStatus !== "active") {
       throw new ScheduleAccessError("You do not have access to this schedule.");
     }
+    if (isRemovedAdvisor(viewer)) throw new ScheduleAccessError(REMOVED_ADVISOR_MESSAGE);
     const isStudent = viewer.role === "normalStudent" || viewer.role === "advisingStudent";
     const studentId = query.studentId ?? (isStudent ? viewer.studentId : undefined);
     if (!studentId || (isStudent && studentId !== viewer.studentId)) {

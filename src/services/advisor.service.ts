@@ -1,16 +1,25 @@
 import { advisorRepository, type AdvisorRepositoryPort } from "@/repositories/advisor.repository";
 import { advisorDemoRepository } from "@/repositories/advisor-demo.repository";
 import { advisorEmailConfigured, sendAdvisorMembershipEmail } from "@/lib/advisor-email";
-import { AdvisorError } from "@/services/advisor.errors";
+import { AdvisorError, isRemovedAdvisor, REMOVED_ADVISOR_MESSAGE } from "@/services/advisor.errors";
 import type { AdvisorActor } from "@/types/advisor.types";
 import type { AdvisingStudentQuery } from "@/validators/advisor.validator";
 import type { AdvisingStudentDetails, AdvisingStudentPage, AdvisingStudentSummary } from "@/types/advisor.types";
 import { deriveStudentWorkflow } from "@/services/student-workflow";
 
 export function requireAdvisorRole(actor: AdvisorActor, coordinatorOnly = false) {
-  if (actor.role !== "coordinator" && (coordinatorOnly || actor.role !== "advisor")) {
-    throw new AdvisorError("You do not have access to this action", 403);
+  if (actor.role === "coordinator") return;
+  if (actor.role === "advisor" && !coordinatorOnly) {
+    if (isRemovedAdvisor(actor)) throw new AdvisorError(REMOVED_ADVISOR_MESSAGE, 403);
+    return;
   }
+  throw new AdvisorError("You do not have access to this action", 403);
+}
+
+/** Read-only student details are also open to administrators. */
+export function requireAdvisingReader(actor: AdvisorActor) {
+  if (actor.role === "administrator") return;
+  requireAdvisorRole(actor);
 }
 
 export class AdvisorService {
@@ -19,11 +28,11 @@ export class AdvisorService {
   async localWorkspaceActor(role: AdvisorActor["role"]): Promise<AdvisorActor> {
     const user = await this.repository.findWorkspaceUser(role);
     if (!user) throw new AdvisorError(`No active ${role === "advisor" ? "in-system advisor" : "coordinator"} exists in the database`, 409);
-    return { _id: String(user._id), fullName: user.fullName, email: user.email, role };
+    return { _id: String(user._id), fullName: user.fullName, email: user.email, role, ...(role === "advisor" ? { inAdvisingSystem: true } : {}) };
   }
 
   async options(actor: AdvisorActor) {
-    requireAdvisorRole(actor);
+    requireAdvisingReader(actor);
     const [advisors, terms] = await Promise.all([this.repository.listAdvisors(), this.repository.listTerms()]);
     return {
       actor, advisors, terms,
@@ -65,7 +74,7 @@ export class AdvisorService {
   }
 
   async student(actor: AdvisorActor, studentId: string, termId?: string) {
-    requireAdvisorRole(actor);
+    requireAdvisingReader(actor);
     const student = await this.repository.findStudent(studentId);
     if (!student) throw new AdvisorError("Advising student not found", 404);
     const details = (await this.withWorkflow([student as AdvisingStudentDetails], termId))[0];

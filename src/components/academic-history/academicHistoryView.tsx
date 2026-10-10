@@ -19,6 +19,18 @@ import { formatSeason } from "@/utils/format.utils";
 import StaffPreferencesPanel from "./staffPreferencesPanel";
 
 const INCOMPLETE_RECORD_ERROR = "Student academic record is incomplete";
+const NOT_ADVISING_STUDENT_ERROR = "Advising student not found";
+
+/** Message for client errors that retrying cannot fix, or null when a retry may succeed. */
+function unavailableMessage(status: number, error: unknown): string | null {
+  if (status === 404 && error === NOT_ADVISING_STUDENT_ERROR) {
+    return "Academic history is only available for advising students.";
+  }
+  if (status === 400 || status === 404) return "This academic history link is not valid.";
+  if (status === 403 && typeof error === "string" && error) return error;
+  if (status === 401 || status === 403) return "You do not have access to these academic records.";
+  return null;
+}
 
 const SECTIONS = [
   ["current", "Current"],
@@ -69,6 +81,7 @@ export default function AcademicHistoryView({
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [loadError, setLoadError] = useState("");
   const [recordIncomplete, setRecordIncomplete] = useState(false);
+  const [unavailable, setUnavailable] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -83,6 +96,8 @@ export default function AcademicHistoryView({
         if (response.status === 404 && result?.error === INCOMPLETE_RECORD_ERROR) {
           return { recordIncomplete: true };
         }
+        const unavailable = unavailableMessage(response.status, result?.error);
+        if (unavailable) return { unavailable };
         throw new Error();
       })
       .then((result) => {
@@ -92,12 +107,18 @@ export default function AcademicHistoryView({
           setLoadError("");
           return;
         }
+        if (result?.unavailable) {
+          setUnavailable(result.unavailable);
+          setLoadError("");
+          return;
+        }
         const data: AcademicHistoryResponse | undefined = result?.data;
         if (!data) throw new Error();
         setHistory(data);
         setLoadedKey(requestKey(activeSection, data.pagination.page));
         setLoadError("");
         setRecordIncomplete(false);
+        setUnavailable("");
         if (data.pagination.page !== page) setPage(data.pagination.page);
       })
       .catch(() => {
@@ -143,12 +164,14 @@ export default function AcademicHistoryView({
 
   const kicker = staffView ? "Advising student" : "My academics";
 
-  if (!history || recordIncomplete) {
+  if (!history || recordIncomplete || unavailable) {
     return (
       <PageShell>
         <PageHeader kicker={kicker} title="Academic history" description="Completed, current and remaining courses." />
         <section className="py-section">
-          {recordIncomplete ? (
+          {unavailable ? (
+            <Alert tone="info">{unavailable}</Alert>
+          ) : recordIncomplete ? (
             <Alert tone="error">
               {staffView
                 ? "This student's academic record is incomplete."
@@ -333,7 +356,7 @@ export default function AcademicHistoryView({
                           <dt className="text-caption text-muted">Offering seasons</dt>
                           <dd className="mt-1 text-sm font-medium text-ink">
                             {course.offeringSeasons.map(formatCourseOfferingSeason).join(", ") ||
-                              "Not scheduled"}
+                              "Offering season not set"}
                           </dd>
                         </div>
                       </dl>

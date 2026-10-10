@@ -45,14 +45,16 @@ export function CoordinatorStudentDetails({
 }) {
   const [student, setStudent] = useState<StudentDetails | null>(null);
   const [error, setError] = useState("");
+  const [canRetry, setCanRetry] = useState(true);
   const [retry, setRetry] = useState(0);
-  const [isCoordinator, setIsCoordinator] = useState(false);
+  const [actorRole, setActorRole] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
 
     async function loadStudent() {
       setError("");
+      setCanRetry(true);
       try {
         const [response, actorResponse] = await Promise.all([fetch(`/api/students/${encodeURIComponent(studentId)}`, {
           cache: "no-store",
@@ -60,10 +62,13 @@ export function CoordinatorStudentDetails({
         }), fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })]);
         const actorResult = actorResponse.ok ? await actorResponse.json() : null;
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Unable to load student details.");
+        if (!response.ok) {
+          if (!controller.signal.aborted) setCanRetry(response.status >= 500);
+          throw new Error(result.error || "Unable to load student details.");
+        }
         if (!controller.signal.aborted) {
           setStudent(result.student as StudentDetails);
-          setIsCoordinator(actorResult?.user?.role === "coordinator");
+          setActorRole(actorResult?.user?.role ?? null);
         }
       } catch (reason) {
         if (!controller.signal.aborted) {
@@ -98,9 +103,11 @@ export function CoordinatorStudentDetails({
     : getStaffScheduleHref(studentId, termId);
   const directoryHref = workspace === "administrator" ? "/admin/students" : "/coordinator/students";
 
-  if (student?.studentType === "advisingStudent" && isCoordinator) {
-    return <AdvisingStudentDetailsView studentId={studentId} termId={termId} />;
+  if (student?.studentType === "advisingStudent" && actorRole === workspace) {
+    return <AdvisingStudentDetailsView studentId={studentId} termId={termId} workspace={workspace === "administrator" ? "administrator" : "advising"} />;
   }
+  // Coordinators may open only advising students' schedules; administrators have a read-only view for everyone.
+  const canViewSchedule = workspace === "administrator" || student?.studentType === "advisingStudent";
 
   return (
     <PageShell>
@@ -112,7 +119,7 @@ export function CoordinatorStudentDetails({
           <Link href={directoryHref} className={secondaryButtonClasses({ size: "sm" })}>
             Back to students
           </Link>
-          {student?.scheduleStatus ? (
+          {student?.scheduleStatus && canViewSchedule ? (
             <Link href={scheduleHref} className={secondaryButtonClasses({ size: "sm" })}>
               View schedule
             </Link>
@@ -126,7 +133,7 @@ export function CoordinatorStudentDetails({
           <Alert tone="error">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <span>{error}</span>
-              <SecondaryButton size="sm" onClick={() => setRetry((value) => value + 1)}>Retry</SecondaryButton>
+              {canRetry ? <SecondaryButton size="sm" onClick={() => setRetry((value) => value + 1)}>Retry</SecondaryButton> : null}
             </div>
           </Alert>
         ) : !student ? (

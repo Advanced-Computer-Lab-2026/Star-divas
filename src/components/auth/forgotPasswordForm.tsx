@@ -15,9 +15,20 @@ import {
     RESET_OTP_RESEND_COOLDOWN_SECONDS,
     RESET_OTP_TTL_MINUTES,
 } from "@/constants/auth";
+import {
+    passwordResetConfirmSchema,
+    passwordResetRequestSchema,
+} from "@/validators/auth.validator";
 import AuthCard from "./authCard";
 
 const NETWORK_ERROR = "Unable to reach the server. Check your connection and try again.";
+const PASSWORD_MISMATCH = "Passwords do not match";
+
+type FieldErrors = Partial<Record<"email" | "otp" | "newPassword" | "confirmPassword", string>>;
+
+function firstIssue(result: { success: boolean; error?: { issues: Array<{ message: string }> } }) {
+    return result.success ? undefined : result.error?.issues[0]?.message;
+}
 
 async function postJson(
     url: string,
@@ -55,12 +66,23 @@ export default function ForgotPasswordForm() {
     const [notice, setNotice] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [showPasswords, setShowPasswords] = useState(false);
+    const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+    const clearFieldError = (field: keyof FieldErrors) =>
+        setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
 
     const requestCode = async (isResend: boolean) => {
         setError(null);
         setNotice(null);
+        const parsed = passwordResetRequestSchema.shape.email.safeParse(email);
+        if (!parsed.success) {
+            setFieldErrors({ email: firstIssue(parsed) });
+            return;
+        }
+        setFieldErrors({});
+        setEmail(parsed.data);
         setIsSubmitting(true);
-        const result = await postJson("/api/auth/password-reset/request", { email });
+        const result = await postJson("/api/auth/password-reset/request", { email: parsed.data });
         setIsSubmitting(false);
         if (!result.ok) {
             setError(result.error ?? null);
@@ -83,14 +105,24 @@ export default function ForgotPasswordForm() {
 
     const passwordMismatch =
         confirmPassword.length > 0 && confirmPassword !== newPassword
-            ? "Passwords do not match"
+            ? PASSWORD_MISMATCH
             : undefined;
 
     const handleConfirm = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (newPassword !== confirmPassword) return;
         setError(null);
         setNotice(null);
+        const errors: FieldErrors = {
+            otp: firstIssue(passwordResetConfirmSchema.shape.otp.safeParse(otp)),
+            newPassword: firstIssue(passwordResetConfirmSchema.shape.newPassword.safeParse(newPassword)),
+            confirmPassword: !confirmPassword
+                ? "Confirm your new password"
+                : confirmPassword !== newPassword
+                    ? PASSWORD_MISMATCH
+                    : undefined,
+        };
+        setFieldErrors(errors);
+        if (errors.otp || errors.newPassword || errors.confirmPassword) return;
         setIsSubmitting(true);
         const result = await postJson("/api/auth/password-reset/confirm", {
             email,
@@ -122,7 +154,11 @@ export default function ForgotPasswordForm() {
                         autoComplete="username"
                         placeholder="name@student.guc.edu.eg"
                         value={email}
-                        onChange={(event) => setEmail(event.target.value)}
+                        error={fieldErrors.email}
+                        onChange={(event) => {
+                            setEmail(event.target.value);
+                            clearFieldError("email");
+                        }}
                         disabled={isSubmitting}
                         required
                     />
@@ -163,7 +199,11 @@ export default function ForgotPasswordForm() {
                     autoComplete="one-time-code"
                     maxLength={RESET_OTP_LENGTH}
                     value={otp}
-                    onChange={(event) => setOtp(event.target.value.replace(/\D/g, ""))}
+                    error={fieldErrors.otp}
+                    onChange={(event) => {
+                        setOtp(event.target.value.replace(/\D/g, ""));
+                        clearFieldError("otp");
+                    }}
                     disabled={isSubmitting}
                     required
                 />
@@ -182,7 +222,11 @@ export default function ForgotPasswordForm() {
                     autoComplete="new-password"
                     helperText={`At least ${PASSWORD_MIN_LENGTH} characters, with a letter and a number.`}
                     value={newPassword}
-                    onChange={(event) => setNewPassword(event.target.value)}
+                    error={fieldErrors.newPassword}
+                    onChange={(event) => {
+                        setNewPassword(event.target.value);
+                        clearFieldError("newPassword");
+                    }}
                     disabled={isSubmitting}
                     required
                 />
@@ -192,9 +236,12 @@ export default function ForgotPasswordForm() {
                     type={showPasswords ? "text" : "password"}
                     name="confirmPassword"
                     autoComplete="new-password"
-                    error={passwordMismatch}
+                    error={fieldErrors.confirmPassword ?? passwordMismatch}
                     value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    onChange={(event) => {
+                        setConfirmPassword(event.target.value);
+                        clearFieldError("confirmPassword");
+                    }}
                     disabled={isSubmitting}
                     required
                 />
@@ -202,11 +249,7 @@ export default function ForgotPasswordForm() {
                     type="submit"
                     showIcon={false}
                     isLoading={isSubmitting}
-                    disabled={
-                        otp.length !== RESET_OTP_LENGTH ||
-                        !newPassword ||
-                        newPassword !== confirmPassword
-                    }
+                    disabled={!otp || !newPassword || !confirmPassword}
                     className="mt-2 w-full"
                 >
                     Update password
@@ -228,6 +271,7 @@ export default function ForgotPasswordForm() {
                             setStep("request");
                             setError(null);
                             setNotice(null);
+                            setFieldErrors({});
                             setOtp("");
                         }}
                     >

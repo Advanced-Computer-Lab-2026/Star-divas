@@ -14,14 +14,16 @@ import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/seconda
 import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 import StatusBadge from "@/components/ui/statusBadge";
 import { formatCairoDate, formatCairoDateTime, formatSeason, humanizeLabel } from "@/utils/format.utils";
-import { getAdvisingScheduleHref } from "@/utils/schedule.utils";
-import { advisorRequest } from "./advisorUi";
+import { getAdminScheduleHref, getAdvisingScheduleHref } from "@/utils/schedule.utils";
+import { advisorRequest, isRetryableRequestError } from "./advisorUi";
 
-export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: string; termId?: string }) {
+/** The administrator workspace is read-only and links to its own directory and schedule view. */
+export function AdvisingStudentDetailsView({ studentId, termId, workspace = "advising" }: { studentId: string; termId?: string; workspace?: "advising" | "administrator" }) {
   const [student, setStudent] = useState<AdvisingStudentDetails | null>(null);
   const [options, setOptions] = useState<{ actor: AdvisorActor; advisors: AdvisorSummary[]; demoMode?: boolean } | null>(null);
   const [advisorId, setAdvisorId] = useState("");
   const [error, setError] = useState("");
+  const [canRetry, setCanRetry] = useState(true);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -36,12 +38,15 @@ export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: s
     ]).then(([data, nextOptions]) => {
       if (controller.signal.aborted) return;
       setStudent(data); setOptions(nextOptions); setAdvisorId(data.assignedAdvisorId?._id || ""); setError("");
-    }).catch(reason => { if (!controller.signal.aborted) setError(reason.message); });
+    }).catch(reason => {
+      if (controller.signal.aborted) return;
+      setError(reason.message); setCanRetry(isRetryableRequestError(reason));
+    });
     return () => controller.abort();
   }, [endpoint, refresh]);
 
   async function assign(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setMessage(""); setError(""); setSavedAdvisorId(null);
+    event.preventDefault(); setBusy(true); setMessage(""); setError(""); setCanRetry(true); setSavedAdvisorId(null);
     try {
       await advisorRequest(endpoint, { method: "PATCH", body: JSON.stringify({ advisorId }) });
       setSavedAdvisorId(advisorId);
@@ -51,9 +56,11 @@ export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: s
     finally { setBusy(false); }
   }
 
+  const isAdministrator = workspace === "administrator";
   const isCoordinator = options?.actor.role === "coordinator";
-  const backHref = isCoordinator ? "/coordinator/students" : "/advisor/students";
-  const selectedScheduleHref = getAdvisingScheduleHref(studentId, termId);
+  const backHref = isAdministrator ? "/admin/students" : isCoordinator ? "/coordinator/students" : "/advisor/students";
+  const scheduleHref = isAdministrator ? getAdminScheduleHref : getAdvisingScheduleHref;
+  const selectedScheduleHref = scheduleHref(studentId, termId);
   const termHistory = student?.termHistory?.length ? student.termHistory : student ? [{
     academicTerm: student.academicTerm ?? null, scheduleStatus: student.scheduleStatus ?? null,
     workflowStatus: student.workflowStatus ?? "notStarted", blockingStep: student.blockingStep ?? null,
@@ -69,7 +76,7 @@ export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: s
       description={student?.email}
       meta={options?.demoMode && <p>Local demo using {options.actor.fullName} · {options.actor.email}</p>}
       actions={<>
-        <Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>{isCoordinator ? "Back to students" : "Back to advising students"}</Link>
+        <Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>{isAdministrator || isCoordinator ? "Back to students" : "Back to advising students"}</Link>
         {selectedTermHasSchedule ? <Link href={selectedScheduleHref} className={secondaryButtonClasses({ size: "sm" })}>View schedule</Link> : null}
       </>}
     />
@@ -78,7 +85,7 @@ export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: s
       {options?.demoMode && <Alert tone="info">
         Local-only demo data: changes stay in this development server&apos;s memory, reset when it restarts, and never reach MongoDB or send email.
       </Alert>}
-      {error && <Alert tone="error"><div className="flex flex-wrap items-center justify-between gap-4"><span>{error}</span><SecondaryButton size="sm" onClick={() => setRefresh(value => value + 1)}>Retry</SecondaryButton></div></Alert>}
+      {error && <Alert tone="error"><div className="flex flex-wrap items-center justify-between gap-4"><span>{error}</span>{canRetry && <SecondaryButton size="sm" onClick={() => setRefresh(value => value + 1)}>Retry</SecondaryButton>}</div></Alert>}
       {message && <Alert tone="success">{message}</Alert>}
       {!student && !error && <Alert>Loading student details…</Alert>}
     </div>}
@@ -96,7 +103,7 @@ export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: s
           </dl>
           {progress.scheduleStatus && progress.academicTerm ? <div className="mt-4 border-t border-hairline pt-4">
             <Link
-              href={getAdvisingScheduleHref(studentId, progress.academicTerm.id)}
+              href={scheduleHref(studentId, progress.academicTerm.id)}
               className={secondaryButtonClasses({ size: "sm" })}
             >
               View {formatSeason(progress.academicTerm.season)} schedule
@@ -116,7 +123,7 @@ export function AdvisingStudentDetailsView({ studentId, termId }: { studentId: s
           {student.assignedAdvisorId && !student.assignedAdvisorId.inAdvisingSystem && <div className="mt-6"><Alert tone="error">The assigned advisor has been removed from the advising system. A coordinator can reassign this student.</Alert></div>}
         </div>
       </section>
-      {options?.actor.role === "coordinator" && <section className="space-y-4" aria-labelledby="assignment-heading">
+      {!isAdministrator && isCoordinator && <section className="space-y-4" aria-labelledby="assignment-heading">
         <SectionHeading id="assignment-heading" title="Assign or reassign advisor"
           description="Changing the advisor preserves this student's schedules, requests, plans and assignment history." />
         <form onSubmit={assign} className="rounded-md border border-hairline bg-surface-soft p-6">

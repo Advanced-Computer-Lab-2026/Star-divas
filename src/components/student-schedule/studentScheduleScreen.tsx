@@ -35,7 +35,9 @@ export default function StudentScheduleScreen({
   const activeSelectedTerm = termChoices.some((term) => term.id === selectedTerm)
     ? selectedTerm
     : termChoices[0]?.id ?? "";
-  const title = query.studentId ? "Student schedule" : "Weekly schedule";
+  const isStaffView = Boolean(query.studentId);
+  const title = isStaffView ? "Student schedule" : "Weekly schedule";
+  const errorMessage = error?.status === 400 ? "This schedule link is not valid." : error?.message;
   const isBusy = isLoading || isRefreshing;
   const refreshAction = (
     <SecondaryButton size="sm" onClick={refresh} disabled={isBusy}>
@@ -78,9 +80,13 @@ export default function StudentScheduleScreen({
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="min-w-0 flex-1">
-                  <p>{error.message}</p>
+                  <p>{errorMessage}</p>
                   {isExpectedEmpty ? (
-                    <p className="mt-2">Your schedule will appear here when it is available for you to view.</p>
+                    <p className="mt-2">
+                      {isStaffView
+                        ? "This student's schedule will appear here once it is created."
+                        : "Your schedule will appear here when it is available for you to view."}
+                    </p>
                   ) : null}
                   {needsTermChoice ? (
                     <div className="mt-4 grid items-end gap-4 md:grid-cols-[minmax(0,24rem)_auto]">
@@ -108,11 +114,9 @@ export default function StudentScheduleScreen({
             </Alert>
           </>
         ) : data ? (
-          <>
-            <StudentScheduleView schedule={data} title={title} headerAction={refreshAction} />
-            {children}
-          </>
+          <StudentScheduleView schedule={data} title={title} headerAction={refreshAction} />
         ) : null}
+        {isLoading ? null : children}
       </div>
     </PageShell>
   );

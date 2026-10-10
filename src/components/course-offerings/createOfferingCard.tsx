@@ -12,6 +12,7 @@ import OfferingDeleteControl from "@/components/course-offerings/offeringDeleteC
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import { cx } from "@/utils/classNames";
+import { pickDefaultTerm } from "@/utils/termDates";
 import {
     MAJORS,
     Major,
@@ -28,6 +29,8 @@ export interface TermOption {
     name: string;
     academicYear?: string;
     season?: TermSeason;
+    termStart?: string;
+    termEnd?: string;
 }
 
 export interface CreateOfferingCardProps {
@@ -138,7 +141,7 @@ export default function CreateOfferingCard({
     className = "",
 }: CreateOfferingCardProps) {
     // Basic Course Offering Details
-    const initialTermId = initialData?.term ?? terms[0]?.id ?? "";
+    const initialTermId = initialData?.term || pickDefaultTerm(terms)?.id || "";
     const [term, setTerm] = useState<string>(initialTermId);
 
     const [customAcademicYear, setCustomAcademicYear] = useState<string>(

@@ -132,6 +132,32 @@ test("rejects duplicate priorities and reversed time ranges", () => {
   assert.equal(parsed.success, false);
 });
 
+test("accepts a preferred group without a course code", () => {
+  const parsed = updatePreferencesSchema.safeParse({
+    termId: "6701a2b3c4d5e6f7a8b9c0d1",
+    ranked: [
+      { kind: "preferGroup", value: { courseCode: "  ", groupNumber: 3 }, priority: 1 },
+      { kind: "preferGroup", value: { groupNumber: 4 }, priority: 2 },
+    ],
+  });
+  assert.equal(parsed.success, true);
+  if (!parsed.success) return;
+  for (const preference of parsed.data.ranked) {
+    assert.equal(preference.kind, "preferGroup");
+    if (preference.kind === "preferGroup") {
+      assert.equal(preference.value.courseCode, undefined);
+    }
+  }
+});
+
+test("rejects a preferred group without a positive group number", () => {
+  const parsed = updatePreferencesSchema.safeParse({
+    termId: "6701a2b3c4d5e6f7a8b9c0d1",
+    ranked: [{ kind: "preferGroup", value: { groupNumber: 0 }, priority: 1 }],
+  });
+  assert.equal(parsed.success, false);
+});
+
 test("creates a valid PDF from the transcript DTO", async () => {
   const transcript: TranscriptResponse = {
     student: {
@@ -276,6 +302,7 @@ test("does not return preferences from a different academic term", async () => {
     ...advisingActor,
     role: "advisor",
     studentId: undefined,
+    inAdvisingSystem: true,
   } as unknown as IUserDocument;
   const service = new AcademicHistoryService(
     {
@@ -321,6 +348,7 @@ test("rejects an explicitly requested preference term that does not exist", asyn
     ...advisingActor,
     role: "advisor",
     studentId: undefined,
+    inAdvisingSystem: true,
   } as unknown as IUserDocument;
   const service = new AcademicHistoryService(
     {
@@ -358,6 +386,7 @@ test("does not apply removals from every term when no advising term exists", asy
     ...advisingActor,
     role: "advisor",
     studentId: undefined,
+    inAdvisingSystem: true,
   } as unknown as IUserDocument;
   const service = new AcademicHistoryService(
     {
@@ -403,6 +432,7 @@ test("paginates the requested course-history section on the server", async () =>
     ...advisingActor,
     role: "advisor",
     studentId: undefined,
+    inAdvisingSystem: true,
   } as unknown as IUserDocument;
   const service = new AcademicHistoryService(
     {

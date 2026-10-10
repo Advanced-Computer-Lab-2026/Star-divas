@@ -16,7 +16,7 @@ import { TextField } from "@/components/ui/textField";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 import { getAdvisingScheduleHref } from "@/utils/schedule.utils";
 import { STUDENT_TYPE_LABELS } from "@/components/students/studentTypeLabels";
-import { advisorRequest } from "./advisorUi";
+import { AdvisorRequestError, advisorRequest, isRetryableRequestError } from "./advisorUi";
 import type { AdvisorActor, AdvisorSummary, AdvisorTerm, AdvisingStudentPage } from "@/types/advisor.types";
 
 interface Options { actor: AdvisorActor; advisors: AdvisorSummary[]; terms: AdvisorTerm[]; emailConfigured: boolean; demoMode?: boolean }
@@ -29,6 +29,8 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
   const [page, setPage] = useState(1);
   const [directory, setDirectory] = useState<AdvisingStudentPage | null>(null);
   const [error, setError] = useState("");
+  const [canRetry, setCanRetry] = useState(true);
+  const [denied, setDenied] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
   const [email, setEmail] = useState("");
@@ -51,9 +53,11 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
       coordinator ? Promise.resolve(null) : advisorRequest<AdvisingStudentPage>(`/api/advising-students?${query}&page=${page}`, { signal: controller.signal }),
     ]).then(([nextOptions, students]) => {
       if (controller.signal.aborted) return;
-      setOptions(nextOptions); setDirectory(students); setError(""); setLoading(false);
+      setOptions(nextOptions); setDirectory(students); setError(""); setDenied(false); setLoading(false);
     }).catch(reason => {
-      if (!controller.signal.aborted) { setError(reason.message); setLoading(false); }
+      if (controller.signal.aborted) return;
+      setError(reason.message); setCanRetry(isRetryableRequestError(reason));
+      setDenied(reason instanceof AdvisorRequestError && reason.status === 403); setLoading(false);
     });
     return () => controller.abort();
   }, [coordinator, query, page, refresh]);
@@ -99,10 +103,10 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
       {options?.demoMode && <Alert tone="info">
         Local-only demo data: changes stay in this development server&apos;s memory, reset when it restarts, and never reach MongoDB or send email.
       </Alert>}
-      {error && <Alert tone="error"><div className="flex flex-wrap items-center justify-between gap-4"><span>{error}</span><SecondaryButton size="sm" onClick={() => { setLoading(true); setRefresh(value => value + 1); }}>Retry</SecondaryButton></div></Alert>}
+      {error && <Alert tone="error"><div className="flex flex-wrap items-center justify-between gap-4"><span>{error}</span>{canRetry && <SecondaryButton size="sm" onClick={() => { setLoading(true); setRefresh(value => value + 1); }}>Retry</SecondaryButton>}</div></Alert>}
     </div>}
 
-    {coordinator && <section className="space-y-4" aria-labelledby="membership-heading">
+    {coordinator && !denied && <section className="space-y-4" aria-labelledby="membership-heading">
       <SectionHeading id="membership-heading" title="Add or remove an advisor"
         description="Search by any part of an advisor's name or GUC email, then add or remove them beside the matching result. Previous advising activity stays preserved." />
       <div className="rounded-md border border-hairline bg-surface-soft p-6">
@@ -144,7 +148,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
       </div>
     </section>}
 
-    {!coordinator && <section className="space-y-4" aria-labelledby="students-heading">
+    {!coordinator && !denied && <section className="space-y-4" aria-labelledby="students-heading">
       <SectionHeading id="students-heading" title="All advising students" count={directory?.total}
         description="All advising students, including those assigned to other advisors." />
       <form onSubmit={event => event.preventDefault()} className="rounded-md border border-hairline bg-surface-soft p-4">

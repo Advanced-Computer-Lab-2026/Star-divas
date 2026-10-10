@@ -194,6 +194,7 @@ One document per person who can log in. Students keep their academic record on t
 | `accountStatus` | `active` or `inactive`. Inactive accounts cannot log in. Deactivating keeps the academic and history data. |
 | `resetOtp` | `{ codeHash, expiresAt, requestedAt, attempts }` while a reset is in progress, otherwise `null`. `codeHash` is an HMAC-SHA256 of the 6-digit code; the code lasts 10 minutes, is single-use, and is discarded after 5 wrong attempts. `requestedAt` enforces the 60-second resend cooldown. |
 | `passwordChangedAt` | Set when a password reset succeeds, otherwise `null`. Sessions issued before it are rejected. |
+| `sessionsRevokedAt` | `Date` or `null` (default `null`). Set to the sign-out time by `/api/auth/logout` when the cookie is still valid; only ever moves forward. Sessions issued at or before it (millisecond comparison) are rejected, so signing out ends the account's sessions on every device. A new login is stamped strictly after it. |
 | `studentId` | Students only. Format `xx-xxxxx`, for example `64-12345`. |
 | `currentSemester` | Recommended-plan semester, such as `7`. |
 | `studyGroup` | Standard schedule group number for a normal student. |

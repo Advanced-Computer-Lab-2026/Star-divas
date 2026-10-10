@@ -36,6 +36,7 @@ async function parseId(context: RouteContext) {
 export async function GET(request: Request, context: RouteContext) {
   try {
     const actor = await getAuthenticatedActor(request);
+    courseService.authorizeCatalogueManagement(actor);
     const parsed = await parseId(context);
     if ("response" in parsed) return parsed.response;
     const data = await courseService.getCourse(parsed.id, actor);
@@ -48,6 +49,7 @@ export async function GET(request: Request, context: RouteContext) {
 export async function PATCH(request: Request, context: RouteContext) {
   try {
     const actor = await getAuthenticatedActor(request);
+    courseService.authorizeCatalogueManagement(actor);
     const parsed = await parseId(context);
     if ("response" in parsed) return parsed.response;
     const parsedBody = await parseJsonBody(request);
@@ -74,6 +76,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 export async function DELETE(request: Request, context: RouteContext) {
   try {
     const actor = await getAuthenticatedActor(request);
+    courseService.authorizeCatalogueManagement(actor);
     const parsed = await parseId(context);
     if ("response" in parsed) return parsed.response;
     await courseService.deleteCourse(parsed.id, actor);

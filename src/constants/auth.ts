@@ -27,7 +27,8 @@ export const PROTECTED_PATH_ROLES: ReadonlyArray<{
   { prefix: "/profile", roles: USER_ROLES },
   { prefix: "/notifications", roles: USER_ROLES },
   { prefix: "/admin", roles: ["administrator"] },
-  { prefix: "/coordinator", roles: ["coordinator", "administrator"] },
+  // Administrators use their own /admin/students directory.
+  { prefix: "/coordinator", roles: ["coordinator"] },
   { prefix: "/advisor", roles: ["advisor"] },
   { prefix: "/advising", roles: ["advisor", "coordinator"] },
   { prefix: "/student/wallet", roles: ["advisingStudent"] },

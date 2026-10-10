@@ -34,6 +34,7 @@ import {
   groupTranscriptBySeason,
 } from "@/utils/academicHistory.utils";
 import { isDeadlinePassed } from "@/utils/termDates";
+import { isRemovedAdvisor, REMOVED_ADVISOR_MESSAGE } from "@/services/advisor.errors";
 
 export class AcademicAuthenticationError extends Error {}
 export class AcademicAuthorizationError extends Error {}
@@ -64,6 +65,10 @@ function authorizeRead(actor: IUserDocument, target: IUserDocument): void {
     throw new AcademicAuthorizationError(
       "Your role cannot access advising-student academic information"
     );
+  }
+
+  if (isRemovedAdvisor(actor)) {
+    throw new AcademicAuthorizationError(REMOVED_ADVISOR_MESSAGE);
   }
 }
 
@@ -271,6 +276,7 @@ export class AcademicHistoryService {
     return {
       studentId: id,
       term: term?._id.toString() ?? null,
+      termLabel: term ? `${term.season} ${term.academicYear}` : null,
       ranked: preferencesMatchTerm
         ? ((preferences?.ranked ?? []) as RankedPreference[])
         : [],
@@ -317,6 +323,7 @@ export class AcademicHistoryService {
     return {
       studentId,
       term: input.termId,
+      termLabel: `${term.season} ${term.academicYear}`,
       ranked: input.ranked as RankedPreference[],
       note: input.note,
       updatedAt: updatedAt.toISOString(),
