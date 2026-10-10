@@ -178,11 +178,11 @@ test("database and unexpected errors are not returned as empty profiles or leake
   }
 });
 
-test("strict profile session mode ignores forged demo identities", async t => {
+test("session authentication ignores forged identity headers", async t => {
   t.mock.method(userRepository, "findByEmail", async () => { assert.fail("demo lookup must not run"); });
   for (const cookie of ["", "guc_session=forged", "guc_session=%broken"]) {
     const request = new Request("http://localhost/api/profile/me", { headers: { cookie, "x-demo-user-email": "admin@guc.edu.eg" } });
-    assert.equal(await getAuthenticatedActor(request, { allowDemo: false }), null);
+    assert.equal(await getAuthenticatedActor(request), null);
   }
 });
 
@@ -191,11 +191,11 @@ test("signed sessions re-read active account state and reject password-reset ses
   t.mock.method(userRepository, "findById", async () => record);
   const token = createSessionToken(userId, new Date(Date.now() + 60_000));
   const request = new Request("http://localhost/api/profile/me", { headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` } });
-  assert.equal(await getAuthenticatedActor(request, { allowDemo: false }), record);
+  assert.equal(await getAuthenticatedActor(request), record);
   record = { ...record, accountStatus: "inactive" } as IUserDocument;
-  assert.equal(await getAuthenticatedActor(request, { allowDemo: false }), null);
+  assert.equal(await getAuthenticatedActor(request), null);
   record = { ...record, accountStatus: "active", passwordChangedAt: new Date(Date.now() + 1000) } as IUserDocument;
-  assert.equal(await getAuthenticatedActor(request, { allowDemo: false }), null);
+  assert.equal(await getAuthenticatedActor(request), null);
   const expired = createSessionToken(userId, new Date(Date.now() - 1000));
   assert.equal(verifySessionToken(expired), null);
   assert.equal(verifySessionToken(token + ".extra"), null);

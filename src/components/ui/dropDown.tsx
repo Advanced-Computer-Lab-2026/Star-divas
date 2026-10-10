@@ -211,6 +211,9 @@ export default function DropDown({
         !searchable || opt.label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
     );
     const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
+    const activeOptionId = isOpen && highlightedIndex >= 0 && highlightedIndex < visibleOptions.length
+        ? `${dropdownId}-option-${highlightedIndex}`
+        : undefined;
 
     const containerRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -233,6 +236,13 @@ export default function DropDown({
         setIsOpen(prev => !prev);
     }
 
+    function closeList(returnFocus: boolean) {
+        setIsOpen(false);
+        setSearch("");
+        setHighlightedIndex(-1);
+        if (returnFocus) triggerRef.current?.focus();
+    }
+
     const selectedOption = parsedOptions.find(
         (opt) => String(opt.value) === String(currentValue)
     );
@@ -247,6 +257,7 @@ export default function DropDown({
                 !containerRef.current.contains(event.target as Node)
             ) {
                 setIsOpen(false);
+                setSearch("");
             }
         }
 
@@ -270,9 +281,7 @@ export default function DropDown({
             },
         });
 
-        setIsOpen(false);
-        if (searchable) searchRef.current?.blur();
-        else triggerRef.current?.focus();
+        closeList(true);
     };
 
     // Keyboard navigation
@@ -317,11 +326,9 @@ export default function DropDown({
             }
         } else if (e.key === "Escape" && isOpen) {
             e.preventDefault();
-            setIsOpen(false);
-            if (searchable) searchRef.current?.focus();
-            else triggerRef.current?.focus();
+            closeList(true);
         } else if (e.key === "Tab" && isOpen) {
-            if (fromSearch || !searchable) setIsOpen(false);
+            closeList(false);
         }
     };
 
@@ -331,7 +338,7 @@ export default function DropDown({
                 <label
                     id={`${dropdownId}-label`}
                     htmlFor={`${dropdownId}-trigger`}
-                    onClick={() => searchable ? searchRef.current?.focus() : triggerRef.current?.focus()}
+                    onClick={() => triggerRef.current?.focus()}
                     className="mb-2 text-sm font-medium text-ink select-none cursor-pointer"
                 >
                     {label}
@@ -344,41 +351,7 @@ export default function DropDown({
             ) : null}
 
             {/* Main Trigger Button */}
-            {searchable ? <TextField
-                ref={searchRef}
-                id={`${dropdownId}-trigger`}
-                role="combobox"
-                aria-label={label ?? placeholder}
-                aria-haspopup="listbox"
-                aria-expanded={isOpen}
-                aria-controls={`${dropdownId}-list`}
-                aria-autocomplete="list"
-                aria-activedescendant={isOpen && highlightedIndex >= 0 && highlightedIndex < visibleOptions.length ? `${dropdownId}-option-${highlightedIndex}` : undefined}
-                disabled={disabled}
-                autoComplete="off"
-                placeholder={selectedOption?.label ?? placeholder}
-                value={isOpen ? search : selectedOption?.label ?? ""}
-                onClick={() => { if (!isOpen) toggleOpen(); }}
-                onBlur={event => {
-                    if (!containerRef.current?.contains(event.relatedTarget as Node)) setIsOpen(false);
-                }}
-                onChange={event => {
-                    setSearch(event.target.value);
-                    setHighlightedIndex(-1);
-                    setIsOpen(true);
-                }}
-                onKeyDown={handleKeyDown}
-                className={`${isOpen ? "border-info-border ring-1 ring-info-border" : ""} ${error ? "border-error-border" : ""} ${className}`}
-                trailing={<button
-                    type="button"
-                    tabIndex={-1}
-                    disabled={disabled}
-                    aria-label={isOpen ? "Close options" : "Open options"}
-                    onMouseDown={event => event.preventDefault()}
-                    onClick={toggleOpen}
-                    className="flex h-11 w-11 items-center justify-center text-muted disabled:cursor-not-allowed"
-                ><span className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}><ChevronDownIcon /></span></button>}
-            /> : <button
+            <button
                 ref={triggerRef}
                 id={`${dropdownId}-trigger`}
                 type="button"
@@ -386,7 +359,7 @@ export default function DropDown({
                 aria-haspopup="listbox"
                 aria-expanded={isOpen}
                 aria-controls={`${dropdownId}-list`}
-                aria-activedescendant={isOpen && highlightedIndex >= 0 && highlightedIndex < visibleOptions.length ? `${dropdownId}-option-${highlightedIndex}` : undefined}
+                aria-activedescendant={!searchable && activeOptionId ? activeOptionId : undefined}
                 aria-labelledby={label ? `${dropdownId}-label` : undefined}
                 disabled={disabled}
                 onClick={toggleOpen}
@@ -424,7 +397,7 @@ export default function DropDown({
                 >
                     <ChevronDownIcon className="w-4 h-4" />
                 </span>
-            </button>}
+            </button>
 
             {/* Smooth Animated Options Dropdown Panel */}
             <div
@@ -439,16 +412,47 @@ export default function DropDown({
           }
         `}
             >
+                <div className="w-full bg-canvas border border-hairline rounded-sm">
+                {searchable ? (
+                    <div className="border-b border-hairline p-2">
+                        <TextField
+                            ref={searchRef}
+                            id={`${dropdownId}-search`}
+                            type="text"
+                            role="combobox"
+                            aria-label={`Search ${label ?? "options"}`}
+                            aria-expanded={isOpen}
+                            aria-controls={`${dropdownId}-list`}
+                            aria-autocomplete="list"
+                            aria-activedescendant={activeOptionId}
+                            autoComplete="off"
+                            placeholder="Search…"
+                            value={search}
+                            onChange={event => {
+                                setSearch(event.target.value);
+                                setHighlightedIndex(event.target.value.trim() ? 0 : -1);
+                            }}
+                            onKeyDown={handleKeyDown}
+                            onBlur={event => {
+                                if (!containerRef.current?.contains(event.relatedTarget as Node)) {
+                                    setIsOpen(false);
+                                    setSearch("");
+                                }
+                            }}
+                        />
+                    </div>
+                ) : null}
                 <ul
                     ref={listRef}
                     id={`${dropdownId}-list`}
                     role="listbox"
                     tabIndex={-1}
-                    className="w-full max-h-60 overflow-y-auto bg-canvas border border-hairline rounded-sm py-1 focus:outline-none"
+                    aria-labelledby={label ? `${dropdownId}-label` : undefined}
+                    className="w-full max-h-60 overflow-y-auto py-1 focus:outline-none"
                 >
                     {visibleOptions.length === 0 ? (
                         <li className="px-4 py-3 text-sm text-muted select-none">
-                            {search ? "No matching options" : "No options available"}
+                            {search.trim() ? "No matches" : "No options available"}
                         </li>
                     ) : (
                         visibleOptions.map((opt, idx) => {
@@ -490,6 +494,7 @@ export default function DropDown({
                         })
                     )}
                 </ul>
+                </div>
             </div>
 
             {error ? (

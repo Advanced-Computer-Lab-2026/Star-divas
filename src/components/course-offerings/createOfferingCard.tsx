@@ -527,10 +527,11 @@ export default function CreateOfferingCard({
                     {/* Course Code (DropDown if catalogue courses provided, otherwise TextField) */}
                     {courses && courses.length > 0 ? (
                         <DropDown
+                            searchable
                             label="Course code"
                             placeholder="Select course"
                             options={courses.map((c) => ({
-                                label: `${c.code}${c.name ? ` (${c.name})` : ""}`,
+                                label: `${c.code}${c.name ? ` · ${c.name}` : ""}`,
                                 value: c.code,
                             }))}
                             value={courseCode}

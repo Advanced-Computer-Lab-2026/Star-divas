@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
@@ -10,15 +10,10 @@ import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import { TRANSCRIPT_SEASONS } from "@/constants";
-import {
-  DEMO_ADVISOR_EMAIL,
-  DEMO_STUDENT_EMAIL,
-  MOCK_TRANSCRIPTS,
-} from "@/data/mockAcademicHistory";
 import type { TranscriptResponse } from "@/types/academicHistory.types";
 import { SEASON_LABELS } from "@/utils/format.utils";
 
-const ALLOW_DEMO_FALLBACK = process.env.NODE_ENV === "development";
+const INCOMPLETE_RECORD_ERROR = "Student academic record is incomplete";
 
 export default function TranscriptView({
   studentId,
@@ -32,73 +27,54 @@ export default function TranscriptView({
   const [attendedYears, setAttendedYears] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [noRecords, setNoRecords] = useState(false);
+  const [recordIncomplete, setRecordIncomplete] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [usingFallback, setUsingFallback] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [pdfMessage, setPdfMessage] = useState("");
-  const demoHeaders = useMemo(
-    () =>
-      ALLOW_DEMO_FALLBACK
-        ? {
-            "x-demo-user-email": staffView
-              ? DEMO_ADVISOR_EMAIL
-              : DEMO_STUDENT_EMAIL,
-          }
-        : undefined,
-    [staffView]
-  );
 
   useEffect(() => {
     let cancelled = false;
     const query = selectedYear
       ? `?academicYear=${encodeURIComponent(selectedYear)}`
       : "";
-    fetch(`/api/students/${encodeURIComponent(studentId)}/transcript${query}`, {
-      headers: demoHeaders,
-    })
-      .then((response) => {
-        if (response.ok) return response.json();
+    fetch(`/api/students/${encodeURIComponent(studentId)}/transcript${query}`)
+      .then(async (response) => {
+        const result = await response.json().catch(() => null);
+        if (response.ok) return result;
+        if (response.status === 404 && result?.error === INCOMPLETE_RECORD_ERROR) {
+          return { recordIncomplete: true };
+        }
         if (response.status === 404 && !selectedYear) return { noRecords: true };
-        return Promise.reject(new Error());
+        throw new Error();
       })
       .then((result) => {
         if (cancelled) return;
-        if (result?.noRecords) {
+        if (result?.recordIncomplete || result?.noRecords) {
           setTranscript(null);
           setAttendedYears([]);
-          setNoRecords(true);
+          setRecordIncomplete(Boolean(result.recordIncomplete));
+          setNoRecords(Boolean(result.noRecords));
           setError("");
-          setUsingFallback(false);
           return;
         }
         setNoRecords(false);
+        setRecordIncomplete(false);
         const data: TranscriptResponse | undefined = result?.data;
         if (!data) throw new Error();
         setTranscript(data);
         setAttendedYears(data.attendedYears);
         setSelectedYear(data.academicYear);
         setError("");
-        setUsingFallback(false);
       })
       .catch(() => {
         if (cancelled) return;
-        if (ALLOW_DEMO_FALLBACK) {
-          const fallback =
-            MOCK_TRANSCRIPTS[selectedYear] ?? MOCK_TRANSCRIPTS["2025/2026"];
-          setTranscript(fallback);
-          setAttendedYears(fallback.attendedYears);
-          setSelectedYear(fallback.academicYear);
-          setError("");
-          setUsingFallback(true);
-        } else {
-          setTranscript(null);
-          setError("Transcript results could not be loaded.");
-        }
+        setTranscript(null);
+        setError("Transcript results could not be loaded.");
       });
     return () => {
       cancelled = true;
     };
-  }, [demoHeaders, reloadKey, selectedYear, studentId]);
+  }, [reloadKey, selectedYear, studentId]);
 
   const retry = () => {
     setError("");
@@ -111,8 +87,7 @@ export default function TranscriptView({
     setPdfMessage("");
     try {
       const response = await fetch(
-        `/api/students/${encodeURIComponent(studentId)}/transcript/pdf?academicYear=${encodeURIComponent(transcript.academicYear)}`,
-        { headers: demoHeaders }
+        `/api/students/${encodeURIComponent(studentId)}/transcript/pdf?academicYear=${encodeURIComponent(transcript.academicYear)}`
       );
       if (!response.ok) throw new Error("Download failed");
       const blob = await response.blob();
@@ -142,10 +117,6 @@ export default function TranscriptView({
       />
 
       <div className="space-y-section py-section">
-        {usingFallback ? (
-          <Alert tone="info">Showing demonstration data while live records are unavailable.</Alert>
-        ) : null}
-
         <section aria-labelledby="transcript-heading" className="space-y-4">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <SectionHeading
@@ -180,7 +151,13 @@ export default function TranscriptView({
             </div>
           </div>
 
-          {error ? (
+          {recordIncomplete ? (
+            <Alert tone="error">
+              {staffView
+                ? "This student's academic record is incomplete."
+                : "Your academic record is incomplete. Contact university administration."}
+            </Alert>
+          ) : error ? (
             <Alert tone="error">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <p>{error}</p>

@@ -1,4 +1,10 @@
-import type { CourseType, Faculty, Major, TermSeason } from "@/constants";
+import type {
+  CourseOfferingSeason,
+  CourseType,
+  Faculty,
+  Major,
+  StoredCourseOfferingSeason,
+} from "@/constants";
 
 export interface CoursePlacement {
   major: Major;
@@ -16,13 +22,15 @@ export interface CourseCatalogueInput {
   courseType: CourseType;
   faculty: Faculty;
   placements: CoursePlacement[];
-  offeringSeasons: TermSeason[];
+  offeringSeasons: CourseOfferingSeason[];
   prerequisites: string[];
 }
 
 export interface CourseCatalogueItem
-  extends Omit<CourseCatalogueInput, "creditHours"> {
+  extends Omit<CourseCatalogueInput, "creditHours" | "offeringSeasons"> {
   id: string;
   totalHours: number;
   creditHours: number | null;
+  /** May contain the legacy `Summer` value for records saved before the summer rounds split. */
+  offeringSeasons: StoredCourseOfferingSeason[];
 }

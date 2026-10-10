@@ -21,10 +21,11 @@ Canonical values used across MongoDB collections, Mongoose models, and API endpo
 - **Account Status (`AccountStatus`)**: `active`, `inactive` (requirements 1, 10)
 - **Academic Standing (`AcademicStanding`)**: `good` ("Good Academic Standing"), `probation` ("Probation", GPA $\ge$ 3.70 on GUC scale; requirement 59)
 - **Advising Reason (`AdvisingReason`)**: `probation`, `moreThanTwoFailed`, `unattendedCourses`, `undeclaredMajor`, `transfer` (requirement 59)
-- **Faculties & Majors**: Faculty `MET`; Majors `CS`, `DMET`
+- **Faculties & Majors**: Faculties `MET`, `DMET`; Majors `CS`, `DMET`
 
 ### Term & Course Enums
 - **Term Seasons (`Season`)**: `Winter`, `Spring`, `Summer` (transcript makeups: `firstMakeup`, `secondMakeup`; requirements 16, 55)
+- **Course Offering Seasons (`CourseOfferingSeason`)**: `Winter`, `Spring`, `SummerRound1` ("Summer round 1"), `SummerRound2` ("Summer round 2"). Only `courses.offeringSeasons` uses these; terms keep `Summer`. The `courses` model also accepts the legacy `Summer` so older records stay valid (requirement 18)
 - **Course Types (`CourseType`)**: `core`, `elective`, `huma` (requirement 18)
 - **Slot Component Types (`SlotType`)**: `lecture`, `tutorial`, `lab` (requirements 22, 40)
 - **Timetable Days**: `Saturday`, `Sunday`, `Monday`, `Tuesday`, `Wednesday`, `Thursday`
@@ -91,9 +92,9 @@ One document per course in the catalogue. The curriculum hour columns and the ca
 | `lectureHours`, `tutorialHours`, `labHours`, `totalHours` | Contact hours from the curriculum table. On that sheet, 2 hours means 1 lecture, 1 tutorial, or 1 lab. |
 | `creditHours` | Equals `lectureHours + tutorialHours + labHours`, as confirmed for the catalogue. It is calculated in the UI, validated by the API, and enforced by the Mongoose model. |
 | `courseType` | `core`, `elective`, or `huma`. |
-| `faculty` | Faculty that owns the course. Curriculum courses are MET. |
+| `faculty` | Faculty that owns the course: `MET` or `DMET`. Imported curriculum courses are MET. |
 | `placements` | At least one `{ major, semester }` placement, optionally with `semesterEnd` for a recommended range. Each major appears once. Recommendations do not restrict eligibility. `DMET 502` is semester 5 for DMET and semester 7 for CS; language courses are usually recommended for semesters 1–4. |
-| `offeringSeasons` | Unique seasons the course is offered (`Winter`, `Spring`, or `Summer`). An empty list means the curriculum does not specify seasons; English and German courses are available in all three seasons. |
+| `offeringSeasons` | Unique seasons the course is offered: `Winter`, `Spring`, `SummerRound1`, `SummerRound2`. The admin form and API require at least one and accept only these four. Records saved before the summer split may still hold the legacy `Summer`, which the model still accepts and which means both summer rounds: the edit form preselects both rounds and the details view shows "Summer (both rounds)". The requirement 128 CSV import accepts `Summer round 1`/`SummerRound1`, `Summer round 2`/`SummerRound2`, and maps `Summer` to both rounds. An empty list means the curriculum does not specify seasons; English and German courses are available in every season (the curriculum loader still writes the legacy `Summer`). |
 | `prerequisites` | Course codes that must be completed first. The sheet's three prerequisite columns are entries in this list. `X` means the list is empty. |
 
 `code` is the unique lookup key for catalogue create, update, and delete. The guarded curriculum loader updates an existing code or creates a new one in a single transaction, never inserting a duplicate code. It validates the whole batch before writing. Requirement 128 uses the separate administrator CSV endpoint at `POST /api/courses/import`; it validates every row and prerequisite before a transactional upsert, so an invalid row prevents all writes.

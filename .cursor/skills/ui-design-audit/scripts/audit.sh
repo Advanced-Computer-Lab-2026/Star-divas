@@ -39,7 +39,7 @@ check "Hover-only styling (no hover states policy)" 'hover:|onMouseEnter|onMouse
 check "Hardcoded hex colors" '#[0-9a-fA-F]{3,8}\b' 'href=|id=|&#'
 check "Arbitrary color values" '(bg|text|border|ring|fill|stroke)-\[(#|rgb|hsl)'
 # Full information cards (Profile, Notifications, Wallet) pair the border and background of one signature color.
-check "Signature colors (full cards only, never small accents)" 'signature-' 'border-signature-coral bg-signature-coral|border-signature-cream bg-signature-cream'
+check "Signature colors (full cards only, never small accents)" 'signature-' 'border-signature-(coral|cream) bg-signature-(coral|cream)|border-signature-(peach|mint|yellow|mustard) bg-signature-(peach|mint|yellow|mustard)|^[^:]+:[0-9]+:\s*(peach|mint|yellow|mustard):'
 check "Off-token text sizes (use text-sm/base/caption/title-md/title-lg/display-md)" '\btext-(lg|xl|2xl|3xl|4xl|5xl|6xl|7xl)\b'
 check "Serif or italic display type (Haas only)" 'font-serif|\bitalic\b'
 check "Legacy named spacing utilities (use the numeric 4px scale)" '\b(p|px|py|pt|pb|m|mx|my|mt|mb|gap|space-y|space-x)-(xxs|xs|sm|md|lg|xl)\b'
@@ -56,7 +56,7 @@ check "Error border without the error-border token" 'border-error(["[:space:]]|$
 # The auth carousel dots have no shared primitive (see reference.md > Layout).
 check "Raw <button> outside primitives (use SecondaryButton, IconButton, FilterChip)" '<button' "$PRIMITIVES|src/components/auth/authSlides\.tsx"
 check "Native <select> (use DropDown)" '<select'
-check "Raw <input> outside primitives (use TextField)" '<input' "$PRIMITIVES"
+check "Raw <input> outside primitives (use TextField)" '<input' "$PRIMITIVES|type=\"file\""
 check "CreateSomethingButton size prop (removed; one size only)" 'CreateSomethingButton[^>]*size='
 check "Hand-rolled page wrapper (use PageShell)" '<main className' 'pageShell\.tsx|src/components/auth/authCard\.tsx'
 check "className display override on a primitive (wrap it instead)" '<(SecondaryButton|IconButton|StatusBadge|FilterChip)[^>]*className="[^"]*\b(hidden|block|flex)\b'

@@ -32,7 +32,15 @@ Section names in brackets refer to `docs/DESIGN.md`.
 ## Layout [Layout]
 
 - Pages render inside `PageShell`, which provides `px-4 md:px-6`, `py-section` (40px), and a `max-w-[1280px]` centred column. Use `md:px-6`, never `sm:px-6`.
-- Exception: `/login` and `/forgot-password` use the split `AuthCard` frame (form left; light `AuthSlides` panel right on `lg`: `bg-surface-soft` with a hairline left border, a white timetable card, Haas `text-display-md` phrases, 44px dot controls, a Pause control, and no autoplay under `prefers-reduced-motion`). The panel's dot buttons are a carousel control with no shared primitive.
+- Exception: `/login` and `/forgot-password` use the split `AuthCard` frame. The `AuthSlides` panel on the right (`lg` and up) has:
+  - a full cream surface;
+  - a white week card filled with DESIGN.md demo-grid meeting cards (full peach, mint, yellow and mustard, uneven heights);
+  - a full coral "Next class" card;
+  - Haas `text-display-md` phrases;
+  - 44px dot controls, with no autoplay under `prefers-reduced-motion`.
+
+  There's no Pause control. The dot buttons are a carousel control with no shared primitive.
+- Demo-grid meeting cards (DESIGN.md `demo-grid-card`) count as full cards: `border-signature-X bg-signature-X` with X = peach, mint, yellow or mustard.
 - `TopNav` collapses into the menu sheet below 1280px (`xl`), not 768px as DESIGN.md's marketing nav does, because the role link sets plus My profile and Notifications don't fit a tablet row. Links come from the signed-in role (`src/utils/navigation.utils.ts`); on `/advising/students/[id]/*` the student's links are appended to the viewer's own links.
 - Timetable days run Saturday to Thursday. Saturday is a valid slot day (team decision, 9 Oct 2026); don't flag Saturday slots.
 - Every page starts with `PageHeader`, which takes `kicker`, `title`, `description`, `meta`, and `actions`.
@@ -72,6 +80,7 @@ Hand-rolled equivalents of these are findings.
 | Status label | `ui/statusBadge` | `neutral`, `default`, `success`, `error`, `info`; optional `dot`; `size="md"` (44px) only beside 44px controls |
 | Expandable card header | `ui/disclosureButton` | Text-only toggle inside the card heading (`aria-expanded`, `aria-controls`); hit area stretches over the `relative` header row |
 | Selectable card | `ui/selectableTile` | Multi-line toggle card (`aria-pressed`), `p-4`, selected = `border-border-strong bg-surface-soft`; content must be `span`s |
+| File upload | Hidden `<input type="file" className="sr-only">` triggered by a `SecondaryButton` | The one allowed raw input (see `admin/courseCsvImport.tsx`) |
 | Password show/hide | `ui/passwordToggle` | Goes in `TextField`'s `trailing` slot; 44px |
 | Slot type label | `shared/slotTypeBadge` | Neutral `StatusBadge`; the same everywhere (Offerings, Templates, Schedule) |
 | Workflow status | `shared/workflowStatusBadge` | One label and tone map for workflow statuses |

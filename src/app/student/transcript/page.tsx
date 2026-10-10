@@ -3,7 +3,6 @@ import { cookies } from "next/headers";
 import AdvisingStudentsOnly from "@/components/academic-history/advisingStudentsOnly";
 import TranscriptView from "@/components/academic-history/transcriptView";
 import SignInRequired from "@/components/shared/signInRequired";
-import { DEMO_STUDENT_ID } from "@/data/mockAcademicHistory";
 import {
   getActorFromSessionToken,
   SESSION_COOKIE_NAME,
@@ -30,10 +29,6 @@ export default async function StudentTranscriptPage() {
         showScheduleLink={actor.role === "normalStudent"}
       />
     );
-  }
-
-  if (process.env.NODE_ENV === "development") {
-    return <TranscriptView studentId={DEMO_STUDENT_ID} />;
   }
 
   return (

@@ -12,7 +12,7 @@ import type { ScheduleViewer } from "@/types/schedule.types";
  * caller-selected development identity headers are deliberately rejected.
  */
 export async function getScheduleViewer(request: Request): Promise<ScheduleViewer | null> {
-  const actor = await getAuthenticatedActor(request, { allowDemo: false });
+  const actor = await getAuthenticatedActor(request);
   if (!actor) return null;
   return {
     userId: actor._id.toString(),

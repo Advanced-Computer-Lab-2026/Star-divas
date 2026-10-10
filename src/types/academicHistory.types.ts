@@ -3,7 +3,7 @@ import type {
   AcademicStanding,
   Major,
   PreferenceKind,
-  TermSeason,
+  StoredCourseOfferingSeason,
   TimetableDay,
   TranscriptSeason,
   UserRole,
@@ -88,7 +88,7 @@ export interface CourseCatalogueRecord {
   title: string;
   creditHours: number | null;
   prerequisites: string[];
-  offeringSeasons: TermSeason[];
+  offeringSeasons: StoredCourseOfferingSeason[];
 }
 
 export interface EnrichedCourse {
@@ -99,7 +99,7 @@ export interface EnrichedCourse {
 
 export interface RemainingCourse extends EnrichedCourse {
   prerequisites: string[];
-  offeringSeasons: TermSeason[];
+  offeringSeasons: StoredCourseOfferingSeason[];
 }
 
 export interface CompletedCourse extends EnrichedCourse, CompletedCourseAttempt {}

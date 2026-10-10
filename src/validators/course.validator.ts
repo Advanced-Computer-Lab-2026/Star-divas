@@ -1,9 +1,9 @@
 import { z } from "zod";
 import {
+  COURSE_OFFERING_SEASONS,
   COURSE_TYPES,
   FACULTIES,
   MAJORS,
-  TERM_SEASONS,
 } from "@/constants";
 
 const courseCodeSchema = z.string().trim().min(1).max(40);
@@ -25,7 +25,9 @@ export const courseCatalogueSchema = z
     courseType: z.enum(COURSE_TYPES),
     faculty: z.enum(FACULTIES),
     placements: z.array(coursePlacementSchema).min(1),
-    offeringSeasons: z.array(z.enum(TERM_SEASONS)).min(1),
+    offeringSeasons: z
+      .array(z.enum(COURSE_OFFERING_SEASONS))
+      .min(1, "Select at least one offering season."),
     prerequisites: z.array(courseCodeSchema),
   })
   .superRefine((course, context) => {

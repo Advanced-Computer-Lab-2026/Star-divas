@@ -82,7 +82,7 @@ export default function CourseDeleteDialog({
         closeDialog();
       }}
       onClick={handleBackdropClick}
-      className="fixed inset-0 m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-xl overflow-y-auto rounded-md border border-hairline bg-canvas p-0 text-ink backdrop:bg-overlay"
+      className="fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[min(36rem,calc(100vw_-_2rem))] max-w-none overflow-y-auto rounded-md border border-hairline bg-canvas p-0 text-ink backdrop:bg-overlay"
       aria-labelledby="course-delete-title"
     >
       <div className="space-y-6 p-6">

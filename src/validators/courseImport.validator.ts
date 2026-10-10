@@ -1,3 +1,4 @@
+import type { CourseOfferingSeason } from "@/constants";
 import { courseCatalogueSchema } from "@/validators/course.validator";
 import type { CourseCatalogueInput } from "@/types/course.types";
 import type { CourseCsvImportValidation } from "@/types/courseImport.types";
@@ -46,6 +47,30 @@ function parseCsv(text: string): string[][] {
 }
 function splitValues(value: string): string[] {
   return value.split("|").map(item => item.trim()).filter(Boolean);
+}
+
+const OFFERING_SEASON_ALIASES: Record<string, readonly CourseOfferingSeason[]> = {
+  winter: ["Winter"],
+  spring: ["Spring"],
+  summerround1: ["SummerRound1"],
+  summerround2: ["SummerRound2"],
+  summer: ["SummerRound1", "SummerRound2"],
+};
+
+/**
+ * Accepts stored values (`SummerRound1`), display labels (`Summer round 1`), and the
+ * legacy `Summer`, which covers both rounds. Unknown values pass through so the schema
+ * reports them.
+ */
+function parseOfferingSeasons(value: string): string[] {
+  const seasons: string[] = [];
+  for (const item of splitValues(value)) {
+    const aliases = OFFERING_SEASON_ALIASES[item.toLowerCase().replace(/[\s_-]+/g, "")];
+    for (const season of aliases ?? [item]) {
+      if (!seasons.includes(season)) seasons.push(season);
+    }
+  }
+  return seasons;
 }
 
 function parseNumber(value: string): number {
@@ -109,7 +134,7 @@ export function validateCourseCsv(input: string): CourseCsvImportValidation {
       courseType: column(values, "courseType"),
       faculty: column(values, "faculty"),
       placements: majors.map((major, index) => ({ major, semester: parseNumber(semesters[index]) })),
-      offeringSeasons: splitValues(column(values, "offeringSeason")),
+      offeringSeasons: parseOfferingSeasons(column(values, "offeringSeason")),
       prerequisites: splitValues(column(values, "prerequisites")),
     };
     const parsed = courseCatalogueSchema.safeParse(candidate);

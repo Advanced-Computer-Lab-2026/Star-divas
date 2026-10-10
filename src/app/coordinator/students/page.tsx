@@ -1,72 +1,29 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
-import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
-import StatusBadge from "@/components/ui/statusBadge";
+import SecondaryButton from "@/components/ui/secondaryButton";
 import { TextField } from "@/components/ui/textField";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
-import WorkflowStatusBadge, {
-  workflowStatusLabel,
-} from "@/components/shared/workflowStatusBadge";
+import { workflowStatusLabel } from "@/components/shared/workflowStatusBadge";
 import AssignScheduleModal, { StudentToAssign } from "@/components/coordinator/assignScheduleModal";
 import { StudentAccountStatusDialog } from "@/components/students/studentAccountStatusDialog";
 import { STUDENT_TYPE_LABELS } from "@/components/students/studentTypeLabels";
+import StudentDirectoryTable, {
+  type StudentDirectoryRow,
+} from "@/components/students/studentDirectoryTable";
 import {
   ACADEMIC_STANDINGS,
   ACCOUNT_STATUSES,
   MAJORS,
-  type AccountStatus,
 } from "@/constants";
-import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
-import { getAdvisingScheduleHref } from "@/utils/schedule.utils";
+import { humanizeLabel } from "@/utils/format.utils";
 
-type WorkflowStatus =
-  | "scheduleAssigned"
-  | "swapRequestOpen"
-  | "swapCompleted"
-  | "swapWithdrawn"
-  | "swapExpired"
-  | "notStarted"
-  | "draft"
-  | "readyForStudentReview"
-  | "changeRequestPending"
-  | "pendingApproval"
-  | "awaitingPaymentChoice"
-  | "deferredToNextInstallment"
-  | "readyToProcess"
-  | "processed"
-  | "reopened";
-
-type Student = {
-  studentId: string;
-  fullName: string;
-  email: string;
-  studentType: "normalStudent" | "advisingStudent";
-  major: string | null;
-  currentSemester: number | null;
-  studyGroup?: number | null;
-  assignedAdvisorId: string | null;
-  assignedAdvisorName: string | null;
-  assignedAdvisorEmail: string | null;
-  assignedAdvisorRemoved: boolean;
-  academicTerm: {
-    id: string;
-    season: string;
-    academicYear: string;
-  } | null;
-  scheduleStatus: string | null;
-  pendingRequestTypes?: string[];
-  workflowStatus: WorkflowStatus;
-  blockingStep: string | null;
-  lastUpdatedAt: string | null;
-  accountStatus: AccountStatus;
-};
+type Student = StudentDirectoryRow;
 
 type StudentFilterState = {
   search: string;
@@ -79,22 +36,6 @@ type StudentFilterState = {
   accountStatus: string;
   blockingStep: string;
 };
-
-const COLUMNS = [
-  "Student",
-  "Type / major",
-  "Semester",
-  "Study group",
-  "Assigned advisor",
-  "Academic term",
-  "Schedule status",
-  "Pending requests",
-  "Workflow status",
-  "Blocking step",
-  "Last update",
-  "Account status",
-  "Actions",
-];
 
 const WORKFLOW_STATUSES = [
   "scheduleAssigned",
@@ -561,223 +502,17 @@ export default function CoordinatorStudentsPage({
             No students match the current search and filters.
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto rounded-md border border-hairline">
-            <table className="student-directory-table w-full border-collapse text-left text-sm">
-              <caption className="sr-only">Student directory results</caption>
-              <thead className="bg-surface-soft text-muted">
-                <tr>
-                  {COLUMNS.map((heading) => (
-                    <th
-                      key={heading}
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 font-medium"
-                    >
-                      {heading}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-hairline">
-                {visibleStudents.map((student) => (
-                  <tr key={student.studentId} className="align-top">
-                    <td className="px-4 py-3">
-                      <p className="whitespace-nowrap font-medium text-ink">
-                        {student.fullName}
-                      </p>
-                      <p className="mt-1 whitespace-nowrap text-muted">
-                        {student.studentId}
-                      </p>
-                      <p className="mt-1 whitespace-nowrap text-muted">{student.email}</p>
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <p className="whitespace-nowrap text-body">
-                        {STUDENT_TYPE_LABELS[student.studentType]}
-                      </p>
-                      <p className="mt-1 text-muted">
-                        {student.major ?? "Undeclared"}
-                      </p>
-                    </td>
-
-                    <td className="px-4 py-3 text-body">
-                      {student.currentSemester ?? "—"}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      {student.studentType === "normalStudent" ? (
-                        student.studyGroup ? (
-                          <span className="whitespace-nowrap font-medium text-ink">Group {student.studyGroup}</span>
-                        ) : (
-                          <span className="text-muted">Unassigned</span>
-                        )
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      {student.assignedAdvisorName ? (
-                        <>
-                          <p
-                            className={
-                              student.assignedAdvisorRemoved
-                                ? "whitespace-nowrap text-error"
-                                : "whitespace-nowrap text-body"
-                            }
-                          >
-                            {student.assignedAdvisorName}
-                          </p>
-                          <p
-                            className={
-                              student.assignedAdvisorRemoved
-                                ? "mt-1 whitespace-nowrap text-error"
-                                : "mt-1 whitespace-nowrap text-muted"
-                            }
-                          >
-                            {student.assignedAdvisorEmail}
-                          </p>
-                          {student.assignedAdvisorRemoved && (
-                            <div className="mt-2">
-                              <StatusBadge tone="error" className="whitespace-nowrap">
-                                Advisor removed
-                              </StatusBadge>
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-muted">
-                          {student.studentType === "advisingStudent"
-                            ? "Unassigned"
-                            : "—"}
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="whitespace-nowrap px-4 py-3 text-body">
-                      {student.academicTerm
-                        ? `${student.academicTerm.season} ${student.academicTerm.academicYear}`
-                        : "No current term"}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      {student.scheduleStatus ? (
-                        <WorkflowStatusBadge
-                          status={student.scheduleStatus}
-                        />
-                      ) : (
-                        <span className="whitespace-nowrap text-muted">No schedule</span>
-                      )}
-                    </td>
-
-                    <td className="min-w-48 px-4 py-3 text-body">
-                      {student.pendingRequestTypes?.length
-                        ? student.pendingRequestTypes
-                            .map(humanizeLabel)
-                            .join(", ")
-                        : "None"}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <WorkflowStatusBadge
-                        status={student.workflowStatus}
-                      />
-                    </td>
-
-                    <td className="min-w-48 px-4 py-3 text-body">
-                      {student.blockingStep ?? "—"}
-                    </td>
-
-                    <td className="whitespace-nowrap px-4 py-3 text-body">
-                      {student.lastUpdatedAt
-                        ? formatCairoDateTime(student.lastUpdatedAt)
-                        : "—"}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col items-start gap-2">
-                        <StatusBadge
-                          tone={
-                            student.accountStatus === "active"
-                              ? "success"
-                              : "neutral"
-                          }
-                          dot
-                          className="whitespace-nowrap"
-                        >
-                          {student.accountStatus === "active"
-                            ? "Active"
-                            : "Inactive"}
-                        </StatusBadge>
-
-                        {canManageAccounts ? (
-                          <SecondaryButton
-                            size="sm"
-                            className="whitespace-nowrap"
-                            tone={
-                              student.accountStatus === "active"
-                                ? "danger"
-                                : "default"
-                            }
-                            onClick={() => {
-                              setAccountStatusError("");
-                              setStudentToUpdate(student);
-                            }}
-                          >
-                            {student.accountStatus === "active"
-                              ? "Deactivate"
-                              : "Activate"}
-                          </SecondaryButton>
-                        ) : null}
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col items-start gap-2">
-                        {student.studentType === "normalStudent" && (
-                          <SecondaryButton
-                            size="sm"
-                            className="whitespace-nowrap"
-                            onClick={() => setAssignModalStudent(student)}
-                          >
-                            {student.studyGroup ? "Reassign group" : "Assign group"}
-                          </SecondaryButton>
-                        )}
-
-                        <Link
-                          href={`${directoryBasePath}/${encodeURIComponent(
-                            student.studentId
-                          )}${
-                            student.academicTerm
-                              ? `?term=${encodeURIComponent(
-                                  student.academicTerm.id
-                                )}`
-                              : ""
-                          }`}
-                          className="inline-flex min-h-11 items-center whitespace-nowrap rounded-sm text-sm font-medium text-link active:text-link-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border"
-                        >
-                          Open student
-                          <span className="sr-only">
-                            {" "}
-                            {student.fullName}
-                          </span>
-                        </Link>
-                        {workspace === "coordinator" && student.studentType === "advisingStudent" && student.scheduleStatus && student.academicTerm ? (
-                          <Link
-                            className={secondaryButtonClasses({ size: "sm" })}
-                            href={getAdvisingScheduleHref(student.studentId, student.academicTerm.id)}
-                          >
-                            View schedule
-                            <span className="sr-only"> for {student.fullName}</span>
-                          </Link>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <StudentDirectoryTable
+            students={visibleStudents}
+            directoryBasePath={directoryBasePath}
+            workspace={workspace}
+            canManageAccounts={canManageAccounts}
+            onAssignGroup={setAssignModalStudent}
+            onToggleAccountStatus={(student) => {
+              setAccountStatusError("");
+              setStudentToUpdate(student);
+            }}
+          />
         )}
 
         {!loading && !error && totalPages > 1 ? (

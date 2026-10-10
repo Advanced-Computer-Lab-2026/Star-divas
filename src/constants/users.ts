@@ -29,7 +29,7 @@ export const ADVISING_REASONS = [
 ] as const;
 export type AdvisingReason = (typeof ADVISING_REASONS)[number];
 
-export const FACULTIES = ["MET"] as const;
+export const FACULTIES = ["MET", "DMET"] as const;
 export type Faculty = (typeof FACULTIES)[number];
 
 export const MAJORS = ["CS", "DMET"] as const;
