@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import SecondaryButton from "@/components/ui/secondaryButton";
 import { cx } from "@/utils/classNames";
 
 const SLIDES = [
@@ -40,46 +39,55 @@ function useReducedMotion() {
     );
 }
 
-/** Brand panel beside the auth forms: a timetable preview and a rotating two-part phrase. */
+/** Brand panel beside the auth forms: a cream surface with a timetable preview, a coral "next class" card and a rotating phrase. */
 export default function AuthSlides() {
     const [active, setActive] = useState(0);
-    const [paused, setPaused] = useState(false);
     const reducedMotion = useReducedMotion();
-    const autoplay = !paused && !reducedMotion;
 
     useEffect(() => {
-        if (!autoplay) return;
+        if (reducedMotion) return;
         const timer = setInterval(
             () => setActive((current) => (current + 1) % SLIDES.length),
             SLIDE_INTERVAL_MS
         );
         return () => clearInterval(timer);
-    }, [autoplay]);
+    }, [reducedMotion]);
 
     return (
         <aside
-            className="hidden border-l border-hairline bg-surface-soft lg:flex lg:flex-col lg:justify-between lg:p-12"
+            className="hidden border-l border-signature-cream bg-signature-cream lg:flex lg:flex-col lg:justify-between lg:gap-12 lg:p-12"
             aria-label="About GUC Advising"
         >
-            <div className="w-full max-w-[440px] rounded-md border border-hairline bg-canvas p-6" aria-hidden="true">
-                <div className="grid grid-cols-6 gap-2 text-sm text-muted">
-                    {DAYS.map((day) => (
-                        <span key={day}>{day}</span>
-                    ))}
+            <div className="relative w-full max-w-[480px] pb-12" aria-hidden="true">
+                <div className="rounded-md border border-hairline bg-canvas p-6">
+                    <div className="flex items-center justify-between">
+                        <p className="text-base font-medium text-ink">This week</p>
+                        <p className="text-sm text-muted">Winter term</p>
+                    </div>
+                    <div className="mt-4 grid grid-cols-6 gap-2 text-sm text-muted">
+                        {DAYS.map((day) => (
+                            <span key={day}>{day}</span>
+                        ))}
+                    </div>
+                    <div className="mt-3 grid h-44 grid-cols-6 grid-rows-5 gap-2">
+                        {BLOCKS.map(([column, row, span, tone]) => (
+                            <span
+                                key={`${column}-${row}`}
+                                className={cx("rounded-sm", tone)}
+                                style={{ gridColumn: column, gridRow: `${row} / span ${span}` }}
+                            />
+                        ))}
+                    </div>
                 </div>
-                <div className="mt-3 grid h-48 grid-cols-6 grid-rows-5 gap-2">
-                    {BLOCKS.map(([column, row, span, tone]) => (
-                        <span
-                            key={`${column}-${row}`}
-                            className={cx("rounded-sm", tone)}
-                            style={{ gridColumn: column, gridRow: `${row} / span ${span}` }}
-                        />
-                    ))}
+                <div className="absolute bottom-0 right-0 w-64 rounded-md border border-signature-coral bg-signature-coral p-4 text-on-primary">
+                    <p className="text-sm">Next class</p>
+                    <p className="mt-1 text-title-md font-normal">CSEN 701 lecture</p>
+                    <p className="mt-1 text-sm">Sunday · 08:15–09:45 · C7.201</p>
                 </div>
             </div>
 
             <div>
-                <div className="relative h-32" aria-live={autoplay ? "off" : "polite"}>
+                <div className="relative h-32" aria-live="off">
                     {SLIDES.map((slide, index) => (
                         <p
                             key={slide.lead}
@@ -91,36 +99,29 @@ export default function AuthSlides() {
                         >
                             {slide.lead}
                             <br />
-                            <span className="text-muted">{slide.accent}</span>
+                            <span className="text-body">{slide.accent}</span>
                         </p>
                     ))}
                 </div>
                 <p className="mt-4 text-base text-body">GUC academic advising, in one place.</p>
-                <div className="mt-6 flex items-center gap-4">
-                    <div className="flex">
-                        {SLIDES.map((slide, index) => (
-                            <button
-                                key={slide.lead}
-                                type="button"
-                                aria-label={`Show slide ${index + 1}: ${slide.lead} ${slide.accent}`}
-                                aria-current={index === active}
-                                onClick={() => setActive(index)}
-                                className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border"
-                            >
-                                <span
-                                    className={cx(
-                                        "h-2 rounded-full motion-safe:transition-all motion-safe:duration-300",
-                                        index === active ? "w-6 bg-ink" : "w-2 bg-border-strong"
-                                    )}
-                                />
-                            </button>
-                        ))}
-                    </div>
-                    {reducedMotion ? null : (
-                        <SecondaryButton size="sm" onClick={() => setPaused((value) => !value)} aria-pressed={paused}>
-                            {paused ? "Play" : "Pause"}
-                        </SecondaryButton>
-                    )}
+                <div className="mt-6 flex">
+                    {SLIDES.map((slide, index) => (
+                        <button
+                            key={slide.lead}
+                            type="button"
+                            aria-label={`Show slide ${index + 1}: ${slide.lead} ${slide.accent}`}
+                            aria-current={index === active}
+                            onClick={() => setActive(index)}
+                            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border"
+                        >
+                            <span
+                                className={cx(
+                                    "h-2 rounded-full motion-safe:transition-all motion-safe:duration-300",
+                                    index === active ? "w-6 bg-ink" : "w-2 bg-border-strong"
+                                )}
+                            />
+                        </button>
+                    ))}
                 </div>
             </div>
         </aside>
