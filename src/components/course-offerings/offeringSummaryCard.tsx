@@ -179,32 +179,9 @@ export default function OfferingSummaryCard({
                             <Alert tone="error">{deleteError}</Alert>
                         ) : null}
 
-                        {/* Actions toolbar */}
-                        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-hairline">
-                            <h4 className="text-base font-medium text-ink">
-                                Offering details and management
-                            </h4>
-
-                            <div className="flex flex-wrap items-center gap-2">
-                                {onEdit ? (
-                                    <SecondaryButton
-                                        size="md"
-                                        onClick={() => onEdit(offering)}
-                                        disabled={isDeleting}
-                                    >
-                                        Edit offering
-                                    </SecondaryButton>
-                                ) : null}
-
-                                {onDelete && offeringId ? (
-                                    <OfferingDeleteControl
-                                        onConfirm={() => onDelete(offeringId)}
-                                        assignedCount={totalAssigned}
-                                        isDeleting={isDeleting}
-                                    />
-                                ) : null}
-                            </div>
-                        </div>
+                        <h4 className="text-base font-medium text-ink">
+                            Offering details and management
+                        </h4>
 
                         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                             <div>
@@ -281,11 +258,27 @@ export default function OfferingSummaryCard({
                             )}
                         </div>
 
-                        <div className="flex justify-end">
-                            <SecondaryButton size="md" onClick={handleHeaderClick}>
-                                Collapse details
-                            </SecondaryButton>
-                        </div>
+                        {onEdit || (onDelete && offeringId) ? (
+                            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-4">
+                                {onEdit ? (
+                                    <SecondaryButton
+                                        size="md"
+                                        onClick={() => onEdit(offering)}
+                                        disabled={isDeleting}
+                                    >
+                                        Edit offering
+                                    </SecondaryButton>
+                                ) : null}
+
+                                {onDelete && offeringId ? (
+                                    <OfferingDeleteControl
+                                        onConfirm={() => onDelete(offeringId)}
+                                        assignedCount={totalAssigned}
+                                        isDeleting={isDeleting}
+                                    />
+                                ) : null}
+                            </div>
+                        ) : null}
                     </div>
                 </div>
             </div>

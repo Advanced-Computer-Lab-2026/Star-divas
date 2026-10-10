@@ -108,7 +108,9 @@ export default function CourseOfferingsPage() {
                     if (!isCancelled) setOptionsError(true);
                 });
 
-        void loadList("/api/courses", setFetchedCourses);
+        void loadList<{ id: string; code: string; title?: string }>("/api/courses", (courses) =>
+            setFetchedCourses(courses.map((course) => ({ id: course.id, code: course.code, name: course.title })))
+        );
         void loadList("/api/instructors", setFetchedInstructors);
 
         return () => {

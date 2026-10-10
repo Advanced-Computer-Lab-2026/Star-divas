@@ -13,7 +13,15 @@ import DropDown from "@/components/ui/dropDown";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import TextField from "@/components/ui/textField";
 import { TERM_SEASONS } from "@/constants";
-import { TERM_DATE_FIELDS } from "@/components/admin/termDateFields";
+import {
+  TERM_DATE_ERROR,
+  TERM_DATE_FIELDS,
+  TERM_DATE_PLACEHOLDER,
+  formatTermDateInput,
+  isoToTermDate,
+  termDateToIso,
+  type TermDateKey,
+} from "@/components/admin/termDateFields";
 import type { AcademicTerm, AcademicTermInput } from "@/types/term.types";
 import {
   createTermSchema,
@@ -59,6 +67,12 @@ function initialForm(term: AcademicTerm | null): AcademicTermInput {
   };
 }
 
+function initialDateText(term: AcademicTerm | null): Record<TermDateKey, string> {
+  return Object.fromEntries(
+    TERM_DATE_FIELDS.map(({ key }) => [key, term ? isoToTermDate(term[key]) : ""])
+  ) as Record<TermDateKey, string>;
+}
+
 export default function AcademicTermDialog({
   term,
   onClose,
@@ -66,6 +80,7 @@ export default function AcademicTermDialog({
 }: AcademicTermDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [form, setForm] = useState<AcademicTermInput>(() => initialForm(term));
+  const [dateText, setDateText] = useState(() => initialDateText(term));
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -95,12 +110,19 @@ export default function AcademicTermDialog({
     event.preventDefault();
     setSubmitError("");
 
+    const invalidDates: Record<string, string> = {};
+    for (const { key } of TERM_DATE_FIELDS) {
+      if (dateText[key] && !termDateToIso(dateText[key])) {
+        invalidDates[key] = TERM_DATE_ERROR;
+      }
+    }
+
     const parsed =
       mode === "edit"
         ? updateTermDatesSchema.safeParse(form)
         : createTermSchema.safeParse(form);
     if (!parsed.success) {
-      const nextErrors: Record<string, string> = {};
+      const nextErrors: Record<string, string> = { ...invalidDates };
       for (const issue of parsed.error.issues) {
         const key = issue.path[0];
         if (typeof key === "string" && !nextErrors[key]) {
@@ -108,6 +130,11 @@ export default function AcademicTermDialog({
         }
       }
       setFieldErrors(nextErrors);
+      setSubmitError("Review the highlighted term details and try again.");
+      return;
+    }
+    if (Object.keys(invalidDates).length > 0) {
+      setFieldErrors(invalidDates);
       setSubmitError("Review the highlighted term details and try again.");
       return;
     }
@@ -237,13 +264,24 @@ export default function AcademicTermDialog({
           {TERM_DATE_FIELDS.map(({ key, label }, index) => (
             <TextField
               key={key}
-              type="date"
+              type="text"
+              inputMode="numeric"
+              placeholder={TERM_DATE_PLACEHOLDER}
+              maxLength={10}
+              autoComplete="off"
               label={label}
               name={key}
-              value={form[key]}
+              value={dateText[key]}
               onChange={(event) => {
-                setForm((current) => ({ ...current, [key]: event.target.value }));
+                const text = formatTermDateInput(event.target.value);
+                setDateText((current) => ({ ...current, [key]: text }));
+                setForm((current) => ({ ...current, [key]: termDateToIso(text) ?? "" }));
                 setFieldErrors((current) => ({ ...current, [key]: "" }));
+              }}
+              onBlur={() => {
+                if (dateText[key] && !termDateToIso(dateText[key])) {
+                  setFieldErrors((current) => ({ ...current, [key]: TERM_DATE_ERROR }));
+                }
               }}
               error={fieldErrors[key]}
               required
