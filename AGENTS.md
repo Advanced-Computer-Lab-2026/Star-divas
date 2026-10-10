@@ -21,6 +21,7 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/WALLET.md` | Advising-student wallet reader (requirement 89), financial-record interpretation, payment-writer handoff, and verification |
 | `docs/PROFILE-VERIFICATION.md` | Combined Profile/Notifications/Wallet final test results, guarded local persistence command, money fix, inherited test failures and teammate handoffs |
 | `.cursor/skills/ui-design-audit/` | UI consistency audit: `SKILL.md` workflow, `reference.md` rules and shared primitives, `scripts/audit.sh` drift scan. Use it before and after UI work |
+| `.cursor/skills/requirement-qa-swarm/` | End-to-end QA of `docs/TODO.md` requirements: one Haiku 5.5 tester per member in parallel, each with its own `next start` server and Playwright browser, across all roles. `SKILL.md` workflow, `reference.md` brief/prompt/report templates, `scripts/setup-qa-tools.sh` |
 | `.cursor/skills/backend-design-audit/` | Backend consistency audit against `docs/ARCHITECTURE.md` and `docs/DATABASE.md`: `SKILL.md` workflow, `reference.md` layer rules, API contract conventions and feature slice map, `scripts/audit.sh` drift scan. Use it before and after backend work |
 
 Before implementing significant application functionality, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the existing project specification Markdown files. Follow the documented layer boundaries when deciding where new code belongs.
