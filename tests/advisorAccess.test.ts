@@ -9,6 +9,16 @@ import { advisorRepository } from "@/repositories/advisor.repository";
 import { advisingStudentQuerySchema } from "@/validators/advisor.validator";
 import { AdvisorService } from "@/services/advisor.service";
 import type { AdvisorRepositoryPort } from "@/repositories/advisor.repository";
+import { AdvisorError, REMOVED_ADVISOR_MESSAGE } from "@/services/advisor.errors";
+import { AcademicAuthorizationError, AcademicHistoryService } from "@/services/academicHistory.service";
+import { ScheduleAccessError, ScheduleService } from "@/services/schedule.service";
+import type { IUserDocument } from "@/models/User";
+import type { AdvisorActor } from "@/types/advisor.types";
+import type { ScheduleReadRepository } from "@/types/schedule.types";
+
+const inSystemAdvisor: AdvisorActor = { _id: "100000000000000000000001", role: "advisor", fullName: "Advisor", email: "advisor@guc.edu.eg", inAdvisingSystem: true };
+const removedAdvisor: AdvisorActor = { ...inSystemAdvisor, _id: "100000000000000000000004", inAdvisingSystem: false };
+const isRemovedAdvisorError = (error: unknown) => error instanceof AdvisorError && error.status === 403 && error.message === REMOVED_ADVISOR_MESSAGE;
 
 test("advising routes use the signed-in actor and preserve coordinator-only actions", async () => {
   const originalSecret = process.env.SESSION_SECRET;
@@ -21,9 +31,11 @@ test("advising routes use the signed-in actor and preserve coordinator-only acti
   const originalHistory = advisorRepository.studentWorkflowHistory;
   process.env.SESSION_SECRET = "advisor-access-test-secret";
   const actors = {
-    advisor: { _id: "100000000000000000000001", role: "advisor", fullName: "Signed-in advisor", email: "own@guc.edu.eg", accountStatus: "active" },
+    advisor: { _id: "100000000000000000000001", role: "advisor", fullName: "Signed-in advisor", email: "own@guc.edu.eg", accountStatus: "active", inAdvisingSystem: true },
     coordinator: { _id: "100000000000000000000002", role: "coordinator", fullName: "Signed-in coordinator", email: "staff@guc.edu.eg", accountStatus: "active" },
     student: { _id: "100000000000000000000003", role: "advisingStudent", accountStatus: "active" },
+    removedAdvisor: { _id: "100000000000000000000004", role: "advisor", fullName: "Removed advisor", email: "removed@guc.edu.eg", accountStatus: "active", inAdvisingSystem: false },
+    administrator: { _id: "100000000000000000000005", role: "administrator", fullName: "Administrator", email: "admin@guc.edu.eg", accountStatus: "active" },
   };
   const student = { studentId: "99-91001", fullName: "Student", advisorHistory: [] };
   advisorRepository.workflowSnapshots = async ids => new Map(ids.map(id => [id, { studentType: "advisingStudent" as const }]));
@@ -49,7 +61,13 @@ test("advising routes use the signed-in actor and preserve coordinator-only acti
     const advisorDetails = await getStudent(request("advisor"), context);
     const coordinatorDetails = await getStudent(request("coordinator"), context);
     assert.deepEqual(await advisorDetails.json(), await coordinatorDetails.json());
+    const removedDetails = await getStudent(request("removedAdvisor"), context);
+    assert.equal(removedDetails.status, 403);
+    assert.equal((await removedDetails.json()).error, REMOVED_ADVISOR_MESSAGE);
+    assert.equal((await getAdvisors(request("removedAdvisor", undefined, "advisor", "/api/advisors"))).status, 403);
+    assert.equal((await getStudent(request("administrator"), context)).status, 200);
     const body = { advisorId: actors.advisor._id };
+    assert.equal((await assignStudent(request("administrator", body), context)).status, 403);
     assert.equal((await assignStudent(request("advisor", body), context)).status, 403);
     assert.equal((await assignStudent(request("coordinator", body, "advisor"), context)).status, 200);
     assert.equal(assignedBy, actors.coordinator._id);
@@ -107,7 +125,7 @@ test("current-term filters and display keep schedule status separate from workfl
     }]]),
   } as unknown as AdvisorRepositoryPort;
   const service = new AdvisorService(repository);
-  const actor = { _id: "100000000000000000000001", role: "advisor" as const, fullName: "Advisor", email: "advisor@guc.edu.eg" };
+  const actor = { _id: "100000000000000000000001", role: "advisor" as const, fullName: "Advisor", email: "advisor@guc.edu.eg", inAdvisingSystem: true };
   const result = await service.students(actor, advisingStudentQuerySchema.parse({ pendingRequestType: "slotChange" }));
   assert.equal(filteredTerm, currentTermId);
   assert.equal(result.students[0].scheduleStatus, "readyForStudentReview");
@@ -126,10 +144,65 @@ test("student details keep each academic term's schedule and pending requests se
     workflowSnapshots: async () => new Map([["99-91002", spring]]),
     studentWorkflowHistory: async () => [spring, winter],
   } as unknown as AdvisorRepositoryPort);
-  const result = await service.student({ _id: "advisor", role: "advisor", fullName: "Advisor", email: "advisor@guc.edu.eg" }, "99-91002");
+  const result = await service.student({ _id: "advisor", role: "advisor", fullName: "Advisor", email: "advisor@guc.edu.eg", inAdvisingSystem: true }, "99-91002");
   assert.equal(result.termHistory?.length, 2);
   assert.equal(result.termHistory?.[0].workflowStatus, "processed");
   assert.deepEqual(result.termHistory?.[0].pendingRequestTypes, []);
   assert.equal(result.termHistory?.[1].workflowStatus, "changeRequestPending");
   assert.deepEqual(result.termHistory?.[1].pendingRequestTypes, ["slotChange"]);
+});
+
+test("advisor service denies every advising-workspace action to a removed advisor", async () => {
+  let repositoryReads = 0;
+  const repository = new Proxy({}, { get: () => async () => { repositoryReads++; return null; } }) as unknown as AdvisorRepositoryPort;
+  const service = new AdvisorService(repository);
+  await assert.rejects(service.options(removedAdvisor), isRemovedAdvisorError);
+  await assert.rejects(service.students(removedAdvisor, advisingStudentQuerySchema.parse({})), isRemovedAdvisorError);
+  await assert.rejects(service.student(removedAdvisor, "99-91001"), isRemovedAdvisorError);
+  await assert.rejects(service.student({ ...removedAdvisor, inAdvisingSystem: undefined }, "99-91001"), isRemovedAdvisorError);
+  assert.equal(repositoryReads, 0);
+});
+
+test("advisor service keeps in-system advisors reading and administrators read-only", async () => {
+  const service = new AdvisorService({
+    findStudent: async () => ({ studentId: "99-91001", advisorHistory: [] }),
+    listAdvisingStudents: async () => ({ students: [], total: 0, page: 1, pageSize: 20 }),
+    listAdvisors: async () => [], listTerms: async () => [],
+  } as unknown as AdvisorRepositoryPort);
+  assert.equal((await service.student(inSystemAdvisor, "99-91001")).studentId, "99-91001");
+  assert.equal((await service.students(inSystemAdvisor, advisingStudentQuerySchema.parse({}))).total, 0);
+  assert.equal((await service.options(inSystemAdvisor)).actor._id, inSystemAdvisor._id);
+  const administrator: AdvisorActor = { ...inSystemAdvisor, role: "administrator", inAdvisingSystem: undefined };
+  assert.equal((await service.student(administrator, "99-91001")).studentId, "99-91001");
+  await assert.rejects(service.students(administrator, advisingStudentQuerySchema.parse({})), (error: unknown) => error instanceof AdvisorError && error.status === 403);
+  await assert.rejects(service.assign(administrator, "99-91001", inSystemAdvisor._id), (error: unknown) => error instanceof AdvisorError && error.status === 403);
+});
+
+test("academic history denies removed advisors and allows in-system advisors", async () => {
+  const target = {
+    role: "advisingStudent", studentId: "99-91001", fullName: "Student", major: "CS", gpa: 2, currentSemester: 5,
+    academicRecord: { completedHours: 4, completed: [{ code: "CSEN 601", grade: "B", academicYear: "2025/2026", season: "Winter" }], current: [], remaining: [], failed: [], unattended: [] },
+  } as unknown as IUserDocument;
+  const service = new AcademicHistoryService(
+    { findByStudentId: async () => target } as never,
+    { findByCodes: async () => [] } as never,
+    {} as never,
+    {} as never,
+  );
+  const advisor = (inAdvisingSystem?: boolean) => ({ role: "advisor", accountStatus: "active", inAdvisingSystem } as unknown as IUserDocument);
+  for (const actor of [advisor(false), advisor(undefined)]) {
+    await assert.rejects(
+      service.getTranscript("99-91001", undefined, actor),
+      (error: unknown) => error instanceof AcademicAuthorizationError && error.message === REMOVED_ADVISOR_MESSAGE,
+    );
+  }
+  assert.equal((await service.getTranscript("99-91001", undefined, advisor(true))).student.studentId, "99-91001");
+});
+
+test("student schedule reader explains why a removed advisor is denied", async () => {
+  const service = new ScheduleService({} as ScheduleReadRepository);
+  await assert.rejects(
+    service.getWeeklySchedule({ userId: removedAdvisor._id, role: "advisor", accountStatus: "active", inAdvisingSystem: false }, { studentId: "99-91001" }),
+    (error: unknown) => error instanceof ScheduleAccessError && error.message === REMOVED_ADVISOR_MESSAGE,
+  );
 });

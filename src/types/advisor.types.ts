@@ -10,7 +10,9 @@ export interface AdvisorActor {
   _id: string;
   fullName: string;
   email: string;
-  role: "advisor" | "coordinator";
+  /** Administrators only read student details; every other advising action rejects them. */
+  role: "advisor" | "coordinator" | "administrator";
+  inAdvisingSystem?: boolean;
 }
 
 export interface AdvisingStudentSummary {

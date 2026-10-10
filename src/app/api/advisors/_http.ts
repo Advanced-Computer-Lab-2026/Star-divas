@@ -14,9 +14,13 @@ export async function advisorResponse(request: Request, work: (service: AdvisorS
     }
     const user = await getAuthenticatedActor(request);
     if (!user) throw new AdvisorError("Sign in to access the advising workspace", 401);
-    if (user.role !== "advisor" && user.role !== "coordinator") throw new AdvisorError("You do not have access to the advising workspace", 403);
+    const readsAsAdministrator = user.role === "administrator" && request.method === "GET";
+    if (user.role !== "advisor" && user.role !== "coordinator" && !readsAsAdministrator) throw new AdvisorError("You do not have access to the advising workspace", 403);
     const { advisorService } = await import("@/services/advisor.service");
-    const actor: AdvisorActor = { _id: String(user._id), fullName: user.fullName, email: user.email, role: user.role };
+    const actor: AdvisorActor = {
+      _id: String(user._id), fullName: user.fullName, email: user.email,
+      role: user.role as AdvisorActor["role"], inAdvisingSystem: user.inAdvisingSystem === true,
+    };
     return Response.json({ data: await work(advisorService, actor) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof AdvisorError) return Response.json({ error: error.message }, { status: error.status });
