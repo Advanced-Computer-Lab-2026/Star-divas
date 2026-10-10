@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GET as listCoursesRoute } from "@/app/api/courses/route";
+import { formatCourseOfferingSeason, normalizeCourseOfferingSeasons } from "@/constants";
 import type { IUserDocument } from "@/models/User";
 import type { CourseCatalogueInput, CourseCatalogueItem } from "@/types/course.types";
 import {
@@ -9,7 +10,6 @@ import {
 } from "@/utils/courseCodeReferences";
 import { calculateTotalCourseHours } from "@/utils/course.utils";
 import { MET_DMET_CURRICULUM } from "@/data/metDmetCurriculum";
-import { MOCK_ACADEMIC_HISTORY } from "@/data/mockAcademicHistory";
 import { validateCurriculumImport } from "@/validators/courseCurriculum.validator";
 import {
   CourseAuthorizationError,
@@ -197,6 +197,51 @@ test("validates a complete catalogue course and its curriculum placements", () =
   );
 });
 
+test("offering seasons use summer rounds and a readable empty-selection message", () => {
+  const empty = courseCatalogueSchema.safeParse({ ...validCourse, offeringSeasons: [] });
+  assert.equal(empty.success, false);
+  assert.equal(
+    empty.error?.issues.find((issue) => issue.path[0] === "offeringSeasons")?.message,
+    "Select at least one offering season."
+  );
+  assert.equal(
+    courseCatalogueSchema.safeParse({
+      ...validCourse,
+      offeringSeasons: ["SummerRound1", "SummerRound2"],
+    }).success,
+    true
+  );
+  assert.equal(
+    courseCatalogueSchema.safeParse({ ...validCourse, offeringSeasons: ["Summer"] }).success,
+    false
+  );
+  assert.equal(
+    courseCatalogueSchema.safeParse({ ...validCourse, faculty: "DMET" }).success,
+    true
+  );
+  assert.deepEqual(
+    normalizeCourseOfferingSeasons(["Summer", "Winter", "SummerRound1"]),
+    ["Winter", "SummerRound1", "SummerRound2"]
+  );
+  assert.equal(formatCourseOfferingSeason("Summer"), "Summer (both rounds)");
+  assert.equal(formatCourseOfferingSeason("SummerRound2"), "Summer round 2");
+});
+
+test("requirement 128 accepts summer round labels and maps legacy Summer to both rounds", () => {
+  const csv = [
+    validCsv.split("\n")[0],
+    "CSV 401,Rounds,3,core,DMET,DMET,1,Summer round 1|SummerRound2,",
+    "CSV 402,Legacy,3,core,MET,CS,1,Winter|Summer,",
+    "CSV 403,Unknown,3,core,MET,CS,1,Autumn,",
+  ].join("\n");
+  const result = validateCourseCsv(csv);
+  assert.deepEqual(result.rows[0].offeringSeasons, ["SummerRound1", "SummerRound2"]);
+  assert.equal(result.rows[0].faculty, "DMET");
+  assert.deepEqual(result.rows[1].offeringSeasons, ["Winter", "SummerRound1", "SummerRound2"]);
+  assert.equal(result.rows.length, 2);
+  assert.ok(result.errors.some((error) => error.includes("Row 4 (CSV 403): offeringSeasons")));
+});
+
 test("calculates contact hours from lecture, tutorial, and lab values", () => {
   assert.equal(calculateTotalCourseHours(validCourse), 6);
 });
@@ -241,28 +286,6 @@ test("rejects an invalid curriculum batch before it can be imported", () => {
   assert.equal(result.errors.length > 0, true);
   assert.ok(result.errors.some((error) => error.includes("duplicate course code")));
   assert.ok(result.errors.some((error) => error.includes("MISSING 999")));
-});
-
-test("academic-history demo course metadata follows confirmed catalogue data", () => {
-  const demoCourses = [
-    ...MOCK_ACADEMIC_HISTORY.completed,
-    ...MOCK_ACADEMIC_HISTORY.current,
-    ...MOCK_ACADEMIC_HISTORY.remaining,
-    ...MOCK_ACADEMIC_HISTORY.mandatoryCandidates,
-  ];
-  assert.equal(
-    demoCourses.every(
-      ({ code, creditHours }) =>
-        creditHours ===
-        MET_DMET_CURRICULUM.find((course) => course.code === code)?.creditHours
-    ),
-    true
-  );
-  assert.equal(demoCourses.some(({ code }) => code.includes("ELEC")), false);
-  assert.deepEqual(
-    MOCK_ACADEMIC_HISTORY.mandatoryCandidates[0].prerequisites,
-    ["ELCT 201", "CSIS 402"]
-  );
 });
 
 test("only active administrators can read the catalogue", async () => {

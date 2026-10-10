@@ -9,14 +9,16 @@ import IconButton, { CloseIcon } from "@/components/ui/iconButton";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import TextField from "@/components/ui/textField";
 import {
+  COURSE_OFFERING_SEASON_LABELS,
+  COURSE_OFFERING_SEASONS,
   COURSE_TYPES,
   FACULTIES,
   MAJORS,
-  TERM_SEASONS,
+  normalizeCourseOfferingSeasons,
+  type CourseOfferingSeason,
   type CourseType,
   type Faculty,
   type Major,
-  type TermSeason,
 } from "@/constants";
 import type { CourseCatalogueInput, CourseCatalogueItem } from "@/types/course.types";
 import { courseCatalogueSchema } from "@/validators/course.validator";
@@ -32,9 +34,14 @@ interface CourseFormState {
   courseType: CourseType;
   faculty: Faculty;
   placements: Array<{ major: Major; semester: string; semesterEnd: string }>;
-  offeringSeasons: TermSeason[];
+  offeringSeasons: CourseOfferingSeason[];
   prerequisites: string[];
 }
+
+const SEMESTER_OPTIONS = Array.from({ length: 10 }, (_, index) => ({
+  label: `Semester ${index + 1}`,
+  value: String(index + 1),
+}));
 
 interface ApiResponse<T> {
   data?: T;
@@ -80,7 +87,7 @@ function initialForm(course: CourseCatalogueItem | null): CourseFormState {
       semester: String(semester),
       semesterEnd: String(semesterEnd ?? semester),
     })),
-    offeringSeasons: [...course.offeringSeasons],
+    offeringSeasons: normalizeCourseOfferingSeasons(course.offeringSeasons),
     prerequisites: [...course.prerequisites],
   };
 }
@@ -124,12 +131,14 @@ export default function CourseCatalogueDialog({
     if (event.target === event.currentTarget) closeDialog();
   }
 
-  function toggleSeason(season: TermSeason) {
+  function toggleSeason(season: CourseOfferingSeason) {
     setForm((current) => ({
       ...current,
       offeringSeasons: current.offeringSeasons.includes(season)
         ? current.offeringSeasons.filter((item) => item !== season)
-        : [...current.offeringSeasons, season],
+        : COURSE_OFFERING_SEASONS.filter(
+            (item) => item === season || current.offeringSeasons.includes(item)
+          ),
     }));
     setFieldErrors((current) => ({ ...current, offeringSeasons: "" }));
   }
@@ -381,62 +390,60 @@ export default function CourseCatalogueDialog({
               Select every applicable major and its recommended semester.
             </p>
           </div>
-          <ChipGroup framed={false} aria-label="Course majors">
+          <div className="space-y-4" role="group" aria-label="Course majors">
             {MAJORS.map((major) => {
               const placement = form.placements.find((item) => item.major === major);
               return (
-                <div key={major} className="flex flex-wrap items-center gap-2">
+                <div
+                  key={major}
+                  className="grid grid-cols-2 items-end gap-4 sm:grid-cols-[96px_1fr_1fr]"
+                >
                   <FilterChip
                     selected={Boolean(placement)}
                     aria-pressed={Boolean(placement)}
                     onClick={() => toggleMajor(major)}
+                    className="col-span-2 w-full sm:col-span-1"
                   >
                     {major}
                   </FilterChip>
-                  {placement ? (
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <DropDown
-                        label={`${major} recommended from semester`}
-                        value={placement.semester}
-                        options={Array.from({ length: 10 }, (_, index) => ({
-                          label: `Semester ${index + 1}`,
-                          value: String(index + 1),
-                        }))}
-                        onChange={(event) =>
-                          setForm((current) => ({
-                            ...current,
-                            placements: current.placements.map((item) =>
-                              item.major === major
-                                ? { ...item, semester: event.target.value }
-                                : item
-                            ),
-                          }))
-                        }
-                      />
-                      <DropDown
-                        label={`${major} recommended through semester`}
-                        value={placement.semesterEnd}
-                        options={Array.from({ length: 10 }, (_, index) => ({
-                          label: `Semester ${index + 1}`,
-                          value: String(index + 1),
-                        }))}
-                        onChange={(event) =>
-                          setForm((current) => ({
-                            ...current,
-                            placements: current.placements.map((item) =>
-                              item.major === major
-                                ? { ...item, semesterEnd: event.target.value }
-                                : item
-                            ),
-                          }))
-                        }
-                      />
-                    </div>
-                  ) : null}
+                  <DropDown
+                    label={`${major} recommended from`}
+                    value={placement?.semester ?? ""}
+                    placeholder="Select the major"
+                    disabled={!placement}
+                    options={SEMESTER_OPTIONS}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        placements: current.placements.map((item) =>
+                          item.major === major
+                            ? { ...item, semester: event.target.value }
+                            : item
+                        ),
+                      }))
+                    }
+                  />
+                  <DropDown
+                    label={`${major} recommended through`}
+                    value={placement?.semesterEnd ?? ""}
+                    placeholder="Select the major"
+                    disabled={!placement}
+                    options={SEMESTER_OPTIONS}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        placements: current.placements.map((item) =>
+                          item.major === major
+                            ? { ...item, semesterEnd: event.target.value }
+                            : item
+                        ),
+                      }))
+                    }
+                  />
                 </div>
               );
             })}
-          </ChipGroup>
+          </div>
           {fieldErrors.placements ? (
             <p className="text-sm text-error">{fieldErrors.placements}</p>
           ) : null}
@@ -450,14 +457,14 @@ export default function CourseCatalogueDialog({
             <p className="mt-1 text-sm text-muted">Select one or more seasons.</p>
           </div>
           <ChipGroup framed={false} aria-label="Offering seasons">
-            {TERM_SEASONS.map((season) => (
+            {COURSE_OFFERING_SEASONS.map((season) => (
               <FilterChip
                 key={season}
                 selected={form.offeringSeasons.includes(season)}
                 aria-pressed={form.offeringSeasons.includes(season)}
                 onClick={() => toggleSeason(season)}
               >
-                {season}
+                {COURSE_OFFERING_SEASON_LABELS[season]}
               </FilterChip>
             ))}
           </ChipGroup>
@@ -476,17 +483,18 @@ export default function CourseCatalogueDialog({
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <DropDown
-              label="Course prerequisite"
-              value={prerequisiteToAdd}
-              placeholder="Select a course"
-              options={availablePrerequisites.map((item) => ({
-                label: `${item.code} · ${item.title}`,
-                value: item.code,
-              }))}
-              onChange={(event) => setPrerequisiteToAdd(event.target.value)}
-              className="sm:flex-1"
-            />
+            <div className="sm:min-w-0 sm:flex-1">
+              <DropDown
+                label="Course prerequisite"
+                value={prerequisiteToAdd}
+                placeholder="Select a course"
+                options={availablePrerequisites.map((item) => ({
+                  label: `${item.code} · ${item.title}`,
+                  value: item.code,
+                }))}
+                onChange={(event) => setPrerequisiteToAdd(event.target.value)}
+              />
+            </div>
             <SecondaryButton
               size="sm"
               disabled={!prerequisiteToAdd}

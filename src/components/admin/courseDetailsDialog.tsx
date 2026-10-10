@@ -3,6 +3,7 @@
 import { useEffect, useRef, type MouseEvent } from "react";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
+import { formatCourseOfferingSeason } from "@/constants";
 import type { CourseCatalogueItem } from "@/types/course.types";
 import { humanizeLabel } from "@/utils/format.utils";
 
@@ -101,7 +102,7 @@ export default function CourseDetailsDialog({
             <dt className="text-caption text-muted">Offering seasons</dt>
             <dd className="mt-1 text-sm font-medium text-ink">
               {course.offeringSeasons.length > 0
-                ? course.offeringSeasons.join(", ")
+                ? course.offeringSeasons.map(formatCourseOfferingSeason).join(", ")
                 : "Not specified in curriculum"}
             </dd>
           </div>

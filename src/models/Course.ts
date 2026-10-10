@@ -1,11 +1,18 @@
 import mongoose, { Schema, type Document, type Model } from "mongoose";
-import { COURSE_TYPES, FACULTIES, MAJORS, TERM_SEASONS } from "@/constants";
+import {
+  COURSE_TYPES,
+  FACULTIES,
+  MAJORS,
+  STORED_COURSE_OFFERING_SEASONS,
+  type StoredCourseOfferingSeason,
+} from "@/constants";
 import type { CourseCatalogueRecord } from "@/types/academicHistory.types";
 import type { CourseCatalogueInput, CoursePlacement } from "@/types/course.types";
 
 export interface ICourseDocument
   extends Document,
-    Omit<CourseCatalogueInput, "creditHours"> {
+    Omit<CourseCatalogueInput, "creditHours" | "offeringSeasons"> {
+  offeringSeasons: StoredCourseOfferingSeason[];
   lectureHours: number;
   tutorialHours: number;
   labHours: number;
@@ -55,7 +62,7 @@ const CourseSchema = new Schema<ICourseDocument>(
     },
     offeringSeasons: {
       type: [String],
-      enum: TERM_SEASONS,
+      enum: STORED_COURSE_OFFERING_SEASONS,
       required: true,
       validate: {
         validator: (seasons: string[]) =>
