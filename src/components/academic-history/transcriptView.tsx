@@ -14,6 +14,18 @@ import type { TranscriptResponse } from "@/types/academicHistory.types";
 import { SEASON_LABELS } from "@/utils/format.utils";
 
 const INCOMPLETE_RECORD_ERROR = "Student academic record is incomplete";
+const NOT_ADVISING_STUDENT_ERROR = "Advising student not found";
+
+/** Message for client errors that retrying cannot fix, or null when a retry may succeed. */
+function unavailableMessage(status: number, error: unknown): string | null {
+  if (status === 404 && error === NOT_ADVISING_STUDENT_ERROR) {
+    return "Transcripts are only available for advising students.";
+  }
+  if (status === 400) return "This transcript link is not valid.";
+  if (status === 403 && typeof error === "string" && error) return error;
+  if (status === 401 || status === 403) return "You do not have access to this transcript.";
+  return null;
+}
 
 export default function TranscriptView({
   studentId,
@@ -28,6 +40,7 @@ export default function TranscriptView({
   const [error, setError] = useState("");
   const [noRecords, setNoRecords] = useState(false);
   const [recordIncomplete, setRecordIncomplete] = useState(false);
+  const [unavailable, setUnavailable] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [isDownloading, setIsDownloading] = useState(false);
   const [pdfMessage, setPdfMessage] = useState("");
@@ -44,21 +57,25 @@ export default function TranscriptView({
         if (response.status === 404 && result?.error === INCOMPLETE_RECORD_ERROR) {
           return { recordIncomplete: true };
         }
+        const unavailable = unavailableMessage(response.status, result?.error);
+        if (unavailable) return { unavailable };
         if (response.status === 404 && !selectedYear) return { noRecords: true };
         throw new Error();
       })
       .then((result) => {
         if (cancelled) return;
-        if (result?.recordIncomplete || result?.noRecords) {
+        if (result?.recordIncomplete || result?.noRecords || result?.unavailable) {
           setTranscript(null);
           setAttendedYears([]);
           setRecordIncomplete(Boolean(result.recordIncomplete));
           setNoRecords(Boolean(result.noRecords));
+          setUnavailable(result.unavailable ?? "");
           setError("");
           return;
         }
         setNoRecords(false);
         setRecordIncomplete(false);
+        setUnavailable("");
         const data: TranscriptResponse | undefined = result?.data;
         if (!data) throw new Error();
         setTranscript(data);
@@ -151,7 +168,9 @@ export default function TranscriptView({
             </div>
           </div>
 
-          {recordIncomplete ? (
+          {unavailable ? (
+            <Alert tone="info">{unavailable}</Alert>
+          ) : recordIncomplete ? (
             <Alert tone="error">
               {staffView
                 ? "This student's academic record is incomplete."

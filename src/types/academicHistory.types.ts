@@ -153,6 +153,8 @@ export interface TranscriptResponse {
 export interface PreferencesResponse {
   studentId: string;
   term: string | null;
+  /** Human label of `term`, e.g. "Spring 2027/2028". */
+  termLabel: string | null;
   ranked: RankedPreference[];
   note: string;
   updatedAt: string | null;

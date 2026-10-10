@@ -70,7 +70,11 @@ const timePreferenceSchema = z
 const groupPreferenceSchema = z.object({
   kind: z.literal("preferGroup"),
   value: z.object({
-    courseCode: z.string().trim().min(1).optional(),
+    courseCode: z
+      .string()
+      .trim()
+      .optional()
+      .transform((code) => code || undefined),
     groupNumber: z.number().int().min(1),
   }),
   priority: z.number().int().min(1),
