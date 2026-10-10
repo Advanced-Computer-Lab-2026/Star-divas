@@ -154,6 +154,12 @@ export default function CoordinatorScheduleTemplatesPage() {
     refreshTemplates();
   };
 
+  const handleTemplateDeleted = (tpl: ScheduleTemplateSummary) => {
+    if (editingTemplate?.id === tpl.id) setEditingTemplate(null);
+    setSuccessMessage("Template deleted.");
+    refreshTemplates();
+  };
+
   return (
     <PageShell>
       <div className="space-y-section">
@@ -264,6 +270,7 @@ export default function CoordinatorScheduleTemplatesPage() {
             isLoading={isLoading}
             error={error}
             onRefresh={refreshTemplates}
+            onTemplateDeleted={handleTemplateDeleted}
           />
         </div>
       </div>

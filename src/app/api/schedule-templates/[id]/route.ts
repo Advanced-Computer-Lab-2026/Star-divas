@@ -137,3 +137,40 @@ export async function PATCH(request: Request, context: RouteContext) {
     return scheduleTemplateErrorResponse(error);
   }
 }
+
+/**
+ * DELETE /api/schedule-templates/[id]
+ * Coordinator deletes a standard schedule template that no student schedule uses.
+ */
+export async function DELETE(request: Request, context: RouteContext) {
+  try {
+    const resolvedParams = await context.params;
+    const paramValidation = templateIdParamSchema.safeParse(resolvedParams);
+
+    if (!paramValidation.success) {
+      return NextResponse.json(
+        {
+          error: "Invalid template ID",
+          details: paramValidation.error.flatten(),
+        },
+        { status: 400 }
+      );
+    }
+
+    const actor = await getAuthenticatedActor(request);
+    const deleted = await scheduleTemplateService.deleteScheduleTemplate(
+      paramValidation.data.id,
+      actor
+    );
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: deleted,
+      },
+      { status: 200 }
+    );
+  } catch (error: unknown) {
+    return scheduleTemplateErrorResponse(error);
+  }
+}

@@ -5,6 +5,8 @@ import {
   ScheduleTemplate,
   type IScheduleTemplateDocument,
 } from "@/models/ScheduleTemplate";
+import { Schedule } from "@/models/Schedule";
+import { User } from "@/models/User";
 import type { IScheduleTemplate } from "@/types/scheduleTemplate.types";
 import type { Major } from "@/constants";
 
@@ -116,6 +118,47 @@ export class ScheduleTemplateRepository {
       { $set: updateData },
       { new: true, runValidators: true }
     ).exec()) as unknown as IScheduleTemplateDocument | null;
+  }
+
+  /**
+   * Count normal-student schedules created from a template's cohort. Schedules do not reference
+   * templates directly, so the cohort is matched by term, study group, and the student's major/semester.
+   */
+  async countSchedulesForCohort(
+    termId: string,
+    major: Major | string,
+    semester: number,
+    studyGroup: number
+  ): Promise<number> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(termId)) {
+      return 0;
+    }
+    const studentIds = await User.distinct("studentId", {
+      role: "normalStudent",
+      major: major as Major,
+      currentSemester: semester,
+    }).exec();
+    if (studentIds.length === 0) {
+      return 0;
+    }
+    return Schedule.countDocuments({
+      term: new Types.ObjectId(termId),
+      studentType: "normalStudent",
+      studyGroup,
+      studentId: { $in: studentIds },
+    }).exec();
+  }
+
+  /**
+   * Delete a schedule template by its MongoDB _id.
+   */
+  async delete(id: string): Promise<IScheduleTemplateDocument | null> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
+    return (await ScheduleTemplate.findByIdAndDelete(id).exec()) as unknown as IScheduleTemplateDocument | null;
   }
 
   /**

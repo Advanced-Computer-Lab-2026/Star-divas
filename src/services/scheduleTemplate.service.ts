@@ -223,6 +223,47 @@ export class ScheduleTemplateService {
   }
 
   /**
+   * Delete a standard schedule template that no student schedule was created from.
+   */
+  async deleteScheduleTemplate(
+    id: string,
+    actor?: IUserDocument | null
+  ): Promise<{ id: string }> {
+    if (!actor) {
+      throw new ScheduleTemplateAuthenticationError("Sign in to delete a schedule template.");
+    }
+    if (actor.role !== "coordinator" && actor.role !== "administrator") {
+      throw new ScheduleTemplateAuthorizationError(
+        "You are not authorized to delete schedule templates."
+      );
+    }
+
+    const existing = await this.templateRepo.findById(id);
+    if (!existing) {
+      throw new ScheduleTemplateNotFoundError(`Schedule template not found with ID: ${id}`);
+    }
+
+    const inUseCount = await this.templateRepo.countSchedulesForCohort(
+      existing.term.toString(),
+      existing.major,
+      existing.semester,
+      existing.studyGroup
+    );
+    if (inUseCount > 0) {
+      throw new ScheduleTemplateConflictError(
+        `This template is in use by ${inUseCount} student ${inUseCount === 1 ? "schedule" : "schedules"}. Reassign those students first.`
+      );
+    }
+
+    const deleted = await this.templateRepo.delete(id);
+    if (!deleted) {
+      throw new ScheduleTemplateNotFoundError(`Schedule template not found with ID: ${id}`);
+    }
+
+    return { id: deleted._id.toString() };
+  }
+
+  /**
    * Get schedule template details by ID.
    */
   async getTemplateDetails(

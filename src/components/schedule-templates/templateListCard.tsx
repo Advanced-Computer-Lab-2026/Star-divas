@@ -11,6 +11,7 @@ import DropDown from "@/components/ui/dropDown";
 import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import { cx } from "@/utils/classNames";
 import TemplateStudentAssigner from "./templateStudentAssigner";
+import TemplateDeleteDialog from "./templateDeleteDialog";
 
 export interface TermFilterOption {
   id: string;
@@ -32,6 +33,7 @@ export interface TemplateListCardProps {
   isLoading?: boolean;
   error?: string | null;
   onRefresh?: () => void;
+  onTemplateDeleted?: (template: ScheduleTemplateSummary) => void;
 }
 
 export default function TemplateListCard({
@@ -47,8 +49,10 @@ export default function TemplateListCard({
   isLoading,
   error,
   onRefresh,
+  onTemplateDeleted,
 }: TemplateListCardProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [deletingTemplate, setDeletingTemplate] = useState<ScheduleTemplateSummary | null>(null);
 
   // Uncontrolled fallbacks if not controlled by parent
   const [internalTerm, setInternalTerm] = useState<string>("all");
@@ -162,6 +166,11 @@ export default function TemplateListCard({
             {onEditTemplate ? (
               <SecondaryButton size="sm" onClick={() => onEditTemplate(tpl)}>
                 Edit template
+              </SecondaryButton>
+            ) : null}
+            {onTemplateDeleted ? (
+              <SecondaryButton size="sm" tone="danger" onClick={() => setDeletingTemplate(tpl)}>
+                Delete template
               </SecondaryButton>
             ) : null}
             <SecondaryButton
@@ -338,6 +347,19 @@ export default function TemplateListCard({
           {filteredTemplates.map(renderTemplateRow)}
         </div>
       )}
+
+      {deletingTemplate && onTemplateDeleted ? (
+        <TemplateDeleteDialog
+          key={deletingTemplate.id}
+          template={deletingTemplate}
+          onClose={() => setDeletingTemplate(null)}
+          onDeleted={(deleted) => {
+            setDeletingTemplate(null);
+            if (expandedId === deleted.id) setExpandedId(null);
+            onTemplateDeleted(deleted);
+          }}
+        />
+      ) : null}
     </section>
   );
 }

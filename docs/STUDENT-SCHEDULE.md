@@ -170,6 +170,8 @@ Indexes match `docs/DATABASE.md`:
 
 The reader queries templates by exact term ObjectId and `isPublished: true`. It performs no collection writes and creates no seed/demo records. The existing `Schedule` model and `schedules` schema were unchanged for requirement 34.
 
+Template deletion (10 Oct 2026): Coordinators and administrators can delete a template from `/coordinator/schedule-templates` through `DELETE /api/schedule-templates/[id]`, which returns `{ success: true, data: { id } }`. Schedules store no template reference, so `ScheduleTemplateRepository.countSchedulesForCohort` treats a template as in use when any `schedules` row in the same term and study group belongs to a normal student whose `users.major` and `users.currentSemester` match the template. In-use templates return 409 ("This template is in use by N student schedules. Reassign those students first."), missing ones 404. The delete removes only the template document; it never touches schedules or slot capacity. The check and delete are not one transaction, so a requirement-30 assignment racing the delete is not blocked.
+
 ## File-by-file responsibilities
 
 | File | Responsibility |

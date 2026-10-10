@@ -708,3 +708,98 @@ test("Requirement 29: Service business rules (Update schedule template)", async 
   });
 });
 
+test("Schedule template deletion: Service business rules", async (t) => {
+  const termId = new Types.ObjectId().toString();
+  const templateId = new Types.ObjectId().toString();
+
+  const templateDoc = {
+    _id: new Types.ObjectId(templateId),
+    term: new Types.ObjectId(termId),
+    academicYear: "2026/2027",
+    season: "Winter",
+    faculty: "MET",
+    major: "CS",
+    semester: 7,
+    studyGroup: 1,
+    isPublished: true,
+    slots: [],
+  } as unknown as IScheduleTemplateDocument;
+
+  const setupServiceForDelete = (options: { exists?: boolean; inUseCount?: number }) => {
+    const calls = { deleted: [] as string[], countArgs: [] as unknown[][] };
+    const templateRepo = {
+      findById: async () => (options.exists !== false ? templateDoc : null),
+      countSchedulesForCohort: async (...args: unknown[]) => {
+        calls.countArgs.push(args);
+        return options.inUseCount ?? 0;
+      },
+      delete: async (id: string) => {
+        calls.deleted.push(id);
+        return templateDoc;
+      },
+    } as unknown as ScheduleTemplateRepository;
+
+    const service = new ScheduleTemplateService(
+      templateRepo,
+      {} as unknown as TermRepository,
+      {} as unknown as CourseOfferingRepository
+    );
+    return { service, calls };
+  };
+
+  await t.test("Coordinator deletes an unused template", async () => {
+    const { service, calls } = setupServiceForDelete({});
+    const result = await service.deleteScheduleTemplate(templateId, createMockActor("coordinator"));
+
+    assert.deepEqual(result, { id: templateId });
+    assert.deepEqual(calls.deleted, [templateId]);
+    assert.deepEqual(calls.countArgs, [[termId, "CS", 7, 1]]);
+  });
+
+  await t.test("Administrator can delete an unused template", async () => {
+    const { service } = setupServiceForDelete({});
+    const result = await service.deleteScheduleTemplate(templateId, createMockActor("administrator"));
+    assert.equal(result.id, templateId);
+  });
+
+  await t.test("Denies unauthenticated request", async () => {
+    const { service, calls } = setupServiceForDelete({});
+    await assert.rejects(
+      () => service.deleteScheduleTemplate(templateId, null),
+      ScheduleTemplateAuthenticationError
+    );
+    assert.equal(calls.deleted.length, 0);
+  });
+
+  await t.test("Denies advisors and students", async () => {
+    for (const role of ["advisor", "normalStudent"]) {
+      const { service, calls } = setupServiceForDelete({});
+      await assert.rejects(
+        () => service.deleteScheduleTemplate(templateId, createMockActor(role)),
+        ScheduleTemplateAuthorizationError
+      );
+      assert.equal(calls.deleted.length, 0);
+    }
+  });
+
+  await t.test("Rejects deletion of a missing template", async () => {
+    const { service, calls } = setupServiceForDelete({ exists: false });
+    await assert.rejects(
+      () => service.deleteScheduleTemplate(templateId, createMockActor("coordinator")),
+      ScheduleTemplateNotFoundError
+    );
+    assert.equal(calls.deleted.length, 0);
+  });
+
+  await t.test("Blocks deletion while student schedules use the template", async () => {
+    const { service, calls } = setupServiceForDelete({ inUseCount: 3 });
+    await assert.rejects(
+      () => service.deleteScheduleTemplate(templateId, createMockActor("coordinator")),
+      (error: unknown) =>
+        error instanceof ScheduleTemplateConflictError &&
+        /in use by 3 student schedules\. Reassign those students first\./.test(error.message)
+    );
+    assert.equal(calls.deleted.length, 0);
+  });
+});
+
