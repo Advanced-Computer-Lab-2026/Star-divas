@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { KeyboardEvent } from "react";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
@@ -9,20 +9,16 @@ import Alert from "@/components/ui/alert";
 import EmptyState from "@/components/ui/emptyState";
 import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
 import SecondaryButton from "@/components/ui/secondaryButton";
-import {
-  DEMO_ADVISOR_EMAIL,
-  DEMO_STUDENT_EMAIL,
-  getMockAcademicHistory,
-} from "@/data/mockAcademicHistory";
 import type {
   AcademicHistoryResponse,
   CourseHistorySection,
   EnrichedCourse,
 } from "@/types/academicHistory.types";
+import { formatCourseOfferingSeason } from "@/constants";
 import { formatSeason } from "@/utils/format.utils";
 import StaffPreferencesPanel from "./staffPreferencesPanel";
 
-const ALLOW_DEMO_FALLBACK = process.env.NODE_ENV === "development";
+const INCOMPLETE_RECORD_ERROR = "Student academic record is incomplete";
 
 const SECTIONS = [
   ["current", "Current"],
@@ -71,55 +67,47 @@ export default function AcademicHistoryView({
   const [page, setPage] = useState(1);
   const [history, setHistory] = useState<AcademicHistoryResponse | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const [usingFallback, setUsingFallback] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [recordIncomplete, setRecordIncomplete] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const demoHeaders = useMemo(
-    () =>
-      ALLOW_DEMO_FALLBACK
-        ? {
-            "x-demo-user-email": staffView
-              ? DEMO_ADVISOR_EMAIL
-              : DEMO_STUDENT_EMAIL,
-          }
-        : undefined,
-    [staffView]
-  );
 
   useEffect(() => {
     let cancelled = false;
     const historyUrl =
       `/api/students/${encodeURIComponent(studentId)}/academic-history` +
       `?section=${activeSection}&page=${page}&pageSize=10`;
-    fetch(historyUrl, { headers: demoHeaders })
-      .then((response) =>
-        response.ok ? response.json() : Promise.reject(new Error())
-      )
+    fetch(historyUrl)
+      .then(async (response) => {
+        const result = await response.json().catch(() => null);
+        if (response.ok) return result;
+        if (response.status === 404 && result?.error === INCOMPLETE_RECORD_ERROR) {
+          return { recordIncomplete: true };
+        }
+        throw new Error();
+      })
       .then((result) => {
         if (cancelled) return;
+        if (result?.recordIncomplete) {
+          setRecordIncomplete(true);
+          setLoadError("");
+          return;
+        }
         const data: AcademicHistoryResponse | undefined = result?.data;
         if (!data) throw new Error();
         setHistory(data);
         setLoadedKey(requestKey(activeSection, data.pagination.page));
         setLoadError("");
-        setUsingFallback(false);
+        setRecordIncomplete(false);
         if (data.pagination.page !== page) setPage(data.pagination.page);
       })
       .catch(() => {
         if (cancelled) return;
-        if (ALLOW_DEMO_FALLBACK) {
-          setHistory(getMockAcademicHistory(activeSection, page));
-          setLoadedKey(requestKey(activeSection, page));
-          setLoadError("");
-          setUsingFallback(true);
-        } else {
-          setLoadError("Academic records could not be loaded.");
-        }
+        setLoadError("Academic records could not be loaded.");
       });
     return () => {
       cancelled = true;
     };
-  }, [activeSection, demoHeaders, page, reloadKey, studentId]);
+  }, [activeSection, page, reloadKey, studentId]);
 
   const retry = () => {
     setLoadError("");
@@ -155,12 +143,18 @@ export default function AcademicHistoryView({
 
   const kicker = staffView ? "Advising student" : "My academics";
 
-  if (!history) {
+  if (!history || recordIncomplete) {
     return (
       <PageShell>
         <PageHeader kicker={kicker} title="Academic history" description="Completed, current and remaining courses." />
         <section className="py-section">
-          {loadError ? (
+          {recordIncomplete ? (
+            <Alert tone="error">
+              {staffView
+                ? "This student's academic record is incomplete."
+                : "Your academic record is incomplete. Contact university administration."}
+            </Alert>
+          ) : loadError ? (
             <RetryAlert message={loadError} onRetry={retry} />
           ) : (
             <Alert>Loading academic records…</Alert>
@@ -181,10 +175,6 @@ export default function AcademicHistoryView({
       />
 
       <div className="space-y-section py-section">
-        {usingFallback ? (
-          <Alert tone="info">Showing demonstration data while live records are unavailable.</Alert>
-        ) : null}
-
         <section aria-label="Academic summary">
           <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-hairline bg-hairline md:grid-cols-5 [&>*:last-child]:col-span-2 md:[&>*:last-child]:col-span-1">
             {[
@@ -342,7 +332,7 @@ export default function AcademicHistoryView({
                         <div>
                           <dt className="text-caption text-muted">Offering seasons</dt>
                           <dd className="mt-1 text-sm font-medium text-ink">
-                            {course.offeringSeasons.map(formatSeason).join(", ") ||
+                            {course.offeringSeasons.map(formatCourseOfferingSeason).join(", ") ||
                               "Not scheduled"}
                           </dd>
                         </div>

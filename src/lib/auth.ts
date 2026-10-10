@@ -7,7 +7,6 @@ import {
 } from "@/lib/session";
 
 export { SESSION_COOKIE_NAME, createSessionToken };
-const DEMO_HEADER = "x-demo-user-email";
 
 function readCookie(request: Request, name: string): string | null {
   const cookieHeader = request.headers.get("cookie");
@@ -25,23 +24,14 @@ function readCookie(request: Request, name: string): string | null {
   return null;
 }
 
+/**
+ * Resolves the signed-in user from the session cookie only.
+ */
 export async function getAuthenticatedActor(
   request: Request,
-  options: { allowDemo?: boolean } = {},
 ): Promise<IUserDocument | null> {
   const token = readCookie(request, SESSION_COOKIE_NAME);
-  if (token) {
-    const actor = await getActorFromSessionToken(token);
-    if (actor) return actor;
-  }
-
-  const demoEmail = request.headers.get(DEMO_HEADER);
-  const demoAuthAllowed = options.allowDemo !== false && process.env.NODE_ENV !== "production";
-  if (demoAuthAllowed && demoEmail) {
-    return userRepository.findByEmail(demoEmail);
-  }
-
-  return null;
+  return token ? getActorFromSessionToken(token) : null;
 }
 
 export async function getActorFromSessionToken(

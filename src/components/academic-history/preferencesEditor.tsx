@@ -12,10 +12,6 @@ import EmptyState from "@/components/ui/emptyState";
 import IconButton, { ArrowIcon } from "@/components/ui/iconButton";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import TextField from "@/components/ui/textField";
-import {
-  DEMO_STUDENT_EMAIL,
-  MOCK_PREFERENCES,
-} from "@/data/mockAcademicHistory";
 import type {
   PreferencesResponse,
   RankedPreference,
@@ -23,11 +19,7 @@ import type {
 import type { PreferenceKind } from "@/constants";
 import { formatCairoDateTime } from "@/utils/format.utils";
 
-const DEMO_HEADERS =
-  process.env.NODE_ENV === "development"
-    ? { "x-demo-user-email": DEMO_STUDENT_EMAIL }
-    : undefined;
-const ALLOW_DEMO_FALLBACK = process.env.NODE_ENV === "development";
+const INCOMPLETE_RECORD_ERROR = "Student academic record is incomplete";
 
 function createPreference(kind: PreferenceKind, priority: number): RankedPreference {
   if (kind === "preferTimeRange" || kind === "avoidTimeRange") {
@@ -52,35 +44,37 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
   const [reloadKey, setReloadKey] = useState(0);
   const [saveResult, setSaveResult] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [usingFallback, setUsingFallback] = useState(false);
+  const [recordIncomplete, setRecordIncomplete] = useState(false);
   const canEdit = Boolean(data?.term) && !data?.deadlinePassed;
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/students/${encodeURIComponent(studentId)}/preferences`, {
-      headers: DEMO_HEADERS,
-    })
-      .then((response) => (response.ok ? response.json() : Promise.reject()))
+    fetch(`/api/students/${encodeURIComponent(studentId)}/preferences`)
+      .then(async (response) => {
+        const result = await response.json().catch(() => null);
+        if (response.ok) return result;
+        if (response.status === 404 && result?.error === INCOMPLETE_RECORD_ERROR) {
+          return { recordIncomplete: true };
+        }
+        throw new Error();
+      })
       .then((result) => {
         if (cancelled) return;
+        if (result?.recordIncomplete) {
+          setRecordIncomplete(true);
+          setLoadError("");
+          return;
+        }
         if (!result?.data) throw new Error();
         setData(result.data);
         setRanked(result.data.ranked);
         setNote(result.data.note);
         setLoadError("");
-        setUsingFallback(false);
+        setRecordIncomplete(false);
       })
       .catch(() => {
         if (cancelled) return;
-        if (ALLOW_DEMO_FALLBACK) {
-          setData(MOCK_PREFERENCES);
-          setRanked(MOCK_PREFERENCES.ranked);
-          setNote(MOCK_PREFERENCES.note);
-          setLoadError("");
-          setUsingFallback(true);
-        } else {
-          setLoadError("Preferences could not be loaded.");
-        }
+        setLoadError("Preferences could not be loaded.");
       });
     return () => {
       cancelled = true;
@@ -110,10 +104,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
     try {
       const response = await fetch(`/api/students/${encodeURIComponent(studentId)}/preferences`, {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          ...DEMO_HEADERS,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           termId: data.term,
           ranked: renumber(ranked),
@@ -124,14 +115,8 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
       if (!response.ok) throw new Error(result?.error ?? "Could not save preferences");
       if (result?.data) setData(result.data);
       setSaveResult({ tone: "success", message: "Preferences saved." });
-      setUsingFallback(false);
     } catch {
-      setSaveResult({
-        tone: "error",
-        message: ALLOW_DEMO_FALLBACK
-          ? "Live saving is unavailable. Your edits remain on this page."
-          : "Preferences could not be saved.",
-      });
+      setSaveResult({ tone: "error", message: "Preferences could not be saved." });
     } finally {
       setIsSaving(false);
     }
@@ -145,9 +130,13 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
         description="Rank what matters most. Preferences are considered when feasible and cannot override mandatory courses, prerequisites, capacity, clashes, or credit-hour rules."
       />
 
-      {!data ? (
+      {!data || recordIncomplete ? (
         <section className="py-section">
-          {loadError ? (
+          {recordIncomplete ? (
+            <Alert tone="error">
+              Your academic record is incomplete. Contact university administration.
+            </Alert>
+          ) : loadError ? (
             <Alert tone="error">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <p>{loadError}</p>
@@ -168,10 +157,6 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
         </section>
       ) : (
       <div className="space-y-section py-section">
-        {usingFallback ? (
-          <Alert tone="info">Showing demonstration data while live records are unavailable.</Alert>
-        ) : null}
-
         <section aria-label="Advising deadline">
           <Alert
             tone={data.deadlinePassed ? "error" : "neutral"}

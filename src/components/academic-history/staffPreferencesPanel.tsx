@@ -4,10 +4,6 @@ import { useEffect, useState } from "react";
 import Alert from "@/components/ui/alert";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
-import {
-  DEMO_ADVISOR_EMAIL,
-  MOCK_PREFERENCES,
-} from "@/data/mockAcademicHistory";
 import type {
   PreferencesResponse,
   RankedPreference,
@@ -15,10 +11,7 @@ import type {
 import { PREFERENCE_KIND_LABELS } from "@/constants";
 import { formatCairoDateTime } from "@/utils/format.utils";
 
-const ALLOW_DEMO_FALLBACK = process.env.NODE_ENV === "development";
-const DEMO_HEADERS = ALLOW_DEMO_FALLBACK
-  ? { "x-demo-user-email": DEMO_ADVISOR_EMAIL }
-  : undefined;
+const INCOMPLETE_RECORD_ERROR = "Student academic record is incomplete";
 
 function formatPreference(preference: RankedPreference): string {
   switch (preference.kind) {
@@ -93,41 +86,46 @@ export default function StaffPreferencesPanel({
   termId?: string;
 }) {
   const [preferences, setPreferences] = useState<PreferencesResponse | null>(null);
-  const [usingFallback, setUsingFallback] = useState(false);
   const [error, setError] = useState("");
+  const [recordIncomplete, setRecordIncomplete] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const query = termId ? `?termId=${encodeURIComponent(termId)}` : "";
 
   useEffect(() => {
     let cancelled = false;
-    fetch(
-      `/api/students/${encodeURIComponent(studentId)}/preferences${query}`,
-      { headers: DEMO_HEADERS }
-    )
-      .then((response) =>
-        response.ok ? response.json() : Promise.reject(new Error())
-      )
+    fetch(`/api/students/${encodeURIComponent(studentId)}/preferences${query}`)
+      .then(async (response) => {
+        const result = await response.json().catch(() => null);
+        if (response.ok) return result;
+        if (response.status === 404 && result?.error === INCOMPLETE_RECORD_ERROR) {
+          return { recordIncomplete: true };
+        }
+        throw new Error();
+      })
       .then((result) => {
         if (cancelled) return;
+        if (result?.recordIncomplete) {
+          setRecordIncomplete(true);
+          setError("");
+          return;
+        }
         if (!result?.data) throw new Error();
         setPreferences(result.data);
-        setUsingFallback(false);
+        setRecordIncomplete(false);
         setError("");
       })
       .catch(() => {
         if (cancelled) return;
-        if (ALLOW_DEMO_FALLBACK) {
-          setPreferences(MOCK_PREFERENCES);
-          setUsingFallback(true);
-          setError("");
-        } else {
-          setError("Scheduling preferences could not be loaded.");
-        }
+        setError("Scheduling preferences could not be loaded.");
       });
     return () => {
       cancelled = true;
     };
   }, [query, reloadKey, studentId]);
+
+  if (recordIncomplete) {
+    return <Alert tone="error">This student&apos;s academic record is incomplete.</Alert>;
+  }
 
   if (error) {
     return (
@@ -153,12 +151,5 @@ export default function StaffPreferencesPanel({
     return <Alert>Loading scheduling preferences…</Alert>;
   }
 
-  return (
-    <div className="space-y-4">
-      {usingFallback ? (
-        <Alert tone="info">Showing demonstration data while live records are unavailable.</Alert>
-      ) : null}
-      <ReadOnlyPreferences preferences={preferences} />
-    </div>
-  );
+  return <ReadOnlyPreferences preferences={preferences} />;
 }

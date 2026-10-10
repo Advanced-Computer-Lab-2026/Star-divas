@@ -21,7 +21,7 @@ Schedule status means the existing `schedules.status` value for the current term
 
 ## API contract
 
-`GET /api/profile/me` takes no query parameters. The route resolves `getAuthenticatedActor(request, { allowDemo: false })`; demo identity headers cannot authenticate this endpoint, including during development.
+`GET /api/profile/me` takes no query parameters. The route resolves `getAuthenticatedActor(request)`; it reads only the signed session cookie (demo identity headers were removed app-wide on 10 Oct 2026).
 
 Success is `{ success: true, data: ProfileResponse }`. The authoritative discriminated types are in `src/types/profile.types.ts`. Staff receive `student: null`; normal students receive `student.advisor: null`.
 
@@ -88,7 +88,7 @@ There is no new collection, schema migration, seed, database write, or productio
 ## Shared-file changes for review
 
 - `src/constants/auth.ts`: allows all five roles on `/profile`; existing landing routes are unchanged.
-- `src/lib/auth.ts`: optional `allowDemo: false` for strict session consumers, and safe handling of malformed cookie encoding. Other callers retain their previous demo option.
+- `src/lib/auth.ts`: safe handling of malformed cookie encoding. Since 10 Oct 2026 every caller authenticates from the signed session cookie only; the demo identity header and the `allowDemo` option were removed.
 - `src/lib/session.ts`: rejects extra token segments, empty/non-string user IDs, missing/non-finite/non-number expiry, and malformed optional issue times. Existing valid cookies remain compatible.
 - `src/components/navigation/topNav.tsx`: uses the existing `/api/auth/me` result to choose navigation by the current account rather than URL prefix. All roles gain My profile. Normal students see only their applicable links; administrators keep their portal while browsing the coordinator directory. Advisor/coordinator academic-detail links retain the selected student context.
 - Navigation retains full-load logout and restored-page session checks. Desktop navigation starts at 1280px to fit the links; narrower screens use a native modal dialog with Escape/focus restoration. Dead administrator Schedules/Requests links were removed.

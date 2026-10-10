@@ -17,7 +17,7 @@ Implemented 9 October 2026 as stage 2 of the Profile plan. All five roles can op
 
 ## HTTP contracts
 
-Both endpoints use `getAuthenticatedActor(request, { allowDemo: false })`, which re-reads the active account and checks session revocation. The service checks active status and recognized roles. Responses are private/no-store with `Vary: Cookie`.
+Both endpoints use `getAuthenticatedActor(request)`, which re-reads the active account and checks session revocation. The service checks active status and recognized roles. Responses are private/no-store with `Vary: Cookie`.
 
 ### GET /api/notifications
 

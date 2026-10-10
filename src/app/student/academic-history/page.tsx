@@ -3,7 +3,6 @@ import { cookies } from "next/headers";
 import AcademicHistoryView from "@/components/academic-history/academicHistoryView";
 import AdvisingStudentsOnly from "@/components/academic-history/advisingStudentsOnly";
 import SignInRequired from "@/components/shared/signInRequired";
-import { DEMO_STUDENT_ID } from "@/data/mockAcademicHistory";
 import {
   getActorFromSessionToken,
   SESSION_COOKIE_NAME,
@@ -30,10 +29,6 @@ export default async function StudentAcademicHistoryPage() {
         showScheduleLink={actor.role === "normalStudent"}
       />
     );
-  }
-
-  if (process.env.NODE_ENV === "development") {
-    return <AcademicHistoryView studentId={DEMO_STUDENT_ID} />;
   }
 
   return (

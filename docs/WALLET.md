@@ -45,7 +45,7 @@ Account balance and the requested ledger page are separate reads. A concurrent p
 
 `GET /api/wallet/me?limit=20&cursor=...`
 
-- Signed-cookie authentication uses `getAuthenticatedActor(request, { allowDemo: false })`, including active-account and password-reset revocation checks.
+- Signed-cookie authentication uses `getAuthenticatedActor(request)`, including active-account and password-reset revocation checks.
 - Service permits only active Advising Students and re-reads the account by the authenticated user ID. All four other roles receive 403, including administrators.
 - Owner selection never comes from request parameters. The ledger uses the student ID from the current account.
 - Optional `limit`: integer string 1–50, default 20. Optional `cursor`: opaque versioned position returned by the previous response. Unknown/repeated query parameters are rejected.
