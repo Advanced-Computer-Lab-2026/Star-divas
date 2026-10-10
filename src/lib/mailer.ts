@@ -18,6 +18,22 @@ function createMailTransport(): Transporter {
   return nodemailer.createTransport({ service: "gmail", auth: smtpCredentials() });
 }
 
+/** Shared SMTP delivery for transactional emails. */
+export async function sendSmtpEmail(
+  input: { to: string; subject: string; text: string },
+  transport?: Transporter,
+): Promise<string> {
+  if (!transport && !mailerConfigured()) throw new Error("SMTP email delivery is not configured");
+  const result = await (transport ?? createMailTransport()).sendMail({
+    from: smtpCredentials().user || "no-reply@guc.edu.eg",
+    ...input,
+  });
+  if (typeof result.messageId !== "string" || !result.messageId) {
+    throw new Error("Email provider did not return a message ID");
+  }
+  return result.messageId;
+}
+
 /**
  * Emails the one-time password through Gmail SMTP (`SMTP_USER` + app password).
  * Without SMTP settings, local development prints the code to the server
