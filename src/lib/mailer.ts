@@ -39,7 +39,7 @@ export async function sendPasswordResetOtpEmail(
 
   const sender = smtpCredentials().user || "no-reply@guc.edu.eg";
   await (transport ?? createMailTransport()).sendMail({
-    from: `"GUC Advising" <${sender}>`,
+    from: sender,
     to: input.recipientEmail,
     subject: "GUC advising system: password reset code",
     text: `Dear ${input.recipientName},\n\nYour one-time password is ${input.otp}. It expires in ${RESET_OTP_TTL_MINUTES} minutes and can be used once.\n\nIf you did not request a password reset, you can ignore this email.\n\nGUC Advising`,
