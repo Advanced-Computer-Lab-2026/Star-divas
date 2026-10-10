@@ -19,12 +19,13 @@ const TONES = {
     mint: "border-signature-mint bg-signature-mint",
     yellow: "border-signature-yellow bg-signature-yellow",
     mustard: "border-signature-mustard bg-signature-mustard",
+    coral: "border-signature-coral bg-signature-coral text-on-primary",
 } as const;
 
 // [day column, first row, rows spanned, tone, course, kind]
 const MEETINGS = [
     [1, 1, 2, "mint", "CSEN 703", "Lab"],
-    [2, 2, 3, "peach", "CSEN 701", "Lecture"],
+    [2, 2, 3, "coral", "CSEN 701", "Lecture"],
     [3, 1, 2, "yellow", "MATH 501", "Tutorial"],
     [3, 4, 2, "mustard", "DMET 502", "Lecture"],
     [4, 3, 2, "mint", "CSEN 702", "Lab"],
@@ -48,7 +49,7 @@ function useReducedMotion() {
     );
 }
 
-/** Brand panel beside the auth forms: a colorful week preview, a coral "next class" card and a rotating phrase. */
+/** Brand panel beside the auth forms: a colorful week preview with the next class highlighted in coral, and a rotating phrase. */
 export default function AuthSlides() {
     const [active, setActive] = useState(0);
     const reducedMotion = useReducedMotion();
@@ -67,7 +68,7 @@ export default function AuthSlides() {
             className="hidden border-l border-signature-cream bg-signature-cream lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:p-12"
             aria-label="About GUC Advising"
         >
-            <div className="relative w-full max-w-[640px] pb-16" aria-hidden="true">
+            <div className="w-full max-w-[640px]" aria-hidden="true">
                 <div className="rounded-md border border-hairline bg-canvas p-6">
                     <div className="flex items-center justify-between">
                         <p className="text-base font-medium text-ink">This week</p>
@@ -82,19 +83,15 @@ export default function AuthSlides() {
                         {MEETINGS.map(([column, row, span, tone, course, kind]) => (
                             <div
                                 key={`${column}-${row}`}
-                                className={cx("flex min-w-0 flex-col gap-1 overflow-hidden rounded-md border p-2 text-ink", TONES[tone])}
+                                className={cx("flex min-w-0 flex-col gap-1 overflow-hidden rounded-md border p-2", tone === "coral" ? "" : "text-ink", TONES[tone])}
                                 style={{ gridColumn: column, gridRow: `${row} / span ${span}` }}
                             >
                                 <span className="text-sm font-medium leading-tight">{course}</span>
                                 <span className="text-sm leading-tight">{kind}</span>
+                                {tone === "coral" ? <span className="mt-auto text-sm font-medium leading-tight">Up next</span> : null}
                             </div>
                         ))}
                     </div>
-                </div>
-                <div className="absolute bottom-0 right-0 w-72 rounded-md border border-signature-coral bg-signature-coral p-6 text-on-primary">
-                    <p className="text-sm">Next class</p>
-                    <p className="mt-2 text-title-md font-normal">CSEN 701 lecture</p>
-                    <p className="mt-2 text-sm">Sunday · 08:15–09:45 · C7.201</p>
                 </div>
             </div>
 

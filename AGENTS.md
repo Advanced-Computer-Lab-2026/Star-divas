@@ -437,7 +437,7 @@ Implementation details are documented in docs/ARCHITECTURE.md and docs/DATABASE.
 - 10 Oct 2026: QA fixes on `fix/qa-issues-oct-10`:
   - **Security:** the transcript API spread Mongoose subdocuments, which leaked the whole user record (including `passwordHash`) and crashed the transcript PDF on `padEnd`. Completed attempts are now copied field by field in `academicHistory.utils.ts`.
   - **Demo data:** all demo and mock data is gone; incomplete records show a clear message instead.
-  - **Login:** the panel is a cream surface with a white timetable card and a coral "Next class" card. Pause/Play was removed.
+  - **Login:** the panel is a cream surface with a colorful week card whose next class is a coral meeting card. Pause/Play was removed.
   - **Student directory:** `/admin/students` and `/coordinator/students` share `src/components/students/studentDirectoryTable.tsx`, a 7-column table that fits 1280px without scrolling. `advisorWorkspace.tsx` still uses the `student-directory-table` wrap-anywhere CSS.
   - **Course catalogue:** `FACULTIES` gained DMET. Course offering seasons are `COURSE_OFFERING_SEASONS` (Winter, Spring, Summer round 1, Summer round 2); the model still accepts the legacy `Summer` and shows it as both rounds. Term seasons are unchanged.
   - **Shared `DropDown`:** gained a `searchable` panel; Course code uses it.
