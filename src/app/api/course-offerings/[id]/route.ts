@@ -71,6 +71,9 @@ export async function GET(request: Request, context: RouteContext) {
  */
 export async function PATCH(request: Request, context: RouteContext) {
   try {
+    const actor = await getAuthenticatedActor(request);
+    courseOfferingService.authorizeOfferingManagement(actor);
+
     const resolvedParams = await context.params;
     const paramValidation = offeringIdParamSchema.safeParse(resolvedParams);
     if (!paramValidation.success) {
@@ -98,7 +101,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const updated = await courseOfferingService.updateCourseOffering(
       paramValidation.data.id,
       bodyValidation.data,
-      await getAuthenticatedActor(request),
+      actor,
     );
 
     return NextResponse.json(
@@ -135,6 +138,9 @@ export async function PATCH(request: Request, context: RouteContext) {
  */
 export async function DELETE(request: Request, context: RouteContext) {
   try {
+    const actor = await getAuthenticatedActor(request);
+    courseOfferingService.authorizeOfferingManagement(actor);
+
     const resolvedParams = await context.params;
     const paramValidation = offeringIdParamSchema.safeParse(resolvedParams);
     if (!paramValidation.success) {
@@ -154,7 +160,7 @@ export async function DELETE(request: Request, context: RouteContext) {
       const updated = await courseOfferingService.deleteSlot(
         paramValidation.data.id,
         slotId,
-        await getAuthenticatedActor(request),
+        actor,
       );
       return NextResponse.json(
         {
@@ -166,7 +172,7 @@ export async function DELETE(request: Request, context: RouteContext) {
       );
     }
 
-    await courseOfferingService.deleteCourseOffering(paramValidation.data.id, await getAuthenticatedActor(request));
+    await courseOfferingService.deleteCourseOffering(paramValidation.data.id, actor);
     return NextResponse.json(
       {
         success: true,

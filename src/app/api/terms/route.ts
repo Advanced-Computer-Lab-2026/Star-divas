@@ -45,6 +45,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const actor = await getAuthenticatedActor(request);
+    termService.authorizeTermManagement(actor);
     let body: unknown;
     try {
       body = await request.json();

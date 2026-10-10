@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GET as listCoursesRoute } from "@/app/api/courses/route";
+import { GET as listCoursesRoute, POST as createCourseRoute } from "@/app/api/courses/route";
+import { PATCH as updateCourseRoute } from "@/app/api/courses/[id]/route";
+import { POST as importCoursesRoute } from "@/app/api/courses/import/route";
+import { SESSION_COOKIE_NAME, createSessionToken } from "@/lib/session";
+import { userRepository } from "@/repositories/user.repository";
 import { formatCourseOfferingSeason, normalizeCourseOfferingSeasons } from "@/constants";
 import type { IUserDocument } from "@/models/User";
 import type { CourseCatalogueInput, CourseCatalogueItem } from "@/types/course.types";
@@ -105,6 +109,22 @@ test("requirement 128 rejects every write when any CSV row is invalid", async ()
     (error: unknown) => error instanceof CourseImportValidationError && error.errors.some(message => message.includes("Row 4")),
   );
   assert.equal(writes, 0);
+});
+
+test("requirement 128 reports CSV field errors in plain English", () => {
+  const header = "code,name,creditHours,lectureHours,tutorialHours,labHours,courseType,faculty,major,recommendedSemester,offeringSeason,prerequisites";
+  const result = validateCourseCsv([
+    header,
+    "CSV 404,Bad,5,2,2,2,lab,ENG,CS,1,Autumn,",
+  ].join("\n"));
+  assert.deepEqual([...result.errors].sort(), [
+    "Row 2 (CSV 404): Course type must be core, elective or huma.",
+    "Row 2 (CSV 404): Faculty must be MET or DMET.",
+    "Row 2 (CSV 404): Offering season must be Winter, Spring, Summer round 1 or Summer round 2.",
+  ]);
+
+  const hours = validateCourseCsv([header, "CSV 405,Bad hours,5,2,2,2,core,MET,CS,1,Winter,"].join("\n"));
+  assert.deepEqual(hours.errors, ["Row 2 (CSV 405): Credit hours must equal lecture + tutorial + lab hours."]);
 });
 
 test("requirement 128 upserts valid rows once and returns the refreshed catalogue", async () => {
@@ -239,7 +259,7 @@ test("requirement 128 accepts summer round labels and maps legacy Summer to both
   assert.equal(result.rows[0].faculty, "DMET");
   assert.deepEqual(result.rows[1].offeringSeasons, ["Winter", "SummerRound1", "SummerRound2"]);
   assert.equal(result.rows.length, 2);
-  assert.ok(result.errors.some((error) => error.includes("Row 4 (CSV 403): offeringSeasons")));
+  assert.ok(result.errors.some((error) => error.includes("Row 4 (CSV 403): Offering season must be")));
 });
 
 test("calculates contact hours from lecture, tutorial, and lab values", () => {
@@ -416,4 +436,45 @@ test("course catalogue route requires a signed-in administrator", async () => {
     new Request("http://localhost/api/courses")
   );
   assert.equal(response.status, 401);
+});
+
+test("course catalogue writes check the administrator before validating the body", async () => {
+  const originalSessionSecret = process.env.SESSION_SECRET;
+  process.env.SESSION_SECRET = "course-route-test-secret";
+  const originalFindById = userRepository.findById;
+  const coordinator = { ...administrator, role: "coordinator" } as IUserDocument;
+  userRepository.findById = (async (id: string) =>
+    id === "coordinator" ? coordinator : null) as typeof userRepository.findById;
+
+  function request(path: string, method: string, signedIn: boolean, body: string): Request {
+    const headers = new Headers({ "content-type": "application/json" });
+    if (signedIn) {
+      const token = createSessionToken("coordinator", new Date(Date.now() + 60_000), undefined, "coordinator");
+      headers.set("cookie", `${SESSION_COOKIE_NAME}=${token}`);
+    }
+    return new Request(`http://localhost${path}`, { method, headers, body });
+  }
+  const invalidBody = JSON.stringify({ code: "" });
+  const idContext = { params: Promise.resolve({ id: "a".repeat(24) }) };
+
+  try {
+    const unauthenticated = await createCourseRoute(request("/api/courses", "POST", false, invalidBody));
+    assert.equal(unauthenticated.status, 401);
+    assert.equal((await unauthenticated.json()).details, undefined);
+
+    const created = await createCourseRoute(request("/api/courses", "POST", true, invalidBody));
+    assert.equal(created.status, 403);
+    assert.equal((await created.json()).details, undefined);
+
+    const updated = await updateCourseRoute(request(`/api/courses/${"a".repeat(24)}`, "PATCH", true, invalidBody), idContext);
+    assert.ok(updated);
+    assert.equal(updated.status, 403);
+
+    const imported = await importCoursesRoute(request("/api/courses/import", "POST", true, "not,a,csv"));
+    assert.equal(imported.status, 403);
+  } finally {
+    if (originalSessionSecret === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = originalSessionSecret;
+    userRepository.findById = originalFindById;
+  }
 });

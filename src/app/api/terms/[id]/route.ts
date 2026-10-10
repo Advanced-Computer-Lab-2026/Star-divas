@@ -19,6 +19,7 @@ interface RouteContext {
 export async function PATCH(request: Request, context: RouteContext) {
   try {
     const actor = await getAuthenticatedActor(request);
+    termService.authorizeTermManagement(actor);
     let body: unknown;
     try {
       body = await request.json();

@@ -9,12 +9,15 @@ import SecondaryButton from "@/components/ui/secondaryButton";
 import CreateTemplateCard from "@/components/schedule-templates/createTemplateCard";
 import TemplateListCard from "@/components/schedule-templates/templateListCard";
 import type { ScheduleTemplateSummary } from "@/types/scheduleTemplate.types";
+import { pickDefaultTerm } from "@/utils/termDates";
 
 export interface TermOption {
   id: string;
   label: string;
   academicYear: string;
   season: string;
+  termStart?: string;
+  termEnd?: string;
 }
 
 export default function CoordinatorScheduleTemplatesPage() {
@@ -54,16 +57,27 @@ export default function CoordinatorScheduleTemplatesPage() {
           setTermsError("Could not load academic terms.");
         } else {
           const mapped: TermOption[] = json.data.map(
-            (t: { _id?: string; id?: string; academicYear: string; season: string; label?: string }) => ({
+            (t: {
+              _id?: string;
+              id?: string;
+              academicYear: string;
+              season: string;
+              label?: string;
+              termStart?: string;
+              termEnd?: string;
+            }) => ({
               id: t._id || t.id || "",
               label: t.label || `${t.season} ${t.academicYear}`,
               academicYear: t.academicYear,
               season: t.season,
+              termStart: t.termStart,
+              termEnd: t.termEnd,
             })
           );
           setTerms(mapped);
-          if (mapped.length > 0) {
-            setCreateTermId((prev) => prev || mapped[0].id);
+          const defaultTermId = pickDefaultTerm(mapped)?.id;
+          if (defaultTermId) {
+            setCreateTermId((prev) => prev || defaultTermId);
           }
         }
         setIsLoadingTerms(false);

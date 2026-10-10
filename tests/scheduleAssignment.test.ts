@@ -11,8 +11,10 @@ import {
   AssignmentTemplateNotFoundError,
   AssignmentTemplateNotPublishedError,
   AssignmentSlotCapacityExceededError,
+  AssignmentAlreadyInGroupError,
   AssignmentDataError,
 } from "@/services/scheduleAssignment.service";
+import { POST as assignGroupRoute } from "@/app/api/schedules/assign-group/route";
 import type { ScheduleAssignmentRepository } from "@/repositories/scheduleAssignment.repository";
 import { SlotReservationConflictError } from "@/repositories/scheduleAssignment.repository";
 import type { IUserDocument } from "@/models/User";
@@ -392,6 +394,48 @@ test("ScheduleAssignmentService: reassigning from group 1 to group 2 decrements 
 
   assert.equal(result.studyGroup, 2);
   assert.equal(commitCalls, 1);
+});
+
+test("ScheduleAssignmentService: rejects re-submitting the student's unchanged current group", async () => {
+  const mockTemplate = createMockTemplate(true, 1);
+  let committed = false;
+  const existingSchedule = {
+    studyGroup: 1,
+    assignedSlots: mockTemplate.slots.map((slot) => ({ ...slot })),
+  } as unknown as ScheduleDocument;
+  const mockRepo = {
+    findStudentByStudentId: async () => createMockStudent("normalStudent", 1),
+    findTemplateByGroup: async () => mockTemplate,
+    findCourseOfferingsForSlots: async () => [createMockOffering("CSEN 701", "CSEN701-LEC-1", 1, 30)],
+    findExistingSchedule: async () => existingSchedule,
+    findCoursesByCodes: async () => [{ code: "CSEN 701", creditHours: 4 }],
+    commitAssignment: async () => {
+      committed = true;
+      throw new Error("must not commit");
+    },
+  } as unknown as ScheduleAssignmentRepository;
+
+  await assert.rejects(
+    new ScheduleAssignmentService(mockRepo).assignStudentToGroup({
+      studentId: "64-12345",
+      termId: "68df00000000000000000002",
+      studyGroup: 1,
+    }, createMockActor("coordinator")),
+    (error: unknown) =>
+      error instanceof AssignmentAlreadyInGroupError &&
+      error.message === "This student is already in that group.",
+  );
+  assert.equal(committed, false);
+});
+
+test("assign-group route checks the actor before validating the body", async () => {
+  const response = await assignGroupRoute(new Request("http://localhost/api/schedules/assign-group", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ studentId: "bad" }),
+  }));
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).details, undefined);
 });
 
 test("ScheduleAssignmentService: reports a seat lost during the atomic commit", async () => {

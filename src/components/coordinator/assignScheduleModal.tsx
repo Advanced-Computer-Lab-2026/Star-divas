@@ -8,6 +8,7 @@ import IconButton, { CloseIcon } from "@/components/ui/iconButton";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import { humanizeLabel } from "@/utils/format.utils";
+import { pickDefaultTerm } from "@/utils/termDates";
 import type { ScheduleTemplateSummary } from "@/types/scheduleTemplate.types";
 
 export interface StudentToAssign {
@@ -29,6 +30,8 @@ export interface AssignScheduleModalProps {
 interface TermOption {
   id: string;
   label: string;
+  termStart?: string;
+  termEnd?: string;
 }
 
 function AssignScheduleModalContent({
@@ -60,6 +63,9 @@ function AssignScheduleModalContent({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [currentGroup, setCurrentGroup] = useState<number | null>(student.studyGroup ?? null);
+  const [isClosing, setIsClosing] = useState<boolean>(false);
+  const isBusy = isSubmitting || isClosing;
 
   const hasCohort = Boolean(student.major && student.currentSemester);
   const templatesKey = `${selectedTermId}|${templatesReload}`;
@@ -81,13 +87,24 @@ function AssignScheduleModalContent({
         if (isCancelled) return;
         if (!json?.success || !Array.isArray(json.data)) throw new Error("terms");
         const mapped: TermOption[] = json.data.map(
-          (t: { _id?: string; id?: string; academicYear: string; season: string; label?: string }) => ({
+          (t: {
+            _id?: string;
+            id?: string;
+            academicYear: string;
+            season: string;
+            label?: string;
+            termStart?: string;
+            termEnd?: string;
+          }) => ({
             id: t._id || t.id || "",
             label: t.label || `${t.season} ${t.academicYear}`,
+            termStart: t.termStart,
+            termEnd: t.termEnd,
           })
         );
         setTerms(mapped);
-        if (mapped.length > 0) setSelectedTermId((prev) => prev || mapped[0].id);
+        const defaultTermId = pickDefaultTerm(mapped)?.id;
+        if (defaultTermId) setSelectedTermId((prev) => prev || defaultTermId);
         setTermsResult({ reload: termsReload, error: null });
       })
       .catch(() => {
@@ -128,7 +145,9 @@ function AssignScheduleModalContent({
             );
             setTemplates(eligible);
             if (eligible.length > 0) {
-              setSelectedGroupId(String(eligible[0].studyGroup));
+              const firstOtherGroup =
+                eligible.find((t: ScheduleTemplateSummary) => t.studyGroup !== student.studyGroup) ?? eligible[0];
+              setSelectedGroupId(String(firstOtherGroup.studyGroup));
             } else {
               setSelectedGroupId("");
             }
@@ -148,16 +167,25 @@ function AssignScheduleModalContent({
     return () => {
       isCancelled = true;
     };
-  }, [selectedTermId, templatesReload, student.major, student.currentSemester]);
+  }, [selectedTermId, templatesReload, student.major, student.currentSemester, student.studyGroup]);
 
   const selectedTemplate = templates.find(
     (t) => String(t.studyGroup) === selectedGroupId
   );
 
-  const isReassignment =
-    student.studyGroup !== undefined &&
-    student.studyGroup !== null &&
-    student.studyGroup > 0;
+  const isReassignment = currentGroup !== null && currentGroup > 0;
+  const isCurrentGroupSelected = Boolean(selectedGroupId) && String(currentGroup) === selectedGroupId;
+
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!isClosing) return undefined;
+    const timer = window.setTimeout(() => onCloseRef.current(), 900);
+    return () => window.clearTimeout(timer);
+  }, [isClosing]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -174,7 +202,7 @@ function AssignScheduleModalContent({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedTemplate) return;
+    if (!selectedTemplate || isBusy || isCurrentGroupSelected) return;
 
     setIsSubmitting(true);
     setError(null);
@@ -201,11 +229,9 @@ function AssignScheduleModalContent({
       setSuccessMessage(
         `Assigned ${student.fullName} to group ${selectedTemplate.studyGroup}.`
       );
-
-      setTimeout(() => {
-        onAssigned(student.studentId, selectedTemplate.studyGroup);
-        onClose();
-      }, 900);
+      setCurrentGroup(selectedTemplate.studyGroup);
+      onAssigned(student.studentId, selectedTemplate.studyGroup);
+      setIsClosing(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "An unexpected error occurred.");
     } finally {
@@ -262,14 +288,14 @@ function AssignScheduleModalContent({
           <div>
             <dt className="text-caption text-muted">Current group</dt>
             <dd className="mt-1 text-sm font-medium text-ink">
-              {student.studyGroup ? `Group ${student.studyGroup}` : "Unassigned"}
+              {currentGroup ? `Group ${currentGroup}` : "Unassigned"}
             </dd>
           </div>
           <div>
             <dt className="text-caption text-muted">Status</dt>
             <dd className="mt-1">
-              <StatusBadge tone={student.studyGroup ? "success" : "neutral"} size="sm">
-                {student.studyGroup ? "Assigned" : "Pending"}
+              <StatusBadge tone={currentGroup ? "success" : "neutral"} size="sm">
+                {currentGroup ? "Assigned" : "Pending"}
               </StatusBadge>
             </dd>
           </div>
@@ -309,7 +335,7 @@ function AssignScheduleModalContent({
                   setSelectedTermId(e.target.value);
                   setError(null);
                 }}
-                disabled={isSubmitting || terms.length === 0}
+                disabled={isBusy || terms.length === 0}
               />
             </div>
 
@@ -326,7 +352,7 @@ function AssignScheduleModalContent({
                       }))
                 }
                 onChange={(e) => setSelectedGroupId(e.target.value)}
-                disabled={isSubmitting || loadingTemplates || templates.length === 0}
+                disabled={isBusy || loadingTemplates || templates.length === 0}
               />
             </div>
           </div>
@@ -400,14 +426,15 @@ function AssignScheduleModalContent({
               showIcon={false}
               isLoading={isSubmitting}
               disabled={
+                isClosing ||
                 loadingTemplates ||
                 !selectedTemplate ||
-                String(student.studyGroup) === selectedGroupId
+                isCurrentGroupSelected
               }
             >
               {isSubmitting
                 ? "Assigning schedule…"
-                : String(student.studyGroup) === selectedGroupId
+                : isCurrentGroupSelected
                 ? "Already in this group"
                 : isReassignment
                 ? `Reassign to group ${selectedGroupId}`

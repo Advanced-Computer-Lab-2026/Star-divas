@@ -79,6 +79,11 @@ function toAcademicTerm(term: {
 export class TermService {
   constructor(private readonly terms: TermRepository = termRepository) {}
 
+  /** Authorizes term writes before the request body is parsed. */
+  authorizeTermManagement(actor: IUserDocument | null): void {
+    assertAdministrator(actor);
+  }
+
   async listTerms(actor: IUserDocument | null): Promise<AcademicTerm[]> {
     assertAdministrator(actor);
     const terms = await this.terms.findAll();

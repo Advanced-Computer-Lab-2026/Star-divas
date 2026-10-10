@@ -26,6 +26,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const actor = await getAuthenticatedActor(request);
+    courseService.authorizeCatalogueManagement(actor);
     const parsedBody = await parseJsonBody(request);
     if ("response" in parsedBody) return parsedBody.response;
     const parsed = courseCatalogueSchema.safeParse(parsedBody.body);
