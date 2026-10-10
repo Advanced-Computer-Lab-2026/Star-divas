@@ -22,6 +22,8 @@ On 9 Oct 2026, the configured database had three date-overlapping "current" term
 
 ## Routes
 
+On 10 Oct 2026, the coordinator's advising-student row **View schedule** action moved from the removed student panel on `/coordinator/advisors` to `/coordinator/students`. It reuses `getAdvisingScheduleHref` and the previous schedule-status/academic-term visibility conditions, preserving the row's term ID. The action appears only in the coordinator workspace for advising students; the shared administrator directory is unchanged.
+
 - `/student/schedule`: the signed-in student's schedule.
 - `/students/<studentId>/schedule`: authorized staff view; students remain restricted to themselves by the service.
 - `/admin/students`: Administrator-owned student directory.

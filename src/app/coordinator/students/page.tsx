@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
-import SecondaryButton from "@/components/ui/secondaryButton";
+import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import { TextField } from "@/components/ui/textField";
 import PageHeader from "@/components/shared/pageHeader";
@@ -24,6 +24,7 @@ import {
   type AccountStatus,
 } from "@/constants";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
+import { getAdvisingScheduleHref } from "@/utils/schedule.utils";
 
 type WorkflowStatus =
   | "scheduleAssigned"
@@ -761,6 +762,15 @@ export default function CoordinatorStudentsPage({
                             {student.fullName}
                           </span>
                         </Link>
+                        {workspace === "coordinator" && student.studentType === "advisingStudent" && student.scheduleStatus && student.academicTerm ? (
+                          <Link
+                            className={secondaryButtonClasses({ size: "sm" })}
+                            href={getAdvisingScheduleHref(student.studentId, student.academicTerm.id)}
+                          >
+                            View schedule
+                            <span className="sr-only"> for {student.fullName}</span>
+                          </Link>
+                        ) : null}
                       </div>
                     </td>
                   </tr>

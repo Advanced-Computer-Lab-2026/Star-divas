@@ -35,7 +35,6 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
   const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [showAllAdvisors, setShowAllAdvisors] = useState(false);
   const [membershipFeedback, setMembershipFeedback] = useState("");
   const [membershipAdvisorId, setMembershipAdvisorId] = useState<string | null>(null);
 
@@ -49,7 +48,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
     const controller = new AbortController();
     Promise.all([
       advisorRequest<Options>("/api/advisors", { signal: controller.signal }),
-      advisorRequest<AdvisingStudentPage>(`/api/advising-students?${query}&page=${page}`, { signal: controller.signal }),
+      coordinator ? Promise.resolve(null) : advisorRequest<AdvisingStudentPage>(`/api/advising-students?${query}&page=${page}`, { signal: controller.signal }),
     ]).then(([nextOptions, students]) => {
       if (controller.signal.aborted) return;
       setOptions(nextOptions); setDirectory(students); setError(""); setLoading(false);
@@ -57,7 +56,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
       if (!controller.signal.aborted) { setError(reason.message); setLoading(false); }
     });
     return () => controller.abort();
-  }, [query, page, refresh]);
+  }, [coordinator, query, page, refresh]);
 
   function updateFilters(nextFilters: typeof initialFilters) {
     setFilters(nextFilters);
@@ -90,7 +89,8 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
     <PageHeader
       kicker={coordinator ? "Coordinator workspace" : "Advisor workspace"}
       title={coordinator ? "Manage advisors" : "Advising students"}
-      description={coordinator ? "Manage advisor membership and assign the right advisor to each student." : "Find any advising student and review their academic and advising details."}
+      description={coordinator ? "Manage advisor membership. Assign or reassign advisors from student details in the Student directory." : "Find any advising student and review their academic and advising details."}
+      actions={coordinator ? <Link className={secondaryButtonClasses({ size: "md" })} href="/coordinator/students">Student directory</Link> : undefined}
       meta={options?.demoMode ? <p>Local demo using {options.actor.fullName} · {options.actor.email}</p> : undefined}
     />
 
@@ -109,7 +109,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
         <form onSubmit={event => event.preventDefault()}>
           <TextField label="Search advisors" placeholder="Advisor name or GUC email" value={email} disabled={busy}
             helperText="Matches appear as you type. Clear the search to see all advisors."
-            onChange={event => { setEmail(event.target.value); setShowAllAdvisors(false); setActionError(""); setMessage(""); setMembershipFeedback(""); }} />
+            onChange={event => { setEmail(event.target.value); setActionError(""); setMessage(""); setMembershipFeedback(""); }} />
         </form>
         <div className="mt-4 space-y-3 empty:hidden">
           {actionError && <Alert tone="error">{actionError}</Alert>}
@@ -119,7 +119,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
           <h3 className="text-base font-medium text-ink">{advisorSearch ? "Matching advisors" : "Advisor directory"}</h3>
           <div aria-live="polite" className="mt-3">
           {matchingAdvisors.length === 0 ? <EmptyState>No advisors match your search.</EmptyState> : <ul id="advisor-directory-list" className="divide-y divide-hairline">
-            {(showAllAdvisors ? matchingAdvisors : matchingAdvisors.slice(0, 3)).map(advisor => <li key={advisor._id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+            {matchingAdvisors.map(advisor => <li key={advisor._id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
               <div>
                 <p className="text-base font-medium text-ink">{advisor.fullName}</p>
                 <p className="mt-1 text-sm text-muted">{advisor.email}</p>
@@ -139,17 +139,12 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
             </li>)}
           </ul>}
           </div>
-          {matchingAdvisors.length > 3 && <div className="mt-4">
-            <SecondaryButton size="sm" aria-expanded={showAllAdvisors} aria-controls="advisor-directory-list" onClick={() => setShowAllAdvisors(value => !value)}>
-              {showAllAdvisors ? "Show less" : `Show all advisors (${matchingAdvisors.length})`}
-            </SecondaryButton>
-          </div>}
         </div>}
 
       </div>
     </section>}
 
-    <section className="space-y-4" aria-labelledby="students-heading">
+    {!coordinator && <section className="space-y-4" aria-labelledby="students-heading">
       <SectionHeading id="students-heading" title="All advising students" count={directory?.total}
         description="All advising students, including those assigned to other advisors." />
       <form onSubmit={event => event.preventDefault()} className="rounded-md border border-hairline bg-surface-soft p-4">
@@ -216,7 +211,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
         <p className="text-sm text-muted">Page {page} of {Math.max(1, Math.ceil(directory.total / directory.pageSize))}</p>
         <SecondaryButton disabled={page * directory.pageSize >= directory.total || loading} onClick={() => { setLoading(true); setPage(page + 1); }}>Next</SecondaryButton>
       </nav>}
-    </section>
+    </section>}
     </div>
   </PageShell>;
 }
