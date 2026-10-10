@@ -35,7 +35,7 @@ Section names in brackets refer to `docs/DESIGN.md`.
 - Exception: `/login` and `/forgot-password` use the split `AuthCard` frame. The `AuthSlides` panel on the right (`lg` and up) has:
   - a full cream surface;
   - a white week card filled with DESIGN.md demo-grid meeting cards (full peach, mint, yellow and mustard, uneven heights);
-  - a full coral "Next class" card;
+  - the next class highlighted as a full coral meeting card inside the grid;
   - Haas `text-display-md` phrases;
   - 44px dot controls, with no autoplay under `prefers-reduced-motion`.
 
