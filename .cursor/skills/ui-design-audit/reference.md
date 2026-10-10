@@ -32,7 +32,15 @@ Section names in brackets refer to `docs/DESIGN.md`.
 ## Layout [Layout]
 
 - Pages render inside `PageShell`, which provides `px-4 md:px-6`, `py-section` (40px), and a `max-w-[1280px]` centred column. Use `md:px-6`, never `sm:px-6`.
-- Exception: `/login` and `/forgot-password` use the split `AuthCard` frame (form left; light `AuthSlides` panel right on `lg`: `bg-surface-soft` with a hairline left border, a white timetable card, Haas `text-display-md` phrases, 44px dot controls, a Pause control, and no autoplay under `prefers-reduced-motion`). The panel's dot buttons are a carousel control with no shared primitive.
+- Exception: `/login` and `/forgot-password` use the split `AuthCard` frame. The `AuthSlides` panel on the right (`lg` and up) has:
+  - a full cream surface;
+  - a white week card filled with DESIGN.md demo-grid meeting cards (full peach, mint, yellow and mustard, uneven heights);
+  - a full coral "Next class" card;
+  - Haas `text-display-md` phrases;
+  - 44px dot controls, with no autoplay under `prefers-reduced-motion`.
+
+  There's no Pause control. The dot buttons are a carousel control with no shared primitive.
+- Demo-grid meeting cards (DESIGN.md `demo-grid-card`) count as full cards: `border-signature-X bg-signature-X` with X = peach, mint, yellow or mustard.
 - `TopNav` collapses into the menu sheet below 1280px (`xl`), not 768px as DESIGN.md's marketing nav does, because the role link sets plus My profile and Notifications don't fit a tablet row. Links come from the signed-in role (`src/utils/navigation.utils.ts`); on `/advising/students/[id]/*` the student's links are appended to the viewer's own links.
 - Timetable days run Saturday to Thursday. Saturday is a valid slot day (team decision, 9 Oct 2026); don't flag Saturday slots.
 - Every page starts with `PageHeader`, which takes `kicker`, `title`, `description`, `meta`, and `actions`.

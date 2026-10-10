@@ -12,15 +12,24 @@ const SLIDES = [
 
 const SLIDE_INTERVAL_MS = 4500;
 const DAYS = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"] as const;
-// Timetable preview: [column, first row, rows spanned, tone].
-const BLOCKS = [
-    [1, 2, 2, "bg-surface-strong"],
-    [2, 1, 2, "bg-primary"],
-    [3, 3, 2, "bg-surface-strong"],
-    [4, 1, 2, "bg-surface-strong"],
-    [4, 4, 2, "bg-primary"],
-    [5, 3, 2, "bg-surface-strong"],
-    [6, 2, 3, "bg-surface-strong"],
+
+// DESIGN.md demo-grid cards: full pastel meeting cards with uneven heights.
+const TONES = {
+    peach: "border-signature-peach bg-signature-peach",
+    mint: "border-signature-mint bg-signature-mint",
+    yellow: "border-signature-yellow bg-signature-yellow",
+    mustard: "border-signature-mustard bg-signature-mustard",
+} as const;
+
+// [day column, first row, rows spanned, tone, course, kind]
+const MEETINGS = [
+    [1, 1, 2, "mint", "CSEN 703", "Lab"],
+    [2, 2, 3, "peach", "CSEN 701", "Lecture"],
+    [3, 1, 2, "yellow", "MATH 501", "Tutorial"],
+    [3, 4, 2, "mustard", "DMET 502", "Lecture"],
+    [4, 3, 2, "mint", "CSEN 702", "Lab"],
+    [5, 1, 3, "peach", "CSEN 704", "Lecture"],
+    [6, 3, 2, "yellow", "CSEN 703", "Tutorial"],
 ] as const;
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
@@ -39,7 +48,7 @@ function useReducedMotion() {
     );
 }
 
-/** Brand panel beside the auth forms: a cream surface with a timetable preview, a coral "next class" card and a rotating phrase. */
+/** Brand panel beside the auth forms: a colorful week preview, a coral "next class" card and a rotating phrase. */
 export default function AuthSlides() {
     const [active, setActive] = useState(0);
     const reducedMotion = useReducedMotion();
@@ -55,34 +64,37 @@ export default function AuthSlides() {
 
     return (
         <aside
-            className="hidden border-l border-signature-cream bg-signature-cream lg:flex lg:flex-col lg:justify-between lg:gap-12 lg:p-12"
+            className="hidden border-l border-signature-cream bg-signature-cream lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:p-12"
             aria-label="About GUC Advising"
         >
-            <div className="relative w-full max-w-[480px] pb-12" aria-hidden="true">
+            <div className="relative w-full max-w-[640px] pb-16" aria-hidden="true">
                 <div className="rounded-md border border-hairline bg-canvas p-6">
                     <div className="flex items-center justify-between">
                         <p className="text-base font-medium text-ink">This week</p>
-                        <p className="text-sm text-muted">Winter term</p>
+                        <p className="text-sm text-muted">Winter 2026/2027</p>
                     </div>
                     <div className="mt-4 grid grid-cols-6 gap-2 text-sm text-muted">
                         {DAYS.map((day) => (
                             <span key={day}>{day}</span>
                         ))}
                     </div>
-                    <div className="mt-3 grid h-44 grid-cols-6 grid-rows-5 gap-2">
-                        {BLOCKS.map(([column, row, span, tone]) => (
-                            <span
+                    <div className="mt-2 grid h-60 grid-cols-6 grid-rows-5 gap-2">
+                        {MEETINGS.map(([column, row, span, tone, course, kind]) => (
+                            <div
                                 key={`${column}-${row}`}
-                                className={cx("rounded-sm", tone)}
+                                className={cx("flex min-w-0 flex-col gap-1 overflow-hidden rounded-md border p-2 text-ink", TONES[tone])}
                                 style={{ gridColumn: column, gridRow: `${row} / span ${span}` }}
-                            />
+                            >
+                                <span className="text-sm font-medium leading-tight">{course}</span>
+                                <span className="text-sm leading-tight">{kind}</span>
+                            </div>
                         ))}
                     </div>
                 </div>
-                <div className="absolute bottom-0 right-0 w-64 rounded-md border border-signature-coral bg-signature-coral p-4 text-on-primary">
+                <div className="absolute bottom-0 right-0 w-72 rounded-md border border-signature-coral bg-signature-coral p-6 text-on-primary">
                     <p className="text-sm">Next class</p>
-                    <p className="mt-1 text-title-md font-normal">CSEN 701 lecture</p>
-                    <p className="mt-1 text-sm">Sunday · 08:15–09:45 · C7.201</p>
+                    <p className="mt-2 text-title-md font-normal">CSEN 701 lecture</p>
+                    <p className="mt-2 text-sm">Sunday · 08:15–09:45 · C7.201</p>
                 </div>
             </div>
 
