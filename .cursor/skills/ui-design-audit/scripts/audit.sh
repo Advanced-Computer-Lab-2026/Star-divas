@@ -56,7 +56,7 @@ check "Error border without the error-border token" 'border-error(["[:space:]]|$
 # The auth carousel dots have no shared primitive (see reference.md > Layout).
 check "Raw <button> outside primitives (use SecondaryButton, IconButton, FilterChip)" '<button' "$PRIMITIVES|src/components/auth/authSlides\.tsx"
 check "Native <select> (use DropDown)" '<select'
-check "Raw <input> outside primitives (use TextField)" '<input' "$PRIMITIVES"
+check "Raw <input> outside primitives (use TextField)" '<input' "$PRIMITIVES|type=\"file\""
 check "CreateSomethingButton size prop (removed; one size only)" 'CreateSomethingButton[^>]*size='
 check "Hand-rolled page wrapper (use PageShell)" '<main className' 'pageShell\.tsx|src/components/auth/authCard\.tsx'
 check "className display override on a primitive (wrap it instead)" '<(SecondaryButton|IconButton|StatusBadge|FilterChip)[^>]*className="[^"]*\b(hidden|block|flex)\b'

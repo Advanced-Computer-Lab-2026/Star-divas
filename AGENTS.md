@@ -89,7 +89,7 @@ Complaint emails (Scrum Master to the product manager, before the deadline or th
 Not implemented yet. Do these before a sprint deadline so the evaluation demo runs on real data:
 
 - **Read the database from `.env.local`.** Every feature must read and write the real MongoDB through `MONGODB_URI` in the root `.env.local` (loaded by Next.js, git-ignored), not mock data, in-memory demo repositories, or demo identity headers. Today, features fall back to mock or demo data when the database is missing or empty:
-  - Academic History falls back to `src/data/mockAcademicHistory.ts`.
+  - Academic History, Transcript and Preferences read only live data (the mock file, dev fallbacks and the `x-demo-user-email` header login were removed on 10 Oct 2026; every API authenticates from the signed session cookie only).
   - Advisors runs in-memory with `ADVISOR_DEMO_MODE=1`.
   - Course Offerings reads only live data now. Its mock fallback and unused `src/data/mockCourseOfferings.ts` file were removed on 9 Oct 2026.
 
@@ -432,3 +432,13 @@ Implementation details are documented in docs/ARCHITECTURE.md and docs/DATABASE.
   - Nav, portal, role and tab-title copy is sentence case.
 
   The scan reports 0. Lint, typecheck, 158 tests and the build pass.
+- 10 Oct 2026: QA fixes on `fix/qa-issues-oct-10`:
+  - **Security:** the transcript API spread Mongoose subdocuments, which leaked the whole user record (including `passwordHash`) and crashed the transcript PDF on `padEnd`. Completed attempts are now copied field by field in `academicHistory.utils.ts`.
+  - **Demo data:** all demo and mock data is gone; incomplete records show a clear message instead.
+  - **Login:** the panel is a cream surface with a white timetable card and a coral "Next class" card. Pause/Play was removed.
+  - **Student directory:** `/admin/students` and `/coordinator/students` share `src/components/students/studentDirectoryTable.tsx`, a 7-column table that fits 1280px without scrolling. `advisorWorkspace.tsx` still uses the `student-directory-table` wrap-anywhere CSS.
+  - **Course catalogue:** `FACULTIES` gained DMET. Course offering seasons are `COURSE_OFFERING_SEASONS` (Winter, Spring, Summer round 1, Summer round 2); the model still accepts the legacy `Summer` and shows it as both rounds. Term seasons are unchanged.
+  - **Shared `DropDown`:** gained a `searchable` panel; Course code uses it.
+  - **Terms:** dates are `DD/MM/YYYY` text fields.
+  - **Offerings:** Edit and Delete moved to the bottom of the expanded card, and "Collapse details" was removed.
+  - **Schedule templates:** they can be deleted (`DELETE /api/schedule-templates/[id]`), which is blocked while in use.

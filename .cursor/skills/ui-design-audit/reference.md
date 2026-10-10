@@ -72,6 +72,7 @@ Hand-rolled equivalents of these are findings.
 | Status label | `ui/statusBadge` | `neutral`, `default`, `success`, `error`, `info`; optional `dot`; `size="md"` (44px) only beside 44px controls |
 | Expandable card header | `ui/disclosureButton` | Text-only toggle inside the card heading (`aria-expanded`, `aria-controls`); hit area stretches over the `relative` header row |
 | Selectable card | `ui/selectableTile` | Multi-line toggle card (`aria-pressed`), `p-4`, selected = `border-border-strong bg-surface-soft`; content must be `span`s |
+| File upload | Hidden `<input type="file" className="sr-only">` triggered by a `SecondaryButton` | The one allowed raw input (see `admin/courseCsvImport.tsx`) |
 | Password show/hide | `ui/passwordToggle` | Goes in `TextField`'s `trailing` slot; 44px |
 | Slot type label | `shared/slotTypeBadge` | Neutral `StatusBadge`; the same everywhere (Offerings, Templates, Schedule) |
 | Workflow status | `shared/workflowStatusBadge` | One label and tone map for workflow statuses |
