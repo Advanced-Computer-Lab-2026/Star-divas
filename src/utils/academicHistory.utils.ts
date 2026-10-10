@@ -53,9 +53,13 @@ export function enrichCompletedCourse(
   attempt: CompletedCourseAttempt,
   courseMap: Map<string, CourseCatalogueRecord>
 ): CompletedCourse {
+  // Copy fields explicitly: attempts may be Mongoose subdocuments, and spreading
+  // one leaks its parent user document (including the password hash).
   return {
-    ...attempt,
     ...enrichCourse(attempt.code, courseMap),
+    grade: attempt.grade,
+    academicYear: attempt.academicYear,
+    season: attempt.season,
   };
 }
 
