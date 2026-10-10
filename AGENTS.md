@@ -445,3 +445,15 @@ Implementation details are documented in docs/ARCHITECTURE.md and docs/DATABASE.
   - **Terms:** dates are `DD/MM/YYYY` text fields.
   - **Offerings:** Edit and Delete moved to the bottom of the expanded card, and "Collapse details" was removed.
   - **Schedule templates:** they can be deleted (`DELETE /api/schedule-templates/[id]`), which is blocked while in use.
+- 11 Oct 2026: QA report fixes on `fix/qa-report-findings`:
+  - **Sign-out** revokes sessions server-side (`users.sessionsRevokedAt`; tokens issued at or before it are rejected, so signing out ends the user's sessions on every device). Forgot-password validates in the browser.
+  - **Removed advisors** (`inAdvisingSystem !== true`) are denied by the advisor, academic-history and schedule services, but can still sign in and see profile and notifications.
+  - **The `/coordinator` prefix is coordinator-only**; administrators use `/admin/students`, whose advising-student details reuse the advising view read-only.
+  - **Coordinators can read published course offerings** (template builder); drafts and all offering writes stay admin-only.
+  - **Course, term, offering and assign-group routes** now authorize before validating the body.
+  - **Same-group reassignment with unchanged slots** returns 409.
+  - **CSV import errors** are plain English.
+  - **Offering and template pages** default to the current term (`pickDefaultTerm` in `src/utils/termDates.ts`).
+  - **Preferences responses** include `termLabel`; a preferred group's course code is optional.
+  - **The staff preferences panel** shows even when the student has no schedule.
+  - **Profile** shows "Student type".
