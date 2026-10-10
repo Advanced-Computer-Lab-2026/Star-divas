@@ -3,6 +3,7 @@ import type { IUserDocument } from "@/models/User";
 import {
   SESSION_COOKIE_NAME,
   createSessionToken,
+  isSessionRevoked,
   verifySessionToken,
 } from "@/lib/session";
 
@@ -41,12 +42,19 @@ export async function getActorFromSessionToken(
   if (!payload) return null;
   const actor = await userRepository.findById(payload.userId);
   if (!actor || actor.accountStatus !== "active") return null;
-  // A password reset signs out every session issued before it.
-  if (
-    actor.passwordChangedAt &&
-    (payload.issuedAt ?? 0) < actor.passwordChangedAt.getTime()
-  ) {
-    return null;
-  }
+  // A password reset or a sign-out ends every session issued before it.
+  if (isSessionRevoked(payload.issuedAt, actor)) return null;
   return actor;
+}
+
+/**
+ * Signs the cookie's account out on every device. Missing, forged, expired and
+ * already-revoked cookies have nothing to revoke and resolve without a write.
+ */
+export async function revokeSessionsFromRequest(request: Request): Promise<void> {
+  const token = readCookie(request, SESSION_COOKIE_NAME);
+  if (!token) return;
+  const actor = await getActorFromSessionToken(token);
+  if (!actor) return;
+  await userRepository.revokeSessions(actor._id, new Date());
 }

@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import bcrypt from "bcryptjs";
-import { createSessionToken, verifySessionToken } from "@/lib/session";
+import { POST as logoutPost } from "@/app/api/auth/logout/route";
+import { getActorFromSessionToken } from "@/lib/auth";
+import {
+  SESSION_COOKIE_NAME,
+  createSessionToken,
+  nextSessionIssuedAt,
+  verifySessionToken,
+} from "@/lib/session";
+import { userRepository } from "@/repositories/user.repository";
 import {
   AuthError,
   AuthService,
@@ -73,9 +81,10 @@ const rejectsWith = (status: number) => (error: unknown) =>
 test("login returns the session user and role home for valid credentials", async () => {
   const { service, user } = createHarness();
   const result = await service.login({ email: user.email, password: PASSWORD });
-  assert.equal(result.role, "advisingStudent");
-  assert.equal(result.homePath, "/student/academic-history");
-  assert.equal("passwordHash" in result, false);
+  assert.equal(result.user.role, "advisingStudent");
+  assert.equal(result.user.homePath, "/student/academic-history");
+  assert.equal("passwordHash" in result.user, false);
+  assert.equal("sessionsRevokedAt" in result.user, false);
 });
 
 test("login rejects a wrong password and an unknown email identically", async () => {
@@ -195,4 +204,128 @@ test("session tokens carry the role and reject tampering and expiry", () => {
   assert.equal(verifySessionToken(`${token}x`, "secret"), null);
   const expired = createSessionToken("user-1", new Date(Date.now() - 1), "secret");
   assert.equal(verifySessionToken(expired, "secret"), null);
+});
+
+const SIGN_OUT_SECRET = "sign-out-test-secret";
+const ORIGIN = "http://localhost:3000";
+
+function withAccountStore(account: {
+  _id: { toString(): string };
+  accountStatus: string;
+  passwordChangedAt: Date | null;
+  sessionsRevokedAt: Date | null;
+}) {
+  const originalSecret = process.env.SESSION_SECRET;
+  const originalFindById = userRepository.findById;
+  const originalRevoke = userRepository.revokeSessions;
+  const revocations: Date[] = [];
+  process.env.SESSION_SECRET = SIGN_OUT_SECRET;
+  userRepository.findById = (async (id: string) =>
+    id === account._id.toString() ? account : null) as unknown as typeof userRepository.findById;
+  userRepository.revokeSessions = async (_id, revokedAt) => {
+    revocations.push(revokedAt);
+    account.sessionsRevokedAt = revokedAt;
+  };
+  return {
+    revocations,
+    restore() {
+      process.env.SESSION_SECRET = originalSecret;
+      userRepository.findById = originalFindById;
+      userRepository.revokeSessions = originalRevoke;
+    },
+  };
+}
+
+const tokenFor = (issuedAt = Date.now()) =>
+  createSessionToken("user-1", new Date(Date.now() + 60_000), SIGN_OUT_SECRET, "advisor", issuedAt);
+
+const logoutWith = (token?: string) =>
+  logoutPost(
+    new Request(`${ORIGIN}/api/auth/logout`, {
+      method: "POST",
+      headers: token ? { cookie: `${SESSION_COOKIE_NAME}=${token}` } : {},
+    })
+  );
+
+const clearsSession = (response: Response) => {
+  const cookie = response.headers.get("set-cookie") ?? "";
+  return cookie.startsWith(`${SESSION_COOKIE_NAME}=;`) && /Max-Age=0/i.test(cookie);
+};
+
+test("signing out revokes the session on the server, so a copied cookie stops working", async () => {
+  const account = {
+    _id: { toString: () => "user-1" },
+    accountStatus: "active",
+    passwordChangedAt: null,
+    sessionsRevokedAt: null as Date | null,
+  };
+  const store = withAccountStore(account);
+  try {
+    const copied = tokenFor(Date.now() - 1);
+    const otherDevice = tokenFor(Date.now() - 1);
+    assert.ok(await getActorFromSessionToken(copied));
+
+    const response = await logoutWith(copied);
+    assert.equal(response.status, 200);
+    assert.ok(clearsSession(response));
+    assert.equal(store.revocations.length, 1);
+
+    assert.equal(await getActorFromSessionToken(copied), null);
+    assert.equal(await getActorFromSessionToken(otherDevice), null);
+    // A token stamped in the same millisecond as the sign-out is also rejected.
+    assert.equal(await getActorFromSessionToken(tokenFor(account.sessionsRevokedAt!.getTime())), null);
+
+    // Signing out again with the dead cookie does not write a new revocation.
+    const again = await logoutWith(copied);
+    assert.equal(again.status, 200);
+    assert.ok(clearsSession(again));
+    assert.equal(store.revocations.length, 1);
+  } finally {
+    store.restore();
+  }
+});
+
+test("a new login after signing out issues a session that is accepted", async () => {
+  const revokedAt = new Date("2026-10-08T10:00:00.000Z");
+  const { service, user } = createHarness({ sessionsRevokedAt: revokedAt });
+  const sameMillisecond = await service.login({ email: user.email, password: PASSWORD });
+  assert.ok(sameMillisecond.sessionIssuedAt > revokedAt.getTime());
+
+  assert.equal(nextSessionIssuedAt(revokedAt, revokedAt.getTime() - 5), revokedAt.getTime() + 1);
+  assert.equal(nextSessionIssuedAt(revokedAt, revokedAt.getTime() + 5), revokedAt.getTime() + 5);
+  assert.equal(nextSessionIssuedAt(null, 42), 42);
+
+  const account = {
+    _id: { toString: () => "user-1" },
+    accountStatus: "active",
+    passwordChangedAt: null,
+    sessionsRevokedAt: new Date() as Date | null,
+  };
+  const store = withAccountStore(account);
+  try {
+    const fresh = tokenFor(nextSessionIssuedAt(account.sessionsRevokedAt));
+    assert.ok(await getActorFromSessionToken(fresh));
+  } finally {
+    store.restore();
+  }
+});
+
+test("signing out without a cookie, or with a forged one, still clears it", async () => {
+  const account = {
+    _id: { toString: () => "user-1" },
+    accountStatus: "active",
+    passwordChangedAt: null,
+    sessionsRevokedAt: null as Date | null,
+  };
+  const store = withAccountStore(account);
+  try {
+    for (const response of [await logoutWith(), await logoutWith("not-a-real-token")]) {
+      assert.equal(response.status, 200);
+      assert.ok(clearsSession(response));
+    }
+    assert.equal(store.revocations.length, 0);
+    assert.equal(account.sessionsRevokedAt, null);
+  } finally {
+    store.restore();
+  }
 });

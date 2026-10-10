@@ -24,6 +24,7 @@ export interface IUserDocument extends Document {
   role: (typeof USER_ROLES)[number];
   accountStatus: (typeof ACCOUNT_STATUSES)[number];
   passwordChangedAt?: Date | null;
+  sessionsRevokedAt?: Date | null;
   resetOtp?: {
     codeHash: string;
     expiresAt: Date;
@@ -106,6 +107,7 @@ const UserSchema = new Schema<IUserDocument>(
       default: null,
     },
     passwordChangedAt: { type: Date, default: null },
+    sessionsRevokedAt: { type: Date, default: null },
     studentId: {
       type: String,
       trim: true,

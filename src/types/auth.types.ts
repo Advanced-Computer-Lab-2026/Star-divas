@@ -9,3 +9,9 @@ export interface SessionUser {
   studentId: string | null;
   homePath: string;
 }
+
+/** A successful login: the browser-safe user plus the new session's `issuedAt` (ms). */
+export interface LoginResult {
+  user: SessionUser;
+  sessionIssuedAt: number;
+}
