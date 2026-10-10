@@ -21,7 +21,7 @@ if (!user || !pass) {
 try {
   const transport = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
   await transport.sendMail({
-    from: `"GUC Advising" <${user}>`,
+    from: user,
     to: recipient,
     subject: "GUC advising system: email test",
     text: "Email delivery works. Password-reset codes will be sent from this address.",
