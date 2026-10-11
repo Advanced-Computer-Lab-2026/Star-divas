@@ -30,20 +30,14 @@ const portalLabels: Record<UserRole, string> = {
   coordinator: "Coordinator portal", administrator: "Admin portal",
 };
 
-/** The verified account decides the portal; the path only supplies student context. */
+/** Global navigation stays role-based when opening individual student pages. */
 export function navigationForRole(role: UserRole, pathname: string) {
-  const studentId = pathname.match(/^\/advising\/students\/([^/]+)(?:\/|$)/)?.[1];
-  const contextualLinks = studentId && (role === "advisor" || role === "coordinator") ? [
-    { label: "Academic history", href: `/advising/students/${studentId}/academic-history` },
-    { label: "Transcript", href: `/advising/students/${studentId}/transcript` },
-    { label: "Schedule workspace", href: `/advising/students/${studentId}/schedule` },
-  ] : null;
+  void pathname;
   return {
     homeHref: ROLE_HOME_PATHS[role],
     portalLabel: portalLabels[role],
     links: [
       ...linksByRole[role],
-      ...(contextualLinks ?? []),
       { label: "My profile", href: "/profile" },
       { label: "Notifications", href: "/notifications" },
     ],

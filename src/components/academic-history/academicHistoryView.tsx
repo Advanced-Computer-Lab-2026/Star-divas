@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { KeyboardEvent } from "react";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
@@ -8,7 +9,7 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import Alert from "@/components/ui/alert";
 import EmptyState from "@/components/ui/emptyState";
 import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
-import SecondaryButton from "@/components/ui/secondaryButton";
+import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import type {
   AcademicHistoryResponse,
   CourseHistorySection,
@@ -70,9 +71,11 @@ function RetryAlert({ message, onRetry }: { message: string; onRetry: () => void
 export default function AcademicHistoryView({
   studentId,
   staffView = false,
+  backHref,
 }: {
   studentId: string;
   staffView?: boolean;
+  backHref?: string;
 }) {
   const [activeSection, setActiveSection] =
     useState<CourseHistorySection>("current");
@@ -163,11 +166,12 @@ export default function AcademicHistoryView({
   };
 
   const kicker = staffView ? "Advising student" : "My academics";
+  const backAction = backHref && <Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>Back to student</Link>;
 
   if (!history || recordIncomplete || unavailable) {
     return (
       <PageShell>
-        <PageHeader kicker={kicker} title="Academic history" description="Completed, current and remaining courses." />
+        <PageHeader kicker={kicker} title="Academic history" description="Completed, current and remaining courses." actions={backAction} />
         <section className="py-section">
           {unavailable ? (
             <Alert tone="info">{unavailable}</Alert>
@@ -194,6 +198,7 @@ export default function AcademicHistoryView({
       <PageHeader
         kicker={kicker}
         title="Academic history"
+        actions={backAction}
         description={`${history.student.fullName} · ${history.student.studentId}`}
       />
 

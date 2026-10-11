@@ -22,6 +22,8 @@ On 9 Oct 2026, the configured database had three date-overlapping "current" term
 
 ## Routes
 
+On 11 Oct 2026, the advising schedule workspace gained a Back to student button beside Refresh schedule, including loading/error states. The server resolves the signed actor to choose coordinator or advisor student details and preserves the selected term. `StudentScheduleScreen` accepts an optional `backHref`; student self-service pages do not receive this staff button.
+
 On 10 Oct 2026, the coordinator's advising-student row **View schedule** action moved from the removed student panel on `/coordinator/advisors` to `/coordinator/students`. It reuses `getAdvisingScheduleHref` and the previous schedule-status/academic-term visibility conditions, preserving the row's term ID. The action appears only in the coordinator workspace for advising students; the shared administrator directory is unchanged.
 
 - `/student/schedule`: the signed-in student's schedule.

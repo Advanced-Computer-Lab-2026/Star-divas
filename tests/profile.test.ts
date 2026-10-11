@@ -227,7 +227,9 @@ test("administrator navigation uses only the admin student directory", () => {
   assert.equal(admin.portalLabel, "Admin portal");
   assert.deepEqual(admin.links.filter(link => link.label === "Student directory").map(link => link.href), ["/admin/students"]);
   assert.equal(admin.links.some(link => link.href.startsWith("/coordinator")), false);
-  assert.ok(navigationForRole("coordinator", "/advising/students/64-00001/schedule").links.some(link => link.href === "/advising/students/64-00001/transcript"));
+  for (const role of ["coordinator", "advisor"] as const) {
+    assert.deepEqual(navigationForRole(role, "/advising/students/64-00001/schedule"), navigationForRole(role, "/profile"));
+  }
 });
 
 test("profile presentation distinguishes unavailable values, draft status and staff details", async () => {

@@ -41,7 +41,7 @@ Section names in brackets refer to `docs/DESIGN.md`.
 
   There's no Pause control. The dot buttons are a carousel control with no shared primitive.
 - Demo-grid meeting cards (DESIGN.md `demo-grid-card`) count as full cards: `border-signature-X bg-signature-X` with X = peach, mint, yellow or mustard.
-- `TopNav` collapses into the menu sheet below 1280px (`xl`), not 768px as DESIGN.md's marketing nav does, because the role link sets plus My profile and Notifications don't fit a tablet row. Links come from the signed-in role (`src/utils/navigation.utils.ts`); on `/advising/students/[id]/*` the student's links are appended to the viewer's own links.
+- `TopNav` collapses into the menu sheet below 1280px (`xl`), not 768px as DESIGN.md's marketing nav does, because the role link sets plus My profile and Notifications don't fit a tablet row. Links come from the signed-in role (`src/utils/navigation.utils.ts`) and remain stable on `/advising/students/[id]/*`; student-specific links belong on the student's pages.
 - Timetable days run Saturday to Thursday. Saturday is a valid slot day (team decision, 9 Oct 2026); don't flag Saturday slots.
 - Every page starts with `PageHeader`, which takes `kicker`, `title`, `description`, `meta`, and `actions`.
 - Major sections sit 40px apart: either `space-y-section py-section` on a wrapper, or `py-section` per section. Don't mix the two in one page.

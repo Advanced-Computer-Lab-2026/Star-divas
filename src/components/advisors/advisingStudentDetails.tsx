@@ -77,6 +77,10 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
       meta={options?.demoMode && <p>Local demo using {options.actor.fullName} · {options.actor.email}</p>}
       actions={<>
         <Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>{isAdministrator || isCoordinator ? "Back to students" : "Back to advising students"}</Link>
+        {student && !isAdministrator && <>
+          <Link href={`/advising/students/${encodeURIComponent(studentId)}/academic-history`} className={secondaryButtonClasses({ size: "sm" })}>Academic history</Link>
+          <Link href={`/advising/students/${encodeURIComponent(studentId)}/transcript`} className={secondaryButtonClasses({ size: "sm" })}>Transcript</Link>
+        </>}
         {selectedTermHasSchedule ? <Link href={selectedScheduleHref} className={secondaryButtonClasses({ size: "sm" })}>View schedule</Link> : null}
       </>}
     />

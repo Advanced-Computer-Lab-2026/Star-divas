@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { getActorFromSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
 import StaffPreferencesPanel from "@/components/academic-history/staffPreferencesPanel";
 import SectionHeading from "@/components/shared/sectionHeading";
 import StudentScheduleScreen from "@/components/student-schedule/studentScheduleScreen";
@@ -18,9 +20,13 @@ export default async function AdvisingScheduleWorkspacePage({
     params,
     searchParams,
   ]);
+  const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+  const actor = token ? await getActorFromSessionToken(token) : null;
+  const studentBase = actor?.role === "coordinator" ? "/coordinator/students" : "/advisor/students";
+  const backHref = `${studentBase}/${encodeURIComponent(studentId)}${termId ? `?term=${encodeURIComponent(termId)}` : ""}`;
 
   return (
-    <StudentScheduleScreen studentId={studentId} term={termId} termParam="termId">
+    <StudentScheduleScreen studentId={studentId} term={termId} termParam="termId" backHref={backHref}>
       <section aria-labelledby="preferences-heading" className="space-y-4">
         <SectionHeading
           id="preferences-heading"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
@@ -8,7 +9,7 @@ import Alert from "@/components/ui/alert";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
-import SecondaryButton from "@/components/ui/secondaryButton";
+import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import { TRANSCRIPT_SEASONS } from "@/constants";
 import type { TranscriptResponse } from "@/types/academicHistory.types";
 import { SEASON_LABELS } from "@/utils/format.utils";
@@ -30,9 +31,11 @@ function unavailableMessage(status: number, error: unknown): string | null {
 export default function TranscriptView({
   studentId,
   staffView = false,
+  backHref,
 }: {
   studentId: string;
   staffView?: boolean;
+  backHref?: string;
 }) {
   const [transcript, setTranscript] = useState<TranscriptResponse | null>(null);
   const [selectedYear, setSelectedYear] = useState("");
@@ -126,6 +129,7 @@ export default function TranscriptView({
       <PageHeader
         kicker={staffView ? "Advising student" : "My academics"}
         title="Transcript"
+        actions={backHref && <Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>Back to student</Link>}
         description={
           transcript
             ? `${transcript.student.fullName} · ${transcript.student.studentId}`

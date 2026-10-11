@@ -5,12 +5,13 @@
  * loading, failures, refresh, and navigation back to the dashboard.
  */
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useStudentSchedule } from "@/hooks/useStudentSchedule";
 import type { ScheduleQuery } from "@/types/schedule.types";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
-import SecondaryButton from "@/components/ui/secondaryButton";
+import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import StudentScheduleView from "./studentScheduleView";
@@ -26,8 +27,9 @@ function errorTitle(status: number): string {
 export default function StudentScheduleScreen({
   children,
   termParam = "term",
+  backHref,
   ...query
-}: ScheduleQuery & { children?: ReactNode; termParam?: "term" | "termId" }) {
+}: ScheduleQuery & { children?: ReactNode; termParam?: "term" | "termId"; backHref?: string }) {
   const router = useRouter();
   const { isLoading, isRefreshing, data, error, refresh } = useStudentSchedule(query);
   const [selectedTerm, setSelectedTerm] = useState("");
@@ -40,9 +42,12 @@ export default function StudentScheduleScreen({
   const errorMessage = error?.status === 400 ? "This schedule link is not valid." : error?.message;
   const isBusy = isLoading || isRefreshing;
   const refreshAction = (
+    <>
     <SecondaryButton size="sm" onClick={refresh} disabled={isBusy}>
       {isBusy ? "Refreshing…" : "Refresh schedule"}
     </SecondaryButton>
+    {backHref && <Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>Back to student</Link>}
+    </>
   );
   const isExpectedEmpty = error?.status === 404;
   const needsTermChoice = error?.status === 409 && termChoices.length > 1;
