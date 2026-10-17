@@ -170,6 +170,8 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 17 Oct 2026: Formulated and recorded the Sprint 2 requirements distribution in `docs/TODO.md` with team member names assigned to their areas across both Sprint 1 and Sprint 2 tables (Nouran, Omar Shereef, Yahia, Seif, Tawfik, Mazen, Omar Khaled, Ahmed Salah). Mapped all 82 Sprint 2 requirements (220 marks) across the eight members preserving domain continuity, direct feature dependencies from Sprint 1, and balanced workloads (totals 39–49 marks per member across both sprints). Verified 100% coverage (82/82 requirements, 220/220 marks, 0 omissions, 0 duplicates).
+
 - 11 Oct 2026: Added Back to student to the headers of staff Transcript and Academic history views, including loading/error states. The two `src/app/advising/students/[studentId]` pages resolve the signed actor and pass a coordinator/advisor details URL through optional `backHref` props in `src/components/academic-history/transcriptView.tsx` and `academicHistoryView.tsx`. Student self-service pages remain unchanged. Updated `docs/PROFILE.md`; targeted lint, TypeScript and diff checks passed.
 
 - 11 Oct 2026: Added Back to student beside Refresh schedule in the advising schedule workspace. `src/app/advising/students/[studentId]/schedule/page.tsx` resolves the signed actor and passes the coordinator/advisor details URL with selected term to the optional `backHref` in `src/components/student-schedule/studentScheduleScreen.tsx`. The action is also available in loading/error states; student self-service remains unchanged. Updated `docs/STUDENT-SCHEDULE.md`. Targeted lint, TypeScript and diff checks passed.
