@@ -159,15 +159,32 @@ export default function StaffCourseSlotsPanel({
         </div>
       </div>
 
-      {selectedOfferingId ? (
-        <CourseSlotsViewer
-          key={`staff-panel-${selectedOfferingId}-${reloadToken}`}
-          offeringId={selectedOfferingId}
-          studentId={studentId}
-          termId={selectedTermId}
-          onRefresh={handleRetry}
-        />
-      ) : null}
+      <div
+        inert={!selectedOfferingId}
+        className={`grid transition-all ${
+          selectedOfferingId
+            ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-500 ease-out"
+            : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-800 ease-in-out"
+        }`}
+      >
+        <div className="overflow-hidden">
+          <div
+            className={`transition-opacity ${
+              selectedOfferingId ? "opacity-100 duration-500" : "opacity-0 duration-500"
+            }`}
+          >
+            {selectedOfferingId ? (
+              <CourseSlotsViewer
+                key={`staff-panel-${reloadToken}`}
+                offeringId={selectedOfferingId}
+                studentId={studentId}
+                termId={selectedTermId}
+                onRefresh={handleRetry}
+              />
+            ) : null}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
