@@ -70,7 +70,9 @@ export class ScheduleRepository implements ScheduleReadRepository {
         issues: schedule.validationStatus?.issues ?? [],
       },
       assignedSlots: schedule.assignedSlots.map((slot) => ({
-        courseCode: slot.courseCode, slotId: slot.slotId, type: slot.type, day: slot.day,
+        courseCode: slot.courseCode, slotId: slot.slotId,
+        type: (slot.type ? slot.type.toLowerCase() : slot.type) as IScheduleSlot["type"],
+        day: slot.day,
         startTime: slot.startTime, endTime: slot.endTime, room: slot.room,
       })),
     };
