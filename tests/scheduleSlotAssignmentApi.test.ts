@@ -4,6 +4,7 @@ import { Types } from "mongoose";
 import { POST as assignSlotsRoute } from "@/app/api/schedules/advising/assign-slots/route";
 import { POST as changeSlotRoute } from "@/app/api/schedules/advising/change-slot/route";
 import { POST as removeSlotRoute } from "@/app/api/schedules/advising/remove-slot/route";
+import { POST as readyForReviewRoute } from "@/app/api/schedules/advising/ready-for-review/route";
 import {
   scheduleSlotAssignmentService,
   SlotAssignmentAuthorizationError,
@@ -466,5 +467,108 @@ test("API POST /api/schedules/advising/remove-slot: returns 200 on successful re
   } finally {
     scheduleSlotAssignmentService.authorizeStaff = origAuth;
     scheduleSlotAssignmentService.removeAssignedSlot = original;
+  }
+});
+
+
+// ==========================================
+// Requirement 80 API Tests: Mark Ready for Student Review
+// ==========================================
+
+test("API POST /api/schedules/advising/ready-for-review: returns 401 when unauthenticated", async () => {
+  const req = new Request("http://localhost:3000/api/schedules/advising/ready-for-review", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+  });
+  const res = await readyForReviewRoute(req);
+  assert.equal(res.status, 401);
+  const json = await res.json();
+  assert.equal(json.error, "Authentication required");
+});
+
+test("API POST /api/schedules/advising/ready-for-review: returns 403 when forbidden", async () => {
+  const origAuth = scheduleSlotAssignmentService.authorizeStaff;
+  scheduleSlotAssignmentService.authorizeStaff = () => {
+    throw new SlotAssignmentAuthorizationError("Access denied");
+  };
+
+  try {
+    const req = new Request("http://localhost:3000/api/schedules/advising/ready-for-review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: "64-10001",
+        termId: "6ae4beb7e943ef3b1b133976",
+      }),
+    });
+    const res = await readyForReviewRoute(req);
+    assert.equal(res.status, 403);
+    const json = await res.json();
+    assert.equal(json.error, "Access denied");
+  } finally {
+    scheduleSlotAssignmentService.authorizeStaff = origAuth;
+  }
+});
+
+test("API POST /api/schedules/advising/ready-for-review: returns 400 when invalid payload", async () => {
+  const origAuth = scheduleSlotAssignmentService.authorizeStaff;
+  scheduleSlotAssignmentService.authorizeStaff = () => {};
+
+  try {
+    const req = new Request("http://localhost:3000/api/schedules/advising/ready-for-review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: "invalid-id",
+        termId: "short",
+      }),
+    });
+    const res = await readyForReviewRoute(req);
+    assert.equal(res.status, 400);
+    const json = await res.json();
+    assert.equal(json.error, "Validation failed");
+  } finally {
+    scheduleSlotAssignmentService.authorizeStaff = origAuth;
+  }
+});
+
+test("API POST /api/schedules/advising/ready-for-review: returns 200 on success", async () => {
+  const origAuth = scheduleSlotAssignmentService.authorizeStaff;
+  const original = scheduleSlotAssignmentService.markReadyForReview;
+  scheduleSlotAssignmentService.authorizeStaff = () => {};
+
+  const mockResult = {
+    scheduleId: "6ae4beb7e943ef3b1b133999",
+    studentId: "64-10001",
+    termId: "6ae4beb7e943ef3b1b133976",
+    status: "readyForStudentReview" as const,
+    version: 2,
+    totalCreditHours: 8,
+  };
+
+  scheduleSlotAssignmentService.markReadyForReview = async () => mockResult;
+
+  try {
+    const req = new Request("http://localhost:3000/api/schedules/advising/ready-for-review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: "64-10001",
+        termId: "6ae4beb7e943ef3b1b133976",
+      }),
+    });
+    const res = await readyForReviewRoute(req);
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.equal(json.success, true);
+    assert.equal(json.data.status, "readyForStudentReview");
+    assert.equal(json.data.version, 2);
+  } finally {
+    scheduleSlotAssignmentService.authorizeStaff = origAuth;
+    scheduleSlotAssignmentService.markReadyForReview = original;
   }
 });

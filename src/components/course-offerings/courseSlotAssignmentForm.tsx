@@ -56,6 +56,12 @@ export default function CourseSlotAssignmentForm({
   const [removingSlotId, setRemovingSlotId] = useState<string | null>(null);
   const [isRemovingSlot, setIsRemovingSlot] = useState<boolean>(false);
 
+  // Requirement 80: Schedule readiness state
+  const [scheduleStatus, setScheduleStatus] = useState<string>("draft");
+  const [isMarkingReady, setIsMarkingReady] = useState<boolean>(false);
+  const [markReadyError, setMarkReadyError] = useState<string | null>(null);
+  const [markReadySuccess, setMarkReadySuccess] = useState<string | null>(null);
+
   const formId = useId();
 
   // Load student's current schedule slots to detect clashes and already-assigned courses
@@ -76,16 +82,19 @@ export default function CourseSlotAssignmentForm({
         if (res.status === 404) {
           // Schedule does not exist yet (clean draft state)
           setExistingSlots([]);
+          setScheduleStatus("draft");
           setIsLoadingSchedule(false);
           return;
         }
         if (!res.ok) {
           setExistingSlots([]);
+          setScheduleStatus("draft");
           setIsLoadingSchedule(false);
           return;
         }
         const scheduleSlots = json?.data?.slots || [];
         setExistingSlots(scheduleSlots);
+        setScheduleStatus(json?.data?.status || "draft");
         setIsLoadingSchedule(false);
       })
       .catch(() => {
@@ -329,6 +338,108 @@ export default function CourseSlotAssignmentForm({
     } finally {
       setIsRemovingSlot(false);
     }
+  };
+
+  // Requirement 80: Mark schedule as ready for student review
+  const handleMarkReadyForReview = async () => {
+    setIsMarkingReady(true);
+    setMarkReadyError(null);
+    setMarkReadySuccess(null);
+
+    try {
+      const res = await fetch("/api/schedules/advising/ready-for-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          studentId,
+          termId,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to mark schedule as ready for student review.");
+      }
+
+      setMarkReadySuccess("Schedule successfully marked as Ready for Student Review.");
+      setScheduleStatus("readyForStudentReview");
+      window.dispatchEvent(new Event("schedule-updated"));
+      if (onAssigned) onAssigned();
+    } catch (err: unknown) {
+      setMarkReadyError(
+        err instanceof Error ? err.message : "Failed to mark schedule as ready for student review."
+      );
+    } finally {
+      setIsMarkingReady(false);
+    }
+  };
+
+  const renderReadinessPanel = () => {
+    if (existingSlots.length === 0) return null;
+    const isReadyOrProcessed = scheduleStatus === "readyForStudentReview" || scheduleStatus === "processed";
+
+    return (
+      <div className="space-y-3 rounded-md border border-hairline bg-surface p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="text-caption font-semibold text-muted uppercase tracking-wider">
+                Schedule Status
+              </span>
+              <StatusBadge
+                tone={isReadyOrProcessed ? "success" : "info"}
+                size="sm"
+                dot
+              >
+                {scheduleStatus === "readyForStudentReview"
+                  ? "Ready for student review"
+                  : scheduleStatus === "processed"
+                  ? "Processed"
+                  : scheduleStatus === "reopened"
+                  ? "Reopened"
+                  : "Draft"}
+              </StatusBadge>
+            </div>
+            <p className="text-xs text-muted">
+              {scheduleStatus === "readyForStudentReview"
+                ? "This completed schedule is accessible to the advising student in read-only mode."
+                : scheduleStatus === "processed"
+                ? "This schedule has been processed."
+                : "When all required course components are assigned without timetable clashes, mark the schedule ready for student review."}
+            </p>
+          </div>
+
+          {!isReadyOrProcessed && (
+            <button
+              type="button"
+              disabled={isMarkingReady}
+              onClick={handleMarkReadyForReview}
+              className={cx(
+                "inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors min-h-[44px]",
+                !isMarkingReady
+                  ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
+                  : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
+              )}
+            >
+              {isMarkingReady ? "Marking ready…" : "Mark ready for student review"}
+            </button>
+          )}
+        </div>
+
+        {markReadyError && (
+          <Alert tone="error">
+            {markReadyError}
+          </Alert>
+        )}
+        {markReadySuccess && (
+          <Alert tone="success">
+            {markReadySuccess}
+          </Alert>
+        )}
+      </div>
+    );
   };
 
   if (isLoadingSchedule) {
@@ -614,6 +725,8 @@ export default function CourseSlotAssignmentForm({
             </div>
           ) : null}
 
+          {renderReadinessPanel()}
+
           <p className="text-caption text-muted">
             Slot changes atomically swap seats in real time and ensure no overlapping timetable clashes.
           </p>
@@ -761,6 +874,8 @@ export default function CourseSlotAssignmentForm({
           );
         })}
       </div>
+
+      {renderReadinessPanel()}
 
       {/* Summary and Action */}
       <div className="flex flex-col gap-4 border-t border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
