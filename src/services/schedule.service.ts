@@ -69,8 +69,8 @@ function getSlotIntegrityIssue(
     for (const [courseCode, assigned] of assignedByCourse) {
       const offering = offerings.get(courseCode);
       if (!offering) continue;
-      const requiredTypes = new Set(offering.slots.map((slot) => slot.type));
-      const assignedTypes = new Set(assigned.map((slot) => slot.type));
+      const requiredTypes = new Set(offering.slots.map((slot) => slot.type.toLowerCase()));
+      const assignedTypes = new Set(assigned.map((slot) => slot.type.toLowerCase()));
       for (const type of requiredTypes) {
         if (!assignedTypes.has(type)) {
           return `${courseCode} is missing its required ${type} slot.`;
