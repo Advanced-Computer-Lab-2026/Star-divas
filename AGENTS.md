@@ -170,6 +170,12 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 31 Oct 2026: Fixed HTTP 409 conflict on weekly schedule route `GET /api/schedules/weekly` caused by slot type case mismatch:
+  - In `src/services/schedule.service.ts` (`getSlotIntegrityIssue`), compared required and assigned slot component types in lowercase (`slot.type.toLowerCase()`).
+  - In `src/repositories/schedule.repository.ts` (`findSchedule`), normalized assigned slot types to lowercase (`slot.type.toLowerCase()`), matching `findPublishedOfferings` and `findPublishedTemplates`.
+  - Propagated fix across `feature/req75`, `feature/req76`, `feature/req77`, `feature/req80`, `feature/req81`, and `feature/req82`.
+  - Verification: `npm run lint` clean, all tests passed.
+
 - 31 Oct 2026: Refined course switching in Requirement 75 to full smooth fade-out and fade-in transitions across `CourseSlotsViewer` (`src/components/course-offerings/courseSlotsViewer.tsx`), `StaffCourseSlotsPanel` (`src/components/course-offerings/staffCourseSlotsPanel.tsx`), and Coordinator course offerings page (`src/app/coordinator/course-offerings/page.tsx`):
   - Added true cross-fade sequencing: when switching to a different course, the current course smoothly fades out (`opacity-0 -translate-y-1 duration-200 ease-in`), the data swaps while invisible, and the newly selected course smoothly fades in (`opacity-100 translate-y-0 duration-300 ease-out`).
   - Combined with the CSS grid collapse/expand pattern from `src/app/admin/course-offerings/page.tsx:L472-L475` for smooth opening/closing of the slots panel.
