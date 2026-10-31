@@ -4,6 +4,9 @@ export * from "./createOfferingCard";
 export { default as OfferingSummaryCard } from "./offeringSummaryCard";
 export * from "./offeringSummaryCard";
 
+export { default as CourseSlotsViewer } from "./courseSlotsViewer";
+export * from "./courseSlotsViewer";
+
 export { default as OfferingDeleteControl } from "./offeringDeleteControl";
 export * from "./offeringDeleteControl";
 

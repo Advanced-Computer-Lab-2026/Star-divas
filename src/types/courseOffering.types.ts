@@ -121,3 +121,43 @@ export interface CourseOfferingSummary {
 export interface CourseOfferingDetail extends ICourseOffering {
   id: string;
 }
+
+/**
+ * Slot details with remaining capacity calculation and utilization (Requirement 75).
+ */
+export interface CourseSlotCapacityDetail extends ISlot {
+  hasRemainingCapacity: boolean;
+  isFull: boolean;
+  utilizationPercent: number;
+}
+
+/**
+ * Summary and categorized slot availability response (Requirement 75).
+ */
+export interface CourseSlotsCapacityResponse {
+  offeringId: string;
+  courseCode: string;
+  courseTitle?: string;
+  creditHours?: number;
+  termId: string;
+  academicYear: string;
+  season: TermSeason;
+  isPublished: boolean;
+  instructors: string[];
+  eligibleCohorts: IEligibleCohort[];
+  summary: {
+    totalSlots: number;
+    totalMaxCapacity: number;
+    totalAssignedCount: number;
+    totalRemainingCapacity: number;
+    lectureSlotCount: number;
+    tutorialSlotCount: number;
+    labSlotCount: number;
+    availableSlotsCount: number;
+    fullSlotsCount: number;
+  };
+  slots: CourseSlotCapacityDetail[];
+  lectures: CourseSlotCapacityDetail[];
+  tutorials: CourseSlotCapacityDetail[];
+  labs: CourseSlotCapacityDetail[];
+}

@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "historyId": "fd084181-97ae-471e-a5e9-21a2c12a6f36",
+  "currentRevision": "61eb130a-4207-47f2-9183-36f5912180f4",
+  "pendingChanges": false,
+  "files": {
+    "AGENTS.md": {
+      "hash": "1b36171117cb7c18f4100a0db6a3782ff2e096115995733200445cc2e80a4060",
+      "content": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\1b\\1b36171117cb7c18f4100a0db6a3782ff2e096115995733200445cc2e80a4060"
+    },
+    "CLAUDE.md": {
+      "hash": "1b36171117cb7c18f4100a0db6a3782ff2e096115995733200445cc2e80a4060",
+      "content": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\1b\\1b36171117cb7c18f4100a0db6a3782ff2e096115995733200445cc2e80a4060"
+    },
+    "assets/sfx/card-place-1.ogg": {
+      "hash": "d8f26c33a665dcbdcc6f632f6050bc9dd548feb0d4942d4547615926d3926810",
+      "content": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\d8\\d8f26c33a665dcbdcc6f632f6050bc9dd548feb0d4942d4547615926d3926810"
+    },
+    "assets/sfx/card-slide-1.ogg": {
+      "hash": "006cf9822d15d7063f8899e56041f41646df30adb6fbd8b974ee5d5420012690",
+      "content": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\00\\006cf9822d15d7063f8899e56041f41646df30adb6fbd8b974ee5d5420012690"
+    },
+    "assets/sfx/click1.ogg": {
+      "hash": "59175ac17cd49a68dd736285738441287636112a84a6f7ce0d89921bda5a5360",
+      "content": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\59\\59175ac17cd49a68dd736285738441287636112a84a6f7ce0d89921bda5a5360"
+    },
+    "assets/sfx/mouseclick1.ogg": {
+      "hash": "ece1210c62ccae6c9ea4f4c59466d9d453d6b357c7d4b1a6c31196e5e6fea1bf",
+      "content": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\ec\\ece1210c62ccae6c9ea4f4c59466d9d453d6b357c7d4b1a6c31196e5e6fea1bf"
+    },
+    "hyperframes.json": {
+      "hash": "53dbce1e19aa713cbb12ee0bc4d206143b45ab15e6ffbfcaa8f69572d4d24d50",
+      "content": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\53\\53dbce1e19aa713cbb12ee0bc4d206143b45ab15e6ffbfcaa8f69572d4d24d50"
+    },
+    "index.html": {
+      "hash": "084e0e954a810a09a11843a37c2c653464581410ce37cc92f78d7d69f06f5eec",
+      "content": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\08\\084e0e954a810a09a11843a37c2c653464581410ce37cc92f78d7d69f06f5eec"
+    },
+    "meta.json": {
+      "hash": "a8aa31a47a259b8d698acf01b11c311caf9b26dbf880cabe446e56e6b3eed901",
+      "content": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\a8\\a8aa31a47a259b8d698acf01b11c311caf9b26dbf880cabe446e56e6b3eed901"
+    },
+    "package.json": {
+      "hash": "819e9c9648b65c9dc39429e817c344c8263f5c0580699739aa887d43d5fc7be6",
+      "content": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\81\\819e9c9648b65c9dc39429e817c344c8263f5c0580699739aa887d43d5fc7be6"
+    },
+    "assets/music/happy-beats-business-moves-vol-1-by-ende-dot-app.mp3": {
+      "hash": "aa56ab1cdcbef6b05566c6a7c114323078580ccf6a740a9e6c6b6c4b40b4389f",
+      "content": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\aa\\aa56ab1cdcbef6b05566c6a7c114323078580ccf6a740a9e6c6b6c4b40b4389f"
+    }
+  },
+  "revisions": {
+    "355a1408-2878-4027-bb56-04caaf8b04dd": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1792835480812,
+      "endedAt": 1792835480813,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\e3\\e3a044b70410bd2c2dbfe02b7a60ee7bf92355e5998c3d5bc33b141f677cb955",
+          "after": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\60\\6091b90ecb003d4f85f693421e35659c252e7421533c23f1960d0279ae471a8b"
+        }
+      }
+    },
+    "17a5fa45-d899-4a58-a9b8-3db26ee0f725": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1792835573881,
+      "endedAt": 1792835573883,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\60\\6091b90ecb003d4f85f693421e35659c252e7421533c23f1960d0279ae471a8b",
+          "after": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\d3\\d32acbfbb51b80c0eb63e5da686298aea42482b3ee67bb8a5298c247687d1627"
+        }
+      }
+    },
+    "61eb130a-4207-47f2-9183-36f5912180f4": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1792835634868,
+      "endedAt": 1792835634870,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\d3\\d32acbfbb51b80c0eb63e5da686298aea42482b3ee67bb8a5298c247687d1627",
+          "after": "C:\\Users\\Dell\\.cache\\hyperframes\\history\\fd084181-97ae-471e-a5e9-21a2c12a6f36\\blobs\\08\\084e0e954a810a09a11843a37c2c653464581410ce37cc92f78d7d69f06f5eec"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": {
+      "revision": "61eb130a-4207-47f2-9183-36f5912180f4",
+      "id": "596da938-c46c-4300-a26e-4d5e48f303cc"
+    },
+    "revisions": {
+      "355a1408-2878-4027-bb56-04caaf8b04dd": [
+        {
+          "id": "3d5a0870-5e9e-42c1-a625-b106326d5714",
+          "scope": "project",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 3000,
+              "contrast": true,
+              "strict": false,
+              "snapshots": false,
+              "browserGpuMode": "auto"
+            }
+          },
+          "createdAt": 1792835490463,
+          "contentHash": "274fd70d8d52575cf00f1d2a43fdd47382c40d7c771e702fb5c4076084158a44",
+          "revision": "355a1408-2878-4027-bb56-04caaf8b04dd",
+          "inputFingerprint": "110264d8ff2d56de77eed8094e9b9294923529a005339cbf4667947e449f4d5d",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "4644c664-4c8e-407c-b146-b31e015866f2"
+        }
+      ],
+      "17a5fa45-d899-4a58-a9b8-3db26ee0f725": [
+        {
+          "id": "2414f9e2-40dc-4a80-8997-4acbba48e096",
+          "scope": "project",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 3000,
+              "contrast": true,
+              "strict": false,
+              "snapshots": false,
+              "browserGpuMode": "auto"
+            }
+          },
+          "createdAt": 1792835581299,
+          "contentHash": "5252a5e7c631e62d835285e661960975dbbb62db6c87694876e7e0efcd099037",
+          "revision": "17a5fa45-d899-4a58-a9b8-3db26ee0f725",
+          "inputFingerprint": "289f667f7489968eca5b031e9775f1112983a6a9db549494377a54ac896591e9",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "4644c664-4c8e-407c-b146-b31e015866f2"
+        }
+      ],
+      "61eb130a-4207-47f2-9183-36f5912180f4": [
+        {
+          "id": "596da938-c46c-4300-a26e-4d5e48f303cc",
+          "scope": "project",
+          "report": "C:\\Users\\Dell\\Documents\\GUC\\Semester 7\\ACL\\Star-divas\\brag-output\\composition\\.hyperframes\\artifacts\\checks\\596da938-c46c-4300-a26e-4d5e48f303cc.json",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 3000,
+              "contrast": true,
+              "strict": false,
+              "snapshots": false,
+              "browserGpuMode": "auto"
+            }
+          },
+          "createdAt": 1792835642086,
+          "contentHash": "da4188d0f4695c155567b077177ea9d50717c7c5cdc0dc0cd27aa27b01e5806a",
+          "revision": "61eb130a-4207-47f2-9183-36f5912180f4",
+          "inputFingerprint": "4a4cf6c1c363c9094137e2838c69ab9d93c64072c009a968830acb6510fc88d7",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "id": "baa11d2c-42ed-4520-8efd-2cd3e0a11841",
+        "scope": "project",
+        "report": "C:\\Users\\Dell\\Documents\\GUC\\Semester 7\\ACL\\Star-divas\\brag-output\\composition\\.hyperframes\\artifacts\\checks\\baa11d2c-42ed-4520-8efd-2cd3e0a11841.json",
+        "metadata": {
+          "ok": true,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 3000,
+            "contrast": true,
+            "strict": false,
+            "snapshots": false,
+            "browserGpuMode": "auto"
+          }
+        },
+        "createdAt": 1792835414038,
+        "contentHash": "f68a7d18068f7055fc03b3578f1f23b566100173cc4ef2927ed6c67f2715d491",
+        "revision": null,
+        "inputFingerprint": "b70ed57a6624e81c8c855f2947021a9d9edeefbfd4f6fe8dffeb96e981bb853d",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "4644c664-4c8e-407c-b146-b31e015866f2",
+      "completedAt": 1792835692940,
+      "output": "C:\\Users\\Dell\\Documents\\GUC\\Semester 7\\ACL\\Star-divas\\brag-output\\brag.mp4",
+      "status": "completed",
+      "revision": "61eb130a-4207-47f2-9183-36f5912180f4"
+    },
+    "retainedRevisions": [
+      "61eb130a-4207-47f2-9183-36f5912180f4"
+    ]
+  },
+  "pendingArtifactCleanup": []
+}
