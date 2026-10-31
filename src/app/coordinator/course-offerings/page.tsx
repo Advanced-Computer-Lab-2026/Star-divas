@@ -251,21 +251,38 @@ export default function CoordinatorCourseOfferingsPage() {
         )}
 
         {/* Requirement 75: Course Slots Viewer with remaining capacities */}
-        {selectedOfferingId ? (
-          <section aria-labelledby="slots-detail-heading" className="space-y-4">
-            <SectionHeading
-              id="slots-detail-heading"
-              title={`Timetable slots & capacities: ${selectedOffering?.courseCode || ""}`}
-              description="Inspect available lecture, tutorial, and lab meeting times, group numbers, rooms, and remaining seat counts."
-            />
+        <div
+          inert={!selectedOfferingId}
+          className={`grid transition-all ${
+            selectedOfferingId
+              ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-500 ease-out"
+              : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-800 ease-in-out"
+          }`}
+        >
+          <div className="overflow-hidden">
+            <div
+              className={`transition-opacity ${
+                selectedOfferingId ? "opacity-100 duration-500" : "opacity-0 duration-500"
+              }`}
+            >
+              {selectedOfferingId ? (
+                <section aria-labelledby="slots-detail-heading" className="space-y-4 pt-2">
+                  <SectionHeading
+                    id="slots-detail-heading"
+                    title={`Timetable slots & capacities: ${selectedOffering?.courseCode || ""}`}
+                    description="Inspect available lecture, tutorial, and lab meeting times, group numbers, rooms, and remaining seat counts."
+                  />
 
-            <CourseSlotsViewer
-              key={`slots-viewer-${selectedOfferingId}-${reloadToken}`}
-              offeringId={selectedOfferingId}
-              onRefresh={handleRetry}
-            />
-          </section>
-        ) : null}
+                  <CourseSlotsViewer
+                    key={`slots-viewer-${reloadToken}`}
+                    offeringId={selectedOfferingId}
+                    onRefresh={handleRetry}
+                  />
+                </section>
+              ) : null}
+            </div>
+          </div>
+        </div>
       </div>
     </PageShell>
   );
