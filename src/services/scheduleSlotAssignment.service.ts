@@ -19,6 +19,8 @@ import type {
   AssignCourseSlotsInput,
   AssignCourseSlotsResult,
   AssignedSlotDTO,
+  ChangeAssignedSlotInput,
+  ChangeAssignedSlotResult,
 } from "@/types/scheduleSlot.types";
 
 export class SlotAssignmentAuthenticationError extends Error {
@@ -307,6 +309,163 @@ export class ScheduleSlotAssignmentService {
         totalCreditHours: schedule.totalCreditHours,
         scheduleStatus: schedule.status as ScheduleStatus,
         version: schedule.version,
+      };
+    } catch (err) {
+      if (err instanceof SlotReservationConflictError) {
+        throw new SlotAssignmentCapacityError(err.message);
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Changes an already-assigned lecture, tutorial or lab slot for a student (Requirement 77).
+   * Validates role, active advising student, advising deadline, slot type match,
+   * capacity on the new slot, and prevents timetable clashes.
+   */
+  async changeAssignedSlot(
+    actor: IUserDocument | null,
+    input: ChangeAssignedSlotInput
+  ): Promise<ChangeAssignedSlotResult> {
+    // 1. Authorization
+    this.authorizeStaff(actor);
+
+    // 2. Target student check
+    const student = await this.repo.findStudent(input.studentId);
+    if (!student) {
+      throw new SlotAssignmentValidationError(`Student '${input.studentId}' was not found.`);
+    }
+    if (student.role !== "advisingStudent") {
+      throw new SlotAssignmentValidationError(
+        `Student '${input.studentId}' is not an advising student.`
+      );
+    }
+    if (student.accountStatus !== "active") {
+      throw new SlotAssignmentValidationError(
+        `Cannot change schedule for inactive student '${input.studentId}'.`
+      );
+    }
+
+    // 3. Term and advising deadline check
+    const term = await this.repo.findTerm(input.termId);
+    if (!term) {
+      throw new SlotAssignmentValidationError(`Academic term '${input.termId}' was not found.`);
+    }
+    if (term.advisingDeadline && isDeadlinePassed(term.advisingDeadline)) {
+      throw new SlotAssignmentDeadlineError(
+        "Advising deadline has passed for this term. Schedule modifications are closed."
+      );
+    }
+
+    // 4. Fetch offering
+    const offering = await this.repo.findCourseOffering(input.termId, input.courseCode);
+    if (!offering) {
+      throw new SlotAssignmentValidationError(
+        `Course '${input.courseCode}' does not have an offering in term '${input.termId}'.`
+      );
+    }
+
+    // 5. Fetch student's current schedule
+    const schedule = await this.repo.findSchedule(input.studentId, input.termId);
+    if (!schedule) {
+      throw new SlotAssignmentValidationError(
+        `No schedule exists for student '${input.studentId}' in term '${input.termId}'.`
+      );
+    }
+
+    // 6. Find currently assigned old slot
+    const oldSlot = schedule.assignedSlots.find((s: AssignedSlotDTO) => s.slotId === input.oldSlotId);
+    if (!oldSlot) {
+      throw new SlotAssignmentValidationError(
+        `Slot '${input.oldSlotId}' is not currently assigned to student '${input.studentId}'.`
+      );
+    }
+
+    // 7. Find new slot in offering
+    const newOfferingSlot = offering.slots.find((s) => s.slotId === input.newSlotId);
+    if (!newOfferingSlot) {
+      throw new SlotAssignmentValidationError(
+        `New slot '${input.newSlotId}' does not exist in offering for course '${input.courseCode}'.`
+      );
+    }
+
+    // 8. Component type compatibility check
+    if (oldSlot.type.toLowerCase() !== newOfferingSlot.type.toLowerCase()) {
+      throw new SlotAssignmentValidationError(
+        `Cannot change a ${oldSlot.type.toLowerCase()} slot to a ${newOfferingSlot.type.toLowerCase()} slot.`
+      );
+    }
+
+    // 9. Seat capacity check on new slot
+    if (
+      newOfferingSlot.remainingCapacity <= 0 ||
+      (newOfferingSlot.assignedCount !== undefined &&
+        newOfferingSlot.assignedCount >= newOfferingSlot.maxCapacity)
+    ) {
+      throw new SlotAssignmentCapacityError(
+        `Slot '${newOfferingSlot.slotId}' has no remaining capacity (0 seats available).`
+      );
+    }
+
+    // 10. Clash detection: check new slot against student's existing schedule EXCLUDING the old slot being replaced
+    const candidateSlot: AssignedSlotDTO = {
+      courseCode: input.courseCode,
+      slotId: newOfferingSlot.slotId,
+      type: newOfferingSlot.type.toLowerCase() as SlotType,
+      day: newOfferingSlot.day as TimetableDay,
+      startTime: newOfferingSlot.startTime,
+      endTime: newOfferingSlot.endTime,
+      room: newOfferingSlot.room,
+    };
+
+    const remainingSlots = schedule.assignedSlots.filter((s: AssignedSlotDTO) => s.slotId !== input.oldSlotId);
+    for (const existingSlot of remainingSlots as AssignedSlotDTO[]) {
+      if (
+        existingSlot.day === candidateSlot.day &&
+        isTimeOverlapping(
+          candidateSlot.startTime,
+          candidateSlot.endTime,
+          existingSlot.startTime,
+          existingSlot.endTime
+        )
+      ) {
+        throw new SlotAssignmentClashError(
+          `Slot '${candidateSlot.slotId}' (${candidateSlot.courseCode} ${candidateSlot.day} ${candidateSlot.startTime}-${candidateSlot.endTime}) clashes with existing schedule slot '${existingSlot.slotId}' (${existingSlot.courseCode} ${existingSlot.day} ${existingSlot.startTime}-${existingSlot.endTime}).`
+        );
+      }
+    }
+
+    // 11. Atomic commit
+    try {
+      const updatedSchedule = await this.repo.commitChangeSlot({
+        studentId: input.studentId,
+        termId: input.termId,
+        courseCode: input.courseCode,
+        oldSlotId: input.oldSlotId,
+        newSlot: candidateSlot,
+      });
+
+      const updatedSlots: AssignedSlotDTO[] = updatedSchedule.assignedSlots.map((s: AssignedSlotDTO) => ({
+        courseCode: s.courseCode,
+        slotId: s.slotId,
+        type: s.type.toLowerCase() as SlotType,
+        day: s.day as TimetableDay,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        room: s.room,
+      }));
+
+      return {
+        scheduleId: String((updatedSchedule as unknown as { _id?: unknown })._id ?? ""),
+        studentId: updatedSchedule.studentId,
+        termId: updatedSchedule.term.toString(),
+        courseCode: input.courseCode,
+        oldSlotId: input.oldSlotId,
+        newSlot: candidateSlot,
+        assignedSlots: updatedSlots,
+        totalCreditHours: updatedSchedule.totalCreditHours,
+        scheduleStatus: updatedSchedule.status as ScheduleStatus,
+        version: updatedSchedule.version,
       };
     } catch (err) {
       if (err instanceof SlotReservationConflictError) {
