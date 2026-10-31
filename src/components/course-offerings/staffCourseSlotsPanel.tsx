@@ -25,6 +25,7 @@ interface StaffCourseSlotsPanelProps {
 
 export default function StaffCourseSlotsPanel({
   termId: propTermId,
+  studentId,
 }: StaffCourseSlotsPanelProps) {
   const [terms, setTerms] = useState<TermOption[]>([]);
   const [userSelectedTermId, setUserSelectedTermId] = useState<string>("");
@@ -162,6 +163,8 @@ export default function StaffCourseSlotsPanel({
         <CourseSlotsViewer
           key={`staff-panel-${selectedOfferingId}-${reloadToken}`}
           offeringId={selectedOfferingId}
+          studentId={studentId}
+          termId={selectedTermId}
           onRefresh={handleRetry}
         />
       ) : null}

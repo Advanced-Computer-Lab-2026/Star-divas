@@ -1,0 +1,29 @@
+/**
+ * File overview: Zod validation schemas for schedule slot assignment endpoints (Requirement 76).
+ */
+
+import { z } from "zod";
+import { FORMAT_PATTERNS } from "@/constants";
+
+export const assignCourseSlotsSchema = z.object({
+  studentId: z
+    .string()
+    .trim()
+    .regex(FORMAT_PATTERNS.STUDENT_ID, "Invalid student ID format (must be XX-XXXX or XX-XXXXX)"),
+  termId: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-fA-F]{24}$/, "termId must be a 24-character hexadecimal ObjectId"),
+  courseCode: z
+    .string()
+    .trim()
+    .min(1, "Course code is required"),
+  slotIds: z
+    .array(z.string().trim().min(1, "Slot ID cannot be empty"))
+    .min(1, "At least one slot must be selected")
+    .refine((items) => new Set(items).size === items.length, {
+      message: "Duplicate slots cannot be selected",
+    }),
+});
+
+export type AssignCourseSlotsSchema = z.infer<typeof assignCourseSlotsSchema>;
