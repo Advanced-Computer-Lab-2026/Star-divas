@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Types } from "mongoose";
-import { assignCourseSlotsSchema, changeAssignedSlotSchema } from "@/validators/scheduleSlot.validator";
+import { assignCourseSlotsSchema, changeAssignedSlotSchema, removeAssignedSlotSchema } from "@/validators/scheduleSlot.validator";
 import {
   ScheduleSlotAssignmentService,
   SlotAssignmentAuthenticationError,
@@ -859,10 +859,10 @@ test("changeAssignedSlot: rejects unassigned old slot", async () => {
   } as unknown as ScheduleDocument;
 
   const mockRepo = {
-    findStudentById: async () => createMockStudent(),
-    findTermById: async () => createMockTerm(),
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
     findCourseOffering: async () => offering,
-    findStudentSchedule: async () => existingSchedule,
+    findSchedule: async () => existingSchedule,
   } as unknown as ScheduleSlotAssignmentRepository;
 
   const service = new ScheduleSlotAssignmentService(mockRepo);
@@ -928,10 +928,10 @@ test("changeAssignedSlot: rejects changing between incompatible component types 
   } as unknown as ScheduleDocument;
 
   const mockRepo = {
-    findStudentById: async () => createMockStudent(),
-    findTermById: async () => createMockTerm(),
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
     findCourseOffering: async () => offering,
-    findStudentSchedule: async () => existingSchedule,
+    findSchedule: async () => existingSchedule,
   } as unknown as ScheduleSlotAssignmentRepository;
 
   const service = new ScheduleSlotAssignmentService(mockRepo);
@@ -997,10 +997,10 @@ test("changeAssignedSlot: rejects new slot with zero capacity", async () => {
   } as unknown as ScheduleDocument;
 
   const mockRepo = {
-    findStudentById: async () => createMockStudent(),
-    findTermById: async () => createMockTerm(),
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
     findCourseOffering: async () => offering,
-    findStudentSchedule: async () => existingSchedule,
+    findSchedule: async () => existingSchedule,
   } as unknown as ScheduleSlotAssignmentRepository;
 
   const service = new ScheduleSlotAssignmentService(mockRepo);
@@ -1075,10 +1075,10 @@ test("changeAssignedSlot: rejects new slot that clashes with another course", as
   } as unknown as ScheduleDocument;
 
   const mockRepo = {
-    findStudentById: async () => createMockStudent(),
-    findTermById: async () => createMockTerm(),
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
     findCourseOffering: async () => offering,
-    findStudentSchedule: async () => existingSchedule,
+    findSchedule: async () => existingSchedule,
   } as unknown as ScheduleSlotAssignmentRepository;
 
   const service = new ScheduleSlotAssignmentService(mockRepo);
@@ -1164,10 +1164,10 @@ test("changeAssignedSlot: successfully updates slot atomically", async () => {
   } as unknown as ScheduleDocument;
 
   const mockRepo = {
-    findStudentById: async () => createMockStudent(),
-    findTermById: async () => createMockTerm(),
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
     findCourseOffering: async () => offering,
-    findStudentSchedule: async () => existingSchedule,
+    findSchedule: async () => existingSchedule,
     commitChangeSlot: async () => updatedScheduleDoc,
   } as unknown as ScheduleSlotAssignmentRepository;
 
@@ -1187,4 +1187,129 @@ test("changeAssignedSlot: successfully updates slot atomically", async () => {
   assert.equal(result.newSlot.slotId, "CSEN701-T-G2");
   assert.equal(result.assignedSlots[0].slotId, "CSEN701-T-G2");
   assert.equal(result.scheduleStatus, "draft");
+});
+
+
+// =============================================================================
+// REQUIREMENT 78: REMOVE ASSIGNED SLOT TESTS
+// =============================================================================
+
+test("removeAssignedSlotSchema: accepts valid payload", () => {
+  const result = removeAssignedSlotSchema.safeParse({
+    studentId: "64-10001",
+    termId: "6ae4beb7e943ef3b1b133976",
+    courseCode: "CSEN 701",
+    slotId: "CSEN701-T-G1",
+  });
+  assert.equal(result.success, true);
+});
+
+test("removeAssignedSlotSchema: rejects empty slotId", () => {
+  const result = removeAssignedSlotSchema.safeParse({
+    studentId: "64-10001",
+    termId: "6ae4beb7e943ef3b1b133976",
+    courseCode: "CSEN 701",
+    slotId: "   ",
+  });
+  assert.equal(result.success, false);
+});
+
+test("removeAssignedSlot: rejects when slot is not currently assigned", async () => {
+  const existingSchedule = {
+    studentId: "64-10001",
+    assignedSlots: [], // empty schedule
+  } as unknown as ScheduleDocument;
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => existingSchedule,
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("advisor");
+
+  await assert.rejects(
+    async () => {
+      await service.removeAssignedSlot(staff, {
+        studentId: "64-10001",
+        termId: "6ae4beb7e943ef3b1b133976",
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-T-G1",
+      });
+    },
+    (err: Error) => {
+      assert(err instanceof SlotAssignmentValidationError);
+      assert(err.message.includes("is not currently assigned"));
+      return true;
+    }
+  );
+});
+
+test("removeAssignedSlot: successfully removes slot and updates schedule", async () => {
+  const existingSchedule = {
+    studentId: "64-10001",
+    assignedSlots: [
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-T-G1",
+        type: "tutorial",
+        day: "Saturday",
+        startTime: "10:00",
+        endTime: "11:30",
+        room: "C6.201",
+      },
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-L-G1",
+        type: "lecture",
+        day: "Saturday",
+        startTime: "08:15",
+        endTime: "09:45",
+        room: "H1",
+      },
+    ],
+  } as unknown as ScheduleDocument;
+
+  const updatedScheduleDoc = {
+    _id: new Types.ObjectId(),
+    studentId: "64-10001",
+    term: new Types.ObjectId("6ae4beb7e943ef3b1b133976"),
+    status: "draft",
+    totalCreditHours: 6,
+    version: 2,
+    assignedSlots: [
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-L-G1",
+        type: "lecture",
+        day: "Saturday",
+        startTime: "08:15",
+        endTime: "09:45",
+        room: "H1",
+      },
+    ],
+  } as unknown as ScheduleDocument;
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => existingSchedule,
+    commitRemoveSlot: async () => updatedScheduleDoc,
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  const result = await service.removeAssignedSlot(staff, {
+    studentId: "64-10001",
+    termId: "6ae4beb7e943ef3b1b133976",
+    courseCode: "CSEN 701",
+    slotId: "CSEN701-T-G1",
+  });
+
+  assert.equal(result.studentId, "64-10001");
+  assert.equal(result.removedSlotId, "CSEN701-T-G1");
+  assert.equal(result.assignedSlots.length, 1);
+  assert.equal(result.assignedSlots[0].slotId, "CSEN701-L-G1");
 });

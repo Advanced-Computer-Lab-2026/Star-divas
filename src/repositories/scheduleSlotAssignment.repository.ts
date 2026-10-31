@@ -313,6 +313,104 @@ export class ScheduleSlotAssignmentRepository {
       await session.endSession();
     }
   }
+
+  /**
+   * Atomically removes an assigned slot from a student's schedule (Requirement 78).
+   * Releases one seat on the slot in course_offerings (+1 remainingCapacity)
+   * and pulls the slot from the student's schedule document.
+   * Recalculates totalCreditHours if all slots of a course are removed.
+   */
+  async commitRemoveSlot(input: {
+    studentId: string;
+    termId: string;
+    courseCode: string;
+    slotId: string;
+  }): Promise<ScheduleDocument> {
+    await connectToDatabase();
+
+    const session = await mongoose.startSession();
+    try {
+      const updatedSchedule = await session.withTransaction(async () => {
+        const termObjectId = new Types.ObjectId(input.termId);
+
+        // 1. Release seat on the slot in course_offerings
+        const releaseResult = await CourseOffering.updateOne(
+          {
+            term: termObjectId,
+            courseCode: input.courseCode,
+            "slots.slotId": input.slotId,
+          },
+          {
+            $inc: {
+              "slots.$[slot].assignedCount": -1,
+              "slots.$[slot].remainingCapacity": 1,
+            },
+          },
+          {
+            session,
+            arrayFilters: [{ "slot.slotId": input.slotId }],
+          }
+        ).exec();
+
+        if (releaseResult.modifiedCount !== 1) {
+          throw new SlotReservationConflictError(
+            `Slot '${input.slotId}' could not be released in course offering.`
+          );
+        }
+
+        // 2. Pull slot from student's schedule document
+        const targetSchedule = await Schedule.findOne({
+          studentId: input.studentId,
+          term: termObjectId,
+        })
+          .session(session)
+          .exec();
+
+        if (!targetSchedule) {
+          throw new Error(`Schedule for student '${input.studentId}' was not found.`);
+        }
+
+        const slotIndex = targetSchedule.assignedSlots.findIndex(
+          (s) => s.slotId === input.slotId
+        );
+
+        if (slotIndex === -1) {
+          throw new Error(
+            `Slot '${input.slotId}' is not currently assigned to student '${input.studentId}'.`
+          );
+        }
+
+        targetSchedule.assignedSlots.splice(slotIndex, 1);
+
+        // Recalculate total credit hours
+        const distinctCourses = [
+          ...new Set(targetSchedule.assignedSlots.map((s) => s.courseCode)),
+        ];
+        const courseDocs = await Course.find(
+          { code: { $in: distinctCourses } },
+          { code: 1, creditHours: 1 }
+        )
+          .session(session)
+          .lean()
+          .exec();
+
+        const totalHours = courseDocs.reduce(
+          (sum, c) => sum + (typeof c.creditHours === "number" ? c.creditHours : 0),
+          0
+        );
+
+        targetSchedule.totalCreditHours = totalHours;
+        targetSchedule.status = "draft";
+        await targetSchedule.save({ session });
+
+        return targetSchedule;
+      });
+
+      return updatedSchedule;
+    } finally {
+      await session.endSession();
+    }
+  }
 }
 
 export const scheduleSlotAssignmentRepository = new ScheduleSlotAssignmentRepository();

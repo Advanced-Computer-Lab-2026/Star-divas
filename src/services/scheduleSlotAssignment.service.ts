@@ -21,6 +21,8 @@ import type {
   AssignedSlotDTO,
   ChangeAssignedSlotInput,
   ChangeAssignedSlotResult,
+  RemoveAssignedSlotInput,
+  RemoveAssignedSlotResult,
 } from "@/types/scheduleSlot.types";
 
 export class SlotAssignmentAuthenticationError extends Error {
@@ -462,6 +464,101 @@ export class ScheduleSlotAssignmentService {
         courseCode: input.courseCode,
         oldSlotId: input.oldSlotId,
         newSlot: candidateSlot,
+        assignedSlots: updatedSlots,
+        totalCreditHours: updatedSchedule.totalCreditHours,
+        scheduleStatus: updatedSchedule.status as ScheduleStatus,
+        version: updatedSchedule.version,
+      };
+    } catch (err) {
+      if (err instanceof SlotReservationConflictError) {
+        throw new SlotAssignmentCapacityError(err.message);
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Removes an assigned lecture, tutorial or lab slot from an advising student's schedule (Requirement 78).
+   * Validates staff authorization, active advising student, advising deadline,
+   * ensures slot exists in student's schedule, and atomically returns the seat to the course offering.
+   */
+  async removeAssignedSlot(
+    actor: IUserDocument | null,
+    input: RemoveAssignedSlotInput
+  ): Promise<RemoveAssignedSlotResult> {
+    // 1. Authorization
+    this.authorizeStaff(actor);
+
+    // 2. Student validation
+    const student = await this.repo.findStudent(input.studentId);
+    if (!student) {
+      throw new SlotAssignmentValidationError(`Student '${input.studentId}' was not found.`);
+    }
+    if (student.role !== "advisingStudent") {
+      throw new SlotAssignmentValidationError(
+        `Student '${input.studentId}' is not an advising student.`
+      );
+    }
+    if (student.accountStatus !== "active") {
+      throw new SlotAssignmentValidationError(
+        `Cannot change schedule for inactive student '${input.studentId}'.`
+      );
+    }
+
+    // 3. Term and advising deadline check
+    const term = await this.repo.findTerm(input.termId);
+    if (!term) {
+      throw new SlotAssignmentValidationError(`Academic term '${input.termId}' was not found.`);
+    }
+    if (term.advisingDeadline && isDeadlinePassed(term.advisingDeadline)) {
+      throw new SlotAssignmentDeadlineError(
+        "Advising deadline has passed for this term. Schedule modifications are closed."
+      );
+    }
+
+    // 4. Fetch student's current schedule
+    const schedule = await this.repo.findSchedule(input.studentId, input.termId);
+    if (!schedule) {
+      throw new SlotAssignmentValidationError(
+        `No schedule exists for student '${input.studentId}' in term '${input.termId}'.`
+      );
+    }
+
+    // 5. Ensure the slot is currently assigned to this student
+    const assignedSlot = schedule.assignedSlots.find(
+      (s: AssignedSlotDTO) => s.slotId === input.slotId
+    );
+    if (!assignedSlot) {
+      throw new SlotAssignmentValidationError(
+        `Slot '${input.slotId}' is not currently assigned to student '${input.studentId}'.`
+      );
+    }
+
+    // 6. Commit atomic removal
+    try {
+      const updatedSchedule = await this.repo.commitRemoveSlot({
+        studentId: input.studentId,
+        termId: input.termId,
+        courseCode: input.courseCode,
+        slotId: input.slotId,
+      });
+
+      const updatedSlots: AssignedSlotDTO[] = updatedSchedule.assignedSlots.map((s: AssignedSlotDTO) => ({
+        courseCode: s.courseCode,
+        slotId: s.slotId,
+        type: s.type.toLowerCase() as SlotType,
+        day: s.day as TimetableDay,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        room: s.room,
+      }));
+
+      return {
+        scheduleId: String((updatedSchedule as unknown as { _id?: unknown })._id ?? ""),
+        studentId: updatedSchedule.studentId,
+        termId: updatedSchedule.term.toString(),
+        courseCode: input.courseCode,
+        removedSlotId: input.slotId,
         assignedSlots: updatedSlots,
         totalCreditHours: updatedSchedule.totalCreditHours,
         scheduleStatus: updatedSchedule.status as ScheduleStatus,

@@ -170,6 +170,24 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 31 Oct 2026: Implemented Requirement 78 ("Remove a student's assigned lecture, tutorial or lab slot, updating remaining capacity atomically") across backend and frontend for Advisor and Coordinator roles (with Administrator support):
+  - Backend:
+    - Added DTO types `RemoveAssignedSlotInput` and `RemoveAssignedSlotResult` in [src/types/scheduleSlot.types.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/types/scheduleSlot.types.ts).
+    - Added Zod validation schema `removeAssignedSlotSchema` in [src/validators/scheduleSlot.validator.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/validators/scheduleSlot.validator.ts) validating student ID, term ID, course code, and slot ID.
+    - Added `commitRemoveSlot` method to `ScheduleSlotAssignmentRepository` in [src/repositories/scheduleSlotAssignment.repository.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/repositories/scheduleSlotAssignment.repository.ts) executing an atomic transaction that releases capacity in `course_offerings` (`$inc: { "slots.$[slot].remainingCapacity": 1 }`), removes the slot from `schedules.assignedSlots`, and recalculates canonical `totalCreditHours` from `courses`.
+    - Added `removeAssignedSlot` to `ScheduleSlotAssignmentService` in [src/services/scheduleSlotAssignment.service.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/services/scheduleSlotAssignment.service.ts) enforcing staff authorization, target advising student status, term advising deadline check, and verifying the slot exists in the student's schedule.
+    - Added Route Handlers: `POST /api/schedules/advising/remove-slot` and `POST /api/schedules/remove-slot`.
+  - Frontend:
+    - Upgraded [src/components/course-offerings/courseSlotAssignmentForm.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/components/course-offerings/courseSlotAssignmentForm.tsx) with a per-slot "Remove" action.
+    - Included inline confirmation prompt ("Remove this slot? The seat will be released immediately.") with Cancel and Confirm removal buttons adhering to `docs/DESIGN.md` tokens and minimum touch targets.
+    - Synchronized instant schedule refreshes via `schedule-updated` event dispatch.
+  - Verification:
+    - 7 new tests added (4 unit tests, 3 API tests) in [tests/scheduleSlotAssignment.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignment.test.ts) and [tests/scheduleSlotAssignmentApi.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignmentApi.test.ts).
+    - Full test suite: 311 tests passing (`npm test`).
+    - Linter: `npm run lint` clean (0 errors, 0 warnings).
+    - Production build: `npm run build` passed with 0 TypeScript/routing errors.
+    - Browser E2E: [scripts/verify-req78-browser.mjs](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/scripts/verify-req78-browser.mjs) passed across all user roles (Advisor, Coordinator, Administrator, Advising Student).
+
 - 31 Oct 2026: Implemented Requirement 77 ("Change a student's assigned lecture, tutorial or lab slot, preventing clashes and ensuring seat availability") across backend and frontend for Advisor and Coordinator roles (with Administrator support):
   - Backend:
     - Added DTO types `ChangeAssignedSlotInput` and `ChangeAssignedSlotResult` in [src/types/scheduleSlot.types.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/types/scheduleSlot.types.ts).
