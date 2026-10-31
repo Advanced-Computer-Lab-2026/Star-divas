@@ -170,6 +170,24 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 31 Oct 2026: Implemented Requirement 81 ("Advisor / Coordinator: process a valid advising schedule") across backend, frontend, and database (assigned to Ahmed Salah, area 8. Offerings and templates):
+  - Backend:
+    - Added DTO types `ProcessScheduleInput` and `ProcessScheduleResult` in [src/types/scheduleSlot.types.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/types/scheduleSlot.types.ts).
+    - Added Zod validation schema `processScheduleSchema` in [src/validators/scheduleSlot.validator.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/validators/scheduleSlot.validator.ts) validating student ID and term ID.
+    - Added `findBlockingRequests` and `commitProcessSchedule` methods to `ScheduleSlotAssignmentRepository` in [src/repositories/scheduleSlotAssignment.repository.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/repositories/scheduleSlotAssignment.repository.ts) executing an atomic transaction that marks `Schedule.status` as `"processed"`, sets `validationStatus` to `{ isValid: true, issues: [] }`, increments `version`, recalculates canonical `totalCreditHours`, and updates `User.workflowStatus` to `"processed"`.
+    - Added `processSchedule` to `ScheduleSlotAssignmentService` in [src/services/scheduleSlotAssignment.service.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/services/scheduleSlotAssignment.service.ts) enforcing staff authorization, target advising student status, term advising deadline check, non-empty schedule slots, component completeness (every published lecture/tutorial/lab slot type must be assigned), absence of duplicate component slots, timetable clash detection, and blocking if any slot-change request is pending or if extra-hours approvals/payment choices remain unresolved.
+    - Added Route Handlers: `POST /api/schedules/advising/process` and `POST /api/schedules/process`.
+  - Frontend:
+    - Upgraded [src/components/student-schedule/studentScheduleScreen.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/components/student-schedule/studentScheduleScreen.tsx) with a "Process schedule" action in the schedule header for staff viewing advising students with schedules in `readyForStudentReview` status.
+    - Upgraded [src/components/course-offerings/courseSlotAssignmentForm.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/components/course-offerings/courseSlotAssignmentForm.tsx) with an inline Schedule Readiness panel showing the "Process schedule" action when the schedule is in `readyForStudentReview`.
+    - Enabled official schedule PDF download for advising students once their schedule reaches `processed` status via existing `ScheduleDownloadAction`.
+  - Verification:
+    - 9 new tests added (5 unit tests, 4 API tests) in [tests/scheduleSlotAssignment.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignment.test.ts) and [tests/scheduleSlotAssignmentApi.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignmentApi.test.ts).
+    - Full test suite: 331 tests passing (`npm test`).
+    - Linter: `npm run lint` clean (0 errors, 0 warnings).
+    - Production build: `npm run build` passed with 0 TypeScript/routing errors (36/36 pages generated).
+    - Browser E2E: [scripts/verify-req81-browser.mjs](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/scripts/verify-req81-browser.mjs) passed across all 5 test suites (blocking on pending slot-change requests, successful processing by advisor, database verification confirms `processed` on both `schedules` and `users`, advising student logs in and can view their timetable with "Processed" badge and download PDF button, and 403 Forbidden is enforced for direct student API calls).
+
 - 31 Oct 2026: Implemented Requirement 80 ("Advisor / Coordinator: mark a completed and valid advising schedule as Ready for Student Review") across backend, frontend, and database (assigned to Ahmed Salah, area 8. Offerings and templates):
   - Backend:
     - Added DTO types `MarkReadyForReviewInput` and `MarkReadyForReviewResult` in [src/types/scheduleSlot.types.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/types/scheduleSlot.types.ts).

@@ -25,6 +25,8 @@ import type {
   RemoveAssignedSlotResult,
   MarkReadyForReviewInput,
   MarkReadyForReviewResult,
+  ProcessScheduleInput,
+  ProcessScheduleResult,
 } from "@/types/scheduleSlot.types";
 
 export class SlotAssignmentAuthenticationError extends Error {
@@ -698,6 +700,142 @@ export class ScheduleSlotAssignmentService {
 
     // 7. Commit atomic update
     const result = await this.repo.commitMarkReadyForReview({
+      studentId: input.studentId,
+      termId: input.termId,
+      totalCreditHours,
+    });
+
+    return result;
+  }
+
+  /**
+   * Requirement 81: Process a valid advising schedule.
+   * Processing finalizes the schedule. It is blocked while any slot-change request
+   * is Pending or while a required approval or payment choice remains unresolved.
+   */
+  async processSchedule(
+    actor: IUserDocument | null,
+    input: ProcessScheduleInput
+  ): Promise<ProcessScheduleResult> {
+    this.authorizeStaff(actor);
+
+    // 1. Validate student
+    const student = await this.repo.findStudent(input.studentId);
+    if (!student) {
+      throw new SlotAssignmentNotFoundError(`Student '${input.studentId}' was not found`);
+    }
+    if (student.accountStatus !== "active") {
+      throw new SlotAssignmentValidationError("Student account is not active");
+    }
+    if (student.role !== "advisingStudent") {
+      throw new SlotAssignmentStudentRoleError("Processing applies only to advising students");
+    }
+
+    // 2. Validate academic term and advising deadline
+    const term = await this.repo.findTerm(input.termId);
+    if (!term) {
+      throw new SlotAssignmentNotFoundError(`Academic term '${input.termId}' was not found`);
+    }
+    if (isDeadlinePassed(term.advisingDeadline)) {
+      throw new SlotAssignmentDeadlineError();
+    }
+
+    // 3. Validate schedule exists and state
+    const schedule = await this.repo.findSchedule(input.studentId, input.termId);
+    if (!schedule) {
+      throw new SlotAssignmentNotFoundError(
+        `Schedule for student '${input.studentId}' in term '${input.termId}' was not found`
+      );
+    }
+
+    if (schedule.status === "processed") {
+      throw new SlotAssignmentValidationError("Schedule is already processed.");
+    }
+
+    const assignedSlots = schedule.assignedSlots || [];
+    if (assignedSlots.length === 0) {
+      throw new SlotAssignmentValidationError(
+        "Cannot process an empty schedule. Assign required course slots first."
+      );
+    }
+
+    // 4. Validate blocking requests (Requirement 81 core constraint)
+    const blocking = await this.repo.findBlockingRequests(input.studentId, input.termId);
+    if (blocking.pendingSlotChangesCount > 0) {
+      throw new SlotAssignmentValidationError(
+        `Cannot process schedule while ${blocking.pendingSlotChangesCount} slot-change request(s) remain pending.`
+      );
+    }
+    if (blocking.unresolvedExtraHoursCount > 0) {
+      throw new SlotAssignmentValidationError(
+        `Cannot process schedule while ${blocking.unresolvedExtraHoursCount} extra-hours request(s) or payment choices remain unresolved.`
+      );
+    }
+
+    // 5. Validate component completeness for every course
+    const distinctCourseCodes = [...new Set(assignedSlots.map((s) => s.courseCode))].sort();
+
+    for (const courseCode of distinctCourseCodes) {
+      const offering = await this.repo.findCourseOffering(input.termId, courseCode);
+      if (!offering || !offering.isPublished) {
+        throw new SlotAssignmentValidationError(
+          `No published course offering found for course '${courseCode}' in this term.`
+        );
+      }
+
+      const publishedSlotTypes = [...new Set(offering.slots.map((s) => s.type.toLowerCase()))];
+      const courseAssignedSlots = assignedSlots.filter((s) => s.courseCode === courseCode);
+      const assignedSlotTypes = courseAssignedSlots.map((s) => s.type.toLowerCase());
+
+      for (const requiredType of publishedSlotTypes) {
+        const count = assignedSlotTypes.filter((t) => t === requiredType).length;
+        if (count === 0) {
+          throw new SlotAssignmentValidationError(
+            `Cannot process schedule: ${courseCode} is missing its required ${requiredType} slot.`
+          );
+        }
+        if (count > 1) {
+          throw new SlotAssignmentValidationError(
+            `Cannot process schedule: multiple ${requiredType} slots assigned for ${courseCode}.`
+          );
+        }
+      }
+
+      for (const slot of courseAssignedSlots) {
+        const canonicalSlot = offering.slots.find((cand) => cand.slotId === slot.slotId);
+        if (!canonicalSlot) {
+          throw new SlotAssignmentValidationError(
+            `Assigned slot ${slot.slotId} is no longer available in the published offering for ${courseCode}.`
+          );
+        }
+      }
+    }
+
+    // 6. Timetable clash detection among all assigned slots
+    for (let i = 0; i < assignedSlots.length; i++) {
+      for (let j = i + 1; j < assignedSlots.length; j++) {
+        const slotA = assignedSlots[i];
+        const slotB = assignedSlots[j];
+
+        if (slotA.day === slotB.day) {
+          if (isTimeOverlapping(slotA.startTime, slotA.endTime, slotB.startTime, slotB.endTime)) {
+            throw new SlotAssignmentClashError(
+              `Cannot process schedule due to timetable clash between ${slotA.courseCode} (${slotA.type}) and ${slotB.courseCode} (${slotB.type}) on ${slotA.day} at ${slotA.startTime}–${slotA.endTime}.`
+            );
+          }
+        }
+      }
+    }
+
+    // 7. Canonical credit hours calculation
+    const courseDocs = await this.repo.findCoursesByCodes(distinctCourseCodes);
+    const totalCreditHours = courseDocs.reduce(
+      (sum, c) => sum + (typeof c.creditHours === "number" ? c.creditHours : 0),
+      0
+    );
+
+    // 8. Commit atomic update
+    const result = await this.repo.commitProcessSchedule({
       studentId: input.studentId,
       termId: input.termId,
       totalCreditHours,

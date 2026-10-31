@@ -11,7 +11,11 @@ import { Course, type ICourseDocument } from "@/models/Course";
 import { CourseOffering, type ICourseOfferingDocument } from "@/models/CourseOffering";
 import { Schedule, type ScheduleDocument } from "@/models/Schedule";
 import type { ScheduleStatus } from "@/constants";
-import type { AssignedSlotDTO, MarkReadyForReviewResult } from "@/types/scheduleSlot.types";
+import type {
+  AssignedSlotDTO,
+  MarkReadyForReviewResult,
+  ProcessScheduleResult,
+} from "@/types/scheduleSlot.types";
 
 export class SlotReservationConflictError extends Error {
   constructor(message: string) {
@@ -457,6 +461,117 @@ export class ScheduleSlotAssignmentRepository {
           {
             $set: {
               workflowStatus: "readyForStudentReview",
+              workflowUpdatedAt: new Date(),
+            },
+          },
+          { session }
+        ).exec();
+
+        return schedule;
+      });
+
+      return {
+        scheduleId: updatedSchedule._id.toString(),
+        studentId: updatedSchedule.studentId,
+        termId: input.termId,
+        status: updatedSchedule.status as ScheduleStatus,
+        version: updatedSchedule.version,
+        totalCreditHours: updatedSchedule.totalCreditHours,
+      };
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /**
+   * Requirement 81: Check for any pending slot-change requests or unresolved extra-hours requests.
+   */
+  async findBlockingRequests(
+    studentId: string,
+    termId: string
+  ): Promise<{ pendingSlotChangesCount: number; unresolvedExtraHoursCount: number }> {
+    await connectToDatabase();
+    const termObjectId = Types.ObjectId.isValid(termId) ? new Types.ObjectId(termId) : null;
+    const termQuery = termObjectId ? { $in: [termObjectId, termId] } : termId;
+
+    let pendingSlotChangesCount = 0;
+    try {
+      pendingSlotChangesCount = await mongoose.connection
+        .collection("slot_change_requests")
+        .countDocuments({
+          studentId,
+          term: termQuery,
+          status: "pending",
+        });
+    } catch {
+      // Collection may not exist yet in fresh database
+      pendingSlotChangesCount = 0;
+    }
+
+    let unresolvedExtraHoursCount = 0;
+    try {
+      unresolvedExtraHoursCount = await mongoose.connection
+        .collection("extra_hours_requests")
+        .countDocuments({
+          studentId,
+          term: termQuery,
+          status: { $in: ["pending", "awaitingPaymentChoice"] },
+        });
+    } catch {
+      // Collection may not exist yet in fresh database
+      unresolvedExtraHoursCount = 0;
+    }
+
+    return {
+      pendingSlotChangesCount,
+      unresolvedExtraHoursCount,
+    };
+  }
+
+  /**
+   * Requirement 81: Atomically process and finalize an advising student's schedule.
+   * Updates Schedule status to "processed", validationStatus, version, and User workflowStatus to "processed".
+   */
+  async commitProcessSchedule(input: {
+    studentId: string;
+    termId: string;
+    totalCreditHours: number;
+  }): Promise<ProcessScheduleResult> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(input.termId)) {
+      throw new Error(`Invalid term ID '${input.termId}'`);
+    }
+
+    const termObjectId = new Types.ObjectId(input.termId);
+    const session = await mongoose.startSession();
+
+    try {
+      const updatedSchedule = await session.withTransaction(async () => {
+        const schedule = await Schedule.findOneAndUpdate(
+          { studentId: input.studentId, term: termObjectId },
+          {
+            $set: {
+              status: "processed",
+              totalCreditHours: input.totalCreditHours,
+              "validationStatus.isValid": true,
+              "validationStatus.issues": [],
+            },
+            $inc: { version: 1 },
+          },
+          { new: true, session }
+        ).exec();
+
+        if (!schedule) {
+          throw new SlotReservationConflictError(
+            `Schedule for student '${input.studentId}' was not found.`
+          );
+        }
+
+        await User.updateOne(
+          { studentId: input.studentId },
+          {
+            $set: {
+              workflowStatus: "processed",
               workflowUpdatedAt: new Date(),
             },
           },

@@ -3,7 +3,7 @@
 /**
  * File overview: Controls the Student Schedule page states, including fetching,
  * loading, failures, refresh, and navigation back to the dashboard.
- * Includes staff action to mark an advising schedule ready for student review (Requirement 80).
+ * Includes staff actions to mark ready for review (Req 80) and process/finalize schedule (Req 81).
  */
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -35,9 +35,16 @@ export default function StudentScheduleScreen({
   const router = useRouter();
   const { isLoading, isRefreshing, data, error, refresh } = useStudentSchedule(query);
   const [selectedTerm, setSelectedTerm] = useState("");
+
+  // Requirement 80: Mark ready for review state
   const [isMarkingReady, setIsMarkingReady] = useState(false);
   const [markReadyError, setMarkReadyError] = useState<string | null>(null);
   const [markReadySuccess, setMarkReadySuccess] = useState<string | null>(null);
+
+  // Requirement 81: Process schedule state
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processError, setProcessError] = useState<string | null>(null);
+  const [processSuccess, setProcessSuccess] = useState<string | null>(null);
 
   const termChoices = error?.terms ?? [];
   const activeSelectedTerm = termChoices.some((term) => term.id === selectedTerm)
@@ -83,10 +90,51 @@ export default function StudentScheduleScreen({
     }
   }
 
+  async function handleProcessSchedule() {
+    if (!data) return;
+    setIsProcessing(true);
+    setProcessError(null);
+    setProcessSuccess(null);
+
+    try {
+      const res = await fetch("/api/schedules/advising/process", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          studentId: data.student.studentId,
+          termId: data.term.id,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to process schedule.");
+      }
+
+      setProcessSuccess("Schedule successfully processed and finalized.");
+      refresh();
+      window.dispatchEvent(new Event("schedule-updated"));
+    } catch (err: unknown) {
+      setProcessError(
+        err instanceof Error ? err.message : "Failed to process schedule."
+      );
+    } finally {
+      setIsProcessing(false);
+    }
+  }
+
   const canMarkReady = Boolean(
     data?.isStaffView &&
     data.student.role === "advisingStudent" &&
     (data.status === "draft" || data.status === "reopened")
+  );
+
+  const canProcess = Boolean(
+    data?.isStaffView &&
+    data.student.role === "advisingStudent" &&
+    data.status === "readyForStudentReview"
   );
 
   const headerAction = (
@@ -104,6 +152,21 @@ export default function StudentScheduleScreen({
           )}
         >
           {isMarkingReady ? "Marking ready…" : "Mark ready for student review"}
+        </button>
+      )}
+      {canProcess && (
+        <button
+          type="button"
+          disabled={isBusy || isProcessing || (data?.slots.length ?? 0) === 0}
+          onClick={handleProcessSchedule}
+          className={cx(
+            "inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium transition-colors min-h-[38px]",
+            (data?.slots.length ?? 0) > 0 && !isProcessing && !isBusy
+              ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
+              : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
+          )}
+        >
+          {isProcessing ? "Processing…" : "Process schedule"}
         </button>
       )}
       <SecondaryButton size="sm" onClick={refresh} disabled={isBusy}>
@@ -192,6 +255,16 @@ export default function StudentScheduleScreen({
             {markReadySuccess && (
               <Alert tone="success">
                 {markReadySuccess}
+              </Alert>
+            )}
+            {processError && (
+              <Alert tone="error">
+                {processError}
+              </Alert>
+            )}
+            {processSuccess && (
+              <Alert tone="success">
+                {processSuccess}
               </Alert>
             )}
             <StudentScheduleView schedule={data} title={title} headerAction={headerAction} />
