@@ -38,6 +38,17 @@ export default function CourseSlotsViewer({
   const [isLoading, setIsLoading] = useState<boolean>(!initialData && Boolean(offeringId || (termId && courseCode)));
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState<number>(0);
+  const [fadeState, setFadeState] = useState<"visible" | "fading-out">("visible");
+  const targetKey = `${offeringId || ""}:${termId || ""}:${courseCode || ""}`;
+  const [currentKey, setCurrentKey] = useState<string>(targetKey);
+
+  // When course selection changes while data exists, transition to fade-out during render
+  if (targetKey !== currentKey) {
+    setCurrentKey(targetKey);
+    if (data) {
+      setFadeState("fading-out");
+    }
+  }
 
   const [typeFilter, setTypeFilter] = useState<SlotFilterType>("all");
   const [availableOnly, setAvailableOnly] = useState<boolean>(false);
@@ -53,37 +64,52 @@ export default function CourseSlotsViewer({
     }
 
     let isCancelled = false;
-    queueMicrotask(() => {
-      if (!isCancelled) {
-        setIsLoading(true);
-        setError(null);
-      }
-    });
+    let inTimer: NodeJS.Timeout | null = null;
 
     const endpoint = offeringId
       ? `/api/course-offerings/${encodeURIComponent(offeringId)}/slots`
       : `/api/course-offerings/slots?termId=${encodeURIComponent(termId!)}&courseCode=${encodeURIComponent(courseCode!)}`;
 
-    fetch(endpoint, { cache: "no-store", credentials: "same-origin" })
+    // Allow 200ms for fade-out to finish smoothly before swapping data
+    const fadeOutDelay = new Promise<void>((resolve) => {
+      setTimeout(resolve, 200);
+    });
+
+    const fetchPromise = fetch(endpoint, { cache: "no-store", credentials: "same-origin" })
       .then(async (res) => {
         const json = await res.json().catch(() => null);
-        if (isCancelled) return;
-
         if (!res.ok || !json?.success) {
           throw new Error(json?.error || "Unable to load course slots.");
         }
+        return json.data as CourseSlotsCapacityResponse;
+      });
 
-        setData(json.data as CourseSlotsCapacityResponse);
+    Promise.all([fetchPromise, fadeOutDelay])
+      .then(([newData]) => {
+        if (isCancelled) return;
+        setData(newData);
+        setTypeFilter("all");
+        setAvailableOnly(false);
+        setError(null);
         setIsLoading(false);
+
+        // Trigger smooth fade-in once new data is mounted at opacity 0
+        inTimer = setTimeout(() => {
+          if (!isCancelled) {
+            setFadeState("visible");
+          }
+        }, 40);
       })
       .catch((err: unknown) => {
         if (isCancelled) return;
         setError(err instanceof Error ? err.message : "Unable to load course slots.");
         setIsLoading(false);
+        setFadeState("visible");
       });
 
     return () => {
       isCancelled = true;
+      if (inTimer) clearTimeout(inTimer);
     };
   }, [offeringId, termId, courseCode, reloadToken, initialData]);
 
@@ -101,11 +127,11 @@ export default function CourseSlotsViewer({
     });
   }, [data, typeFilter, availableOnly]);
 
-  if (isLoading) {
+  if (isLoading && !data) {
     return <Alert tone="neutral">Loading available course slots with remaining capacities…</Alert>;
   }
 
-  if (error) {
+  if (error && !data) {
     return (
       <Alert tone="error" title="Unable to load course slots">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -140,7 +166,25 @@ export default function CourseSlotsViewer({
       : "All cohorts";
 
   return (
-    <div className={cx("space-y-6 rounded-md border border-hairline bg-canvas p-6", className)}>
+    <div
+      className={cx(
+        "space-y-6 rounded-md border border-hairline bg-canvas p-6 transition-all duration-300 ease-out",
+        fadeState === "fading-out"
+          ? "opacity-0 -translate-y-1 duration-200 ease-in pointer-events-none"
+          : "opacity-100 translate-y-0 duration-300 ease-out",
+        className
+      )}
+    >
+      {error ? (
+        <Alert tone="error" title="Unable to refresh course slots">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <span>{error}</span>
+            <SecondaryButton size="sm" onClick={handleRetry}>
+              Retry
+            </SecondaryButton>
+          </div>
+        </Alert>
+      ) : null}
       {/* Header and metadata */}
       <div className="flex flex-col gap-4 border-b border-hairline pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div>

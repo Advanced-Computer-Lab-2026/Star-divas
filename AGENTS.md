@@ -170,6 +170,11 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 31 Oct 2026: Refined course switching in Requirement 75 to full smooth fade-out and fade-in transitions across `CourseSlotsViewer` (`src/components/course-offerings/courseSlotsViewer.tsx`), `StaffCourseSlotsPanel` (`src/components/course-offerings/staffCourseSlotsPanel.tsx`), and Coordinator course offerings page (`src/app/coordinator/course-offerings/page.tsx`):
+  - Added true cross-fade sequencing: when switching to a different course, the current course smoothly fades out (`opacity-0 -translate-y-1 duration-200 ease-in`), the data swaps while invisible, and the newly selected course smoothly fades in (`opacity-100 translate-y-0 duration-300 ease-out`).
+  - Combined with the CSS grid collapse/expand pattern from `src/app/admin/course-offerings/page.tsx:L472-L475` for smooth opening/closing of the slots panel.
+  - Verification: `npm run lint` clean (0 errors, 0 warnings), all 260 unit/integration tests passed (`npm test`), and `npm run build` passed with code 0.
+
 - 24 Oct 2026: Generated a launch brag video and social media assets using `/brag` and Hyperframes:
   - Plan and Storyboard (`brag-output/brag-plan.md`): Defined the creative angle ("Advising Day at GUC — Zero paper. Zero line-ups. 100% verified"), 4-beat storyboard (The Chaos of Advising, Instant Weekly Timetable Grid, Live Offering Capacities & Group Swaps, Official Verification & PDF Export), 18s duration, color tokens from `src/constants/design.ts`, and audio direction.
   - Composition Brief (`brag-output/composition-brief.md`): Structured the Hyperframes contract mapping to GUC schedule requirements (Reqs 31-34, 49, 75), typography floor, and beat/cue syncing (`happy-beats-business-moves-vol-1-by-ende-dot-app.mp3`).
