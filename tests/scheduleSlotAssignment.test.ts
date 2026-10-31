@@ -1569,3 +1569,199 @@ test("Requirement 80: throws if timetable clash exists between assigned slots", 
     SlotAssignmentClashError
   );
 });
+
+
+// ==========================================
+// Requirement 81 Unit Tests: Process Schedule
+// ==========================================
+
+test("Requirement 81: successfully processes and finalizes a valid advising schedule", async () => {
+  const readySchedule = {
+    _id: "6ae4beb7e943ef3b1b133999",
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "readyForStudentReview",
+    version: 2,
+    assignedSlots: [
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-L-G1",
+        type: "lecture",
+        day: "Saturday",
+        startTime: "08:15",
+        endTime: "09:45",
+        room: "H1",
+      },
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-T-G1",
+        type: "tutorial",
+        day: "Sunday",
+        startTime: "10:00",
+        endTime: "11:30",
+        room: "C6.201",
+      },
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-B-G1",
+        type: "lab",
+        day: "Tuesday",
+        startTime: "11:45",
+        endTime: "13:15",
+        room: "C6.101",
+      },
+    ],
+  } as unknown as ScheduleDocument;
+
+  const offering = createMockOffering(true);
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => readySchedule,
+    findCourseOffering: async () => offering,
+    findCoursesByCodes: async () => [{ code: "CSEN 701", creditHours: 4 }],
+    findBlockingRequests: async () => ({
+      pendingSlotChangesCount: 0,
+      unresolvedExtraHoursCount: 0,
+    }),
+    commitProcessSchedule: async (input: { studentId: string; termId: string; totalCreditHours: number }) => ({
+      scheduleId: "6ae4beb7e943ef3b1b133999",
+      studentId: input.studentId,
+      termId: input.termId,
+      status: "processed" as const,
+      version: 3,
+      totalCreditHours: input.totalCreditHours,
+    }),
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  const result = await service.processSchedule(staff, {
+    studentId: "64-10001",
+    termId: "6ae4beb7e943ef3b1b133976",
+  });
+
+  assert.equal(result.studentId, "64-10001");
+  assert.equal(result.status, "processed");
+  assert.equal(result.version, 3);
+  assert.equal(result.totalCreditHours, 4);
+});
+
+test("Requirement 81: blocks processing while slot-change requests are pending", async () => {
+  const readySchedule = {
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "readyForStudentReview",
+    assignedSlots: [
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-L-G1",
+        type: "lecture",
+        day: "Saturday",
+        startTime: "08:15",
+        endTime: "09:45",
+      },
+    ],
+  } as unknown as ScheduleDocument;
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => readySchedule,
+    findBlockingRequests: async () => ({
+      pendingSlotChangesCount: 1, // Pending slot change!
+      unresolvedExtraHoursCount: 0,
+    }),
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("advisor");
+
+  await assert.rejects(
+    service.processSchedule(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentValidationError
+  );
+});
+
+test("Requirement 81: blocks processing while extra-hours approval or payment choice is unresolved", async () => {
+  const readySchedule = {
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "readyForStudentReview",
+    assignedSlots: [
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-L-G1",
+        type: "lecture",
+        day: "Saturday",
+        startTime: "08:15",
+        endTime: "09:45",
+      },
+    ],
+  } as unknown as ScheduleDocument;
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => readySchedule,
+    findBlockingRequests: async () => ({
+      pendingSlotChangesCount: 0,
+      unresolvedExtraHoursCount: 1, // Unresolved extra-hours!
+    }),
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  await assert.rejects(
+    service.processSchedule(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentValidationError
+  );
+});
+
+test("Requirement 81: throws if schedule is already processed", async () => {
+  const processedSchedule = {
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "processed",
+    assignedSlots: [{ slotId: "CSEN701-L-G1" }],
+  } as unknown as ScheduleDocument;
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => processedSchedule,
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  await assert.rejects(
+    service.processSchedule(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentValidationError
+  );
+});
+
+test("Requirement 81: throws if actor is student role", async () => {
+  const service = new ScheduleSlotAssignmentService({} as ScheduleSlotAssignmentRepository);
+  const student = createMockActor("advisingStudent");
+
+  await assert.rejects(
+    service.processSchedule(student, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentAuthorizationError
+  );
+});

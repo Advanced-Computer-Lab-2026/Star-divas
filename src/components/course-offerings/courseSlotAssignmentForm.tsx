@@ -62,6 +62,11 @@ export default function CourseSlotAssignmentForm({
   const [markReadyError, setMarkReadyError] = useState<string | null>(null);
   const [markReadySuccess, setMarkReadySuccess] = useState<string | null>(null);
 
+  // Requirement 81: Process schedule state
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [processError, setProcessError] = useState<string | null>(null);
+  const [processSuccess, setProcessSuccess] = useState<string | null>(null);
+
   const formId = useId();
 
   // Load student's current schedule slots to detect clashes and already-assigned courses
@@ -376,6 +381,42 @@ export default function CourseSlotAssignmentForm({
     }
   };
 
+  // Requirement 81: Process and finalize schedule
+  const handleProcessSchedule = async () => {
+    setIsProcessing(true);
+    setProcessError(null);
+    setProcessSuccess(null);
+
+    try {
+      const res = await fetch("/api/schedules/advising/process", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          studentId,
+          termId,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to process schedule.");
+      }
+
+      setProcessSuccess("Schedule successfully processed and finalized.");
+      setScheduleStatus("processed");
+      window.dispatchEvent(new Event("schedule-updated"));
+      if (onAssigned) onAssigned();
+    } catch (err: unknown) {
+      setProcessError(
+        err instanceof Error ? err.message : "Failed to process schedule."
+      );
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   const renderReadinessPanel = () => {
     if (existingSlots.length === 0) return null;
     const isReadyOrProcessed = scheduleStatus === "readyForStudentReview" || scheduleStatus === "processed";
@@ -389,7 +430,7 @@ export default function CourseSlotAssignmentForm({
                 Schedule Status
               </span>
               <StatusBadge
-                tone={isReadyOrProcessed ? "success" : "info"}
+                tone={scheduleStatus === "processed" ? "success" : "info"}
                 size="sm"
                 dot
               >
@@ -406,7 +447,7 @@ export default function CourseSlotAssignmentForm({
               {scheduleStatus === "readyForStudentReview"
                 ? "This completed schedule is accessible to the advising student in read-only mode."
                 : scheduleStatus === "processed"
-                ? "This schedule has been processed."
+                ? "This schedule has been processed and finalized."
                 : "When all required course components are assigned without timetable clashes, mark the schedule ready for student review."}
             </p>
           </div>
@@ -426,6 +467,22 @@ export default function CourseSlotAssignmentForm({
               {isMarkingReady ? "Marking ready…" : "Mark ready for student review"}
             </button>
           )}
+
+          {scheduleStatus === "readyForStudentReview" && (
+            <button
+              type="button"
+              disabled={isProcessing}
+              onClick={handleProcessSchedule}
+              className={cx(
+                "inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors min-h-[44px]",
+                !isProcessing
+                  ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
+                  : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
+              )}
+            >
+              {isProcessing ? "Processing…" : "Process schedule"}
+            </button>
+          )}
         </div>
 
         {markReadyError && (
@@ -436,6 +493,16 @@ export default function CourseSlotAssignmentForm({
         {markReadySuccess && (
           <Alert tone="success">
             {markReadySuccess}
+          </Alert>
+        )}
+        {processError && (
+          <Alert tone="error">
+            {processError}
+          </Alert>
+        )}
+        {processSuccess && (
+          <Alert tone="success">
+            {processSuccess}
           </Alert>
         )}
       </div>

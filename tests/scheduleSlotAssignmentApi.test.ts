@@ -5,6 +5,7 @@ import { POST as assignSlotsRoute } from "@/app/api/schedules/advising/assign-sl
 import { POST as changeSlotRoute } from "@/app/api/schedules/advising/change-slot/route";
 import { POST as removeSlotRoute } from "@/app/api/schedules/advising/remove-slot/route";
 import { POST as readyForReviewRoute } from "@/app/api/schedules/advising/ready-for-review/route";
+import { POST as processRoute } from "@/app/api/schedules/advising/process/route";
 import {
   scheduleSlotAssignmentService,
   SlotAssignmentAuthorizationError,
@@ -570,5 +571,108 @@ test("API POST /api/schedules/advising/ready-for-review: returns 200 on success"
   } finally {
     scheduleSlotAssignmentService.authorizeStaff = origAuth;
     scheduleSlotAssignmentService.markReadyForReview = original;
+  }
+});
+
+
+// ==========================================
+// Requirement 81 API Tests: Process Schedule
+// ==========================================
+
+test("API POST /api/schedules/advising/process: returns 401 when unauthenticated", async () => {
+  const req = new Request("http://localhost:3000/api/schedules/advising/process", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+  });
+  const res = await processRoute(req);
+  assert.equal(res.status, 401);
+  const json = await res.json();
+  assert.equal(json.error, "Authentication required");
+});
+
+test("API POST /api/schedules/advising/process: returns 403 when forbidden", async () => {
+  const origAuth = scheduleSlotAssignmentService.authorizeStaff;
+  scheduleSlotAssignmentService.authorizeStaff = () => {
+    throw new SlotAssignmentAuthorizationError("Access denied");
+  };
+
+  try {
+    const req = new Request("http://localhost:3000/api/schedules/advising/process", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: "64-10001",
+        termId: "6ae4beb7e943ef3b1b133976",
+      }),
+    });
+    const res = await processRoute(req);
+    assert.equal(res.status, 403);
+    const json = await res.json();
+    assert.equal(json.error, "Access denied");
+  } finally {
+    scheduleSlotAssignmentService.authorizeStaff = origAuth;
+  }
+});
+
+test("API POST /api/schedules/advising/process: returns 400 when invalid payload", async () => {
+  const origAuth = scheduleSlotAssignmentService.authorizeStaff;
+  scheduleSlotAssignmentService.authorizeStaff = () => {};
+
+  try {
+    const req = new Request("http://localhost:3000/api/schedules/advising/process", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: "invalid",
+        termId: "bad",
+      }),
+    });
+    const res = await processRoute(req);
+    assert.equal(res.status, 400);
+    const json = await res.json();
+    assert.equal(json.error, "Validation failed");
+  } finally {
+    scheduleSlotAssignmentService.authorizeStaff = origAuth;
+  }
+});
+
+test("API POST /api/schedules/advising/process: returns 200 on success", async () => {
+  const origAuth = scheduleSlotAssignmentService.authorizeStaff;
+  const original = scheduleSlotAssignmentService.processSchedule;
+  scheduleSlotAssignmentService.authorizeStaff = () => {};
+
+  const mockResult = {
+    scheduleId: "6ae4beb7e943ef3b1b133999",
+    studentId: "64-10001",
+    termId: "6ae4beb7e943ef3b1b133976",
+    status: "processed" as const,
+    version: 3,
+    totalCreditHours: 8,
+  };
+
+  scheduleSlotAssignmentService.processSchedule = async () => mockResult;
+
+  try {
+    const req = new Request("http://localhost:3000/api/schedules/advising/process", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: "64-10001",
+        termId: "6ae4beb7e943ef3b1b133976",
+      }),
+    });
+    const res = await processRoute(req);
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.equal(json.success, true);
+    assert.equal(json.data.status, "processed");
+    assert.equal(json.data.version, 3);
+  } finally {
+    scheduleSlotAssignmentService.authorizeStaff = origAuth;
+    scheduleSlotAssignmentService.processSchedule = original;
   }
 });

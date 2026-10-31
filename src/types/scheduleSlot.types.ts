@@ -87,3 +87,17 @@ export interface MarkReadyForReviewResult {
   totalCreditHours: number;
 }
 
+
+export interface ProcessScheduleInput {
+  studentId: string;
+  termId: string;
+}
+
+export interface ProcessScheduleResult {
+  scheduleId: string;
+  studentId: string;
+  termId: string;
+  status: ScheduleStatus;
+  version: number;
+  totalCreditHours: number;
+}
