@@ -53,3 +53,22 @@ export interface ChangeAssignedSlotResult {
   scheduleStatus: ScheduleStatus;
   version: number;
 }
+
+export interface RemoveAssignedSlotInput {
+  studentId: string;
+  termId: string;
+  courseCode: string;
+  slotId: string;
+}
+
+export interface RemoveAssignedSlotResult {
+  scheduleId: string;
+  studentId: string;
+  termId: string;
+  courseCode: string;
+  removedSlotId: string;
+  assignedSlots: AssignedSlotDTO[];
+  totalCreditHours: number;
+  scheduleStatus: ScheduleStatus;
+  version: number;
+}

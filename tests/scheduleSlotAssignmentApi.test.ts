@@ -3,6 +3,7 @@ import test from "node:test";
 import { Types } from "mongoose";
 import { POST as assignSlotsRoute } from "@/app/api/schedules/advising/assign-slots/route";
 import { POST as changeSlotRoute } from "@/app/api/schedules/advising/change-slot/route";
+import { POST as removeSlotRoute } from "@/app/api/schedules/advising/remove-slot/route";
 import {
   scheduleSlotAssignmentService,
   SlotAssignmentAuthorizationError,
@@ -368,5 +369,102 @@ test("API POST /api/schedules/advising/change-slot: returns 200 on success", asy
   } finally {
     scheduleSlotAssignmentService.authorizeStaff = origAuth;
     scheduleSlotAssignmentService.changeAssignedSlot = original;
+  }
+});
+
+
+// =============================================================================
+// REQUIREMENT 78: REMOVE ASSIGNED SLOT API TESTS
+// =============================================================================
+
+test("API POST /api/schedules/advising/remove-slot: returns 401 when unauthenticated", async () => {
+  const req = new Request("http://localhost:3000/api/schedules/advising/remove-slot", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+      courseCode: "CSEN 701",
+      slotId: "CSEN701-T-G1",
+    }),
+  });
+  const res = await removeSlotRoute(req);
+  assert.equal(res.status, 401);
+  const json = await res.json();
+  assert.equal(json.error, "Authentication required");
+});
+
+test("API POST /api/schedules/advising/remove-slot: returns 400 on validation failure (missing slotId)", async () => {
+  const origAuth = scheduleSlotAssignmentService.authorizeStaff;
+  scheduleSlotAssignmentService.authorizeStaff = () => {};
+
+  try {
+    const req = new Request("http://localhost:3000/api/schedules/advising/remove-slot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: "64-10001",
+        termId: "6ae4beb7e943ef3b1b133976",
+        courseCode: "CSEN 701",
+      }),
+    });
+    const res = await removeSlotRoute(req);
+    assert.equal(res.status, 400);
+    const json = await res.json();
+    assert.equal(json.error, "Validation failed");
+  } finally {
+    scheduleSlotAssignmentService.authorizeStaff = origAuth;
+  }
+});
+
+test("API POST /api/schedules/advising/remove-slot: returns 200 on successful removal", async () => {
+  const origAuth = scheduleSlotAssignmentService.authorizeStaff;
+  const original = scheduleSlotAssignmentService.removeAssignedSlot;
+  scheduleSlotAssignmentService.authorizeStaff = () => {};
+
+  const mockResult = {
+    scheduleId: new Types.ObjectId().toString(),
+    studentId: "64-10001",
+    termId: "6ae4beb7e943ef3b1b133976",
+    courseCode: "CSEN 701",
+    removedSlotId: "CSEN701-T-G1",
+    assignedSlots: [
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-L-G1",
+        type: "lecture" as const,
+        day: "Saturday" as const,
+        startTime: "08:15",
+        endTime: "09:45",
+        room: "H1",
+      },
+    ],
+    totalCreditHours: 6,
+    scheduleStatus: "draft" as const,
+    version: 2,
+  };
+
+  scheduleSlotAssignmentService.removeAssignedSlot = async () => mockResult;
+
+  try {
+    const req = new Request("http://localhost:3000/api/schedules/advising/remove-slot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: "64-10001",
+        termId: "6ae4beb7e943ef3b1b133976",
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-T-G1",
+      }),
+    });
+    const res = await removeSlotRoute(req);
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.equal(json.success, true);
+    assert.equal(json.data.removedSlotId, "CSEN701-T-G1");
+    assert.equal(json.data.assignedSlots.length, 1);
+  } finally {
+    scheduleSlotAssignmentService.authorizeStaff = origAuth;
+    scheduleSlotAssignmentService.removeAssignedSlot = original;
   }
 });

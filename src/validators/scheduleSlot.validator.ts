@@ -48,3 +48,18 @@ export const changeAssignedSlotSchema = z
   });
 
 export type ChangeAssignedSlotSchema = z.infer<typeof changeAssignedSlotSchema>;
+
+export const removeAssignedSlotSchema = z.object({
+  studentId: z
+    .string()
+    .trim()
+    .regex(FORMAT_PATTERNS.STUDENT_ID, "Invalid student ID format (must be XX-XXXX or XX-XXXXX)"),
+  termId: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-fA-F]{24}$/, "termId must be a 24-character hexadecimal ObjectId"),
+  courseCode: z.string().trim().min(1, "Course code is required"),
+  slotId: z.string().trim().min(1, "Slot ID is required"),
+});
+
+export type RemoveAssignedSlotSchema = z.infer<typeof removeAssignedSlotSchema>;

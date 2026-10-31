@@ -52,6 +52,10 @@ export default function CourseSlotAssignmentForm({
   const [changeSlotError, setChangeSlotError] = useState<string | null>(null);
   const [changeSlotSuccess, setChangeSlotSuccess] = useState<string | null>(null);
 
+  // Requirement 78: Remove slot state
+  const [removingSlotId, setRemovingSlotId] = useState<string | null>(null);
+  const [isRemovingSlot, setIsRemovingSlot] = useState<boolean>(false);
+
   const formId = useId();
 
   // Load student's current schedule slots to detect clashes and already-assigned courses
@@ -289,6 +293,44 @@ export default function CourseSlotAssignmentForm({
     }
   };
 
+  const handleRemoveSlot = async (slotId: string) => {
+    setIsRemovingSlot(true);
+    setChangeSlotError(null);
+    setChangeSlotSuccess(null);
+
+    try {
+      const res = await fetch("/api/schedules/advising/remove-slot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          studentId,
+          termId,
+          courseCode,
+          slotId,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to remove assigned slot.");
+      }
+
+      setChangeSlotSuccess(`Successfully removed slot ${slotId}.`);
+      setRemovingSlotId(null);
+      setReloadScheduleToken((prev) => prev + 1);
+      window.dispatchEvent(new Event("schedule-updated"));
+      if (onAssigned) onAssigned();
+    } catch (err: unknown) {
+      setChangeSlotError(
+        err instanceof Error ? err.message : "Failed to remove assigned slot."
+      );
+    } finally {
+      setIsRemovingSlot(false);
+    }
+  };
+
   if (isLoadingSchedule) {
     return (
       <div className="rounded-md border border-hairline bg-surface-soft p-4 text-sm text-muted">
@@ -340,6 +382,7 @@ export default function CourseSlotAssignmentForm({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
             {alreadyAssignedSlots.map((slot) => {
               const isSelectedForChange = changingSlotId === slot.slotId;
+              const isPendingRemoval = removingSlotId === slot.slotId;
               return (
                 <div
                   key={slot.slotId}
@@ -347,6 +390,8 @@ export default function CourseSlotAssignmentForm({
                     "rounded-md border p-3 text-sm transition-colors",
                     isSelectedForChange
                       ? "border-primary bg-surface-strong shadow-xs"
+                      : isPendingRemoval
+                      ? "border-signature-coral/40 bg-signature-peach/5"
                       : "border-hairline bg-canvas"
                   )}
                 >
@@ -363,7 +408,7 @@ export default function CourseSlotAssignmentForm({
                     Room: <span className="font-medium text-ink">{slot.room}</span>
                   </div>
 
-                  <div className="mt-3 pt-2 border-t border-hairline">
+                  <div className="mt-3 pt-2 border-t border-hairline flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -372,21 +417,71 @@ export default function CourseSlotAssignmentForm({
                           setSelectedReplacementSlotId(null);
                         } else {
                           setChangingSlotId(slot.slotId);
+                          setRemovingSlotId(null);
                           setSelectedReplacementSlotId(null);
                           setChangeSlotError(null);
                           setChangeSlotSuccess(null);
                         }
                       }}
                       className={cx(
-                        "w-full inline-flex items-center justify-center rounded px-3 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
+                        "flex-1 inline-flex items-center justify-center rounded px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
                         isSelectedForChange
                           ? "bg-surface-strong border border-hairline text-muted hover:text-ink cursor-pointer"
                           : "bg-surface border border-hairline text-ink hover:bg-surface-strong cursor-pointer"
                       )}
                     >
-                      {isSelectedForChange ? "Cancel change" : `Change ${slot.type.toLowerCase()} slot`}
+                      {isSelectedForChange ? "Cancel" : `Change ${slot.type.toLowerCase()}`}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isPendingRemoval) {
+                          setRemovingSlotId(null);
+                        } else {
+                          setRemovingSlotId(slot.slotId);
+                          setChangingSlotId(null);
+                          setSelectedReplacementSlotId(null);
+                          setChangeSlotError(null);
+                          setChangeSlotSuccess(null);
+                        }
+                      }}
+                      className={cx(
+                        "inline-flex items-center justify-center rounded px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
+                        isPendingRemoval
+                          ? "bg-signature-peach/30 text-signature-coral border border-signature-coral cursor-pointer"
+                          : "text-muted hover:text-signature-coral border border-hairline bg-surface hover:bg-surface-strong cursor-pointer"
+                      )}
+                    >
+                      {isPendingRemoval ? "Cancel" : "Remove"}
                     </button>
                   </div>
+
+                  {isPendingRemoval ? (
+                    <div className="mt-2 rounded border border-signature-coral/30 bg-signature-peach/10 p-2.5 text-xs space-y-2">
+                      <p className="text-ink">
+                        Remove this {slot.type.toLowerCase()} slot? The seat will be released immediately.
+                      </p>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          disabled={isRemovingSlot}
+                          onClick={() => setRemovingSlotId(null)}
+                          className="px-2 py-1 text-muted hover:text-ink cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isRemovingSlot}
+                          onClick={() => handleRemoveSlot(slot.slotId)}
+                          className="rounded bg-signature-coral px-3 py-1 text-white hover:opacity-90 font-medium cursor-pointer min-h-[32px]"
+                        >
+                          {isRemovingSlot ? "Removing…" : "Confirm removal"}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
