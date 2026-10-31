@@ -67,9 +67,26 @@ export default function CourseSlotAssignmentForm({
   const [processError, setProcessError] = useState<string | null>(null);
   const [processSuccess, setProcessSuccess] = useState<string | null>(null);
 
+  // Requirement 82: Reopen schedule state
+  const [isReopenPromptOpen, setIsReopenPromptOpen] = useState<boolean>(false);
+  const [reopenReason, setReopenReason] = useState<string>("");
+  const [isReopening, setIsReopening] = useState<boolean>(false);
+  const [reopenError, setReopenError] = useState<string | null>(null);
+  const [reopenSuccess, setReopenSuccess] = useState<string | null>(null);
+
   const formId = useId();
 
   // Load student's current schedule slots to detect clashes and already-assigned courses
+  useEffect(() => {
+    const handleUpdate = () => {
+      setReloadScheduleToken((prev) => prev + 1);
+    };
+    window.addEventListener("schedule-updated", handleUpdate);
+    return () => {
+      window.removeEventListener("schedule-updated", handleUpdate);
+    };
+  }, []);
+
   useEffect(() => {
     let isCancelled = false;
     queueMicrotask(() => {
@@ -417,6 +434,50 @@ export default function CourseSlotAssignmentForm({
     }
   };
 
+  // Requirement 82: Reopen schedule with reason
+  const handleReopenSchedule = async () => {
+    if (!reopenReason.trim()) {
+      setReopenError("A reason for reopening the schedule is required.");
+      return;
+    }
+
+    setIsReopening(true);
+    setReopenError(null);
+    setReopenSuccess(null);
+
+    try {
+      const res = await fetch("/api/schedules/advising/reopen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          studentId,
+          termId,
+          reason: reopenReason.trim(),
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to reopen schedule.");
+      }
+
+      setReopenSuccess("Schedule successfully reopened and returned to draft status.");
+      setScheduleStatus("reopened");
+      setIsReopenPromptOpen(false);
+      setReopenReason("");
+      window.dispatchEvent(new Event("schedule-updated"));
+      if (onAssigned) onAssigned();
+    } catch (err: unknown) {
+      setReopenError(
+        err instanceof Error ? err.message : "Failed to reopen schedule."
+      );
+    } finally {
+      setIsReopening(false);
+    }
+  };
+
   const renderReadinessPanel = () => {
     if (existingSlots.length === 0) return null;
     const isReadyOrProcessed = scheduleStatus === "readyForStudentReview" || scheduleStatus === "processed";
@@ -483,7 +544,73 @@ export default function CourseSlotAssignmentForm({
               {isProcessing ? "Processing…" : "Process schedule"}
             </button>
           )}
+
+          {scheduleStatus === "processed" && !isReopenPromptOpen && (
+            <button
+              type="button"
+              disabled={isReopening}
+              onClick={() => {
+                setIsReopenPromptOpen(true);
+                setReopenError(null);
+              }}
+              className="inline-flex items-center justify-center rounded-lg border border-hairline bg-surface-soft px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-surface-muted min-h-[44px] cursor-pointer"
+            >
+              Reopen schedule
+            </button>
+          )}
         </div>
+
+        {/* Reopen Reason Prompt */}
+        {isReopenPromptOpen && (
+          <div className="rounded-lg border border-hairline bg-surface-soft p-3.5 space-y-3">
+            <div className="space-y-1">
+              <h5 className="text-sm font-medium text-ink">Reopen processed schedule</h5>
+              <p className="text-xs text-muted">
+                Returns the schedule to draft status and hides it from the student until it is completed and validated again.
+              </p>
+            </div>
+            <div>
+              <label htmlFor="form-reopen-reason-input" className="block text-caption font-semibold text-muted uppercase tracking-wider mb-1">
+                Reason for reopening <span className="text-signature-coral">*</span>
+              </label>
+              <input
+                id="form-reopen-reason-input"
+                type="text"
+                value={reopenReason}
+                onChange={(e) => setReopenReason(e.target.value)}
+                placeholder="e.g. Schedule adjustments approved by coordinator"
+                className="w-full rounded-md border border-hairline bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none min-h-[40px]"
+              />
+            </div>
+            {reopenError && <Alert tone="error">{reopenError}</Alert>}
+            <div className="flex items-center gap-2 justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsReopenPromptOpen(false);
+                  setReopenError(null);
+                }}
+                disabled={isReopening}
+                className="rounded-lg border border-hairline px-3 py-1.5 text-sm font-medium text-ink hover:bg-surface-muted min-h-[36px]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!reopenReason.trim() || isReopening}
+                onClick={handleReopenSchedule}
+                className={cx(
+                  "inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium transition-colors min-h-[36px]",
+                  reopenReason.trim() && !isReopening
+                    ? "bg-signature-coral text-on-primary hover:bg-signature-coral/90 cursor-pointer"
+                    : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
+                )}
+              >
+                {isReopening ? "Reopening…" : "Confirm reopen"}
+              </button>
+            </div>
+          </div>
+        )}
 
         {markReadyError && (
           <Alert tone="error">
@@ -503,6 +630,11 @@ export default function CourseSlotAssignmentForm({
         {processSuccess && (
           <Alert tone="success">
             {processSuccess}
+          </Alert>
+        )}
+        {reopenSuccess && (
+          <Alert tone="success">
+            {reopenSuccess}
           </Alert>
         )}
       </div>

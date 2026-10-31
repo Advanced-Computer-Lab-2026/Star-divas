@@ -90,3 +90,20 @@ export const processScheduleSchema = z.object({
 });
 
 export type ProcessScheduleSchema = z.infer<typeof processScheduleSchema>;
+
+export const reopenScheduleSchema = z.object({
+  studentId: z
+    .string()
+    .trim()
+    .regex(FORMAT_PATTERNS.STUDENT_ID, "Invalid student ID format (must be XX-XXXX or XX-XXXXX)"),
+  termId: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-fA-F]{24}$/, "termId must be a 24-character hexadecimal ObjectId"),
+  reason: z
+    .string()
+    .trim()
+    .min(1, "A reason for reopening the schedule is required"),
+});
+
+export type ReopenScheduleSchema = z.infer<typeof reopenScheduleSchema>;

@@ -27,6 +27,8 @@ import type {
   MarkReadyForReviewResult,
   ProcessScheduleInput,
   ProcessScheduleResult,
+  ReopenScheduleInput,
+  ReopenScheduleResult,
 } from "@/types/scheduleSlot.types";
 
 export class SlotAssignmentAuthenticationError extends Error {
@@ -839,6 +841,71 @@ export class ScheduleSlotAssignmentService {
       studentId: input.studentId,
       termId: input.termId,
       totalCreditHours,
+    });
+
+    return result;
+  }
+
+  /**
+   * Requirement 82: Reopen a processed advising schedule and provide a reason.
+   * Reopening returns the schedule to Reopened/Draft status and hides it from the student
+   * until it is completed, validated and marked Ready for Student Review again.
+   * A reason is required.
+   */
+  async reopenSchedule(
+    actor: IUserDocument | null,
+    input: ReopenScheduleInput
+  ): Promise<ReopenScheduleResult> {
+    this.authorizeStaff(actor);
+
+    // 1. Validate student
+    const student = await this.repo.findStudent(input.studentId);
+    if (!student) {
+      throw new SlotAssignmentNotFoundError(`Student '${input.studentId}' was not found`);
+    }
+    if (student.accountStatus !== "active") {
+      throw new SlotAssignmentValidationError("Student account is not active");
+    }
+    if (student.role !== "advisingStudent") {
+      throw new SlotAssignmentStudentRoleError("Reopening applies only to advising students");
+    }
+
+    // 2. Validate academic term and advising deadline
+    const term = await this.repo.findTerm(input.termId);
+    if (!term) {
+      throw new SlotAssignmentNotFoundError(`Academic term '${input.termId}' was not found`);
+    }
+    if (isDeadlinePassed(term.advisingDeadline)) {
+      throw new SlotAssignmentDeadlineError();
+    }
+
+    // 3. Validate required reason
+    const trimmedReason = input.reason?.trim();
+    if (!trimmedReason) {
+      throw new SlotAssignmentValidationError("A reason for reopening the schedule is required.");
+    }
+
+    // 4. Validate schedule exists and is currently in "processed" status
+    const schedule = await this.repo.findSchedule(input.studentId, input.termId);
+    if (!schedule) {
+      throw new SlotAssignmentNotFoundError(
+        `Schedule for student '${input.studentId}' in term '${input.termId}' was not found`
+      );
+    }
+
+    if (schedule.status !== "processed") {
+      throw new SlotAssignmentValidationError(
+        `Only processed schedules can be reopened. Current schedule status is '${schedule.status}'.`
+      );
+    }
+
+    // 5. Commit atomic reopen
+    const actorId = actor?._id ? String(actor._id) : undefined;
+    const result = await this.repo.commitReopenSchedule({
+      studentId: input.studentId,
+      termId: input.termId,
+      reason: trimmedReason,
+      actorId,
     });
 
     return result;

@@ -170,6 +170,25 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 31 Oct 2026: Implemented Requirement 82 ("Advisor / Coordinator: reopen a processed advising schedule and provide a reason") across backend, frontend, and database (assigned to Ahmed Salah, area 8. Offerings and templates):
+  - Backend:
+    - Added DTO types `ReopenScheduleInput` and `ReopenScheduleResult` in [src/types/scheduleSlot.types.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/types/scheduleSlot.types.ts).
+    - Added Zod validation schema `reopenScheduleSchema` in [src/validators/scheduleSlot.validator.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/validators/scheduleSlot.validator.ts) validating student ID, term ID, and non-empty `reason`.
+    - Added `commitReopenSchedule` method to `ScheduleSlotAssignmentRepository` in [src/repositories/scheduleSlotAssignment.repository.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/repositories/scheduleSlotAssignment.repository.ts) executing an atomic transaction that sets `Schedule.status` to `"reopened"`, records `reopenReason`, resets `validationStatus` to `{ isValid: false, issues: [] }`, increments `version`, updates `User.workflowStatus` to `"reopened"`, and records an audit log in `schedule_activity`.
+    - Added `reopenSchedule` to `ScheduleSlotAssignmentService` in [src/services/scheduleSlotAssignment.service.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/services/scheduleSlotAssignment.service.ts) enforcing staff authorization, target advising student status, term advising deadline check, mandatory trimmed non-empty reason, and validating that the schedule is currently in `"processed"` status.
+    - Added Route Handlers: `POST /api/schedules/advising/reopen` and `POST /api/schedules/reopen`.
+  - Frontend:
+    - Upgraded [src/components/student-schedule/studentScheduleScreen.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/components/student-schedule/studentScheduleScreen.tsx) with a "Reopen schedule" action and accessible inline prompt card to collect the mandatory reopening reason with Cancel and Confirm buttons.
+    - Upgraded [src/components/course-offerings/courseSlotAssignmentForm.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/components/course-offerings/courseSlotAssignmentForm.tsx) with an inline Schedule Readiness "Reopen schedule" action and reason prompt.
+    - Synchronized instant schedule status refreshes via `schedule-updated` event dispatch and alert feedback.
+    - When a schedule is reopened, student access to `/student/schedule` is strictly hidden via `ScheduleUnavailableError` until the schedule is completed and re-marked ready for review.
+  - Verification:
+    - 9 new tests added (5 unit tests, 4 API tests) in [tests/scheduleSlotAssignment.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignment.test.ts) and [tests/scheduleSlotAssignmentApi.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignmentApi.test.ts).
+    - Full test suite: 340 tests passing (`npm test`).
+    - Linter: `npm run lint` clean (0 errors, 0 warnings).
+    - Production build: `npm run build` passed with 0 TypeScript/routing errors (38/38 pages generated).
+    - Browser E2E: [scripts/verify-req82-browser.mjs](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/scripts/verify-req82-browser.mjs) passed across all test phases (advisor assigns and processes schedule -> student sees processed schedule -> advisor reopens schedule with reason -> DB verification confirms `reopened`, reason recorded, and validation status reset -> student visits schedule and confirms it is strictly hidden -> student direct API call returns 403 Forbidden).
+
 - 31 Oct 2026: Implemented Requirement 81 ("Advisor / Coordinator: process a valid advising schedule") across backend, frontend, and database (assigned to Ahmed Salah, area 8. Offerings and templates):
   - Backend:
     - Added DTO types `ProcessScheduleInput` and `ProcessScheduleResult` in [src/types/scheduleSlot.types.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/types/scheduleSlot.types.ts).
