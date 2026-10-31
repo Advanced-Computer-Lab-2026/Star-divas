@@ -63,3 +63,17 @@ export const removeAssignedSlotSchema = z.object({
 });
 
 export type RemoveAssignedSlotSchema = z.infer<typeof removeAssignedSlotSchema>;
+
+export const markReadyForReviewSchema = z.object({
+  studentId: z
+    .string()
+    .trim()
+    .regex(FORMAT_PATTERNS.STUDENT_ID, "Invalid student ID format (must be XX-XXXX or XX-XXXXX)"),
+  termId: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-fA-F]{24}$/, "termId must be a 24-character hexadecimal ObjectId"),
+});
+
+export type MarkReadyForReviewSchema = z.infer<typeof markReadyForReviewSchema>;
+

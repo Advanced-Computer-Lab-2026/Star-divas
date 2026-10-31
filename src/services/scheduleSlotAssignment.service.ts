@@ -23,6 +23,8 @@ import type {
   ChangeAssignedSlotResult,
   RemoveAssignedSlotInput,
   RemoveAssignedSlotResult,
+  MarkReadyForReviewInput,
+  MarkReadyForReviewResult,
 } from "@/types/scheduleSlot.types";
 
 export class SlotAssignmentAuthenticationError extends Error {
@@ -570,6 +572,138 @@ export class ScheduleSlotAssignmentService {
       }
       throw err;
     }
+  }
+
+  /**
+   * Requirement 80: Mark a completed and valid advising schedule as Ready for Student Review.
+   * Checks that:
+   * 1. Actor is authorized staff (Advisor, Coordinator, Administrator).
+   * 2. Target student is active advising student.
+   * 3. Advising deadline has not passed.
+   * 4. Schedule exists and has assigned slots.
+   * 5. Every course in the schedule has all required components assigned according to published offerings.
+   * 6. No component has multiple slots.
+   * 7. No timetable clashes exist between any assigned slots.
+   * 8. Atomically sets schedule status to "readyForStudentReview", valid to true, and user workflow status.
+   */
+  async markReadyForReview(
+    actor: IUserDocument | null,
+    input: MarkReadyForReviewInput
+  ): Promise<MarkReadyForReviewResult> {
+    this.authorizeStaff(actor);
+
+    // 1. Validate student
+    const student = await this.repo.findStudent(input.studentId);
+    if (!student) {
+      throw new SlotAssignmentNotFoundError(`Student '${input.studentId}' was not found`);
+    }
+    if (student.accountStatus !== "active") {
+      throw new SlotAssignmentValidationError("Student account is not active");
+    }
+    if (student.role !== "advisingStudent") {
+      throw new SlotAssignmentStudentRoleError("Ready for review applies only to advising students");
+    }
+
+    // 2. Validate academic term and advising deadline
+    const term = await this.repo.findTerm(input.termId);
+    if (!term) {
+      throw new SlotAssignmentNotFoundError(`Academic term '${input.termId}' was not found`);
+    }
+    if (isDeadlinePassed(term.advisingDeadline)) {
+      throw new SlotAssignmentDeadlineError();
+    }
+
+    // 3. Validate schedule exists
+    const schedule = await this.repo.findSchedule(input.studentId, input.termId);
+    if (!schedule) {
+      throw new SlotAssignmentNotFoundError(
+        `Schedule for student '${input.studentId}' in term '${input.termId}' was not found`
+      );
+    }
+
+    if (schedule.status === "processed") {
+      throw new SlotAssignmentValidationError(
+        "Cannot mark processed schedule as ready for review. Reopen it first if changes are needed."
+      );
+    }
+
+    const assignedSlots = schedule.assignedSlots || [];
+    if (assignedSlots.length === 0) {
+      throw new SlotAssignmentValidationError(
+        "Cannot mark an empty schedule as ready for student review. Assign required course slots first."
+      );
+    }
+
+    // 4. Validate component completeness for every course
+    const distinctCourseCodes = [...new Set(assignedSlots.map((s) => s.courseCode))].sort();
+
+    for (const courseCode of distinctCourseCodes) {
+      const offering = await this.repo.findCourseOffering(input.termId, courseCode);
+      if (!offering || !offering.isPublished) {
+        throw new SlotAssignmentValidationError(
+          `No published course offering found for course '${courseCode}' in this term.`
+        );
+      }
+
+      const publishedSlotTypes = [...new Set(offering.slots.map((s) => s.type.toLowerCase()))];
+      const courseAssignedSlots = assignedSlots.filter((s) => s.courseCode === courseCode);
+      const assignedSlotTypes = courseAssignedSlots.map((s) => s.type.toLowerCase());
+
+      for (const requiredType of publishedSlotTypes) {
+        const count = assignedSlotTypes.filter((t) => t === requiredType).length;
+        if (count === 0) {
+          throw new SlotAssignmentValidationError(
+            `Cannot mark schedule as ready for review: ${courseCode} is missing its required ${requiredType} slot.`
+          );
+        }
+        if (count > 1) {
+          throw new SlotAssignmentValidationError(
+            `Cannot mark schedule as ready for review: multiple ${requiredType} slots assigned for ${courseCode}.`
+          );
+        }
+      }
+
+      for (const slot of courseAssignedSlots) {
+        const canonicalSlot = offering.slots.find((cand) => cand.slotId === slot.slotId);
+        if (!canonicalSlot) {
+          throw new SlotAssignmentValidationError(
+            `Assigned slot ${slot.slotId} is no longer available in the published offering for ${courseCode}.`
+          );
+        }
+      }
+    }
+
+    // 5. Timetable clash detection among all assigned slots
+    for (let i = 0; i < assignedSlots.length; i++) {
+      for (let j = i + 1; j < assignedSlots.length; j++) {
+        const slotA = assignedSlots[i];
+        const slotB = assignedSlots[j];
+
+        if (slotA.day === slotB.day) {
+          if (isTimeOverlapping(slotA.startTime, slotA.endTime, slotB.startTime, slotB.endTime)) {
+            throw new SlotAssignmentClashError(
+              `Cannot mark schedule as ready for review due to timetable clash between ${slotA.courseCode} (${slotA.type}) and ${slotB.courseCode} (${slotB.type}) on ${slotA.day} at ${slotA.startTime}–${slotA.endTime}.`
+            );
+          }
+        }
+      }
+    }
+
+    // 6. Canonical credit hours calculation
+    const courseDocs = await this.repo.findCoursesByCodes(distinctCourseCodes);
+    const totalCreditHours = courseDocs.reduce(
+      (sum, c) => sum + (typeof c.creditHours === "number" ? c.creditHours : 0),
+      0
+    );
+
+    // 7. Commit atomic update
+    const result = await this.repo.commitMarkReadyForReview({
+      studentId: input.studentId,
+      termId: input.termId,
+      totalCreditHours,
+    });
+
+    return result;
   }
 }
 

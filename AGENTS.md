@@ -170,6 +170,24 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 31 Oct 2026: Implemented Requirement 80 ("Advisor / Coordinator: mark a completed and valid advising schedule as Ready for Student Review") across backend, frontend, and database (assigned to Ahmed Salah, area 8. Offerings and templates):
+  - Backend:
+    - Added DTO types `MarkReadyForReviewInput` and `MarkReadyForReviewResult` in [src/types/scheduleSlot.types.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/types/scheduleSlot.types.ts).
+    - Added Zod validation schema `markReadyForReviewSchema` in [src/validators/scheduleSlot.validator.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/validators/scheduleSlot.validator.ts) validating student ID and term ID.
+    - Added `commitMarkReadyForReview` method to `ScheduleSlotAssignmentRepository` in [src/repositories/scheduleSlotAssignment.repository.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/repositories/scheduleSlotAssignment.repository.ts) executing an atomic transaction that marks `Schedule.status` as `"readyForStudentReview"`, updates `validationStatus` to `{ isValid: true, issues: [] }`, increments `version`, recalculates canonical `totalCreditHours`, and updates `User.workflowStatus` to `"readyForStudentReview"`.
+    - Added `markReadyForReview` to `ScheduleSlotAssignmentService` in [src/services/scheduleSlotAssignment.service.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/services/scheduleSlotAssignment.service.ts) enforcing staff authorization, target advising student status, term advising deadline check, non-empty schedule slots, component completeness (every published lecture/tutorial/lab slot type must be assigned), absence of duplicate component slots, and timetable clash detection.
+    - Added Route Handlers: `POST /api/schedules/advising/ready-for-review` and `POST /api/schedules/ready-for-review`.
+  - Frontend:
+    - Upgraded [src/components/student-schedule/studentScheduleScreen.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/components/student-schedule/studentScheduleScreen.tsx) with a "Mark ready for student review" action in the schedule header for staff viewing advising students with draft schedules.
+    - Upgraded [src/components/course-offerings/courseSlotAssignmentForm.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/components/course-offerings/courseSlotAssignmentForm.tsx) with an inline Schedule Readiness panel showing current schedule status and a direct "Mark ready for student review" action.
+    - Synchronized instant schedule status refreshes via `schedule-updated` event dispatch and alert feedback.
+  - Verification:
+    - 11 new tests added (7 unit tests, 4 API tests) in [tests/scheduleSlotAssignment.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignment.test.ts) and [tests/scheduleSlotAssignmentApi.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignmentApi.test.ts).
+    - Full test suite: 322 tests passing (`npm test`).
+    - Linter: `npm run lint` clean (0 errors, 0 warnings).
+    - Production build: `npm run build` passed with 0 TypeScript/routing errors (34/34 pages generated).
+    - Browser E2E: [scripts/verify-req80-browser.mjs](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/scripts/verify-req80-browser.mjs) passed across all suites (draft schedule hidden from advising student, advisor assigns slots and marks ready for review, database verification confirms `readyForStudentReview` on both `schedules` and `users`, advising student logs in and can view their timetable in read-only mode, and 403 Forbidden is enforced for direct student API calls).
+
 - 31 Oct 2026: Implemented Requirement 78 ("Remove a student's assigned lecture, tutorial or lab slot, updating remaining capacity atomically") across backend and frontend for Advisor and Coordinator roles (with Administrator support):
   - Backend:
     - Added DTO types `RemoveAssignedSlotInput` and `RemoveAssignedSlotResult` in [src/types/scheduleSlot.types.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/types/scheduleSlot.types.ts).

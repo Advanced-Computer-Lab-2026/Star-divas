@@ -10,7 +10,8 @@ import { Term, type ITermDocument } from "@/models/Term";
 import { Course, type ICourseDocument } from "@/models/Course";
 import { CourseOffering, type ICourseOfferingDocument } from "@/models/CourseOffering";
 import { Schedule, type ScheduleDocument } from "@/models/Schedule";
-import type { AssignedSlotDTO } from "@/types/scheduleSlot.types";
+import type { ScheduleStatus } from "@/constants";
+import type { AssignedSlotDTO, MarkReadyForReviewResult } from "@/types/scheduleSlot.types";
 
 export class SlotReservationConflictError extends Error {
   constructor(message: string) {
@@ -407,6 +408,72 @@ export class ScheduleSlotAssignmentRepository {
       });
 
       return updatedSchedule;
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /**
+   * Requirement 80: Atomically mark an advising student's schedule as readyForStudentReview.
+   * Updates Schedule validationStatus and status, and User workflowStatus.
+   */
+  async commitMarkReadyForReview(input: {
+    studentId: string;
+    termId: string;
+    totalCreditHours: number;
+  }): Promise<MarkReadyForReviewResult> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(input.termId)) {
+      throw new Error(`Invalid term ID '${input.termId}'`);
+    }
+
+    const termObjectId = new Types.ObjectId(input.termId);
+    const session = await mongoose.startSession();
+
+    try {
+      const updatedSchedule = await session.withTransaction(async () => {
+        const schedule = await Schedule.findOneAndUpdate(
+          { studentId: input.studentId, term: termObjectId },
+          {
+            $set: {
+              status: "readyForStudentReview",
+              totalCreditHours: input.totalCreditHours,
+              "validationStatus.isValid": true,
+              "validationStatus.issues": [],
+            },
+            $inc: { version: 1 },
+          },
+          { new: true, session }
+        ).exec();
+
+        if (!schedule) {
+          throw new SlotReservationConflictError(
+            `Schedule for student '${input.studentId}' was not found.`
+          );
+        }
+
+        await User.updateOne(
+          { studentId: input.studentId },
+          {
+            $set: {
+              workflowStatus: "readyForStudentReview",
+              workflowUpdatedAt: new Date(),
+            },
+          },
+          { session }
+        ).exec();
+
+        return schedule;
+      });
+
+      return {
+        scheduleId: updatedSchedule._id.toString(),
+        studentId: updatedSchedule.studentId,
+        termId: input.termId,
+        status: updatedSchedule.status as ScheduleStatus,
+        version: updatedSchedule.version,
+        totalCreditHours: updatedSchedule.totalCreditHours,
+      };
     } finally {
       await session.endSession();
     }
