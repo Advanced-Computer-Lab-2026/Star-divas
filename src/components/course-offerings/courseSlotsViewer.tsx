@@ -7,6 +7,7 @@ import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import SlotTypeBadge from "@/components/shared/slotTypeBadge";
+import CourseSlotAssignmentForm from "@/components/course-offerings/courseSlotAssignmentForm";
 import type {
   CourseSlotsCapacityResponse,
   CourseSlotCapacityDetail,
@@ -19,6 +20,7 @@ export interface CourseSlotsViewerProps {
   offeringId?: string;
   termId?: string;
   courseCode?: string;
+  studentId?: string;
   initialData?: CourseSlotsCapacityResponse | null;
   className?: string;
   onRefresh?: () => void;
@@ -30,6 +32,7 @@ export default function CourseSlotsViewer({
   offeringId,
   termId,
   courseCode,
+  studentId,
   initialData,
   className = "",
   onRefresh,
@@ -139,6 +142,8 @@ export default function CourseSlotsViewer({
           .join(", ")
       : "All cohorts";
 
+  const effectiveTermId = termId || data.termId;
+
   return (
     <div className={cx("space-y-6 rounded-md border border-hairline bg-canvas p-6", className)}>
       {/* Header and metadata */}
@@ -189,6 +194,18 @@ export default function CourseSlotsViewer({
           </div>
         </div>
       </div>
+
+      {/* Requirement 76: Slot Assignment Form for Staff Workspace */}
+      {studentId && effectiveTermId ? (
+        <CourseSlotAssignmentForm
+          studentId={studentId}
+          termId={effectiveTermId}
+          courseCode={data.courseCode}
+          courseTitle={data.courseTitle}
+          slots={data.slots}
+          onAssigned={handleRetry}
+        />
+      ) : null}
 
       {/* Overview capacity cards */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

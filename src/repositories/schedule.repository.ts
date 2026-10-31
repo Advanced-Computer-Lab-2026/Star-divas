@@ -8,6 +8,7 @@ import { connectToDatabase, getDatabase } from "@/lib/db";
 import { Schedule } from "@/models/Schedule";
 import { ScheduleTemplate } from "@/models/ScheduleTemplate";
 import { CourseOffering } from "@/models/CourseOffering";
+import type { IScheduleSlot } from "@/types/slot.types";
 import type {
   ScheduleCourse,
   ScheduleOfferingRecord,
@@ -105,7 +106,7 @@ export class ScheduleRepository implements ScheduleReadRepository {
       slots: offering.slots.map((slot) => ({
         courseCode: offering.courseCode,
         slotId: slot.slotId,
-        type: slot.type,
+        type: slot.type.toLowerCase() as IScheduleSlot["type"],
         day: slot.day,
         startTime: slot.startTime,
         endTime: slot.endTime,
@@ -134,7 +135,7 @@ export class ScheduleRepository implements ScheduleReadRepository {
       slots: template.slots.map((slot) => ({
         courseCode: slot.courseCode,
         slotId: slot.slotId,
-        type: slot.type,
+        type: slot.type.toLowerCase() as IScheduleSlot["type"],
         day: slot.day,
         startTime: slot.startTime,
         endTime: slot.endTime,

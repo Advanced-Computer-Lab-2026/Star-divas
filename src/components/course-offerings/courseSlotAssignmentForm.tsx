@@ -1,0 +1,468 @@
+"use client";
+
+import React, { useState, useEffect, useMemo, useId, useCallback } from "react";
+import Alert from "@/components/ui/alert";
+import StatusBadge from "@/components/ui/statusBadge";
+import SlotTypeBadge from "@/components/shared/slotTypeBadge";
+import type { CourseSlotCapacityDetail } from "@/types/courseOffering.types";
+import type { SlotType } from "@/constants";
+import { isTimeOverlapping } from "@/utils/slot.utils";
+import { cx } from "@/utils/classNames";
+
+export interface CourseSlotAssignmentFormProps {
+  studentId: string;
+  termId: string;
+  courseCode: string;
+  courseTitle?: string;
+  slots: CourseSlotCapacityDetail[];
+  onAssigned?: () => void;
+}
+
+interface ExistingSlot {
+  courseCode: string;
+  slotId: string;
+  type: string;
+  day: string;
+  startTime: string;
+  endTime: string;
+  room: string;
+}
+
+export default function CourseSlotAssignmentForm({
+  studentId,
+  termId,
+  courseCode,
+  courseTitle,
+  slots,
+  onAssigned,
+}: CourseSlotAssignmentFormProps) {
+  const [existingSlots, setExistingSlots] = useState<ExistingSlot[]>([]);
+  const [isLoadingSchedule, setIsLoadingSchedule] = useState<boolean>(true);
+  const [reloadScheduleToken, setReloadScheduleToken] = useState<number>(0);
+
+  const [selectedSlotIds, setSelectedSlotIds] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+
+  const formId = useId();
+
+  // Load student's current schedule slots to detect clashes and already-assigned courses
+  useEffect(() => {
+    let isCancelled = false;
+    queueMicrotask(() => {
+      if (!isCancelled) {
+        setIsLoadingSchedule(true);
+      }
+    });
+
+    const url = `/api/schedules/weekly?studentId=${encodeURIComponent(studentId)}&term=${encodeURIComponent(termId)}`;
+    fetch(url, { cache: "no-store", credentials: "same-origin" })
+      .then(async (res) => {
+        const json = await res.json().catch(() => null);
+        if (isCancelled) return;
+
+        if (res.status === 404) {
+          // Schedule does not exist yet (clean draft state)
+          setExistingSlots([]);
+          setIsLoadingSchedule(false);
+          return;
+        }
+        if (!res.ok) {
+          setExistingSlots([]);
+          setIsLoadingSchedule(false);
+          return;
+        }
+        const scheduleSlots = json?.data?.slots || [];
+        setExistingSlots(scheduleSlots);
+        setIsLoadingSchedule(false);
+      })
+      .catch(() => {
+        if (isCancelled) return;
+        setExistingSlots([]);
+        setIsLoadingSchedule(false);
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [studentId, termId, reloadScheduleToken]);
+
+  // Check if course is already assigned to this student
+  const alreadyAssignedSlots = useMemo(() => {
+    return existingSlots.filter((s) => s.courseCode === courseCode);
+  }, [existingSlots, courseCode]);
+
+  // Distinct component types in this course offering (e.g. lecture, tutorial, lab)
+  const componentTypes = useMemo(() => {
+    const types: SlotType[] = [];
+    for (const slot of slots) {
+      const normalized = slot.type.toLowerCase() as SlotType;
+      if (!types.includes(normalized)) {
+        types.push(normalized);
+      }
+    }
+    return types;
+  }, [slots]);
+
+  // Map slots by type
+  const slotsByType = useMemo(() => {
+    const map: Record<string, CourseSlotCapacityDetail[]> = {};
+    for (const type of componentTypes) {
+      map[type] = slots.filter((s) => s.type.toLowerCase() === type);
+    }
+    return map;
+  }, [slots, componentTypes]);
+
+  // Helper to check timetable clash against existing student schedule
+  const getExistingClash = useCallback(
+    (candidate: CourseSlotCapacityDetail): ExistingSlot | null => {
+      for (const existing of existingSlots) {
+        if (
+          existing.day === candidate.day &&
+          isTimeOverlapping(
+            candidate.startTime,
+            candidate.endTime,
+            existing.startTime,
+            existing.endTime
+          )
+        ) {
+          return existing;
+        }
+      }
+      return null;
+    },
+    [existingSlots]
+  );
+
+  // Helper to check internal clash between newly selected slots
+  const internalClash = useMemo(() => {
+    const selectedList = Object.values(selectedSlotIds)
+      .map((slotId) => slots.find((s) => s.slotId === slotId))
+      .filter((s): s is CourseSlotCapacityDetail => Boolean(s));
+
+    for (let i = 0; i < selectedList.length; i++) {
+      for (let j = i + 1; j < selectedList.length; j++) {
+        const a = selectedList[i];
+        const b = selectedList[j];
+        if (
+          a.day === b.day &&
+          isTimeOverlapping(a.startTime, a.endTime, b.startTime, b.endTime)
+        ) {
+          return `Internal clash: ${a.type} (${a.startTime}-${a.endTime}) overlaps with ${b.type} (${b.startTime}-${b.endTime}) on ${a.day}.`;
+        }
+      }
+    }
+    return null;
+  }, [selectedSlotIds, slots]);
+
+  // Check if all component types are selected
+  const allTypesSelected =
+    componentTypes.length > 0 && componentTypes.every((t) => Boolean(selectedSlotIds[t]));
+
+  // Check if any selected slot has 0 remaining capacity
+  const hasZeroCapacitySelected = useMemo(() => {
+    for (const slotId of Object.values(selectedSlotIds)) {
+      const slot = slots.find((s) => s.slotId === slotId);
+      if (slot && slot.remainingCapacity <= 0) return true;
+    }
+    return false;
+  }, [selectedSlotIds, slots]);
+
+  // Check if any selected slot has a timetable clash with existing schedule
+  const hasScheduleClashSelected = useMemo(() => {
+    for (const slotId of Object.values(selectedSlotIds)) {
+      const slot = slots.find((s) => s.slotId === slotId);
+      if (slot && getExistingClash(slot)) return true;
+    }
+    return false;
+  }, [selectedSlotIds, slots, getExistingClash]);
+
+  const canSubmit =
+    allTypesSelected &&
+    !hasZeroCapacitySelected &&
+    !hasScheduleClashSelected &&
+    !internalClash &&
+    !isSubmitting;
+
+  const handleSelectSlot = (type: string, slotId: string) => {
+    setSubmitError(null);
+    setSubmitSuccess(null);
+    setSelectedSlotIds((prev) => ({
+      ...prev,
+      [type]: slotId,
+    }));
+  };
+
+  const handleAssignSlots = async () => {
+    if (!canSubmit) return;
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+    setSubmitSuccess(null);
+
+    const slotIds = componentTypes.map((t) => selectedSlotIds[t]).filter(Boolean);
+
+    try {
+      const res = await fetch("/api/schedules/advising/assign-slots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          studentId,
+          termId,
+          courseCode,
+          slotIds,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to assign course slots.");
+      }
+
+      setSubmitSuccess(
+        `Successfully assigned ${courseCode} slots to student ${studentId}.`
+      );
+      setSelectedSlotIds({});
+      // Trigger reload of student schedule state
+      setReloadScheduleToken((prev) => prev + 1);
+      // Dispatch global event so WeeklySchedule updates immediately
+      window.dispatchEvent(new Event("schedule-updated"));
+      if (onAssigned) onAssigned();
+    } catch (err: unknown) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Failed to assign course slots."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (isLoadingSchedule) {
+    return (
+      <div className="rounded-md border border-hairline bg-surface-soft p-4 text-sm text-muted">
+        Checking student schedule for existing course assignments…
+      </div>
+    );
+  }
+
+  // If already assigned
+  if (alreadyAssignedSlots.length > 0) {
+    return (
+      <div className="rounded-md border border-hairline bg-surface-soft p-5">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge tone="success" dot>
+              Already assigned
+            </StatusBadge>
+            <h4 className="text-title-sm font-medium text-ink">
+              {courseCode}
+              {courseTitle ? ` · ${courseTitle}` : ""} is already scheduled for this student
+            </h4>
+          </div>
+
+          <p className="text-sm text-body">
+            This student already has assigned slots for this course in the current schedule:
+          </p>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+            {alreadyAssignedSlots.map((slot) => (
+              <div
+                key={slot.slotId}
+                className="rounded-md border border-hairline bg-canvas p-3 text-sm"
+              >
+                <div className="flex items-center gap-2">
+                  <SlotTypeBadge type={slot.type.toLowerCase() as SlotType} />
+                  <span className="font-medium text-ink">{slot.slotId}</span>
+                </div>
+                <div className="mt-2 text-muted">
+                  {slot.day} · {slot.startTime}–{slot.endTime}
+                </div>
+                <div className="text-muted">
+                  Room: <span className="font-medium text-ink">{slot.room}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-caption text-muted">
+            To change or remove an assigned slot, use the slot change or slot removal workflow.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      aria-labelledby={`${formId}-heading`}
+      className="space-y-6 rounded-md border border-hairline bg-surface-soft p-6"
+    >
+      <div className="flex flex-col gap-1 border-b border-hairline pb-4">
+        <div className="flex items-center gap-2">
+          <StatusBadge tone="neutral">Slot Assignment</StatusBadge>
+          <h4 id={`${formId}-heading`} className="text-title-sm font-normal text-ink">
+            Assign {courseCode}
+            {courseTitle ? ` · ${courseTitle}` : ""} slots to student {studentId}
+          </h4>
+        </div>
+        <p className="text-sm text-body">
+          Select one available slot for each required component type. Seat capacity will be reserved atomically.
+        </p>
+      </div>
+
+      {submitSuccess ? (
+        <Alert tone="success" title="Slots Assigned">
+          {submitSuccess}
+        </Alert>
+      ) : null}
+
+      {submitError ? (
+        <Alert tone="error" title="Unable to assign slots">
+          {submitError}
+        </Alert>
+      ) : null}
+
+      {internalClash ? (
+        <Alert tone="error" title="Timetable clash between selected slots">
+          {internalClash}
+        </Alert>
+      ) : null}
+
+      {/* Component Type Pickers */}
+      <div className="space-y-6">
+        {componentTypes.map((type, typeIndex) => {
+          const typeSlots = slotsByType[type] || [];
+          const selectedSlotId = selectedSlotIds[type];
+
+          return (
+            <div key={type} className="space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-medium text-on-primary">
+                  {typeIndex + 1}
+                </span>
+                <span className="text-sm font-medium capitalize text-ink">
+                  Select {type} slot
+                </span>
+                <span className="text-caption text-muted">
+                  ({typeSlots.length} available)
+                </span>
+              </div>
+
+              <div
+                role="radiogroup"
+                aria-label={`Select ${type} slot`}
+                className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+              >
+                {typeSlots.map((slot) => {
+                  const isSelected = selectedSlotId === slot.slotId;
+                  const isFull = slot.remainingCapacity <= 0;
+                  const existingClash = getExistingClash(slot);
+                  const isClashing = Boolean(existingClash);
+                  const isDisabled = isFull || isClashing;
+
+                  return (
+                    <button
+                      type="button"
+                      key={slot.slotId}
+                      role="radio"
+                      aria-checked={isSelected}
+                      disabled={isDisabled}
+                      onClick={() => handleSelectSlot(type, slot.slotId)}
+                      className={cx(
+                        "flex flex-col justify-between rounded-md border p-3.5 text-left transition-all min-h-[44px]",
+                        isSelected
+                          ? "border-primary bg-canvas shadow-xs ring-1 ring-primary"
+                          : isDisabled
+                          ? "border-hairline bg-surface-strong/50 opacity-60 cursor-not-allowed"
+                          : "border-hairline bg-canvas hover:border-border-strong cursor-pointer"
+                      )}
+                    >
+                      <div className="w-full">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={cx(
+                                "flex h-4 w-4 items-center justify-center rounded-full border",
+                                isSelected
+                                  ? "border-primary bg-primary text-on-primary"
+                                  : "border-hairline bg-canvas"
+                              )}
+                            >
+                              {isSelected ? (
+                                <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                              ) : null}
+                            </span>
+                            <span className="text-sm font-medium text-ink">
+                              Group {slot.groupNumber}
+                            </span>
+                          </div>
+
+                          <StatusBadge
+                            tone={isFull ? "neutral" : isClashing ? "neutral" : "success"}
+                          >
+                            {isFull
+                              ? "Full (0 seats)"
+                              : `${slot.remainingCapacity} seats left`}
+                          </StatusBadge>
+                        </div>
+
+                        <div className="mt-2.5 space-y-1 text-sm text-body">
+                          <div>
+                            <span className="font-normal text-ink">{slot.day}</span>
+                            <span className="mx-1 text-muted" aria-hidden="true">·</span>
+                            <span className="text-muted">{slot.startTime} – {slot.endTime}</span>
+                          </div>
+                          <div className="text-muted">
+                            Room: <span className="font-medium text-ink">{slot.room}</span>
+                          </div>
+                        </div>
+
+                        {isClashing && existingClash ? (
+                          <div className="mt-2 rounded bg-signature-peach/20 px-2 py-1 text-xs text-signature-coral">
+                            Clashes with {existingClash.courseCode} ({existingClash.day} {existingClash.startTime}–{existingClash.endTime})
+                          </div>
+                        ) : null}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Summary and Action */}
+      <div className="flex flex-col gap-4 border-t border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="text-sm text-body">
+          {allTypesSelected ? (
+            <span className="text-success font-medium">
+              All required components selected ({componentTypes.length} slots)
+            </span>
+          ) : (
+            <span className="text-muted">
+              Select one slot for each component to proceed.
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          disabled={!canSubmit}
+          onClick={handleAssignSlots}
+          className={cx(
+            "inline-flex items-center justify-center rounded-lg px-6 py-2.5 text-base font-medium transition-colors min-h-[44px]",
+            canSubmit
+              ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
+              : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
+          )}
+        >
+          {isSubmitting ? "Assigning slots atomically…" : "Assign slots to student"}
+        </button>
+      </div>
+    </div>
+  );
+}
