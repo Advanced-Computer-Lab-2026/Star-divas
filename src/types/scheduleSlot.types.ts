@@ -32,3 +32,24 @@ export interface AssignCourseSlotsResult {
   scheduleStatus: ScheduleStatus;
   version: number;
 }
+
+export interface ChangeAssignedSlotInput {
+  studentId: string;
+  termId: string;
+  courseCode: string;
+  oldSlotId: string;
+  newSlotId: string;
+}
+
+export interface ChangeAssignedSlotResult {
+  scheduleId: string;
+  studentId: string;
+  termId: string;
+  courseCode: string;
+  oldSlotId: string;
+  newSlot: AssignedSlotDTO;
+  assignedSlots: AssignedSlotDTO[];
+  totalCreditHours: number;
+  scheduleStatus: ScheduleStatus;
+  version: number;
+}

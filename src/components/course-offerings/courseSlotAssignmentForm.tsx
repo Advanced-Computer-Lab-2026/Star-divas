@@ -45,6 +45,13 @@ export default function CourseSlotAssignmentForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
 
+  // Requirement 77: Change slot state
+  const [changingSlotId, setChangingSlotId] = useState<string | null>(null);
+  const [selectedReplacementSlotId, setSelectedReplacementSlotId] = useState<string | null>(null);
+  const [isChangingSlot, setIsChangingSlot] = useState<boolean>(false);
+  const [changeSlotError, setChangeSlotError] = useState<string | null>(null);
+  const [changeSlotSuccess, setChangeSlotSuccess] = useState<string | null>(null);
+
   const formId = useId();
 
   // Load student's current schedule slots to detect clashes and already-assigned courses
@@ -240,6 +247,48 @@ export default function CourseSlotAssignmentForm({
     }
   };
 
+  const handleChangeSlot = async (oldSlotId: string, newSlotId: string) => {
+    setIsChangingSlot(true);
+    setChangeSlotError(null);
+    setChangeSlotSuccess(null);
+
+    try {
+      const res = await fetch("/api/schedules/advising/change-slot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          studentId,
+          termId,
+          courseCode,
+          oldSlotId,
+          newSlotId,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to change assigned slot.");
+      }
+
+      setChangeSlotSuccess(
+        `Successfully changed slot ${oldSlotId} to ${newSlotId}.`
+      );
+      setChangingSlotId(null);
+      setSelectedReplacementSlotId(null);
+      setReloadScheduleToken((prev) => prev + 1);
+      window.dispatchEvent(new Event("schedule-updated"));
+      if (onAssigned) onAssigned();
+    } catch (err: unknown) {
+      setChangeSlotError(
+        err instanceof Error ? err.message : "Failed to change assigned slot."
+      );
+    } finally {
+      setIsChangingSlot(false);
+    }
+  };
+
   if (isLoadingSchedule) {
     return (
       <div className="rounded-md border border-hairline bg-surface-soft p-4 text-sm text-muted">
@@ -250,45 +299,228 @@ export default function CourseSlotAssignmentForm({
 
   // If already assigned
   if (alreadyAssignedSlots.length > 0) {
+    const activeOldSlot = alreadyAssignedSlots.find((s) => s.slotId === changingSlotId);
+    const availableAlternatives = activeOldSlot
+      ? slots.filter(
+          (s) =>
+            s.type.toLowerCase() === activeOldSlot.type.toLowerCase() &&
+            s.slotId !== activeOldSlot.slotId
+        )
+      : [];
+
     return (
       <div className="rounded-md border border-hairline bg-surface-soft p-5">
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge tone="success" dot>
               Already assigned
             </StatusBadge>
             <h4 className="text-title-sm font-medium text-ink">
               {courseCode}
-              {courseTitle ? ` · ${courseTitle}` : ""} is already scheduled for this student
+              {courseTitle ? ` · ${courseTitle}` : ""} is scheduled for this student
             </h4>
           </div>
 
           <p className="text-sm text-body">
-            This student already has assigned slots for this course in the current schedule:
+            This student has assigned slots for this course. You can change any slot to an available alternative without clashes:
           </p>
 
+          {changeSlotSuccess ? (
+            <Alert tone="success" title="Slot Changed">
+              {changeSlotSuccess}
+            </Alert>
+          ) : null}
+
+          {changeSlotError ? (
+            <Alert tone="error" title="Cannot Change Slot">
+              {changeSlotError}
+            </Alert>
+          ) : null}
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-            {alreadyAssignedSlots.map((slot) => (
-              <div
-                key={slot.slotId}
-                className="rounded-md border border-hairline bg-canvas p-3 text-sm"
-              >
-                <div className="flex items-center gap-2">
-                  <SlotTypeBadge type={slot.type.toLowerCase() as SlotType} />
-                  <span className="font-medium text-ink">{slot.slotId}</span>
+            {alreadyAssignedSlots.map((slot) => {
+              const isSelectedForChange = changingSlotId === slot.slotId;
+              return (
+                <div
+                  key={slot.slotId}
+                  className={cx(
+                    "rounded-md border p-3 text-sm transition-colors",
+                    isSelectedForChange
+                      ? "border-primary bg-surface-strong shadow-xs"
+                      : "border-hairline bg-canvas"
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <SlotTypeBadge type={slot.type.toLowerCase() as SlotType} />
+                      <span className="font-medium text-ink">{slot.slotId}</span>
+                    </div>
+                  </div>
+                  <div className="mt-2 text-muted">
+                    {slot.day} · {slot.startTime}–{slot.endTime}
+                  </div>
+                  <div className="text-muted">
+                    Room: <span className="font-medium text-ink">{slot.room}</span>
+                  </div>
+
+                  <div className="mt-3 pt-2 border-t border-hairline">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isSelectedForChange) {
+                          setChangingSlotId(null);
+                          setSelectedReplacementSlotId(null);
+                        } else {
+                          setChangingSlotId(slot.slotId);
+                          setSelectedReplacementSlotId(null);
+                          setChangeSlotError(null);
+                          setChangeSlotSuccess(null);
+                        }
+                      }}
+                      className={cx(
+                        "w-full inline-flex items-center justify-center rounded px-3 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
+                        isSelectedForChange
+                          ? "bg-surface-strong border border-hairline text-muted hover:text-ink cursor-pointer"
+                          : "bg-surface border border-hairline text-ink hover:bg-surface-strong cursor-pointer"
+                      )}
+                    >
+                      {isSelectedForChange ? "Cancel change" : `Change ${slot.type.toLowerCase()} slot`}
+                    </button>
+                  </div>
                 </div>
-                <div className="mt-2 text-muted">
-                  {slot.day} · {slot.startTime}–{slot.endTime}
-                </div>
-                <div className="text-muted">
-                  Room: <span className="font-medium text-ink">{slot.room}</span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
+          {/* Changing slot selection workspace */}
+          {activeOldSlot ? (
+            <div className="mt-2 rounded-md border border-hairline bg-canvas p-4 space-y-4">
+              <div className="flex items-center justify-between border-b border-hairline pb-3">
+                <div>
+                  <h5 className="text-sm font-medium text-ink">
+                    Select a replacement {activeOldSlot.type.toLowerCase()} slot
+                  </h5>
+                  <p className="text-xs text-muted">
+                    Currently assigned: <span className="font-medium text-ink">{activeOldSlot.slotId}</span> ({activeOldSlot.day} {activeOldSlot.startTime}–{activeOldSlot.endTime})
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChangingSlotId(null);
+                    setSelectedReplacementSlotId(null);
+                  }}
+                  className="text-xs text-muted hover:text-ink cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+
+              {availableAlternatives.length === 0 ? (
+                <p className="text-sm text-muted py-2">
+                  No alternative {activeOldSlot.type.toLowerCase()} slots are available in this course offering.
+                </p>
+              ) : (
+                <div
+                  role="radiogroup"
+                  aria-label={`Select replacement ${activeOldSlot.type.toLowerCase()} slot`}
+                  className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3"
+                >
+                  {availableAlternatives.map((altSlot) => {
+                    const isSelected = selectedReplacementSlotId === altSlot.slotId;
+                    const isFull = altSlot.remainingCapacity <= 0;
+                    // Check clash against student's existing schedule, excluding the old slot being replaced
+                    const clash = existingSlots.find(
+                      (s) =>
+                        s.slotId !== activeOldSlot.slotId &&
+                        s.day === altSlot.day &&
+                        isTimeOverlapping(altSlot.startTime, altSlot.endTime, s.startTime, s.endTime)
+                    );
+                    const isClashing = Boolean(clash);
+                    const isDisabled = isFull || isClashing || isChangingSlot;
+
+                    return (
+                      <button
+                        key={altSlot.slotId}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        disabled={isDisabled}
+                        onClick={() => setSelectedReplacementSlotId(altSlot.slotId)}
+                        className={cx(
+                          "relative flex flex-col justify-between rounded-md border p-3.5 text-left transition-all min-h-[44px]",
+                          isSelected
+                            ? "border-primary bg-primary-soft/10 ring-1 ring-primary"
+                            : "border-hairline bg-surface hover:border-hairline-strong",
+                          isDisabled ? "opacity-60 cursor-not-allowed bg-surface-soft" : "cursor-pointer"
+                        )}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-ink text-sm">
+                              {altSlot.groupNumber ? `Group ${altSlot.groupNumber}` : altSlot.slotId}
+                            </span>
+                            <StatusBadge
+                              tone={isFull ? "neutral" : isClashing ? "neutral" : "success"}
+                            >
+                              {isFull ? "Full (0 seats)" : `${altSlot.remainingCapacity} seats left`}
+                            </StatusBadge>
+                          </div>
+                          <div className="mt-2 text-xs text-muted">
+                            {altSlot.day} · {altSlot.startTime}–{altSlot.endTime}
+                          </div>
+                          <div className="text-xs text-muted">
+                            Room: <span className="font-medium text-ink">{altSlot.room}</span>
+                          </div>
+
+                          {isClashing && clash ? (
+                            <div className="mt-2 rounded bg-signature-peach/20 px-2 py-1 text-xs text-signature-coral">
+                              Clashes with {clash.courseCode} ({clash.day} {clash.startTime}–{clash.endTime})
+                            </div>
+                          ) : null}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {availableAlternatives.length > 0 ? (
+                <div className="flex items-center justify-end gap-3 pt-2 border-t border-hairline">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChangingSlotId(null);
+                      setSelectedReplacementSlotId(null);
+                    }}
+                    className="rounded-lg px-4 py-2 text-sm text-muted hover:text-ink min-h-[44px] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!selectedReplacementSlotId || isChangingSlot}
+                    onClick={() => {
+                      if (activeOldSlot && selectedReplacementSlotId) {
+                        handleChangeSlot(activeOldSlot.slotId, selectedReplacementSlotId);
+                      }
+                    }}
+                    className={cx(
+                      "inline-flex items-center justify-center rounded-lg px-5 py-2 text-sm font-medium transition-colors min-h-[44px]",
+                      selectedReplacementSlotId && !isChangingSlot
+                        ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
+                        : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
+                    )}
+                  >
+                    {isChangingSlot ? "Updating slot atomically…" : "Confirm slot change"}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           <p className="text-caption text-muted">
-            To change or remove an assigned slot, use the slot change or slot removal workflow.
+            Slot changes atomically swap seats in real time and ensure no overlapping timetable clashes.
           </p>
         </div>
       </div>
