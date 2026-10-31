@@ -101,3 +101,19 @@ export interface ProcessScheduleResult {
   version: number;
   totalCreditHours: number;
 }
+
+export interface ReopenScheduleInput {
+  studentId: string;
+  termId: string;
+  reason: string;
+}
+
+export interface ReopenScheduleResult {
+  scheduleId: string;
+  studentId: string;
+  termId: string;
+  status: ScheduleStatus;
+  version: number;
+  reopenReason: string;
+  totalCreditHours: number;
+}

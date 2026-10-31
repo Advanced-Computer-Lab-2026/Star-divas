@@ -15,6 +15,7 @@ import type {
   AssignedSlotDTO,
   MarkReadyForReviewResult,
   ProcessScheduleResult,
+  ReopenScheduleResult,
 } from "@/types/scheduleSlot.types";
 
 export class SlotReservationConflictError extends Error {
@@ -587,6 +588,91 @@ export class ScheduleSlotAssignmentRepository {
         termId: input.termId,
         status: updatedSchedule.status as ScheduleStatus,
         version: updatedSchedule.version,
+        totalCreditHours: updatedSchedule.totalCreditHours,
+      };
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /**
+   * Requirement 82: Atomically reopen a processed advising schedule with a required reason.
+   * Resets status to "reopened", records reopenReason, resets validationStatus to false,
+   * increments version, and updates User workflowStatus to "reopened".
+   */
+  async commitReopenSchedule(input: {
+    studentId: string;
+    termId: string;
+    reason: string;
+    actorId?: string;
+  }): Promise<ReopenScheduleResult> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(input.termId)) {
+      throw new Error(`Invalid term ID '${input.termId}'`);
+    }
+
+    const termObjectId = new Types.ObjectId(input.termId);
+    const session = await mongoose.startSession();
+
+    try {
+      const updatedSchedule = await session.withTransaction(async () => {
+        const schedule = await Schedule.findOneAndUpdate(
+          { studentId: input.studentId, term: termObjectId },
+          {
+            $set: {
+              status: "reopened",
+              reopenReason: input.reason,
+              "validationStatus.isValid": false,
+              "validationStatus.issues": [],
+            },
+            $inc: { version: 1 },
+          },
+          { new: true, session }
+        ).exec();
+
+        if (!schedule) {
+          throw new SlotReservationConflictError(
+            `Schedule for student '${input.studentId}' was not found.`
+          );
+        }
+
+        await User.updateOne(
+          { studentId: input.studentId },
+          {
+            $set: {
+              workflowStatus: "reopened",
+              workflowUpdatedAt: new Date(),
+            },
+          },
+          { session }
+        ).exec();
+
+        try {
+          await mongoose.connection.collection("schedule_activity").insertOne(
+            {
+              studentId: input.studentId,
+              scheduleId: schedule._id,
+              action: "reopenSchedule",
+              reason: input.reason,
+              staffId: input.actorId ? new Types.ObjectId(input.actorId) : null,
+              timestamp: new Date(),
+            },
+            { session }
+          );
+        } catch {
+          // Continue if activity collection insert fails
+        }
+
+        return schedule;
+      });
+
+      return {
+        scheduleId: updatedSchedule._id.toString(),
+        studentId: updatedSchedule.studentId,
+        termId: input.termId,
+        status: updatedSchedule.status as ScheduleStatus,
+        version: updatedSchedule.version,
+        reopenReason: updatedSchedule.reopenReason || input.reason,
         totalCreditHours: updatedSchedule.totalCreditHours,
       };
     } finally {
