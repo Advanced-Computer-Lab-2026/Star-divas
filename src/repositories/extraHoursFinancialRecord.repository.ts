@@ -8,7 +8,10 @@ import type {
   ExtraHoursFinancialRecordQuery,
   ExtraHoursFinancialRecordReadRepository,
 } from "@/types/extraHoursFinancialRecord.types";
-import { buildExtraHoursFinancialRecordSearchConditions } from "@/utils/extraHoursFinancialRecords.utils";
+import {
+  buildExtraHoursFinancialRecordSearchConditions,
+  cairoDateRange,
+} from "@/utils/extraHoursFinancialRecords.utils";
 
 export class ExtraHoursFinancialRecordRepository implements ExtraHoursFinancialRecordReadRepository {
   async findAccount(userId: string) {
@@ -30,9 +33,13 @@ export class ExtraHoursFinancialRecordRepository implements ExtraHoursFinancialR
           ? { extraHoursRequestId: new Types.ObjectId(condition.extraHoursRequestId) }
           : condition)
       : [];
+    const createdAt = cairoDateRange(query.fromDate, query.toDate);
 
     const records = await FinancialRecord.find({
       extraHoursRequestId: { $type: "objectId" },
+      ...(createdAt ? { createdAt } : {}),
+      ...(query.settlementOption ? { settlementOption: query.settlementOption } : {}),
+      ...(query.status ? { status: query.status } : {}),
       ...(searchConditions.length || cursor ? {
         $and: [
           ...(searchConditions.length ? [{ $or: searchConditions }] : []),

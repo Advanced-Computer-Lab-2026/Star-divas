@@ -16,13 +16,32 @@ export interface ExtraHoursFinancialRecordCursor {
   version: 1;
   userId: string;
   search: string | null;
+  filters: ExtraHoursFinancialRecordCursorFilters;
   createdAt: string;
   id: string;
+}
+
+export interface ExtraHoursFinancialRecordFilters {
+  fromDate?: string;
+  toDate?: string;
+  settlementOption?: SettlementOption;
+  status?: FinancialRecordStatus;
+}
+
+export interface ExtraHoursFinancialRecordCursorFilters {
+  fromDate: string | null;
+  toDate: string | null;
+  settlementOption: SettlementOption | null;
+  status: FinancialRecordStatus | null;
 }
 
 export interface ExtraHoursFinancialRecordQuery {
   limit: number;
   search?: string;
+  fromDate?: string;
+  toDate?: string;
+  settlementOption?: SettlementOption;
+  status?: FinancialRecordStatus;
   cursor?: ExtraHoursFinancialRecordCursor;
 }
 
