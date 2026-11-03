@@ -8,6 +8,7 @@ import { FORMAT_PATTERNS, SCHEDULE_STATUSES, SLOT_TYPES, TERM_SEASONS, TIMETABLE
 const assignedSlotSchema = new Schema({
   courseCode: { type: String, required: true, trim: true },
   slotId: { type: String, required: true, trim: true },
+  extraHoursRequestId: { type: Schema.Types.ObjectId, ref: "extra_hours_requests", default: null },
   type: { type: String, enum: SLOT_TYPES, required: true },
   day: { type: String, enum: TIMETABLE_DAYS, required: true },
   startTime: { type: String, required: true, match: /^([01]\d|2[0-3]):[0-5]\d$/ },

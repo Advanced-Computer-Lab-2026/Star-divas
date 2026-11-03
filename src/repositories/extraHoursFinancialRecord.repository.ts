@@ -49,7 +49,7 @@ export class ExtraHoursFinancialRecordRepository implements ExtraHoursFinancialR
           ] }] : []),
         ],
       } : {}),
-    }).select("_id studentId extraHoursRequestId amount currency settlementOption referenceNumber installmentPeriod recordType status createdAt")
+    }).select("_id studentId extraHoursRequestId amount currency settlementOption referenceNumber installmentPeriod recordType status reversalReason reversedBy reversedAt createdAt")
       .sort({ createdAt: -1, _id: -1 }).limit(query.limit + 1).lean().exec();
 
     if (!records.length) return [];
@@ -84,6 +84,9 @@ export class ExtraHoursFinancialRecordRepository implements ExtraHoursFinancialR
         installmentPeriod: record.installmentPeriod ?? null,
         recordType: record.recordType,
         status: record.status,
+        reversalReason: record.reversalReason ?? null,
+        reversedBy: record.reversedBy ? String(record.reversedBy) : null,
+        reversedAt: record.reversedAt ?? null,
         createdAt: record.createdAt,
       };
     });

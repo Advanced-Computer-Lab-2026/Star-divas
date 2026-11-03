@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "tsx --test tests/**/*.test.ts",
     "test:profile:persistence": "node --import ./tests/support/serverOnly.mjs --import tsx --test tests/profilePersistence.test.ts tests/advisingNotificationsPersistence.test.ts",
+    "test:extra-hours-reversal:persistence": "node --import ./tests/support/serverOnly.mjs --import tsx --test tests/extraHoursFinancialReversalPersistence.test.ts",
     "seed:academic-history": "node scripts/seed-academic-history.mjs",
     "seed:student-schedule": "node --env-file=.env.local scripts/seed-student-schedule.mjs",
     "seed:extra-hours-financial-records": "node --env-file=.env.local scripts/seed-extra-hours-financial-records.mjs",

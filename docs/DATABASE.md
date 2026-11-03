@@ -375,6 +375,7 @@ One document per student weekly schedule per academic term (requirements 30–33
     {
       courseCode: "CSEN 102",
       slotId: "CSEN102-W26-L1",
+      extraHoursRequestId: null,
       type: "lecture",
       day: "Sunday",
       startTime: "08:30",
@@ -402,6 +403,7 @@ One document per student weekly schedule per academic term (requirements 30–33
 | `assignedSlots` | Weekly timetable slots assigned to the student. |
 | `assignedSlots.courseCode` | Reference to `courses.code`. |
 | `assignedSlots.slotId` | Reference to the offering's `slotId` in `course_offerings.slots`. |
+| `assignedSlots.extraHoursRequestId` | Optional reference to the `extra_hours_requests._id` that added this slot; `null` for ordinary schedule assignments. Requirement 91 writers must tag every extra-hours slot so a later reversal can remove only those additions. |
 | `assignedSlots.type` | `lecture`, `tutorial`, or `lab`. |
 | `assignedSlots.day` | Day of the week (`Saturday` through `Thursday`; Saturday is a valid slot day). |
 | `assignedSlots.startTime`, `assignedSlots.endTime` | Slot timing in 24-hour format (e.g. `08:30`, `10:00`). |
@@ -574,7 +576,10 @@ One document per extra credit hours request submitted by an Advisor (requirement
   financialRecordId: null,
   resolvedBy: null,
   submittedAt: "2026-09-15T10:00:00Z",
-  resolvedAt: null
+  resolvedAt: null,
+  reversalReason: null,
+  reversedBy: null,
+  reversedAt: null
 }
 ```
 
@@ -602,6 +607,7 @@ One document per extra credit hours request submitted by an Advisor (requirement
 | `resolvedBy` | Reference to `users._id` of the Coordinator who approved or rejected the request (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` while pending. |
 | `submittedAt` | Submission timestamp. |
 | `resolvedAt` | Coordinator approval or rejection timestamp. |
+| `reversalReason`, `reversedBy`, `reversedAt` | Audit details set when a paid charge is refunded or a deferred charge is cancelled (requirement 102). The approved decision remains as historical state; `settlementStatus` becomes `refunded` or `cancelled`. |
 
 Coordinator approval alone does not activate extra hours; hours and courses are applied to the usable schedule only after payment or installment confirmation (requirements 87, 91, and 92).
 
@@ -644,6 +650,7 @@ One document per financial transaction, payment attempt, deferred charge, or ref
 | `resultingWalletBalance` | Student's wallet balance after this transaction (for ledger integrity, requirement 89). |
 | `reversalReason` | Explanation when an administrator/coordinator refunds a payment or cancels a deferred charge (requirement 102). |
 | `reversedBy` | Reference to `users._id` of the administrator or coordinator who refunded or cancelled the transaction (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` if not reversed (requirement 102). |
+| `reversedAt` | Timestamp of the refund or deferred-charge cancellation; `null` if not reversed (requirement 102). |
 | `receiptUrl` | Path or URL to the downloadable PDF receipt or deferred confirmation (requirement 94). |
 | `createdAt` | Transaction timestamp. |
 | `updatedAt` | Mongoose update timestamp. |
@@ -659,6 +666,18 @@ The Requirement 98 staff reader also declares `{ extraHoursRequestId: 1, created
 Requirement 100 adds optional `fromDate=YYYY-MM-DD`, `toDate=YYYY-MM-DD`, `settlementOption=<documented option>`, and `status=<documented status>` query parameters. The date range filters financial-record `createdAt` using Cairo calendar days; both selected dates are inclusive, and a range with `fromDate` after `toDate` is rejected. Settlement and status choices come from the canonical `SETTLEMENT_OPTIONS` and `FINANCIAL_RECORD_STATUSES` constants. The staff page applies the selected filters together with the active search and resets pagination when applying or clearing them. Every cursor carries and is validated against the complete active filter set as well as staff identity and search, preventing page continuation under a changed query.
 
 Requirement 101 adds a per-row View details action to the results currently displayed by that search/filter page. It opens a native accessible dialog using the existing list response DTO, including student/request, amount/currency, settlement option, reference, record type, optional installment period, Cairo-relevant date, and status. Closing the dialog preserves the current result page and query; no additional API or database read is required.
+
+### Requirement 102 reversal contract
+
+`POST /api/financial-records/extra-hours/[id]/reverse` is restricted to active Coordinators and Administrators and requires a same-origin request plus a non-empty audit reason. The action also cancels the linked approved extra-hours request. Inside one MongoDB transaction, the repository re-reads and validates the record, linked request, student/term relationship, exact amount and settlement-option match, settlement state, and the request's course list. Conditional updates prevent a second or stale reversal from committing.
+
+For a paid wallet/gateway payment, the original financial record becomes `refunded` and records `reversalReason`, `reversedBy`, and `reversedAt`. The student's persisted wallet balance is credited exactly once and a separate `refund` record is inserted with `settlementOption: wallet`, a new unique reference, the post-refund balance, and the same audit fields. The original payment remains as the historical debit. The request's settlement status becomes `refunded`; its approval decision is retained.
+
+A missing or invalid `users.walletBalance` is not treated as zero: reversal stops without mutation and returns a wallet-data-unavailable response. The Requirement 98 placeholder fixture deliberately does not initialize wallet balances, so a paid fixture can only exercise reversal after a legitimate balance has been recorded by the wallet/payment setup. Do not initialize a balance from the fixture's transaction amount or resulting-wallet-balance field.
+
+For an unpaid installment `deferredCharge`, the original record and request become `cancelled` and retain the same reversal audit fields. No wallet credit or refund ledger row is created. In both paths, only schedule slots tagged with the request ID are removed, the corresponding offering capacity is released, and schedule credit hours/version are updated transactionally. If a requested course is present without attribution, or catalogue/capacity data cannot be reconciled, the operation fails without committing any mutation. Requirements 90/91 writers must populate `assignedSlots.extraHoursRequestId` for all applied extra-hours slots; legacy untagged matching slots require explicit data repair before reversal.
+
+The detail view exposes reversal reason, staff account ID and reversal time from the financial-record DTO. `npm run test:extra-hours-reversal:persistence` exercises paid refund, deferred cancellation, duplicate reversal and transaction rollback against a disposable local replica set only. It requires `EXTRA_HOURS_REVERSAL_TEST_MONGODB_URI` with an empty database named `acl_extra_hours_reversal_integration_*`; the test skips when the variable is absent and rejects non-local hosts. No shared or remote database was mutated during implementation verification.
 
 The explicitly guarded placeholder fixture is `scripts/seed-extra-hours-financial-records.mjs`. It inserts tagged requests and three tagged `financial_records` rows (paid gateway, deferred installment, and failed gateway) for an existing active Advising Student, using existing Advisor/Coordinator/term/course references. It never writes wallet settlement rows or changes account balances. To use it, load the intended `.env.local` target, set `EXTRA_HOURS_FIXTURE_CONFIRM=extra-hours-records`, and run `npm run seed:extra-hours-financial-records -- --apply`; cleanup uses the same confirmation and `--cleanup`. Review the target database before running either operation. The script requires MongoDB transaction support and refuses duplicate seeds or cleanup when non-fixture records reference its fixture requests.
 
