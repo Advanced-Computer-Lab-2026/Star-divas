@@ -3,13 +3,17 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
-import ExtraHoursFinancialRecordList from "@/components/financial-records/extraHoursFinancialRecordList";
+import ExtraHoursFinancialRecordDetailsDialog from "@/components/financial-records/extraHoursFinancialRecordDetailsDialog";
+import ExtraHoursFinancialRecordList, {
+  ExtraHoursFinancialRecordRow,
+} from "@/components/financial-records/extraHoursFinancialRecordList";
 import { ROLE_HOME_PATHS, USER_ROLES, type UserRole } from "@/constants";
 import { createExtraHoursFinancialRecordHandler } from "@/lib/extraHoursFinancialRecordApi";
 import { createSessionToken, SESSION_COOKIE_NAME } from "@/lib/session";
 import { ExtraHoursFinancialRecordService, ExtraHoursFinancialRecordAccessError, ExtraHoursFinancialRecordAuthenticationError, ExtraHoursFinancialRecordCursorError, ExtraHoursFinancialRecordDataError } from "@/services/extraHoursFinancialRecord.service";
 import type {
   ExtraHoursFinancialRecordActor,
+  ExtraHoursFinancialRecord,
   ExtraHoursFinancialRecordProjection,
   ExtraHoursFinancialRecordReadRepository,
 } from "@/types/extraHoursFinancialRecord.types";
@@ -297,6 +301,69 @@ test("staff list renders search and all filter controls", () => {
   assert.ok(markup.includes("references match any part, ignoring case"));
   for (const label of ["From date", "To date", "Settlement option", "Status", "Apply filters"]) {
     assert.ok(markup.includes(label));
+  }
+});
+
+test("financial-record row exposes an accessible details action", () => {
+  const record: ExtraHoursFinancialRecord = {
+    id: recordId,
+    student: { studentId: "64-00001", fullName: "Example Student" },
+    request: { id: requestId, requestedHours: 2 },
+    amount: 1600,
+    currency: "EGP",
+    settlementOption: "gateway",
+    referenceNumber: "TXN-EXAMPLE-001",
+    installmentPeriod: null,
+    recordType: "payment",
+    status: "paid",
+    createdAt: "2026-10-09T10:00:00.000Z",
+  };
+  const markup = renderToStaticMarkup(createElement(ExtraHoursFinancialRecordRow, {
+    record,
+    onSelect() {},
+  }));
+  assert.ok(markup.includes('type="button"'));
+  assert.ok(markup.includes(`aria-label="View details for financial record ${recordId}"`));
+  assert.ok(markup.includes("View details"));
+});
+
+test("financial-record details dialog shows linked and financial fields with an accessible title", () => {
+  const record: ExtraHoursFinancialRecord = {
+    id: recordId,
+    student: { studentId: "64-00001", fullName: "Example Student" },
+    request: { id: requestId, requestedHours: 2 },
+    amount: 1600,
+    currency: "EGP",
+    settlementOption: "gateway",
+    referenceNumber: "TXN-EXAMPLE-001",
+    installmentPeriod: "Winter installment",
+    recordType: "payment",
+    status: "paid",
+    createdAt: "2026-10-09T10:00:00.000Z",
+  };
+  const markup = renderToStaticMarkup(createElement(ExtraHoursFinancialRecordDetailsDialog, {
+    record,
+    onClose() {},
+  }));
+  assert.ok(markup.includes('aria-labelledby="financial-record-details-title"'));
+  assert.ok(markup.includes('id="financial-record-details-title"'));
+  for (const value of [
+    "Example Student",
+    "64-00001",
+    requestId,
+    "2 extra hours",
+    "EGP",
+    "Gateway",
+    "TXN-EXAMPLE-001",
+    "Winter installment",
+    "Payment",
+    "Paid",
+    recordId,
+    "Relevant date",
+    "Cairo time",
+    "Close",
+  ]) {
+    assert.ok(markup.includes(value), `Expected details dialog to include ${value}`);
   }
 });
 

@@ -8,9 +8,13 @@ import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import StatusBadge, { type StatusBadgeTone } from "@/components/ui/statusBadge";
 import TextField from "@/components/ui/textField";
+import ExtraHoursFinancialRecordDetailsDialog from "@/components/financial-records/extraHoursFinancialRecordDetailsDialog";
 import { FINANCIAL_RECORD_STATUSES, SETTLEMENT_OPTIONS, LOGIN_PATH } from "@/constants";
 import type { ExtraHoursFinancialRecordFilters } from "@/types/extraHoursFinancialRecord.types";
-import type { ExtraHoursFinancialRecordPage } from "@/types/extraHoursFinancialRecord.types";
+import type {
+  ExtraHoursFinancialRecord,
+  ExtraHoursFinancialRecordPage,
+} from "@/types/extraHoursFinancialRecord.types";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 import { formatWalletAmount } from "@/utils/wallet.utils";
 
@@ -30,12 +34,56 @@ function statusTone(status: string): StatusBadgeTone {
   return "neutral";
 }
 
+export function ExtraHoursFinancialRecordRow({
+  record,
+  onSelect,
+}: {
+  record: ExtraHoursFinancialRecord;
+  onSelect: () => void;
+}) {
+  return <tr className="align-top">
+    <td className="px-4 py-4">
+      <p className="font-medium text-ink">{record.student.fullName}</p>
+      <p className="mt-1 text-muted">{record.student.studentId}</p>
+    </td>
+    <td className="px-4 py-4">
+      <p className="break-all font-medium text-ink">{record.request.id}</p>
+      <p className="mt-1 text-muted">{record.request.requestedHours} extra hours</p>
+    </td>
+    <td className="whitespace-nowrap px-4 py-4 font-medium text-ink">{formatWalletAmount(record.amount)}</td>
+    <td className="px-4 py-4">{humanizeLabel(record.settlementOption)}</td>
+    <td className="max-w-56 break-all px-4 py-4">
+      <p className="font-medium text-ink">{record.referenceNumber}</p>
+      {record.installmentPeriod && <p className="mt-1 text-muted">{record.installmentPeriod}</p>}
+      <p className="mt-1 text-muted">{humanizeLabel(record.recordType)}</p>
+    </td>
+    <td className="whitespace-nowrap px-4 py-4 text-body">
+      <time dateTime={record.createdAt}>{formatCairoDateTime(record.createdAt)}</time>
+      <span className="mt-1 block text-muted">Cairo time</span>
+    </td>
+    <td className="px-4 py-4">
+      <StatusBadge tone={statusTone(record.status)} dot>{humanizeLabel(record.status)}</StatusBadge>
+    </td>
+    <td className="px-4 py-4">
+      <SecondaryButton
+        type="button"
+        size="sm"
+        aria-label={`View details for financial record ${record.id}`}
+        onClick={onSelect}
+      >
+        View details
+      </SecondaryButton>
+    </td>
+  </tr>;
+}
+
 export default function ExtraHoursFinancialRecordList() {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [filterInputs, setFilterInputs] = useState<ExtraHoursFinancialRecordFilters>({});
   const [filters, setFilters] = useState<ExtraHoursFinancialRecordFilters>({});
+  const [selectedRecord, setSelectedRecord] = useState<ExtraHoursFinancialRecord | null>(null);
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const params = new URLSearchParams({ limit: "20" });
@@ -211,7 +259,7 @@ export default function ExtraHoursFinancialRecordList() {
             : "Extra-hours payments and deferred charges linked to a request will appear here."}
         </EmptyState>
         : <div className="overflow-x-auto rounded-md border border-hairline">
-          <table className="w-full min-w-[980px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
             <thead className="bg-surface-soft text-caption text-muted">
               <tr>
                 <th scope="col" className="px-4 py-3">Student</th>
@@ -221,33 +269,15 @@ export default function ExtraHoursFinancialRecordList() {
                 <th scope="col" className="px-4 py-3">Reference</th>
                 <th scope="col" className="px-4 py-3">Relevant date</th>
                 <th scope="col" className="px-4 py-3">Status</th>
+                <th scope="col" className="px-4 py-3">Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
-              {page.items.map(record => <tr key={record.id} className="align-top">
-                <td className="px-4 py-4">
-                  <p className="font-medium text-ink">{record.student.fullName}</p>
-                  <p className="mt-1 text-muted">{record.student.studentId}</p>
-                </td>
-                <td className="px-4 py-4">
-                  <p className="break-all font-medium text-ink">{record.request.id}</p>
-                  <p className="mt-1 text-muted">{record.request.requestedHours} extra hours</p>
-                </td>
-                <td className="whitespace-nowrap px-4 py-4 font-medium text-ink">{formatWalletAmount(record.amount)}</td>
-                <td className="px-4 py-4">{humanizeLabel(record.settlementOption)}</td>
-                <td className="max-w-56 break-all px-4 py-4">
-                  <p className="font-medium text-ink">{record.referenceNumber}</p>
-                  {record.installmentPeriod && <p className="mt-1 text-muted">{record.installmentPeriod}</p>}
-                  <p className="mt-1 text-muted">{humanizeLabel(record.recordType)}</p>
-                </td>
-                <td className="whitespace-nowrap px-4 py-4 text-body">
-                  <time dateTime={record.createdAt}>{formatCairoDateTime(record.createdAt)}</time>
-                  <span className="mt-1 block text-muted">Cairo time</span>
-                </td>
-                <td className="px-4 py-4">
-                  <StatusBadge tone={statusTone(record.status)} dot>{humanizeLabel(record.status)}</StatusBadge>
-                </td>
-              </tr>)}
+              {page.items.map(record => <ExtraHoursFinancialRecordRow
+                key={record.id}
+                record={record}
+                onSelect={() => setSelectedRecord(record)}
+              />)}
             </tbody>
           </table>
         </div>}
@@ -260,5 +290,9 @@ export default function ExtraHoursFinancialRecordList() {
           onClick={() => setCursors(value => [...value, page.nextCursor])}>Next</SecondaryButton>
       </nav>}
     </>}
+    {selectedRecord && <ExtraHoursFinancialRecordDetailsDialog
+      record={selectedRecord}
+      onClose={() => setSelectedRecord(null)}
+    />}
   </section>;
 }
