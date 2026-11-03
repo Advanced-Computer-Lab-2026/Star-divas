@@ -12,6 +12,10 @@ import type {
   ExtraHoursFinancialRecordReadRepository,
 } from "@/types/extraHoursFinancialRecord.types";
 import { normalizeWalletAmount } from "@/utils/wallet.utils";
+import {
+  extraHoursFinancialRecordCursorFilters,
+  extraHoursFinancialRecordFilterKey,
+} from "@/utils/extraHoursFinancialRecords.utils";
 
 export class ExtraHoursFinancialRecordAuthenticationError extends Error {}
 export class ExtraHoursFinancialRecordAccessError extends Error {}
@@ -92,8 +96,9 @@ export class ExtraHoursFinancialRecordService {
       throw new ExtraHoursFinancialRecordAccessError("You cannot view financial records.");
     }
     if (query.cursor && (query.cursor.userId !== viewer.userId ||
-      query.cursor.search !== (query.search ?? null))) {
-      throw new ExtraHoursFinancialRecordCursorError("Refresh the financial-record list after changing accounts or search.");
+      query.cursor.search !== (query.search ?? null) ||
+      JSON.stringify(query.cursor.filters) !== extraHoursFinancialRecordFilterKey(query))) {
+      throw new ExtraHoursFinancialRecordCursorError("Refresh the financial-record list after changing search or filters.");
     }
 
     const records = await this.repository.findRecords(query);
@@ -105,6 +110,7 @@ export class ExtraHoursFinancialRecordService {
           version: 1,
           userId: viewer.userId,
           search: query.search ?? null,
+          filters: extraHoursFinancialRecordCursorFilters(query),
           createdAt: last.createdAt,
           id: last.id,
         })).toString("base64url")

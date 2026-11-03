@@ -14,7 +14,10 @@ import type {
   ExtraHoursFinancialRecordReadRepository,
 } from "@/types/extraHoursFinancialRecord.types";
 import { extraHoursFinancialRecordQuerySchema } from "@/validators/extraHoursFinancialRecord.validator";
-import { buildExtraHoursFinancialRecordSearchConditions } from "@/utils/extraHoursFinancialRecords.utils";
+import {
+  buildExtraHoursFinancialRecordSearchConditions,
+  cairoDateRange,
+} from "@/utils/extraHoursFinancialRecords.utils";
 import { navigationForRole } from "@/utils/navigation.utils";
 import { proxy } from "@/proxy";
 
@@ -224,12 +227,77 @@ test("search cursor is bound to the normalized search term", async () => {
   );
 });
 
-test("staff list renders search controls and explains supported matching", () => {
+test("date, settlement and status filters validate, including inclusive range order", () => {
+  assert.deepEqual(extraHoursFinancialRecordQuerySchema.parse({
+    fromDate: "2026-11-01",
+    toDate: "2026-11-03",
+    settlementOption: "installment",
+    status: "deferred",
+  }), {
+    limit: 20,
+    fromDate: "2026-11-01",
+    toDate: "2026-11-03",
+    settlementOption: "installment",
+    status: "deferred",
+  });
+  for (const query of [
+    { fromDate: "2026-02-30" },
+    { toDate: "2026-11-01", fromDate: "2026-11-02" },
+    { settlementOption: "cash" },
+    { status: "processing" },
+  ]) {
+    assert.throws(() => extraHoursFinancialRecordQuerySchema.parse(query));
+  }
+});
+
+test("date filters use Cairo midnight boundaries and include the full end date", () => {
+  assert.deepEqual(cairoDateRange("2026-11-03", "2026-11-03"), {
+    $gte: new Date("2026-11-02T22:00:00.000Z"),
+    $lt: new Date("2026-11-03T22:00:00.000Z"),
+  });
+  assert.deepEqual(cairoDateRange("2026-11-03"), {
+    $gte: new Date("2026-11-02T22:00:00.000Z"),
+  });
+  assert.deepEqual(cairoDateRange(undefined, "2026-11-03"), {
+    $lt: new Date("2026-11-03T22:00:00.000Z"),
+  });
+});
+
+test("filters are passed to the read repository and search cursor is bound to filter state", async () => {
+  const f = fixture();
+  const filters = {
+    fromDate: "2026-11-01",
+    toDate: "2026-11-03",
+    settlementOption: "installment" as const,
+    status: "deferred" as const,
+  };
+  await f.service.list(actor, { limit: 20, search: "64-00001", ...filters });
+  assert.deepEqual(f.calls.at(-1), ["records", { limit: 20, search: "64-00001", ...filters }]);
+
+  f.setRecords([row(), row({ id: "000000000000000000000100" })]);
+  const first = await f.service.list(actor, { limit: 1, search: "64-00001", ...filters });
+  assert.ok(first.nextCursor);
+  const query = extraHoursFinancialRecordQuerySchema.parse({
+    search: "64-00001",
+    ...filters,
+    cursor: first.nextCursor,
+  });
+  assert.deepEqual(query.cursor?.filters, filters);
+  await assert.rejects(
+    f.service.list(actor, { ...query, status: "paid" }),
+    ExtraHoursFinancialRecordCursorError,
+  );
+});
+
+test("staff list renders search and all filter controls", () => {
   const markup = renderToStaticMarkup(createElement(ExtraHoursFinancialRecordList));
   assert.ok(markup.includes('label for="'));
   assert.ok(markup.includes("Search financial records"));
   assert.ok(markup.includes("Student IDs match exactly"));
   assert.ok(markup.includes("references match any part, ignoring case"));
+  for (const label of ["From date", "To date", "Settlement option", "Status", "Apply filters"]) {
+    assert.ok(markup.includes(label));
+  }
 });
 
 test("HTTP handler validates parameters, rejects duplicate parameters and returns private responses", async () => {
@@ -240,6 +308,17 @@ test("HTTP handler validates parameters, rejects duplicate parameters and return
   assert.equal(success.headers.get("cache-control"), "private, no-store");
   assert.equal(success.headers.get("vary"), "Cookie");
   assert.equal((await success.json() as { success: boolean }).success, true);
+  const filtered = await handler(new Request(
+    "http://localhost/api/financial-records/extra-hours?fromDate=2026-11-01&toDate=2026-11-03&settlementOption=installment&status=deferred",
+  ));
+  assert.equal(filtered.status, 200);
+  assert.deepEqual(f.calls.at(-1), ["records", {
+    limit: 20,
+    fromDate: "2026-11-01",
+    toDate: "2026-11-03",
+    settlementOption: "installment",
+    status: "deferred",
+  }]);
 
   for (const url of [
     "http://localhost/api/financial-records/extra-hours?limit=51",

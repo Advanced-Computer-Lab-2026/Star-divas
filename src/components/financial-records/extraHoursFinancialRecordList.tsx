@@ -3,14 +3,20 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Alert from "@/components/ui/alert";
+import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import StatusBadge, { type StatusBadgeTone } from "@/components/ui/statusBadge";
 import TextField from "@/components/ui/textField";
-import { LOGIN_PATH } from "@/constants";
+import { FINANCIAL_RECORD_STATUSES, SETTLEMENT_OPTIONS, LOGIN_PATH } from "@/constants";
+import type { ExtraHoursFinancialRecordFilters } from "@/types/extraHoursFinancialRecord.types";
 import type { ExtraHoursFinancialRecordPage } from "@/types/extraHoursFinancialRecord.types";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 import { formatWalletAmount } from "@/utils/wallet.utils";
+
+function includes<const T extends readonly string[]>(values: T, value: string): value is T[number] {
+  return values.some(candidate => candidate === value);
+}
 
 type LoadState =
   | { status: "loading" }
@@ -28,10 +34,16 @@ export default function ExtraHoursFinancialRecordList() {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [filterInputs, setFilterInputs] = useState<ExtraHoursFinancialRecordFilters>({});
+  const [filters, setFilters] = useState<ExtraHoursFinancialRecordFilters>({});
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const params = new URLSearchParams({ limit: "20" });
   if (search) params.set("search", search);
+  if (filters.fromDate) params.set("fromDate", filters.fromDate);
+  if (filters.toDate) params.set("toDate", filters.toDate);
+  if (filters.settlementOption) params.set("settlementOption", filters.settlementOption);
+  if (filters.status) params.set("status", filters.status);
   const cursor = cursors.at(-1);
   if (cursor) params.set("cursor", cursor);
   const query = params.toString();
@@ -90,6 +102,23 @@ export default function ExtraHoursFinancialRecordList() {
     setRevision(value => value + 1);
   }
 
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFilters({ ...filterInputs });
+    setCursors([null]);
+    setRevision(value => value + 1);
+  }
+
+  function clearFilters() {
+    setFilterInputs({});
+    setFilters({});
+    setCursors([null]);
+    setRevision(value => value + 1);
+  }
+
+  const hasFilters = Boolean(filters.fromDate || filters.toDate || filters.settlementOption || filters.status);
+  const hasFilterInputs = Boolean(filterInputs.fromDate || filterInputs.toDate || filterInputs.settlementOption || filterInputs.status);
+
   return <section aria-busy={!current} className="space-y-4 py-section">
     <form onSubmit={submitSearch} className="flex flex-col items-end gap-3 sm:flex-row">
       <TextField
@@ -106,6 +135,63 @@ export default function ExtraHoursFinancialRecordList() {
         {search && <SecondaryButton type="button" size="sm" onClick={clearSearch}>Clear</SecondaryButton>}
       </div>
     </form>
+    <form onSubmit={applyFilters} className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4">
+      <h2 className="text-title-md font-normal text-ink">Filter financial records</h2>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <TextField
+          type="date"
+          label="From date"
+          value={filterInputs.fromDate ?? ""}
+          onChange={event => setFilterInputs(value => ({
+            ...value,
+            fromDate: event.target.value || undefined,
+          }))}
+          max={filterInputs.toDate}
+        />
+        <TextField
+          type="date"
+          label="To date"
+          value={filterInputs.toDate ?? ""}
+          onChange={event => setFilterInputs(value => ({
+            ...value,
+            toDate: event.target.value || undefined,
+          }))}
+          min={filterInputs.fromDate}
+        />
+        <DropDown
+          label="Settlement option"
+          value={filterInputs.settlementOption ?? ""}
+          onChange={event => {
+            const option = event.target.value;
+            setFilterInputs(value => ({
+              ...value,
+              settlementOption: includes(SETTLEMENT_OPTIONS, option) ? option : undefined,
+            }));
+          }}
+        >
+          <option value="">All settlement options</option>
+          {SETTLEMENT_OPTIONS.map(option => <option key={option} value={option}>{humanizeLabel(option)}</option>)}
+        </DropDown>
+        <DropDown
+          label="Status"
+          value={filterInputs.status ?? ""}
+          onChange={event => {
+            const status = event.target.value;
+            setFilterInputs(value => ({
+              ...value,
+              status: includes(FINANCIAL_RECORD_STATUSES, status) ? status : undefined,
+            }));
+          }}
+        >
+          <option value="">All statuses</option>
+          {FINANCIAL_RECORD_STATUSES.map(status => <option key={status} value={status}>{humanizeLabel(status)}</option>)}
+        </DropDown>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <SecondaryButton type="submit" size="sm" disabled={!current}>Apply filters</SecondaryButton>
+        {(hasFilters || hasFilterInputs) && <SecondaryButton type="button" size="sm" onClick={clearFilters}>Clear filters</SecondaryButton>}
+      </div>
+    </form>
     {!current && <Alert>Loading extra-hours financial records…</Alert>}
     {current?.status === "error" && <div className="space-y-4">
       <Alert tone="error">{current.message}</Alert>
@@ -117,11 +203,11 @@ export default function ExtraHoursFinancialRecordList() {
     </div>}
     {page && <>
       {page.items.length === 0
-        ? <EmptyState title={search
+        ? <EmptyState title={search || hasFilters
           ? "No matching financial records"
           : cursors.length === 1 ? "No extra-hours financial records yet" : "No more financial records"}>
-          {search
-            ? "Try another student ID, request ID or transaction reference."
+          {search || hasFilters
+            ? "Try changing the search or clearing one or more filters."
             : "Extra-hours payments and deferred charges linked to a request will appear here."}
         </EmptyState>
         : <div className="overflow-x-auto rounded-md border border-hairline">
