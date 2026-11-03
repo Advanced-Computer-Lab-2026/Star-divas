@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
+import ExtraHoursFinancialRecordList from "@/components/financial-records/extraHoursFinancialRecordList";
 import { ROLE_HOME_PATHS, USER_ROLES, type UserRole } from "@/constants";
 import { createExtraHoursFinancialRecordHandler } from "@/lib/extraHoursFinancialRecordApi";
 import { createSessionToken, SESSION_COOKIE_NAME } from "@/lib/session";
@@ -11,6 +14,7 @@ import type {
   ExtraHoursFinancialRecordReadRepository,
 } from "@/types/extraHoursFinancialRecord.types";
 import { extraHoursFinancialRecordQuerySchema } from "@/validators/extraHoursFinancialRecord.validator";
+import { buildExtraHoursFinancialRecordSearchConditions } from "@/utils/extraHoursFinancialRecords.utils";
 import { navigationForRole } from "@/utils/navigation.utils";
 import { proxy } from "@/proxy";
 
@@ -177,10 +181,55 @@ test("cursor is stable, paginated and bound to the current staff account", async
   const query = extraHoursFinancialRecordQuerySchema.parse({ cursor: first.nextCursor });
   assert.equal(query.cursor?.id, recordId);
   assert.equal(query.cursor?.createdAt, row().createdAt.toISOString());
+  assert.equal(query.cursor?.search, null);
   await assert.rejects(
     f.service.list(actor, { ...query, cursor: { ...query.cursor!, userId: otherId } }),
     ExtraHoursFinancialRecordCursorError,
   );
+});
+
+test("search query is trimmed, bounded, and searches the documented fields safely", async () => {
+  const parsed = extraHoursFinancialRecordQuerySchema.parse({ search: "  txn-123  " });
+  assert.equal(parsed.search, "txn-123");
+  assert.equal(extraHoursFinancialRecordQuerySchema.parse({ search: "   " }).search, undefined);
+  assert.throws(() => extraHoursFinancialRecordQuerySchema.parse({ search: "x".repeat(101) }));
+  assert.deepEqual(buildExtraHoursFinancialRecordSearchConditions("64-00001"), [
+    { studentId: "64-00001" },
+    { referenceNumber: { $regex: "64-00001", $options: "i" } },
+  ]);
+  assert.deepEqual(buildExtraHoursFinancialRecordSearchConditions(requestId), [
+    { studentId: requestId },
+    { referenceNumber: { $regex: requestId, $options: "i" } },
+    { extraHoursRequestId: requestId },
+  ]);
+  assert.deepEqual(buildExtraHoursFinancialRecordSearchConditions("TXN.+123")[1], {
+    referenceNumber: { $regex: "TXN\\.\\+123", $options: "i" },
+  });
+
+  const f = fixture();
+  await f.service.list(actor, { limit: 20, search: "64-00001" });
+  assert.deepEqual(f.calls.at(-1), ["records", { limit: 20, search: "64-00001" }]);
+});
+
+test("search cursor is bound to the normalized search term", async () => {
+  const f = fixture();
+  f.setRecords([row(), row({ id: "000000000000000000000100" })]);
+  const first = await f.service.list(actor, { limit: 1, search: "TXN-EXAMPLE" });
+  assert.ok(first.nextCursor);
+  const cursor = extraHoursFinancialRecordQuerySchema.parse({ search: "TXN-EXAMPLE", cursor: first.nextCursor });
+  assert.equal(cursor.cursor?.search, "TXN-EXAMPLE");
+  await assert.rejects(
+    f.service.list(actor, { ...cursor, search: "another-reference" }),
+    ExtraHoursFinancialRecordCursorError,
+  );
+});
+
+test("staff list renders search controls and explains supported matching", () => {
+  const markup = renderToStaticMarkup(createElement(ExtraHoursFinancialRecordList));
+  assert.ok(markup.includes('label for="'));
+  assert.ok(markup.includes("Search financial records"));
+  assert.ok(markup.includes("Student IDs match exactly"));
+  assert.ok(markup.includes("references match any part, ignoring case"));
 });
 
 test("HTTP handler validates parameters, rejects duplicate parameters and returns private responses", async () => {
@@ -196,6 +245,8 @@ test("HTTP handler validates parameters, rejects duplicate parameters and return
     "http://localhost/api/financial-records/extra-hours?limit=51",
     "http://localhost/api/financial-records/extra-hours?limit=1&limit=2",
     "http://localhost/api/financial-records/extra-hours?studentId=64-00001",
+    "http://localhost/api/financial-records/extra-hours?search=x&unknown=1",
+    `http://localhost/api/financial-records/extra-hours?search=${"x".repeat(101)}`,
     "http://localhost/api/financial-records/extra-hours?cursor=garbage",
   ]) {
     const response = await handler(new Request(url));

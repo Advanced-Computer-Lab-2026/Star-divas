@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Alert from "@/components/ui/alert";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import StatusBadge, { type StatusBadgeTone } from "@/components/ui/statusBadge";
+import TextField from "@/components/ui/textField";
 import { LOGIN_PATH } from "@/constants";
 import type { ExtraHoursFinancialRecordPage } from "@/types/extraHoursFinancialRecord.types";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
@@ -25,9 +26,12 @@ function statusTone(status: string): StatusBadgeTone {
 
 export default function ExtraHoursFinancialRecordList() {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const params = new URLSearchParams({ limit: "20" });
+  if (search) params.set("search", search);
   const cursor = cursors.at(-1);
   if (cursor) params.set("cursor", cursor);
   const query = params.toString();
@@ -72,7 +76,36 @@ export default function ExtraHoursFinancialRecordList() {
     setRevision(value => value + 1);
   }
 
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSearch(searchInput.trim());
+    setCursors([null]);
+    setRevision(value => value + 1);
+  }
+
+  function clearSearch() {
+    setSearchInput("");
+    setSearch("");
+    setCursors([null]);
+    setRevision(value => value + 1);
+  }
+
   return <section aria-busy={!current} className="space-y-4 py-section">
+    <form onSubmit={submitSearch} className="flex flex-col items-end gap-3 sm:flex-row">
+      <TextField
+        label="Search financial records"
+        value={searchInput}
+        onChange={event => setSearchInput(event.target.value)}
+        placeholder="Student ID, request ID or reference"
+        helperText="Student IDs match exactly; request IDs match exactly; references match any part, ignoring case."
+        maxLength={100}
+        className="w-full"
+      />
+      <div className="flex w-full shrink-0 gap-2 sm:w-auto">
+        <SecondaryButton type="submit" size="sm" disabled={!current}>Search</SecondaryButton>
+        {search && <SecondaryButton type="button" size="sm" onClick={clearSearch}>Clear</SecondaryButton>}
+      </div>
+    </form>
     {!current && <Alert>Loading extra-hours financial records…</Alert>}
     {current?.status === "error" && <div className="space-y-4">
       <Alert tone="error">{current.message}</Alert>
@@ -84,8 +117,12 @@ export default function ExtraHoursFinancialRecordList() {
     </div>}
     {page && <>
       {page.items.length === 0
-        ? <EmptyState title={cursors.length === 1 ? "No extra-hours financial records yet" : "No more financial records"}>
-          Extra-hours payments and deferred charges linked to a request will appear here.
+        ? <EmptyState title={search
+          ? "No matching financial records"
+          : cursors.length === 1 ? "No extra-hours financial records yet" : "No more financial records"}>
+          {search
+            ? "Try another student ID, request ID or transaction reference."
+            : "Extra-hours payments and deferred charges linked to a request will appear here."}
         </EmptyState>
         : <div className="overflow-x-auto rounded-md border border-hairline">
           <table className="w-full min-w-[980px] border-collapse text-left text-sm">
