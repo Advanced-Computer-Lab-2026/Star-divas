@@ -8,6 +8,7 @@ import type {
   ExtraHoursFinancialRecordQuery,
   ExtraHoursFinancialRecordReadRepository,
 } from "@/types/extraHoursFinancialRecord.types";
+import { buildExtraHoursFinancialRecordSearchConditions } from "@/utils/extraHoursFinancialRecords.utils";
 
 export class ExtraHoursFinancialRecordRepository implements ExtraHoursFinancialRecordReadRepository {
   async findAccount(userId: string) {
@@ -23,12 +24,24 @@ export class ExtraHoursFinancialRecordRepository implements ExtraHoursFinancialR
   async findRecords(query: ExtraHoursFinancialRecordQuery): Promise<ExtraHoursFinancialRecordProjection[]> {
     await connectToDatabase();
     const cursor = query.cursor;
+    const searchConditions: Record<string, unknown>[] = query.search
+      ? buildExtraHoursFinancialRecordSearchConditions(query.search).map(condition =>
+        "extraHoursRequestId" in condition
+          ? { extraHoursRequestId: new Types.ObjectId(condition.extraHoursRequestId) }
+          : condition)
+      : [];
+
     const records = await FinancialRecord.find({
       extraHoursRequestId: { $type: "objectId" },
-      ...(cursor ? { $or: [
-        { createdAt: { $lt: new Date(cursor.createdAt) } },
-        { createdAt: new Date(cursor.createdAt), _id: { $lt: new Types.ObjectId(cursor.id) } },
-      ] } : {}),
+      ...(searchConditions.length || cursor ? {
+        $and: [
+          ...(searchConditions.length ? [{ $or: searchConditions }] : []),
+          ...(cursor ? [{ $or: [
+            { createdAt: { $lt: new Date(cursor.createdAt) } },
+            { createdAt: new Date(cursor.createdAt), _id: { $lt: new Types.ObjectId(cursor.id) } },
+          ] }] : []),
+        ],
+      } : {}),
     }).select("_id studentId extraHoursRequestId amount currency settlementOption referenceNumber installmentPeriod recordType status createdAt")
       .sort({ createdAt: -1, _id: -1 }).limit(query.limit + 1).lean().exec();
 

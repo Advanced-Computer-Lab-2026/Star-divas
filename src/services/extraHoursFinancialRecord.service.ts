@@ -91,8 +91,9 @@ export class ExtraHoursFinancialRecordService {
     if (account.role !== viewer.role || !isStaffRole(account.role)) {
       throw new ExtraHoursFinancialRecordAccessError("You cannot view financial records.");
     }
-    if (query.cursor && query.cursor.userId !== viewer.userId) {
-      throw new ExtraHoursFinancialRecordCursorError("Refresh the financial-record list after changing accounts.");
+    if (query.cursor && (query.cursor.userId !== viewer.userId ||
+      query.cursor.search !== (query.search ?? null))) {
+      throw new ExtraHoursFinancialRecordCursorError("Refresh the financial-record list after changing accounts or search.");
     }
 
     const records = await this.repository.findRecords(query);
@@ -103,6 +104,7 @@ export class ExtraHoursFinancialRecordService {
         ? Buffer.from(JSON.stringify({
           version: 1,
           userId: viewer.userId,
+          search: query.search ?? null,
           createdAt: last.createdAt,
           id: last.id,
         })).toString("base64url")

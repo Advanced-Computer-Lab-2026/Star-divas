@@ -4,6 +4,7 @@ const objectId = z.string().regex(/^[a-f0-9]{24}$/i);
 const cursorPayloadSchema = z.object({
   version: z.literal(1),
   userId: objectId,
+  search: z.string().max(100).nullable(),
   createdAt: z.iso.datetime({ precision: 3 }),
   id: objectId,
 }).strict();
@@ -21,5 +22,7 @@ const cursorSchema = z.string().min(1).max(1024).regex(/^[A-Za-z0-9_-]+$/)
 export const extraHoursFinancialRecordQuerySchema = z.object({
   limit: z.string().regex(/^\d{1,2}$/).default("20").transform(Number)
     .refine(value => value >= 1 && value <= 50, "Choose between 1 and 50 financial records."),
+  search: z.string().trim().max(100, "Search must be 100 characters or fewer.")
+    .transform(value => value || undefined).optional(),
   cursor: cursorSchema.optional(),
 }).strict();

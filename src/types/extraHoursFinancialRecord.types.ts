@@ -15,12 +15,14 @@ export interface ExtraHoursFinancialRecordActor {
 export interface ExtraHoursFinancialRecordCursor {
   version: 1;
   userId: string;
+  search: string | null;
   createdAt: string;
   id: string;
 }
 
 export interface ExtraHoursFinancialRecordQuery {
   limit: number;
+  search?: string;
   cursor?: ExtraHoursFinancialRecordCursor;
 }
 
