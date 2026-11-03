@@ -650,6 +650,14 @@ One document per financial transaction, payment attempt, deferred charge, or ref
 
 Unique lookup index is `{ referenceNumber: 1 }`. A paid transaction cannot be refunded more than once (requirement 102).
 
+The Requirement 98 staff reader also declares `{ extraHoursRequestId: 1, createdAt: -1, _id: -1 }` for newest-first request-linked financial records. The FinancialRecord model has automatic index creation disabled; provision this index explicitly before loading production-scale financial history.
+
+### Requirement 98 staff reader contract (3 November 2026)
+
+`GET /api/financial-records/extra-hours?limit=20&cursor=...` powers the Coordinator `/coordinator/financial-records` and Administrator `/admin/financial-records` pages. Only active signed-in Coordinators and Administrators may read it; the server rechecks the account and role. The API returns every financial record with an ObjectId `extraHoursRequestId`, including each documented record type, settlement option, and status. It joins the request and student by stored IDs, rejects missing or mismatched references instead of silently omitting records, and exposes only the student name/ID plus request ID/hour count and financial display fields. The relevant date is the financial record's `createdAt` in Cairo time. Pagination is bounded to 1–50 rows, newest first, with a stable timestamp/ObjectId cursor bound to the signed-in staff user. The endpoint is read-only and never mutates wallet balances or request state.
+
+The explicitly guarded placeholder fixture is `scripts/seed-extra-hours-financial-records.mjs`. It inserts tagged requests and three tagged `financial_records` rows (paid gateway, deferred installment, and failed gateway) for an existing active Advising Student, using existing Advisor/Coordinator/term/course references. It never writes wallet settlement rows or changes account balances. To use it, load the intended `.env.local` target, set `EXTRA_HOURS_FIXTURE_CONFIRM=extra-hours-records`, and run `npm run seed:extra-hours-financial-records -- --apply`; cleanup uses the same confirmation and `--cleanup`. Review the target database before running either operation. The script requires MongoDB transaction support and refuses duplicate seeds or cleanup when non-fixture records reference its fixture requests.
+
 ### Requirement 89 reader contract (9 October 2026)
 
 `src/models/FinancialRecord.ts` now implements this collection, registered as `financial_records`. It declares the unique reference index and `{ studentId: 1, settlementOption: 1, createdAt: -1, _id: -1 }` for wallet pages. Automatic collection/index creation is disabled for this reader; both indexes were explicitly provisioned on the configured empty collection during the 9 October Sprint 1 acceptance audit.

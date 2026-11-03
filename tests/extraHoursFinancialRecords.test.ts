@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { NextRequest } from "next/server";
+import { ROLE_HOME_PATHS, USER_ROLES, type UserRole } from "@/constants";
+import { createExtraHoursFinancialRecordHandler } from "@/lib/extraHoursFinancialRecordApi";
+import { createSessionToken, SESSION_COOKIE_NAME } from "@/lib/session";
+import { ExtraHoursFinancialRecordService, ExtraHoursFinancialRecordAccessError, ExtraHoursFinancialRecordAuthenticationError, ExtraHoursFinancialRecordCursorError, ExtraHoursFinancialRecordDataError } from "@/services/extraHoursFinancialRecord.service";
+import type {
+  ExtraHoursFinancialRecordActor,
+  ExtraHoursFinancialRecordProjection,
+  ExtraHoursFinancialRecordReadRepository,
+} from "@/types/extraHoursFinancialRecord.types";
+import { extraHoursFinancialRecordQuerySchema } from "@/validators/extraHoursFinancialRecord.validator";
+import { navigationForRole } from "@/utils/navigation.utils";
+import { proxy } from "@/proxy";
+
+process.env.SESSION_SECRET = "extra-hours-financial-records-test-secret";
+
+const staffId = "000000000000000000000001";
+const recordId = "000000000000000000000101";
+const requestId = "000000000000000000000301";
+const otherId = "000000000000000000000002";
+const actor: ExtraHoursFinancialRecordActor = {
+  userId: staffId, role: "coordinator", accountStatus: "active",
+};
+
+function row(changes: Partial<ExtraHoursFinancialRecordProjection> = {}): ExtraHoursFinancialRecordProjection {
+  return {
+    id: recordId,
+    studentId: "64-00001",
+    studentName: "Example Student",
+    extraHoursRequestId: requestId,
+    requestStudentId: "64-00001",
+    requestedHours: 2,
+    amount: 1600,
+    currency: "EGP",
+    settlementOption: "gateway",
+    referenceNumber: "TXN-EXAMPLE-001",
+    installmentPeriod: null,
+    recordType: "payment",
+    status: "paid",
+    createdAt: new Date("2026-10-09T10:00:00.000Z"),
+    ...changes,
+  };
+}
+
+function fixture(role: UserRole = actor.role) {
+  let account: { id: string; role: UserRole; accountStatus: "active" | "inactive" } | null =
+    { id: staffId, role, accountStatus: "active" };
+  let records = [row()];
+  const calls: unknown[][] = [];
+  const repository: ExtraHoursFinancialRecordReadRepository = {
+    async findAccount(id) { calls.push(["account", id]); return account; },
+    async findRecords(query) { calls.push(["records", query]); return records; },
+  };
+  const service = new ExtraHoursFinancialRecordService(repository);
+  return {
+    service,
+    calls,
+    setAccount(value: typeof account | null) { account = value; },
+    setRecords(value: ExtraHoursFinancialRecordProjection[]) { records = value; },
+    handler(viewer: ExtraHoursFinancialRecordActor | null = actor) {
+      return createExtraHoursFinancialRecordHandler(async () => viewer, service);
+    },
+  };
+}
+
+for (const role of USER_ROLES) {
+  test(`${role} financial-record access matches the role policy`, async () => {
+    const f = fixture(role);
+    const viewer = { ...actor, role };
+    const response = await f.handler(viewer)(new Request("http://localhost/api/financial-records/extra-hours"));
+    const allowed = role === "coordinator" || role === "administrator";
+    assert.equal(response.status, allowed ? 200 : 403);
+    assert.equal(navigationForRole(role, "/profile").links.some(link => link.href ===
+      (role === "coordinator" ? "/coordinator/financial-records" : "/admin/financial-records")), allowed);
+
+    for (const pathname of ["/coordinator/financial-records", "/admin/financial-records"]) {
+      const token = createSessionToken(staffId, new Date(Date.now() + 60_000), undefined, role);
+      const page = proxy(new NextRequest(`http://localhost${pathname}`, {
+        headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` },
+      }));
+      const pathAllowed = pathname.startsWith("/coordinator/")
+        ? role === "coordinator"
+        : role === "administrator";
+      assert.equal(page.headers.get("location"), pathAllowed ? null : `http://localhost${ROLE_HOME_PATHS[role]}`);
+    }
+  });
+}
+
+test("DTO contains only the linked student, request and financial details", async () => {
+  const f = fixture();
+  const data = await f.service.list(actor, { limit: 20 });
+  assert.deepEqual(data.items[0], {
+    id: recordId,
+    student: { studentId: "64-00001", fullName: "Example Student" },
+    request: { id: requestId, requestedHours: 2 },
+    amount: 1600,
+    currency: "EGP",
+    settlementOption: "gateway",
+    referenceNumber: "TXN-EXAMPLE-001",
+    installmentPeriod: null,
+    recordType: "payment",
+    status: "paid",
+    createdAt: "2026-10-09T10:00:00.000Z",
+  });
+  assert.equal(JSON.stringify(data).includes("passwordHash"), false);
+  assert.equal(JSON.stringify(data).includes("studentId"), true);
+});
+
+test("lists the documented record statuses and settlement options without normalizing history", async () => {
+  const f = fixture();
+  f.setRecords([
+    row({ status: "paid", settlementOption: "wallet", recordType: "payment" }),
+    row({ id: "000000000000000000000102", status: "deferred", settlementOption: "installment", recordType: "deferredCharge", installmentPeriod: "Spring installment" }),
+    row({ id: "000000000000000000000103", status: "failed", settlementOption: "gateway" }),
+    row({ id: "000000000000000000000104", status: "cancelled", settlementOption: "installment" }),
+    row({ id: "000000000000000000000105", status: "refunded", settlementOption: "gateway", recordType: "refund" }),
+  ]);
+  const data = await f.service.list(actor, { limit: 20 });
+  assert.deepEqual(data.items.map(item => item.status), ["paid", "deferred", "failed", "cancelled", "refunded"]);
+  assert.deepEqual(data.items.map(item => item.settlementOption), ["wallet", "installment", "gateway", "installment", "gateway"]);
+  assert.equal(data.items[1].installmentPeriod, "Spring installment");
+});
+
+test("service rechecks active account and role before reading records", async () => {
+  const f = fixture();
+  for (const value of [
+    null,
+    { id: otherId, role: "coordinator" as const, accountStatus: "active" as const },
+    { id: staffId, role: "coordinator" as const, accountStatus: "inactive" as const },
+  ]) {
+    f.setAccount(value);
+    await assert.rejects(f.service.list(actor, { limit: 20 }), ExtraHoursFinancialRecordAuthenticationError);
+  }
+  f.setAccount({ id: staffId, role: "administrator", accountStatus: "active" });
+  await assert.rejects(f.service.list(actor, { limit: 20 }), ExtraHoursFinancialRecordAccessError);
+  const priorCalls = f.calls.length;
+  await assert.rejects(f.service.list({ ...actor, role: "advisor" }, { limit: 20 }), ExtraHoursFinancialRecordAccessError);
+  assert.equal(f.calls.length, priorCalls);
+});
+
+test("rejects unlinked, cross-student, malformed and invalid-money rows explicitly", async () => {
+  const f = fixture();
+  for (const changes of [
+    { extraHoursRequestId: "" },
+    { requestStudentId: "64-99999" },
+    { studentName: null },
+    { requestedHours: 0 },
+    { amount: 0 },
+    { amount: 12.345 },
+    { currency: "USD" },
+    { settlementOption: "cash" },
+    { recordType: "adjustment" },
+    { status: "processing" },
+    { referenceNumber: "" },
+    { createdAt: new Date("invalid") },
+  ]) {
+    f.setRecords([row(changes)]);
+    await assert.rejects(f.service.list(actor, { limit: 20 }), ExtraHoursFinancialRecordDataError);
+  }
+});
+
+test("cursor is stable, paginated and bound to the current staff account", async () => {
+  const f = fixture();
+  f.setRecords([row(), row({
+    id: "000000000000000000000100",
+    createdAt: new Date("2026-10-09T10:00:00.000Z"),
+  })]);
+  const data = await f.service.list(actor, { limit: 1 });
+  assert.equal(data.items.length, 1);
+  assert.ok(data.nextCursor);
+
+  f.setRecords([row(), row({ id: "000000000000000000000100" })]);
+  const first = await f.service.list(actor, { limit: 1 });
+  assert.ok(first.nextCursor);
+  const query = extraHoursFinancialRecordQuerySchema.parse({ cursor: first.nextCursor });
+  assert.equal(query.cursor?.id, recordId);
+  assert.equal(query.cursor?.createdAt, row().createdAt.toISOString());
+  await assert.rejects(
+    f.service.list(actor, { ...query, cursor: { ...query.cursor!, userId: otherId } }),
+    ExtraHoursFinancialRecordCursorError,
+  );
+});
+
+test("HTTP handler validates parameters, rejects duplicate parameters and returns private responses", async () => {
+  const f = fixture();
+  const handler = f.handler();
+  const success = await handler(new Request("http://localhost/api/financial-records/extra-hours?limit=1"));
+  assert.equal(success.status, 200);
+  assert.equal(success.headers.get("cache-control"), "private, no-store");
+  assert.equal(success.headers.get("vary"), "Cookie");
+  assert.equal((await success.json() as { success: boolean }).success, true);
+
+  for (const url of [
+    "http://localhost/api/financial-records/extra-hours?limit=51",
+    "http://localhost/api/financial-records/extra-hours?limit=1&limit=2",
+    "http://localhost/api/financial-records/extra-hours?studentId=64-00001",
+    "http://localhost/api/financial-records/extra-hours?cursor=garbage",
+  ]) {
+    const response = await handler(new Request(url));
+    assert.equal(response.status, 400);
+  }
+  const unauthorized = await f.handler(null)(new Request("http://localhost/api/financial-records/extra-hours"));
+  assert.equal(unauthorized.status, 401);
+});

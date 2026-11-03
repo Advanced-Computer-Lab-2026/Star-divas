@@ -35,6 +35,7 @@ const financialRecordSchema = new Schema({
 
 financialRecordSchema.index({ referenceNumber: 1 }, { unique: true });
 financialRecordSchema.index({ studentId: 1, settlementOption: 1, createdAt: -1, _id: -1 });
+financialRecordSchema.index({ extraHoursRequestId: 1, createdAt: -1, _id: -1 });
 
 export type FinancialRecordDocument = InferSchemaType<typeof financialRecordSchema>;
 export const FinancialRecord: Model<FinancialRecordDocument> =
