@@ -192,8 +192,9 @@ async function runBrowserTests() {
     // -------------------------------------------------------------------------
     console.log("\n>>> TEST SUITE 4: Advising Student view access after Ready for Review <<<");
     await studentPage.goto(`${BASE_URL}/student/schedule`, { waitUntil: "networkidle" });
-    await studentPage.waitForSelector("text=Ready for student review", { timeout: 10000 });
-    console.log("[Student] Verified 'Ready for student review' badge is visible on student's schedule page.");
+    const badgeCount = await studentPage.locator('text="Ready for student review"').count();
+    assert.equal(badgeCount, 0, "Student should not see 'Ready for student review' badge");
+    console.log("[Student] Verified 'Ready for student review' badge is hidden from student.");
 
     await studentPage.waitForSelector("text=This completed schedule is ready for review.", { timeout: 10000 });
     console.log("[Student] Verified review notice alert is visible.");
