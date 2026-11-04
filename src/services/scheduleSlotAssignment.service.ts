@@ -203,10 +203,47 @@ export class ScheduleSlotAssignmentService {
       seenTypes.add(typeLower);
     }
 
-    // Requirement 76: "assign a student's lecture, tutorial and lab slots for a selected course"
-    // Check that every component type present in the offering is assigned
+    // 7. Existing schedule inspection
+    const existingSchedule = this.repo.findSchedule
+      ? await this.repo.findSchedule(input.studentId, input.termId)
+      : null;
+    const existingCourseSlots = existingSchedule
+      ? existingSchedule.assignedSlots.filter((s) => s.courseCode === input.courseCode)
+      : [];
+    const existingCourseTypes = new Set(existingCourseSlots.map((s) => s.type.toLowerCase()));
     const offeringTypes = new Set(offering.slots.map((s) => s.type.toLowerCase()));
-    for (const requiredType of offeringTypes) {
+
+    if (existingSchedule) {
+      if (existingSchedule.status === "processed") {
+        throw new SlotAssignmentConflictError(
+          "Cannot modify a processed schedule. Reopen the schedule first."
+        );
+      }
+      if (existingSchedule.status === "readyForStudentReview") {
+        throw new SlotAssignmentConflictError(
+          "Cannot modify a schedule that is Ready for Student Review. Reopen or return to draft first."
+        );
+      }
+
+      // If all component types are already assigned or caller provides duplicate component types, reject with conflict
+      const isFullyAssigned =
+        offeringTypes.size > 0 &&
+        [...offeringTypes].every((t) => existingCourseTypes.has(t));
+      const hasDuplicateType = selectedSlots.some((slot) =>
+        existingCourseTypes.has(slot.type.toLowerCase())
+      );
+      if (isFullyAssigned || hasDuplicateType) {
+        throw new SlotAssignmentConflictError(
+          `Slots for course '${input.courseCode}' are already assigned. Use change slot or remove slot to modify them.`
+        );
+      }
+    }
+
+    // Determine missing component types for this course
+    const missingTypes = [...offeringTypes].filter((t) => !existingCourseTypes.has(t));
+
+    // Check that every required missing component type is provided in the selection
+    for (const requiredType of missingTypes) {
       if (!seenTypes.has(requiredType)) {
         throw new SlotAssignmentValidationError(
           `Course '${input.courseCode}' requires a ${requiredType} slot to be selected.`
@@ -214,7 +251,7 @@ export class ScheduleSlotAssignmentService {
       }
     }
 
-    // 7. Timetable clash prevention: Internal collisions among selected slots
+    // 8. Timetable clash prevention: Internal collisions among selected slots
     for (let i = 0; i < selectedSlots.length; i++) {
       for (let j = i + 1; j < selectedSlots.length; j++) {
         const slotA = selectedSlots[i];
@@ -230,31 +267,31 @@ export class ScheduleSlotAssignmentService {
       }
     }
 
-    // 8. Timetable clash prevention: Collisions with existing schedule slots
-    const existingSchedule = await this.repo.findSchedule(input.studentId, input.termId);
+    // Check clash between selected slots and already assigned slots of the same course
+    for (const newSlot of selectedSlots) {
+      for (const existingSameSlot of existingCourseSlots) {
+        if (
+          newSlot.day === existingSameSlot.day &&
+          isTimeOverlapping(
+            newSlot.startTime,
+            newSlot.endTime,
+            existingSameSlot.startTime,
+            existingSameSlot.endTime
+          )
+        ) {
+          throw new SlotAssignmentClashError(
+            `Timetable clash: '${input.courseCode} ${newSlot.type}' (${newSlot.startTime}-${newSlot.endTime}) clashes with already assigned '${existingSameSlot.type}' (${existingSameSlot.startTime}-${existingSameSlot.endTime}) on ${newSlot.day}.`
+          );
+        }
+      }
+    }
+
+    // Check clash against existing schedule slots from other courses
     if (existingSchedule) {
-      if (existingSchedule.status === "processed") {
-        throw new SlotAssignmentConflictError(
-          "Cannot modify a processed schedule. Reopen the schedule first."
-        );
-      }
-      if (existingSchedule.status === "readyForStudentReview") {
-        throw new SlotAssignmentConflictError(
-          "Cannot modify a schedule that is Ready for Student Review. Reopen or return to draft first."
-        );
-      }
-
-      const alreadyAssigned = existingSchedule.assignedSlots.some(
-        (s) => s.courseCode === input.courseCode
-      );
-      if (alreadyAssigned) {
-        throw new SlotAssignmentConflictError(
-          `Slots for course '${input.courseCode}' are already assigned. Use change slot or remove slot to modify them.`
-        );
-      }
-
       for (const newSlot of selectedSlots) {
         for (const existingSlot of existingSchedule.assignedSlots) {
+          if (existingSlot.courseCode === input.courseCode) continue;
+
           if (
             newSlot.day === existingSlot.day &&
             isTimeOverlapping(
