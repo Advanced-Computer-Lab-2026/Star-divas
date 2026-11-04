@@ -170,6 +170,60 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 31 Oct 2026: Implemented Requirement 78 ("Remove a student's assigned lecture, tutorial or lab slot, updating remaining capacity atomically") across backend and frontend for Advisor and Coordinator roles (with Administrator support):
+  - Backend:
+    - Added DTO types `RemoveAssignedSlotInput` and `RemoveAssignedSlotResult` in [src/types/scheduleSlot.types.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/types/scheduleSlot.types.ts).
+    - Added Zod validation schema `removeAssignedSlotSchema` in [src/validators/scheduleSlot.validator.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/validators/scheduleSlot.validator.ts) validating student ID, term ID, course code, and slot ID.
+    - Added `commitRemoveSlot` method to `ScheduleSlotAssignmentRepository` in [src/repositories/scheduleSlotAssignment.repository.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/repositories/scheduleSlotAssignment.repository.ts) executing an atomic transaction that releases capacity in `course_offerings` (`$inc: { "slots.$[slot].remainingCapacity": 1 }`), removes the slot from `schedules.assignedSlots`, and recalculates canonical `totalCreditHours` from `courses`.
+    - Added `removeAssignedSlot` to `ScheduleSlotAssignmentService` in [src/services/scheduleSlotAssignment.service.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/services/scheduleSlotAssignment.service.ts) enforcing staff authorization, target advising student status, term advising deadline check, and verifying the slot exists in the student's schedule.
+    - Added Route Handlers: `POST /api/schedules/advising/remove-slot` and `POST /api/schedules/remove-slot`.
+  - Frontend:
+    - Upgraded [src/components/course-offerings/courseSlotAssignmentForm.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/components/course-offerings/courseSlotAssignmentForm.tsx) with a per-slot "Remove" action.
+    - Included inline confirmation prompt ("Remove this slot? The seat will be released immediately.") with Cancel and Confirm removal buttons adhering to `docs/DESIGN.md` tokens and minimum touch targets.
+    - Synchronized instant schedule refreshes via `schedule-updated` event dispatch.
+  - Verification:
+    - 7 new tests added (4 unit tests, 3 API tests) in [tests/scheduleSlotAssignment.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignment.test.ts) and [tests/scheduleSlotAssignmentApi.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignmentApi.test.ts).
+    - Full test suite: 311 tests passing (`npm test`).
+    - Linter: `npm run lint` clean (0 errors, 0 warnings).
+    - Production build: `npm run build` passed with 0 TypeScript/routing errors.
+    - Browser E2E: [scripts/verify-req78-browser.mjs](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/scripts/verify-req78-browser.mjs) passed across all user roles (Advisor, Coordinator, Administrator, Advising Student).
+
+- 31 Oct 2026: Implemented Requirement 77 ("Change a student's assigned lecture, tutorial or lab slot, preventing clashes and ensuring seat availability") across backend and frontend for Advisor and Coordinator roles (with Administrator support):
+  - Backend:
+    - Added DTO types `ChangeAssignedSlotInput` and `ChangeAssignedSlotResult` in [src/types/scheduleSlot.types.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/types/scheduleSlot.types.ts).
+    - Added Zod validation schema `changeAssignedSlotSchema` in [src/validators/scheduleSlot.validator.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/validators/scheduleSlot.validator.ts) validating student ID, term ID, course code, old slot ID, and different new slot ID.
+    - Added `commitChangeSlot` method to `ScheduleSlotAssignmentRepository` in [src/repositories/scheduleSlotAssignment.repository.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/repositories/scheduleSlotAssignment.repository.ts) executing an atomic transaction that releases capacity on the old slot (`$inc: { "slots.$[slot].remainingCapacity": 1 }`), claims capacity on the new slot (`$inc: { "slots.$[slot].remainingCapacity": -1 }`, gated on `remainingCapacity: { $gt: 0 }`), and updates the student schedule document.
+    - Added `changeAssignedSlot` to `ScheduleSlotAssignmentService` in [src/services/scheduleSlotAssignment.service.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/services/scheduleSlotAssignment.service.ts) enforcing staff authorization, target advising student verification, term advising deadline check, slot component type match, seat availability, and timetable clash detection against the student's other enrolled courses (excluding the old slot).
+    - Added Route Handlers: `POST /api/schedules/advising/change-slot` and `POST /api/schedules/change-slot`.
+  - Frontend:
+    - Upgraded [src/components/course-offerings/courseSlotAssignmentForm.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/components/course-offerings/courseSlotAssignmentForm.tsx) to provide interactive inline slot changes for already scheduled courses.
+    - Added per-slot "Change slot" actions displaying available alternative slots with live seat capacities, clash warnings against other scheduled courses, accessible radio groups, and an atomic "Confirm slot change" action.
+    - Synchronized instant schedule refreshes via `schedule-updated` event dispatch.
+  - Verification:
+    - 11 new tests added (6 unit tests, 5 API tests) in [tests/scheduleSlotAssignment.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignment.test.ts) and [tests/scheduleSlotAssignmentApi.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignmentApi.test.ts).
+    - Full test suite: 304 tests passing (`npm test`).
+    - Linter: `npm run lint` clean (0 errors, 0 warnings).
+    - Production build: `npm run build` passed with 0 TypeScript/routing errors.
+    - Browser E2E: [scripts/verify-req77-browser.mjs](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/scripts/verify-req77-browser.mjs) passed across all user roles (Advisor, Coordinator, Administrator, Advising Student).
+
+- 31 Oct 2026: Implemented Requirement 76 ("Assign a student's lecture, tutorial, and lab slots for a selected course, preventing clashes and ensuring seat availability") across backend and frontend for Advisor and Coordinator roles (with Administrator support):
+  - Backend:
+    - Added DTO types `AssignCourseSlotsInput`, `AssignCourseSlotsResult`, `AssignedSlotDTO` in [src/types/scheduleSlot.types.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/types/scheduleSlot.types.ts).
+    - Added Zod validation schema `assignCourseSlotsSchema` in [src/validators/scheduleSlot.validator.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/validators/scheduleSlot.validator.ts) validating student ID, term ID, course code, and non-empty slot ID array.
+    - Added `ScheduleSlotAssignmentRepository` in [src/repositories/scheduleSlotAssignment.repository.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/repositories/scheduleSlotAssignment.repository.ts) with transactional atomic slot assignment `commitAssignSlots`, reserving remaining capacity via MongoDB atomic decrement (`$inc: { "slots.$.remainingCapacity": -1 }`) gated on available capacity (`$gt: 0`), and upserting the student schedule with draft status and audit trails.
+    - Added `ScheduleSlotAssignmentService` in [src/services/scheduleSlotAssignment.service.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/services/scheduleSlotAssignment.service.ts) enforcing: authorized staff roles (Advisor, Coordinator, Administrator); active target advising-student check; advising deadline check (`isDeadlinePassed`); course component completeness (exactly one slot per required lecture, tutorial, lab); slot uniqueness; duplicate course assignment prevention; internal slot-to-slot clash detection; and clash detection with student's existing schedule (`isTimeOverlapping`).
+    - Added Route Handlers: `POST /api/schedules/advising/assign-slots` and `POST /api/schedules/assign-slots`.
+    - Fixed slot type case sensitivity in `slotSnapshotMatches` across `src/services/schedule.service.ts` and `src/repositories/schedule.repository.ts` to allow case-insensitive comparisons between offering slot types and schedule enum representations.
+  - Frontend:
+    - Built [src/components/course-offerings/courseSlotAssignmentForm.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/components/course-offerings/courseSlotAssignmentForm.tsx) adhering to `docs/DESIGN.md`: Haas typography, flat hairline card styling, accessible radiogroups with keyboard navigation, component-by-component selection (lecture, tutorial, lab), live remaining capacity indicators, disabled full slots, inline clash warnings against already-scheduled courses, already-assigned course banner, minimum 44px touch targets, and atomic assign action button.
+    - Integrated slot assignment form into [src/components/course-offerings/courseSlotsViewer.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/components/course-offerings/courseSlotsViewer.tsx) and [src/components/course-offerings/staffCourseSlotsPanel.tsx](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/components/course-offerings/staffCourseSlotsPanel.tsx) when viewing an advising student schedule.
+    - Enhanced [src/hooks/useStudentSchedule.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/src/hooks/useStudentSchedule.ts) to listen to `schedule-updated` events for instantaneous timetable refresh without page reload.
+  - Verification:
+    - 29 focused tests added: 21 unit tests in [tests/scheduleSlotAssignment.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignment.test.ts) and 8 API tests in [tests/scheduleSlotAssignmentApi.test.ts](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/tests/scheduleSlotAssignmentApi.test.ts) covering role permissions, missing components, full slots, timetable clashes, deadline expiry, and already-assigned courses.
+    - Full test suite passed: 293 tests passing (`npm test`).
+    - Code quality: `npm run lint` clean (0 errors, 0 warnings). Next.js production build (`npm run build`) succeeded with 0 TypeScript/routing errors.
+    - Comprehensive Playwright browser E2E test ([scripts/verify-req76-browser.mjs](file:///c:/Users/Dell/Documents/GUC/Semester%207/ACL/Star-divas/scripts/verify-req76-browser.mjs)) executed and passed across 5 roles: Advisor (`advisor@guc.edu.eg`), Coordinator (`coordinator@guc.edu.eg`), Administrator (`administrator@guc.edu.eg`), Advising Student (`advisingstudent2@student.guc.edu.eg`), and Normal Student (`normalstudent@student.guc.edu.eg`).
+
 - 31 Oct 2026: Fixed HTTP 409 conflict on weekly schedule route `GET /api/schedules/weekly` caused by slot type case mismatch:
   - In `src/services/schedule.service.ts` (`getSlotIntegrityIssue`), compared required and assigned slot component types in lowercase (`slot.type.toLowerCase()`).
   - In `src/repositories/schedule.repository.ts` (`findSchedule`), normalized assigned slot types to lowercase (`slot.type.toLowerCase()`), matching `findPublishedOfferings` and `findPublishedTemplates`.
