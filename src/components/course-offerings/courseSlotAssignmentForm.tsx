@@ -147,6 +147,14 @@ export default function CourseSlotAssignmentForm({
     return types;
   }, [slots]);
 
+  const assignedComponentTypes = useMemo(() => {
+    return new Set(alreadyAssignedSlots.map((s) => s.type.toLowerCase() as SlotType));
+  }, [alreadyAssignedSlots]);
+
+  const missingComponentTypes = useMemo(() => {
+    return componentTypes.filter((t) => !assignedComponentTypes.has(t));
+  }, [componentTypes, assignedComponentTypes]);
+
   // Map slots by type
   const slotsByType = useMemo(() => {
     const map: Record<string, CourseSlotCapacityDetail[]> = {};
@@ -220,6 +228,33 @@ export default function CourseSlotAssignmentForm({
     return false;
   }, [selectedSlotIds, slots, getExistingClash]);
 
+  const allMissingSelected = useMemo(() => {
+    return (
+      missingComponentTypes.length > 0 &&
+      missingComponentTypes.every((t) => Boolean(selectedSlotIds[t]))
+    );
+  }, [missingComponentTypes, selectedSlotIds]);
+
+  const hasZeroCapacitySelectedMissing = useMemo(() => {
+    for (const t of missingComponentTypes) {
+      const slotId = selectedSlotIds[t];
+      if (!slotId) continue;
+      const slot = slots.find((s) => s.slotId === slotId);
+      if (slot && slot.remainingCapacity <= 0) return true;
+    }
+    return false;
+  }, [missingComponentTypes, selectedSlotIds, slots]);
+
+  const hasScheduleClashSelectedMissing = useMemo(() => {
+    for (const t of missingComponentTypes) {
+      const slotId = selectedSlotIds[t];
+      if (!slotId) continue;
+      const slot = slots.find((s) => s.slotId === slotId);
+      if (slot && getExistingClash(slot)) return true;
+    }
+    return false;
+  }, [missingComponentTypes, selectedSlotIds, slots, getExistingClash]);
+
   const canSubmit =
     allTypesSelected &&
     !hasZeroCapacitySelected &&
@@ -276,6 +311,50 @@ export default function CourseSlotAssignmentForm({
     } catch (err: unknown) {
       setSubmitError(
         err instanceof Error ? err.message : "Failed to assign course slots."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleAssignMissingSlots = async () => {
+    setIsSubmitting(true);
+    setSubmitError(null);
+    setSubmitSuccess(null);
+
+    const slotIds = missingComponentTypes
+      .map((t) => selectedSlotIds[t])
+      .filter(Boolean);
+
+    try {
+      const res = await fetch("/api/schedules/advising/assign-slots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          studentId,
+          termId,
+          courseCode,
+          slotIds,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to assign missing slots.");
+      }
+
+      setSubmitSuccess(
+        `Successfully assigned missing ${missingComponentTypes.join(", ")} slot(s) for ${courseCode}.`
+      );
+      setSelectedSlotIds({});
+      setReloadScheduleToken((prev) => prev + 1);
+      window.dispatchEvent(new Event("schedule-updated"));
+      if (onAssigned) onAssigned();
+    } catch (err: unknown) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Failed to assign missing slots."
       );
     } finally {
       setIsSubmitting(false);
@@ -664,8 +743,8 @@ export default function CourseSlotAssignmentForm({
       <div className="rounded-md border border-hairline bg-surface-soft p-5">
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge tone="success" dot>
-              Already assigned
+            <StatusBadge tone={missingComponentTypes.length === 0 ? "success" : "neutral"} dot>
+              {missingComponentTypes.length === 0 ? "Fully assigned" : `Partially assigned · Missing ${missingComponentTypes.join(", ")}`}
             </StatusBadge>
             <h4 className="text-title-sm font-medium text-ink">
               {courseCode}
@@ -673,9 +752,16 @@ export default function CourseSlotAssignmentForm({
             </h4>
           </div>
 
-          <p className="text-sm text-body">
-            This student has assigned slots for this course. You can change any slot to an available alternative without clashes:
-          </p>
+          {missingComponentTypes.length > 0 ? (
+            <Alert tone="info" title="Missing required slots">
+              {courseCode} is missing its required {missingComponentTypes.join(", ")} slot.
+              You must assign the missing slot(s) below before this schedule can be marked ready for student review.
+            </Alert>
+          ) : (
+            <p className="text-sm text-body">
+              This student has all required slots assigned for this course. You can change any slot to an available alternative without clashes or remove slots if needed:
+            </p>
+          )}
 
           {changeSlotSuccess ? (
             <Alert tone="success" title="Slot Changed">
@@ -796,6 +882,133 @@ export default function CourseSlotAssignmentForm({
               );
             })}
           </div>
+
+          {/* Missing slot selection workspace when partially assigned */}
+          {missingComponentTypes.length > 0 ? (
+            <div className="rounded-md border border-hairline bg-canvas p-4 space-y-4">
+              <div className="flex flex-col gap-1 border-b border-hairline pb-3">
+                <h5 className="text-sm font-medium text-ink">
+                  Assign missing {missingComponentTypes.join(", ")} slot(s) for {courseCode}
+                </h5>
+                <p className="text-xs text-muted">
+                  Select available slots for the missing component(s) to complete this course without timetable clashes.
+                </p>
+              </div>
+
+              {submitSuccess ? (
+                <Alert tone="success" title="Slot Assigned">
+                  {submitSuccess}
+                </Alert>
+              ) : null}
+
+              {submitError ? (
+                <Alert tone="error" title="Assignment Error">
+                  {submitError}
+                </Alert>
+              ) : null}
+
+              <div className="space-y-4">
+                {missingComponentTypes.map((type) => {
+                  const typeSlots = slotsByType[type] || [];
+                  return (
+                    <div key={type} className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <SlotTypeBadge type={type} />
+                        <span className="text-xs font-medium text-ink uppercase tracking-wider">
+                          Select {type}
+                        </span>
+                      </div>
+
+                      <div
+                        role="radiogroup"
+                        aria-label={`Select missing ${type} slot`}
+                        className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3"
+                      >
+                        {typeSlots.map((slot) => {
+                          const isSelected = selectedSlotIds[type] === slot.slotId;
+                          const isFull = slot.remainingCapacity <= 0;
+                          const clash = getExistingClash(slot);
+                          const isClashing = Boolean(clash);
+                          const isDisabled = isFull || isClashing || isSubmitting;
+
+                          return (
+                            <button
+                              key={slot.slotId}
+                              type="button"
+                              role="radio"
+                              aria-checked={isSelected}
+                              disabled={isDisabled}
+                              onClick={() => handleSelectSlot(type, slot.slotId)}
+                              className={cx(
+                                "relative flex flex-col justify-between rounded-md border p-3.5 text-left transition-all min-h-[44px]",
+                                isSelected
+                                  ? "border-primary bg-primary-soft/10 ring-1 ring-primary"
+                                  : "border-hairline bg-surface hover:border-hairline-strong",
+                                isDisabled
+                                  ? "opacity-60 cursor-not-allowed bg-surface-soft"
+                                  : "cursor-pointer"
+                              )}
+                            >
+                              <div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-medium text-ink text-sm">
+                                    {slot.groupNumber ? `Group ${slot.groupNumber}` : slot.slotId}
+                                  </span>
+                                  <StatusBadge
+                                    tone={isFull ? "neutral" : isClashing ? "neutral" : "success"}
+                                  >
+                                    {isFull ? "Full (0 seats)" : `${slot.remainingCapacity} seats left`}
+                                  </StatusBadge>
+                                </div>
+                                <div className="mt-2 text-xs text-muted">
+                                  {slot.day} · {slot.startTime}–{slot.endTime}
+                                </div>
+                                <div className="text-xs text-muted">
+                                  Room: <span className="font-medium text-ink">{slot.room}</span>
+                                </div>
+
+                                {isClashing && clash ? (
+                                  <div className="mt-2 rounded bg-signature-peach/20 px-2 py-1 text-xs text-signature-coral">
+                                    Clashes with {clash.courseCode} ({clash.day} {clash.startTime}–{clash.endTime})
+                                  </div>
+                                ) : null}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-end pt-2 border-t border-hairline">
+                <button
+                  type="button"
+                  disabled={
+                    !allMissingSelected ||
+                    hasZeroCapacitySelectedMissing ||
+                    hasScheduleClashSelectedMissing ||
+                    isSubmitting
+                  }
+                  onClick={handleAssignMissingSlots}
+                  className={cx(
+                    "inline-flex items-center justify-center rounded-lg px-5 py-2 text-sm font-medium transition-colors min-h-[44px]",
+                    allMissingSelected &&
+                      !hasZeroCapacitySelectedMissing &&
+                      !hasScheduleClashSelectedMissing &&
+                      !isSubmitting
+                      ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
+                      : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
+                  )}
+                >
+                  {isSubmitting
+                    ? "Assigning missing slots…"
+                    : `Assign missing ${missingComponentTypes.join(" & ")} slot`}
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           {/* Changing slot selection workspace */}
           {activeOldSlot ? (

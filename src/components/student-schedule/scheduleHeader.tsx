@@ -37,9 +37,11 @@ export default function ScheduleHeader({ schedule, title, action }: ScheduleHead
         )}
         actions={(
           <>
-            <StatusBadge tone={schedule.status === "processed" ? "success" : "info"} size="md" dot>
-              {statusLabels[schedule.status]}
-            </StatusBadge>
+            {schedule.isStaffView || schedule.status === "processed" ? (
+              <StatusBadge tone={schedule.status === "processed" ? "success" : "info"} size="md" dot>
+                {statusLabels[schedule.status]}
+              </StatusBadge>
+            ) : null}
             {action}
             {!schedule.isStaffView && schedule.status === "processed" ? (
               <ScheduleDownloadAction
