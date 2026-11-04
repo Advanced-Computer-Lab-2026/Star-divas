@@ -12,6 +12,7 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/TODO.md` | This team's member split: who owns which requirements and how many marks |
 | `docs/REQUIREMENTS.md` | All functional and non-functional requirements, the MET and DMET curriculum, and the evaluation database seed list |
 | `docs/DATABASE.md` | MongoDB collections. So far: `courses`, `users`, `terms`, `courseOfferings`, `scheduleTemplates`, `schedules`, `scheduleSwapRequests`, `slotChangeRequests`, `mandatoryCourseRemovalRequests`, `extraHoursRequests`, `financialRecords`, `graduationPlans`, `exitExamRequests`, `notifications`, `scheduleActivity` |
+| `docs/REPORTS.md` | Formatting standards and instructions for weekly scrum reports and spreadsheet copy-paste tables |
 | `README.md` | How to run the project. Graded in Sprint 2; keep it in the required template |
 
 ## After you change the repo
@@ -123,3 +124,5 @@ Bonuses, both subjective and decided by the product manager: 2% for the Scrum Ma
 - 30 Sep 2026: `notifications` was added to `docs/DATABASE.md`. Collections so far: `courses`, `users`, `terms`, `courseOfferings`, `scheduleTemplates`, `schedules`, `scheduleSwapRequests`, `slotChangeRequests`, `mandatoryCourseRemovalRequests`, `extraHoursRequests`, `financialRecords`, `graduationPlans`, `exitExamRequests`, `notifications`.
 - 30 Sep 2026: `scheduleActivity` was added to `docs/DATABASE.md`. Collections so far: `courses`, `users`, `terms`, `courseOfferings`, `scheduleTemplates`, `schedules`, `scheduleSwapRequests`, `slotChangeRequests`, `mandatoryCourseRemovalRequests`, `extraHoursRequests`, `financialRecords`, `graduationPlans`, `exitExamRequests`, `notifications`, `scheduleActivity`.
 - 30 Sep 2026: Standardized Enums and Formats section added to `docs/DATABASE.md`, defining canonical values and patterns for all user roles, workflow statuses, advising reasons, financial types, request lifecycles, and notification categories.
+
+- 05 Nov 2026: Added `docs/REPORTS.md` defining exact formatting standards for weekly scrum reports (separate copy-paste blocks per member and column, exact `Requirements X, Y, Z` naming, and target date format). Updated context map in AGENTS.md.
