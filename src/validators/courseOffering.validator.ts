@@ -113,8 +113,53 @@ export const updateCourseOfferingSchema = z.object({
   slots: z.array(updateSlotSchema).min(1, "At least one slot is required in a course offering").optional(),
 });
 
+/**
+ * Validator for querying course slots with remaining capacity (Requirement 75).
+ */
+export const getCourseSlotsCapacityQuerySchema = z
+  .object({
+    offeringId: z
+      .string()
+      .regex(objectIdRegex, "offeringId must be a valid 24-character hexadecimal ObjectId")
+      .optional(),
+    termId: z
+      .string()
+      .regex(objectIdRegex, "termId must be a valid 24-character hexadecimal ObjectId")
+      .optional(),
+    courseCode: z.string().trim().min(1, "courseCode cannot be empty").optional(),
+    type: z.enum(SLOT_TYPES).optional(),
+    availableOnly: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((val) => val === "true"),
+  })
+  .refine(
+    (data) =>
+      data.offeringId !== undefined ||
+      (data.termId !== undefined && data.courseCode !== undefined),
+    {
+      message: "Either offeringId or both termId and courseCode must be provided",
+    }
+  );
+
+/**
+ * Validator for slots route param (Requirement 75).
+ */
+export const courseSlotsParamSchema = z.object({
+  id: z.string().regex(objectIdRegex, "id parameter must be a valid 24-character hexadecimal ObjectId"),
+});
+
+export const courseSlotsFilterQuerySchema = z.object({
+  type: z.enum(SLOT_TYPES).optional(),
+  availableOnly: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((val) => val === "true"),
+});
+
 export type CreateCourseOfferingSchemaInput = z.infer<typeof createCourseOfferingSchema>;
 export type CreateSlotSchemaInput = z.infer<typeof createSlotSchema>;
 export type EligibleCohortSchemaInput = z.infer<typeof eligibleCohortSchema>;
 export type UpdateSlotSchemaInput = z.infer<typeof updateSlotSchema>;
 export type UpdateCourseOfferingSchemaInput = z.infer<typeof updateCourseOfferingSchema>;
+export type GetCourseSlotsCapacityQueryInput = z.infer<typeof getCourseSlotsCapacityQuerySchema>;

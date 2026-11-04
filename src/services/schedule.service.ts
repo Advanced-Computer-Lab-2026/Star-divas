@@ -34,7 +34,7 @@ export class ScheduleDataError extends Error {}
 function slotSnapshotMatches(left: IScheduleSlot, right: IScheduleSlot): boolean {
   return left.courseCode === right.courseCode
     && left.slotId === right.slotId
-    && left.type === right.type
+    && left.type.toLowerCase() === right.type.toLowerCase()
     && left.day === right.day
     && left.startTime === right.startTime
     && left.endTime === right.endTime
@@ -69,8 +69,8 @@ function getSlotIntegrityIssue(
     for (const [courseCode, assigned] of assignedByCourse) {
       const offering = offerings.get(courseCode);
       if (!offering) continue;
-      const requiredTypes = new Set(offering.slots.map((slot) => slot.type));
-      const assignedTypes = new Set(assigned.map((slot) => slot.type));
+      const requiredTypes = new Set(offering.slots.map((slot) => slot.type.toLowerCase()));
+      const assignedTypes = new Set(assigned.map((slot) => slot.type.toLowerCase()));
       for (const type of requiredTypes) {
         if (!assignedTypes.has(type)) {
           return `${courseCode} is missing its required ${type} slot.`;

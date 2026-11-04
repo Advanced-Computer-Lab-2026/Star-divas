@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useId } from "react";
+import React, { useState, useMemo, useId } from "react";
 import Alert from "@/components/ui/alert";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import DisclosureButton from "@/components/ui/disclosureButton";
 import StatusBadge from "@/components/ui/statusBadge";
+import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
 import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import OfferingDeleteControl from "@/components/course-offerings/offeringDeleteControl";
-import type { ICourseOffering } from "@/types/courseOffering.types";
+import type { ICourseOffering, ISlot } from "@/types/courseOffering.types";
+import type { SlotType } from "@/constants";
 import { cx } from "@/utils/classNames";
 import { formatSeason } from "@/utils/format.utils";
 
@@ -45,7 +47,9 @@ function ChevronDownIcon({ className = "h-4 w-4" }: { className?: string }) {
 
 /**
  * Course offering summary that expands in place to show details,
- * management actions (Edit, Delete), and timetable slots.
+ * management actions (Edit, Delete), and timetable slots with remaining capacity.
+ * Requirement 23 & 75: Select a course offering and inspect its lecture, tutorial,
+ * and lab slots with real-time remaining capacities.
  */
 export default function OfferingSummaryCard({
     offering,
@@ -62,6 +66,10 @@ export default function OfferingSummaryCard({
 }: OfferingSummaryCardProps) {
     const isExpanded = isExpandedProp ?? isSelectedProp ?? false;
     const detailsId = useId();
+    const filterId = useId();
+
+    const [slotTypeFilter, setSlotTypeFilter] = useState<"all" | SlotType>("all");
+    const [availableOnly, setAvailableOnly] = useState<boolean>(false);
 
     const offeringId = offering
         ? String(offering._id || (offering as { id?: string }).id || "")
@@ -71,6 +79,11 @@ export default function OfferingSummaryCard({
     const totalCapacity = offering.slots?.reduce((sum, s) => sum + (s.maxCapacity ?? 0), 0) ?? 0;
     const totalAssigned = offering.slots?.reduce((sum, s) => sum + (s.assignedCount ?? 0), 0) ?? 0;
     const totalRemaining = offering.slots?.reduce((sum, s) => sum + (s.remainingCapacity ?? 0), 0) ?? 0;
+
+    const lectureCount = offering.slots?.filter((s) => s.type === "lecture").length ?? 0;
+    const tutorialCount = offering.slots?.filter((s) => s.type === "tutorial").length ?? 0;
+    const labCount = offering.slots?.filter((s) => s.type === "lab").length ?? 0;
+    const availableSlotsCount = offering.slots?.filter((s) => (s.remainingCapacity ?? 0) > 0).length ?? 0;
 
     const instructorsText =
         offering.instructors && offering.instructors.length > 0
@@ -93,6 +106,15 @@ export default function OfferingSummaryCard({
             onSelect(offering);
         }
     };
+
+    const visibleSlots = useMemo(() => {
+        if (!offering.slots) return [];
+        return offering.slots.filter((slot) => {
+            if (slotTypeFilter !== "all" && slot.type !== slotTypeFilter) return false;
+            if (availableOnly && (slot.remainingCapacity ?? 0) <= 0) return false;
+            return true;
+        });
+    }, [offering.slots, slotTypeFilter, availableOnly]);
 
     return (
         <div
@@ -204,56 +226,130 @@ export default function OfferingSummaryCard({
                             </div>
                         </dl>
 
-                        {/* Timetable slots */}
+                        {/* Timetable slots and remaining capacities (Requirement 75) */}
                         <div className="space-y-4">
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                                 <h4 className="text-base font-medium text-ink">
-                                    Timetable slots
+                                    Timetable slots & remaining capacities
                                 </h4>
                                 <span className="text-caption text-muted">
-                                    {totalSlots} {totalSlots === 1 ? "slot" : "slots"} configured
+                                    {totalSlots} {totalSlots === 1 ? "slot" : "slots"} configured · {totalRemaining} seats free
                                 </span>
                             </div>
+
+                            {/* Slot Component & Availability Filter Bar */}
+                            {totalSlots > 0 ? (
+                                <div className="flex flex-col gap-3 rounded-md border border-hairline bg-surface-soft p-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="text-sm text-muted" id={filterId}>Show:</span>
+                                        <ChipGroup framed={false} role="group" aria-labelledby={filterId}>
+                                            <FilterChip
+                                                selected={slotTypeFilter === "all"}
+                                                aria-pressed={slotTypeFilter === "all"}
+                                                onClick={() => setSlotTypeFilter("all")}
+                                            >
+                                                All ({totalSlots})
+                                            </FilterChip>
+                                            <FilterChip
+                                                selected={slotTypeFilter === "lecture"}
+                                                aria-pressed={slotTypeFilter === "lecture"}
+                                                onClick={() => setSlotTypeFilter("lecture")}
+                                            >
+                                                Lectures ({lectureCount})
+                                            </FilterChip>
+                                            <FilterChip
+                                                selected={slotTypeFilter === "tutorial"}
+                                                aria-pressed={slotTypeFilter === "tutorial"}
+                                                onClick={() => setSlotTypeFilter("tutorial")}
+                                            >
+                                                Tutorials ({tutorialCount})
+                                            </FilterChip>
+                                            <FilterChip
+                                                selected={slotTypeFilter === "lab"}
+                                                aria-pressed={slotTypeFilter === "lab"}
+                                                onClick={() => setSlotTypeFilter("lab")}
+                                            >
+                                                Labs ({labCount})
+                                            </FilterChip>
+                                        </ChipGroup>
+                                    </div>
+
+                                    <div>
+                                        <FilterChip
+                                            selected={availableOnly}
+                                            aria-pressed={availableOnly}
+                                            onClick={() => setAvailableOnly(!availableOnly)}
+                                        >
+                                            Seats free only ({availableSlotsCount})
+                                        </FilterChip>
+                                    </div>
+                                </div>
+                            ) : null}
 
                             {!offering.slots || offering.slots.length === 0 ? (
                                 <EmptyState>
                                     No timetable slots configured for this course offering.
                                 </EmptyState>
+                            ) : visibleSlots.length === 0 ? (
+                                <EmptyState
+                                    title="No slots match your filter"
+                                    action={
+                                        <SecondaryButton
+                                            size="sm"
+                                            onClick={() => {
+                                                setSlotTypeFilter("all");
+                                                setAvailableOnly(false);
+                                            }}
+                                        >
+                                            Reset filters
+                                        </SecondaryButton>
+                                    }
+                                >
+                                    {availableOnly
+                                        ? "Every slot in this category is at maximum capacity."
+                                        : "No slots configured for the selected slot type."}
+                                </EmptyState>
                             ) : (
                                 <ul className="space-y-2">
-                                    {offering.slots.map((slot) => (
-                                        <li
-                                            key={slot.slotId}
-                                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-md border border-hairline bg-canvas text-left text-sm"
-                                        >
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <SlotTypeBadge type={slot.type} dot />
-                                                <span className="font-medium text-ink">Group {slot.groupNumber}</span>
-                                                <span className="text-muted" aria-hidden="true">·</span>
-                                                <span className="text-ink">{slot.day}</span>
-                                                <span className="text-muted" aria-hidden="true">·</span>
-                                                <span className="text-muted">{slot.startTime} – {slot.endTime}</span>
-                                                <span className="text-muted" aria-hidden="true">·</span>
-                                                <span className="text-ink font-medium">Room {slot.room}</span>
-                                            </div>
+                                    {visibleSlots.map((slot: ISlot) => {
+                                        const remaining = slot.remainingCapacity ?? (slot.maxCapacity - (slot.assignedCount || 0));
+                                        const hasSeats = remaining > 0;
+                                        return (
+                                            <li
+                                                key={slot.slotId}
+                                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-md border border-hairline bg-canvas text-left text-sm"
+                                            >
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <SlotTypeBadge type={slot.type} dot />
+                                                    <span className="font-medium text-ink">Group {slot.groupNumber}</span>
+                                                    <span className="text-muted" aria-hidden="true">·</span>
+                                                    <span className="text-ink">{slot.day}</span>
+                                                    <span className="text-muted" aria-hidden="true">·</span>
+                                                    <span className="text-muted">{slot.startTime} – {slot.endTime}</span>
+                                                    <span className="text-muted" aria-hidden="true">·</span>
+                                                    <span className="text-ink font-medium">Room {slot.room}</span>
+                                                </div>
 
-                                            <div className="flex flex-wrap items-center gap-4 text-sm shrink-0">
-                                                <div>
-                                                    <span className="text-muted">Max: </span>
-                                                    <span className="font-medium text-ink">{slot.maxCapacity}</span>
-                                                </div>
-                                                <div>
-                                                    <span className="text-muted">Remaining: </span>
-                                                    <span className="font-medium text-ink">{slot.remainingCapacity}</span>
-                                                </div>
-                                                {(slot.assignedCount ?? 0) > 0 ? (
-                                                    <StatusBadge tone="neutral">
-                                                        {slot.assignedCount} assigned
+                                                <div className="flex flex-wrap items-center gap-4 text-sm shrink-0">
+                                                    <div>
+                                                        <span className="text-muted">Max: </span>
+                                                        <span className="font-medium text-ink">{slot.maxCapacity}</span>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-muted">Assigned: </span>
+                                                        <span className="font-medium text-ink">{slot.assignedCount || 0}</span>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-muted">Remaining: </span>
+                                                        <span className="font-medium text-ink">{remaining}</span>
+                                                    </div>
+                                                    <StatusBadge tone={hasSeats ? "success" : "neutral"} dot>
+                                                        {hasSeats ? `${remaining} free` : "Full"}
                                                     </StatusBadge>
-                                                ) : null}
-                                            </div>
-                                        </li>
-                                    ))}
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
                                 </ul>
                             )}
                         </div>

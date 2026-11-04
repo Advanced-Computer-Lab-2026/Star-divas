@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { getActorFromSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
 import StaffPreferencesPanel from "@/components/academic-history/staffPreferencesPanel";
+import StaffCourseSlotsPanel from "@/components/course-offerings/staffCourseSlotsPanel";
 import SectionHeading from "@/components/shared/sectionHeading";
 import StudentScheduleScreen from "@/components/student-schedule/studentScheduleScreen";
 
@@ -34,6 +35,15 @@ export default async function AdvisingScheduleWorkspacePage({
           description="Preferences are read-only here and never override academic or scheduling rules."
         />
         <StaffPreferencesPanel studentId={studentId} termId={termId} />
+      </section>
+
+      <section aria-labelledby="course-slots-heading" className="space-y-4">
+        <SectionHeading
+          id="course-slots-heading"
+          title="Course slots & remaining capacities"
+          description="Select a chosen course to inspect its available lecture, tutorial, and lab slots with real-time seat capacities."
+        />
+        <StaffCourseSlotsPanel termId={termId} studentId={studentId} />
       </section>
     </StudentScheduleScreen>
   );
