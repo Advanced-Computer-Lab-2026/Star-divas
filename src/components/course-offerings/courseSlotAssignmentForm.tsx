@@ -58,6 +58,7 @@ export default function CourseSlotAssignmentForm({
 
   // Requirement 80: Schedule readiness state
   const [scheduleStatus, setScheduleStatus] = useState<string>("draft");
+  const isLocked = scheduleStatus === "readyForStudentReview" || scheduleStatus === "processed";
   const [isMarkingReady, setIsMarkingReady] = useState<boolean>(false);
   const [markReadyError, setMarkReadyError] = useState<string | null>(null);
   const [markReadySuccess, setMarkReadySuccess] = useState<string | null>(null);
@@ -260,7 +261,8 @@ export default function CourseSlotAssignmentForm({
     !hasZeroCapacitySelected &&
     !hasScheduleClashSelected &&
     !internalClash &&
-    !isSubmitting;
+    !isSubmitting &&
+    !isLocked;
 
   const handleSelectSlot = (type: string, slotId: string) => {
     setSubmitError(null);
@@ -752,7 +754,13 @@ export default function CourseSlotAssignmentForm({
             </h4>
           </div>
 
-          {missingComponentTypes.length > 0 ? (
+          {isLocked ? (
+            <Alert tone="info" title="Schedule locked">
+              {scheduleStatus === "processed"
+                ? "This schedule is finalized and processed. Click Reopen schedule below if you need to make changes to course slots."
+                : "This schedule is currently Ready for Student Review (read-only). Click Process schedule below to finalize, or Reopen to make changes."}
+            </Alert>
+          ) : missingComponentTypes.length > 0 ? (
             <Alert tone="info" title="Missing required slots">
               {courseCode} is missing its required {missingComponentTypes.join(", ")} slot.
               You must assign the missing slot(s) below before this schedule can be marked ready for student review.
@@ -804,54 +812,61 @@ export default function CourseSlotAssignmentForm({
                     Room: <span className="font-medium text-ink">{slot.room}</span>
                   </div>
 
-                  <div className="mt-3 pt-2 border-t border-hairline flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isSelectedForChange) {
-                          setChangingSlotId(null);
-                          setSelectedReplacementSlotId(null);
-                        } else {
-                          setChangingSlotId(slot.slotId);
-                          setRemovingSlotId(null);
-                          setSelectedReplacementSlotId(null);
-                          setChangeSlotError(null);
-                          setChangeSlotSuccess(null);
-                        }
-                      }}
-                      className={cx(
-                        "flex-1 inline-flex items-center justify-center rounded px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
-                        isSelectedForChange
-                          ? "bg-surface-strong border border-hairline text-muted hover:text-ink cursor-pointer"
-                          : "bg-surface border border-hairline text-ink hover:bg-surface-strong cursor-pointer"
-                      )}
-                    >
-                      {isSelectedForChange ? "Cancel" : `Change ${slot.type.toLowerCase()}`}
-                    </button>
+                  {!isLocked ? (
+                    <div className="mt-3 pt-2 border-t border-hairline flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isSelectedForChange) {
+                            setChangingSlotId(null);
+                            setSelectedReplacementSlotId(null);
+                          } else {
+                            setChangingSlotId(slot.slotId);
+                            setRemovingSlotId(null);
+                            setSelectedReplacementSlotId(null);
+                            setChangeSlotError(null);
+                            setChangeSlotSuccess(null);
+                          }
+                        }}
+                        className={cx(
+                          "flex-1 inline-flex items-center justify-center rounded px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
+                          isSelectedForChange
+                            ? "bg-surface-strong border border-hairline text-muted hover:text-ink cursor-pointer"
+                            : "bg-surface border border-hairline text-ink hover:bg-surface-strong cursor-pointer"
+                        )}
+                      >
+                        {isSelectedForChange ? "Cancel" : `Change ${slot.type.toLowerCase()}`}
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isPendingRemoval) {
-                          setRemovingSlotId(null);
-                        } else {
-                          setRemovingSlotId(slot.slotId);
-                          setChangingSlotId(null);
-                          setSelectedReplacementSlotId(null);
-                          setChangeSlotError(null);
-                          setChangeSlotSuccess(null);
-                        }
-                      }}
-                      className={cx(
-                        "inline-flex items-center justify-center rounded px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
-                        isPendingRemoval
-                          ? "bg-signature-peach/30 text-signature-coral border border-signature-coral cursor-pointer"
-                          : "text-muted hover:text-signature-coral border border-hairline bg-surface hover:bg-surface-strong cursor-pointer"
-                      )}
-                    >
-                      {isPendingRemoval ? "Cancel" : "Remove"}
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isPendingRemoval) {
+                            setRemovingSlotId(null);
+                          } else {
+                            setRemovingSlotId(slot.slotId);
+                            setChangingSlotId(null);
+                            setSelectedReplacementSlotId(null);
+                            setChangeSlotError(null);
+                            setChangeSlotSuccess(null);
+                          }
+                        }}
+                        className={cx(
+                          "inline-flex items-center justify-center rounded px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
+                          isPendingRemoval
+                            ? "bg-signature-peach/30 text-signature-coral border border-signature-coral cursor-pointer"
+                            : "text-muted hover:text-signature-coral border border-hairline bg-surface hover:bg-surface-strong cursor-pointer"
+                        )}
+                      >
+                        {isPendingRemoval ? "Cancel" : "Remove"}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-3 pt-2 border-t border-hairline flex items-center justify-between text-xs text-muted">
+                      <span>Assigned & locked</span>
+                      <span className="font-medium text-ink capitalize">{scheduleStatus === "readyForStudentReview" ? "In review" : "Finalized"}</span>
+                    </div>
+                  )}
 
                   {isPendingRemoval ? (
                     <div className="mt-2 rounded border border-signature-coral/30 bg-signature-peach/10 p-2.5 text-xs space-y-2">
@@ -883,8 +898,8 @@ export default function CourseSlotAssignmentForm({
             })}
           </div>
 
-          {/* Missing slot selection workspace when partially assigned */}
-          {missingComponentTypes.length > 0 ? (
+          {/* Missing slot selection workspace when partially assigned and not locked */}
+          {missingComponentTypes.length > 0 && !isLocked ? (
             <div className="rounded-md border border-hairline bg-canvas p-4 space-y-4">
               <div className="flex flex-col gap-1 border-b border-hairline pb-3">
                 <h5 className="text-sm font-medium text-ink">
@@ -929,7 +944,7 @@ export default function CourseSlotAssignmentForm({
                           const isFull = slot.remainingCapacity <= 0;
                           const clash = getExistingClash(slot);
                           const isClashing = Boolean(clash);
-                          const isDisabled = isFull || isClashing || isSubmitting;
+                          const isDisabled = isFull || isClashing || isSubmitting || isLocked;
 
                           return (
                             <button
@@ -1164,6 +1179,14 @@ export default function CourseSlotAssignmentForm({
           Select one available slot for each required component type. Seat capacity will be reserved atomically.
         </p>
       </div>
+
+      {isLocked && (
+        <Alert tone="info" title="Schedule locked">
+          {scheduleStatus === "processed"
+            ? "This schedule is finalized and processed. Reopen the schedule below before assigning additional courses."
+            : "This schedule is currently in Ready for Student Review mode. Reopen the schedule below if you need to add more courses."}
+        </Alert>
+      )}
 
       {submitSuccess ? (
         <Alert tone="success" title="Slots Assigned">
