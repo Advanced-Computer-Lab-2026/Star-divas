@@ -17,12 +17,14 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
     { label: "Advisors", href: "/coordinator/advisors" },
     { label: "Course offerings", href: "/coordinator/course-offerings" },
     { label: "Schedule templates", href: "/coordinator/schedule-templates" },
+    { label: "Financial records", href: "/coordinator/financial-records" },
   ],
   administrator: [
     { label: "Course catalogue", href: "/admin/courses" },
     { label: "Course offerings", href: "/admin/course-offerings" },
     { label: "Student directory", href: "/admin/students" },
     { label: "Terms", href: "/admin/terms" },
+    { label: "Financial records", href: "/admin/financial-records" },
   ],
 };
 
