@@ -34,7 +34,7 @@ export class ScheduleDataError extends Error {}
 function slotSnapshotMatches(left: IScheduleSlot, right: IScheduleSlot): boolean {
   return left.courseCode === right.courseCode
     && left.slotId === right.slotId
-    && left.type === right.type
+    && left.type.toLowerCase() === right.type.toLowerCase()
     && left.day === right.day
     && left.startTime === right.startTime
     && left.endTime === right.endTime

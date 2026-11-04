@@ -66,7 +66,11 @@ export function useStudentSchedule({ studentId, term }: ScheduleQuery) {
     // Re-check access after staff may have reopened the schedule in another tab.
     const refresh = () => setRevision((value) => value + 1);
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    window.addEventListener("schedule-updated", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("schedule-updated", refresh);
+    };
   }, []);
 
   // Results for the same query stay visible while a background refetch runs.
