@@ -72,3 +72,48 @@ export interface RemoveAssignedSlotResult {
   scheduleStatus: ScheduleStatus;
   version: number;
 }
+
+export interface MarkReadyForReviewInput {
+  studentId: string;
+  termId: string;
+}
+
+export interface MarkReadyForReviewResult {
+  scheduleId: string;
+  studentId: string;
+  termId: string;
+  status: ScheduleStatus;
+  version: number;
+  totalCreditHours: number;
+}
+
+
+export interface ProcessScheduleInput {
+  studentId: string;
+  termId: string;
+}
+
+export interface ProcessScheduleResult {
+  scheduleId: string;
+  studentId: string;
+  termId: string;
+  status: ScheduleStatus;
+  version: number;
+  totalCreditHours: number;
+}
+
+export interface ReopenScheduleInput {
+  studentId: string;
+  termId: string;
+  reason: string;
+}
+
+export interface ReopenScheduleResult {
+  scheduleId: string;
+  studentId: string;
+  termId: string;
+  status: ScheduleStatus;
+  version: number;
+  reopenReason: string;
+  totalCreditHours: number;
+}

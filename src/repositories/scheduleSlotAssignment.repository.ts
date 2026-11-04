@@ -10,7 +10,13 @@ import { Term, type ITermDocument } from "@/models/Term";
 import { Course, type ICourseDocument } from "@/models/Course";
 import { CourseOffering, type ICourseOfferingDocument } from "@/models/CourseOffering";
 import { Schedule, type ScheduleDocument } from "@/models/Schedule";
-import type { AssignedSlotDTO } from "@/types/scheduleSlot.types";
+import type { ScheduleStatus } from "@/constants";
+import type {
+  AssignedSlotDTO,
+  MarkReadyForReviewResult,
+  ProcessScheduleResult,
+  ReopenScheduleResult,
+} from "@/types/scheduleSlot.types";
 
 export class SlotReservationConflictError extends Error {
   constructor(message: string) {
@@ -407,6 +413,268 @@ export class ScheduleSlotAssignmentRepository {
       });
 
       return updatedSchedule;
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /**
+   * Requirement 80: Atomically mark an advising student's schedule as readyForStudentReview.
+   * Updates Schedule validationStatus and status, and User workflowStatus.
+   */
+  async commitMarkReadyForReview(input: {
+    studentId: string;
+    termId: string;
+    totalCreditHours: number;
+  }): Promise<MarkReadyForReviewResult> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(input.termId)) {
+      throw new Error(`Invalid term ID '${input.termId}'`);
+    }
+
+    const termObjectId = new Types.ObjectId(input.termId);
+    const session = await mongoose.startSession();
+
+    try {
+      const updatedSchedule = await session.withTransaction(async () => {
+        const schedule = await Schedule.findOneAndUpdate(
+          { studentId: input.studentId, term: termObjectId },
+          {
+            $set: {
+              status: "readyForStudentReview",
+              totalCreditHours: input.totalCreditHours,
+              "validationStatus.isValid": true,
+              "validationStatus.issues": [],
+            },
+            $inc: { version: 1 },
+          },
+          { new: true, session }
+        ).exec();
+
+        if (!schedule) {
+          throw new SlotReservationConflictError(
+            `Schedule for student '${input.studentId}' was not found.`
+          );
+        }
+
+        await User.updateOne(
+          { studentId: input.studentId },
+          {
+            $set: {
+              workflowStatus: "readyForStudentReview",
+              workflowUpdatedAt: new Date(),
+            },
+          },
+          { session }
+        ).exec();
+
+        return schedule;
+      });
+
+      return {
+        scheduleId: updatedSchedule._id.toString(),
+        studentId: updatedSchedule.studentId,
+        termId: input.termId,
+        status: updatedSchedule.status as ScheduleStatus,
+        version: updatedSchedule.version,
+        totalCreditHours: updatedSchedule.totalCreditHours,
+      };
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /**
+   * Requirement 81: Check for any pending slot-change requests or unresolved extra-hours requests.
+   */
+  async findBlockingRequests(
+    studentId: string,
+    termId: string
+  ): Promise<{ pendingSlotChangesCount: number; unresolvedExtraHoursCount: number }> {
+    await connectToDatabase();
+    const termObjectId = Types.ObjectId.isValid(termId) ? new Types.ObjectId(termId) : null;
+    const termQuery = termObjectId ? { $in: [termObjectId, termId] } : termId;
+
+    let pendingSlotChangesCount = 0;
+    try {
+      pendingSlotChangesCount = await mongoose.connection
+        .collection("slot_change_requests")
+        .countDocuments({
+          studentId,
+          term: termQuery,
+          status: "pending",
+        });
+    } catch {
+      // Collection may not exist yet in fresh database
+      pendingSlotChangesCount = 0;
+    }
+
+    let unresolvedExtraHoursCount = 0;
+    try {
+      unresolvedExtraHoursCount = await mongoose.connection
+        .collection("extra_hours_requests")
+        .countDocuments({
+          studentId,
+          term: termQuery,
+          status: { $in: ["pending", "awaitingPaymentChoice"] },
+        });
+    } catch {
+      // Collection may not exist yet in fresh database
+      unresolvedExtraHoursCount = 0;
+    }
+
+    return {
+      pendingSlotChangesCount,
+      unresolvedExtraHoursCount,
+    };
+  }
+
+  /**
+   * Requirement 81: Atomically process and finalize an advising student's schedule.
+   * Updates Schedule status to "processed", validationStatus, version, and User workflowStatus to "processed".
+   */
+  async commitProcessSchedule(input: {
+    studentId: string;
+    termId: string;
+    totalCreditHours: number;
+  }): Promise<ProcessScheduleResult> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(input.termId)) {
+      throw new Error(`Invalid term ID '${input.termId}'`);
+    }
+
+    const termObjectId = new Types.ObjectId(input.termId);
+    const session = await mongoose.startSession();
+
+    try {
+      const updatedSchedule = await session.withTransaction(async () => {
+        const schedule = await Schedule.findOneAndUpdate(
+          { studentId: input.studentId, term: termObjectId },
+          {
+            $set: {
+              status: "processed",
+              totalCreditHours: input.totalCreditHours,
+              "validationStatus.isValid": true,
+              "validationStatus.issues": [],
+            },
+            $inc: { version: 1 },
+          },
+          { new: true, session }
+        ).exec();
+
+        if (!schedule) {
+          throw new SlotReservationConflictError(
+            `Schedule for student '${input.studentId}' was not found.`
+          );
+        }
+
+        await User.updateOne(
+          { studentId: input.studentId },
+          {
+            $set: {
+              workflowStatus: "processed",
+              workflowUpdatedAt: new Date(),
+            },
+          },
+          { session }
+        ).exec();
+
+        return schedule;
+      });
+
+      return {
+        scheduleId: updatedSchedule._id.toString(),
+        studentId: updatedSchedule.studentId,
+        termId: input.termId,
+        status: updatedSchedule.status as ScheduleStatus,
+        version: updatedSchedule.version,
+        totalCreditHours: updatedSchedule.totalCreditHours,
+      };
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /**
+   * Requirement 82: Atomically reopen a processed advising schedule with a required reason.
+   * Resets status to "reopened", records reopenReason, resets validationStatus to false,
+   * increments version, and updates User workflowStatus to "reopened".
+   */
+  async commitReopenSchedule(input: {
+    studentId: string;
+    termId: string;
+    reason: string;
+    actorId?: string;
+  }): Promise<ReopenScheduleResult> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(input.termId)) {
+      throw new Error(`Invalid term ID '${input.termId}'`);
+    }
+
+    const termObjectId = new Types.ObjectId(input.termId);
+    const session = await mongoose.startSession();
+
+    try {
+      const updatedSchedule = await session.withTransaction(async () => {
+        const schedule = await Schedule.findOneAndUpdate(
+          { studentId: input.studentId, term: termObjectId },
+          {
+            $set: {
+              status: "reopened",
+              reopenReason: input.reason,
+              "validationStatus.isValid": false,
+              "validationStatus.issues": [],
+            },
+            $inc: { version: 1 },
+          },
+          { new: true, session }
+        ).exec();
+
+        if (!schedule) {
+          throw new SlotReservationConflictError(
+            `Schedule for student '${input.studentId}' was not found.`
+          );
+        }
+
+        await User.updateOne(
+          { studentId: input.studentId },
+          {
+            $set: {
+              workflowStatus: "reopened",
+              workflowUpdatedAt: new Date(),
+            },
+          },
+          { session }
+        ).exec();
+
+        try {
+          await mongoose.connection.collection("schedule_activity").insertOne(
+            {
+              studentId: input.studentId,
+              scheduleId: schedule._id,
+              action: "reopenSchedule",
+              reason: input.reason,
+              staffId: input.actorId ? new Types.ObjectId(input.actorId) : null,
+              timestamp: new Date(),
+            },
+            { session }
+          );
+        } catch {
+          // Continue if activity collection insert fails
+        }
+
+        return schedule;
+      });
+
+      return {
+        scheduleId: updatedSchedule._id.toString(),
+        studentId: updatedSchedule.studentId,
+        termId: input.termId,
+        status: updatedSchedule.status as ScheduleStatus,
+        version: updatedSchedule.version,
+        reopenReason: updatedSchedule.reopenReason || input.reason,
+        totalCreditHours: updatedSchedule.totalCreditHours,
+      };
     } finally {
       await session.endSession();
     }

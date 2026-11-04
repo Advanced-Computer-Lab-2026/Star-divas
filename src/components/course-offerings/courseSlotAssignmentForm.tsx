@@ -56,9 +56,38 @@ export default function CourseSlotAssignmentForm({
   const [removingSlotId, setRemovingSlotId] = useState<string | null>(null);
   const [isRemovingSlot, setIsRemovingSlot] = useState<boolean>(false);
 
+  // Requirement 80: Schedule readiness state
+  const [scheduleStatus, setScheduleStatus] = useState<string>("draft");
+  const isLocked = scheduleStatus === "readyForStudentReview" || scheduleStatus === "processed";
+  const [isMarkingReady, setIsMarkingReady] = useState<boolean>(false);
+  const [markReadyError, setMarkReadyError] = useState<string | null>(null);
+  const [markReadySuccess, setMarkReadySuccess] = useState<string | null>(null);
+
+  // Requirement 81: Process schedule state
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [processError, setProcessError] = useState<string | null>(null);
+  const [processSuccess, setProcessSuccess] = useState<string | null>(null);
+
+  // Requirement 82: Reopen schedule state
+  const [isReopenPromptOpen, setIsReopenPromptOpen] = useState<boolean>(false);
+  const [reopenReason, setReopenReason] = useState<string>("");
+  const [isReopening, setIsReopening] = useState<boolean>(false);
+  const [reopenError, setReopenError] = useState<string | null>(null);
+  const [reopenSuccess, setReopenSuccess] = useState<string | null>(null);
+
   const formId = useId();
 
   // Load student's current schedule slots to detect clashes and already-assigned courses
+  useEffect(() => {
+    const handleUpdate = () => {
+      setReloadScheduleToken((prev) => prev + 1);
+    };
+    window.addEventListener("schedule-updated", handleUpdate);
+    return () => {
+      window.removeEventListener("schedule-updated", handleUpdate);
+    };
+  }, []);
+
   useEffect(() => {
     let isCancelled = false;
     queueMicrotask(() => {
@@ -76,16 +105,19 @@ export default function CourseSlotAssignmentForm({
         if (res.status === 404) {
           // Schedule does not exist yet (clean draft state)
           setExistingSlots([]);
+          setScheduleStatus("draft");
           setIsLoadingSchedule(false);
           return;
         }
         if (!res.ok) {
           setExistingSlots([]);
+          setScheduleStatus("draft");
           setIsLoadingSchedule(false);
           return;
         }
         const scheduleSlots = json?.data?.slots || [];
         setExistingSlots(scheduleSlots);
+        setScheduleStatus(json?.data?.status || "draft");
         setIsLoadingSchedule(false);
       })
       .catch(() => {
@@ -115,6 +147,14 @@ export default function CourseSlotAssignmentForm({
     }
     return types;
   }, [slots]);
+
+  const assignedComponentTypes = useMemo(() => {
+    return new Set(alreadyAssignedSlots.map((s) => s.type.toLowerCase() as SlotType));
+  }, [alreadyAssignedSlots]);
+
+  const missingComponentTypes = useMemo(() => {
+    return componentTypes.filter((t) => !assignedComponentTypes.has(t));
+  }, [componentTypes, assignedComponentTypes]);
 
   // Map slots by type
   const slotsByType = useMemo(() => {
@@ -189,12 +229,40 @@ export default function CourseSlotAssignmentForm({
     return false;
   }, [selectedSlotIds, slots, getExistingClash]);
 
+  const allMissingSelected = useMemo(() => {
+    return (
+      missingComponentTypes.length > 0 &&
+      missingComponentTypes.every((t) => Boolean(selectedSlotIds[t]))
+    );
+  }, [missingComponentTypes, selectedSlotIds]);
+
+  const hasZeroCapacitySelectedMissing = useMemo(() => {
+    for (const t of missingComponentTypes) {
+      const slotId = selectedSlotIds[t];
+      if (!slotId) continue;
+      const slot = slots.find((s) => s.slotId === slotId);
+      if (slot && slot.remainingCapacity <= 0) return true;
+    }
+    return false;
+  }, [missingComponentTypes, selectedSlotIds, slots]);
+
+  const hasScheduleClashSelectedMissing = useMemo(() => {
+    for (const t of missingComponentTypes) {
+      const slotId = selectedSlotIds[t];
+      if (!slotId) continue;
+      const slot = slots.find((s) => s.slotId === slotId);
+      if (slot && getExistingClash(slot)) return true;
+    }
+    return false;
+  }, [missingComponentTypes, selectedSlotIds, slots, getExistingClash]);
+
   const canSubmit =
     allTypesSelected &&
     !hasZeroCapacitySelected &&
     !hasScheduleClashSelected &&
     !internalClash &&
-    !isSubmitting;
+    !isSubmitting &&
+    !isLocked;
 
   const handleSelectSlot = (type: string, slotId: string) => {
     setSubmitError(null);
@@ -245,6 +313,50 @@ export default function CourseSlotAssignmentForm({
     } catch (err: unknown) {
       setSubmitError(
         err instanceof Error ? err.message : "Failed to assign course slots."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleAssignMissingSlots = async () => {
+    setIsSubmitting(true);
+    setSubmitError(null);
+    setSubmitSuccess(null);
+
+    const slotIds = missingComponentTypes
+      .map((t) => selectedSlotIds[t])
+      .filter(Boolean);
+
+    try {
+      const res = await fetch("/api/schedules/advising/assign-slots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          studentId,
+          termId,
+          courseCode,
+          slotIds,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to assign missing slots.");
+      }
+
+      setSubmitSuccess(
+        `Successfully assigned missing ${missingComponentTypes.join(", ")} slot(s) for ${courseCode}.`
+      );
+      setSelectedSlotIds({});
+      setReloadScheduleToken((prev) => prev + 1);
+      window.dispatchEvent(new Event("schedule-updated"));
+      if (onAssigned) onAssigned();
+    } catch (err: unknown) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Failed to assign missing slots."
       );
     } finally {
       setIsSubmitting(false);
@@ -331,6 +443,285 @@ export default function CourseSlotAssignmentForm({
     }
   };
 
+  // Requirement 80: Mark schedule as ready for student review
+  const handleMarkReadyForReview = async () => {
+    setIsMarkingReady(true);
+    setMarkReadyError(null);
+    setMarkReadySuccess(null);
+
+    try {
+      const res = await fetch("/api/schedules/advising/ready-for-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          studentId,
+          termId,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to mark schedule as ready for student review.");
+      }
+
+      setMarkReadySuccess("Schedule successfully marked as Ready for Student Review.");
+      setScheduleStatus("readyForStudentReview");
+      window.dispatchEvent(new Event("schedule-updated"));
+      if (onAssigned) onAssigned();
+    } catch (err: unknown) {
+      setMarkReadyError(
+        err instanceof Error ? err.message : "Failed to mark schedule as ready for student review."
+      );
+    } finally {
+      setIsMarkingReady(false);
+    }
+  };
+
+  // Requirement 81: Process and finalize schedule
+  const handleProcessSchedule = async () => {
+    setIsProcessing(true);
+    setProcessError(null);
+    setProcessSuccess(null);
+
+    try {
+      const res = await fetch("/api/schedules/advising/process", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          studentId,
+          termId,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to process schedule.");
+      }
+
+      setProcessSuccess("Schedule successfully processed and finalized.");
+      setScheduleStatus("processed");
+      window.dispatchEvent(new Event("schedule-updated"));
+      if (onAssigned) onAssigned();
+    } catch (err: unknown) {
+      setProcessError(
+        err instanceof Error ? err.message : "Failed to process schedule."
+      );
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  // Requirement 82: Reopen schedule with reason
+  const handleReopenSchedule = async () => {
+    if (!reopenReason.trim()) {
+      setReopenError("A reason for reopening the schedule is required.");
+      return;
+    }
+
+    setIsReopening(true);
+    setReopenError(null);
+    setReopenSuccess(null);
+
+    try {
+      const res = await fetch("/api/schedules/advising/reopen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          studentId,
+          termId,
+          reason: reopenReason.trim(),
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to reopen schedule.");
+      }
+
+      setReopenSuccess("Schedule successfully reopened and returned to draft status.");
+      setScheduleStatus("reopened");
+      setIsReopenPromptOpen(false);
+      setReopenReason("");
+      window.dispatchEvent(new Event("schedule-updated"));
+      if (onAssigned) onAssigned();
+    } catch (err: unknown) {
+      setReopenError(
+        err instanceof Error ? err.message : "Failed to reopen schedule."
+      );
+    } finally {
+      setIsReopening(false);
+    }
+  };
+
+  const renderReadinessPanel = () => {
+    if (existingSlots.length === 0) return null;
+    const isReadyOrProcessed = scheduleStatus === "readyForStudentReview" || scheduleStatus === "processed";
+
+    return (
+      <div className="space-y-3 rounded-md border border-hairline bg-surface p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="text-caption font-semibold text-muted uppercase tracking-wider">
+                Schedule Status
+              </span>
+              <StatusBadge
+                tone={scheduleStatus === "processed" ? "success" : "info"}
+                size="sm"
+                dot
+              >
+                {scheduleStatus === "readyForStudentReview"
+                  ? "Ready for student review"
+                  : scheduleStatus === "processed"
+                  ? "Processed"
+                  : scheduleStatus === "reopened"
+                  ? "Reopened"
+                  : "Draft"}
+              </StatusBadge>
+            </div>
+            <p className="text-xs text-muted">
+              {scheduleStatus === "readyForStudentReview"
+                ? "This completed schedule is accessible to the advising student in read-only mode."
+                : scheduleStatus === "processed"
+                ? "This schedule has been processed and finalized."
+                : "When all required course components are assigned without timetable clashes, mark the schedule ready for student review."}
+            </p>
+          </div>
+
+          {!isReadyOrProcessed && (
+            <button
+              type="button"
+              disabled={isMarkingReady}
+              onClick={handleMarkReadyForReview}
+              className={cx(
+                "inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors min-h-[44px]",
+                !isMarkingReady
+                  ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
+                  : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
+              )}
+            >
+              {isMarkingReady ? "Marking ready…" : "Mark ready for student review"}
+            </button>
+          )}
+
+          {scheduleStatus === "readyForStudentReview" && (
+            <button
+              type="button"
+              disabled={isProcessing}
+              onClick={handleProcessSchedule}
+              className={cx(
+                "inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors min-h-[44px]",
+                !isProcessing
+                  ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
+                  : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
+              )}
+            >
+              {isProcessing ? "Processing…" : "Process schedule"}
+            </button>
+          )}
+
+          {scheduleStatus === "processed" && !isReopenPromptOpen && (
+            <button
+              type="button"
+              disabled={isReopening}
+              onClick={() => {
+                setIsReopenPromptOpen(true);
+                setReopenError(null);
+              }}
+              className="inline-flex items-center justify-center rounded-lg border border-hairline bg-surface-soft px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-surface-muted min-h-[44px] cursor-pointer"
+            >
+              Reopen schedule
+            </button>
+          )}
+        </div>
+
+        {/* Reopen Reason Prompt */}
+        {isReopenPromptOpen && (
+          <div className="rounded-lg border border-hairline bg-surface-soft p-3.5 space-y-3">
+            <div className="space-y-1">
+              <h5 className="text-sm font-medium text-ink">Reopen processed schedule</h5>
+              <p className="text-xs text-muted">
+                Returns the schedule to draft status and hides it from the student until it is completed and validated again.
+              </p>
+            </div>
+            <div>
+              <label htmlFor="form-reopen-reason-input" className="block text-caption font-semibold text-muted uppercase tracking-wider mb-1">
+                Reason for reopening <span className="text-signature-coral">*</span>
+              </label>
+              <input
+                id="form-reopen-reason-input"
+                type="text"
+                value={reopenReason}
+                onChange={(e) => setReopenReason(e.target.value)}
+                placeholder="e.g. Schedule adjustments approved by coordinator"
+                className="w-full rounded-md border border-hairline bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none min-h-[40px]"
+              />
+            </div>
+            {reopenError && <Alert tone="error">{reopenError}</Alert>}
+            <div className="flex items-center gap-2 justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsReopenPromptOpen(false);
+                  setReopenError(null);
+                }}
+                disabled={isReopening}
+                className="rounded-lg border border-hairline px-3 py-1.5 text-sm font-medium text-ink hover:bg-surface-muted min-h-[36px]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!reopenReason.trim() || isReopening}
+                onClick={handleReopenSchedule}
+                className={cx(
+                  "inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium transition-colors min-h-[36px]",
+                  reopenReason.trim() && !isReopening
+                    ? "bg-signature-coral text-on-primary hover:bg-signature-coral/90 cursor-pointer"
+                    : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
+                )}
+              >
+                {isReopening ? "Reopening…" : "Confirm reopen"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {markReadyError && (
+          <Alert tone="error">
+            {markReadyError}
+          </Alert>
+        )}
+        {markReadySuccess && (
+          <Alert tone="success">
+            {markReadySuccess}
+          </Alert>
+        )}
+        {processError && (
+          <Alert tone="error">
+            {processError}
+          </Alert>
+        )}
+        {processSuccess && (
+          <Alert tone="success">
+            {processSuccess}
+          </Alert>
+        )}
+        {reopenSuccess && (
+          <Alert tone="success">
+            {reopenSuccess}
+          </Alert>
+        )}
+      </div>
+    );
+  };
+
   if (isLoadingSchedule) {
     return (
       <div className="rounded-md border border-hairline bg-surface-soft p-4 text-sm text-muted">
@@ -354,8 +745,8 @@ export default function CourseSlotAssignmentForm({
       <div className="rounded-md border border-hairline bg-surface-soft p-5">
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge tone="success" dot>
-              Already assigned
+            <StatusBadge tone={missingComponentTypes.length === 0 ? "success" : "neutral"} dot>
+              {missingComponentTypes.length === 0 ? "Fully assigned" : `Partially assigned · Missing ${missingComponentTypes.join(", ")}`}
             </StatusBadge>
             <h4 className="text-title-sm font-medium text-ink">
               {courseCode}
@@ -363,9 +754,22 @@ export default function CourseSlotAssignmentForm({
             </h4>
           </div>
 
-          <p className="text-sm text-body">
-            This student has assigned slots for this course. You can change any slot to an available alternative without clashes:
-          </p>
+          {isLocked ? (
+            <Alert tone="info" title="Schedule locked">
+              {scheduleStatus === "processed"
+                ? "This schedule is finalized and processed. Click Reopen schedule below if you need to make changes to course slots."
+                : "This schedule is currently Ready for Student Review (read-only). Click Process schedule below to finalize, or Reopen to make changes."}
+            </Alert>
+          ) : missingComponentTypes.length > 0 ? (
+            <Alert tone="info" title="Missing required slots">
+              {courseCode} is missing its required {missingComponentTypes.join(", ")} slot.
+              You must assign the missing slot(s) below before this schedule can be marked ready for student review.
+            </Alert>
+          ) : (
+            <p className="text-sm text-body">
+              This student has all required slots assigned for this course. You can change any slot to an available alternative without clashes or remove slots if needed:
+            </p>
+          )}
 
           {changeSlotSuccess ? (
             <Alert tone="success" title="Slot Changed">
@@ -408,54 +812,61 @@ export default function CourseSlotAssignmentForm({
                     Room: <span className="font-medium text-ink">{slot.room}</span>
                   </div>
 
-                  <div className="mt-3 pt-2 border-t border-hairline flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isSelectedForChange) {
-                          setChangingSlotId(null);
-                          setSelectedReplacementSlotId(null);
-                        } else {
-                          setChangingSlotId(slot.slotId);
-                          setRemovingSlotId(null);
-                          setSelectedReplacementSlotId(null);
-                          setChangeSlotError(null);
-                          setChangeSlotSuccess(null);
-                        }
-                      }}
-                      className={cx(
-                        "flex-1 inline-flex items-center justify-center rounded px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
-                        isSelectedForChange
-                          ? "bg-surface-strong border border-hairline text-muted hover:text-ink cursor-pointer"
-                          : "bg-surface border border-hairline text-ink hover:bg-surface-strong cursor-pointer"
-                      )}
-                    >
-                      {isSelectedForChange ? "Cancel" : `Change ${slot.type.toLowerCase()}`}
-                    </button>
+                  {!isLocked ? (
+                    <div className="mt-3 pt-2 border-t border-hairline flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isSelectedForChange) {
+                            setChangingSlotId(null);
+                            setSelectedReplacementSlotId(null);
+                          } else {
+                            setChangingSlotId(slot.slotId);
+                            setRemovingSlotId(null);
+                            setSelectedReplacementSlotId(null);
+                            setChangeSlotError(null);
+                            setChangeSlotSuccess(null);
+                          }
+                        }}
+                        className={cx(
+                          "flex-1 inline-flex items-center justify-center rounded px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
+                          isSelectedForChange
+                            ? "bg-surface-strong border border-hairline text-muted hover:text-ink cursor-pointer"
+                            : "bg-surface border border-hairline text-ink hover:bg-surface-strong cursor-pointer"
+                        )}
+                      >
+                        {isSelectedForChange ? "Cancel" : `Change ${slot.type.toLowerCase()}`}
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isPendingRemoval) {
-                          setRemovingSlotId(null);
-                        } else {
-                          setRemovingSlotId(slot.slotId);
-                          setChangingSlotId(null);
-                          setSelectedReplacementSlotId(null);
-                          setChangeSlotError(null);
-                          setChangeSlotSuccess(null);
-                        }
-                      }}
-                      className={cx(
-                        "inline-flex items-center justify-center rounded px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
-                        isPendingRemoval
-                          ? "bg-signature-peach/30 text-signature-coral border border-signature-coral cursor-pointer"
-                          : "text-muted hover:text-signature-coral border border-hairline bg-surface hover:bg-surface-strong cursor-pointer"
-                      )}
-                    >
-                      {isPendingRemoval ? "Cancel" : "Remove"}
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isPendingRemoval) {
+                            setRemovingSlotId(null);
+                          } else {
+                            setRemovingSlotId(slot.slotId);
+                            setChangingSlotId(null);
+                            setSelectedReplacementSlotId(null);
+                            setChangeSlotError(null);
+                            setChangeSlotSuccess(null);
+                          }
+                        }}
+                        className={cx(
+                          "inline-flex items-center justify-center rounded px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
+                          isPendingRemoval
+                            ? "bg-signature-peach/30 text-signature-coral border border-signature-coral cursor-pointer"
+                            : "text-muted hover:text-signature-coral border border-hairline bg-surface hover:bg-surface-strong cursor-pointer"
+                        )}
+                      >
+                        {isPendingRemoval ? "Cancel" : "Remove"}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-3 pt-2 border-t border-hairline flex items-center justify-between text-xs text-muted">
+                      <span>Assigned & locked</span>
+                      <span className="font-medium text-ink capitalize">{scheduleStatus === "readyForStudentReview" ? "In review" : "Finalized"}</span>
+                    </div>
+                  )}
 
                   {isPendingRemoval ? (
                     <div className="mt-2 rounded border border-signature-coral/30 bg-signature-peach/10 p-2.5 text-xs space-y-2">
@@ -486,6 +897,133 @@ export default function CourseSlotAssignmentForm({
               );
             })}
           </div>
+
+          {/* Missing slot selection workspace when partially assigned and not locked */}
+          {missingComponentTypes.length > 0 && !isLocked ? (
+            <div className="rounded-md border border-hairline bg-canvas p-4 space-y-4">
+              <div className="flex flex-col gap-1 border-b border-hairline pb-3">
+                <h5 className="text-sm font-medium text-ink">
+                  Assign missing {missingComponentTypes.join(", ")} slot(s) for {courseCode}
+                </h5>
+                <p className="text-xs text-muted">
+                  Select available slots for the missing component(s) to complete this course without timetable clashes.
+                </p>
+              </div>
+
+              {submitSuccess ? (
+                <Alert tone="success" title="Slot Assigned">
+                  {submitSuccess}
+                </Alert>
+              ) : null}
+
+              {submitError ? (
+                <Alert tone="error" title="Assignment Error">
+                  {submitError}
+                </Alert>
+              ) : null}
+
+              <div className="space-y-4">
+                {missingComponentTypes.map((type) => {
+                  const typeSlots = slotsByType[type] || [];
+                  return (
+                    <div key={type} className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <SlotTypeBadge type={type} />
+                        <span className="text-xs font-medium text-ink uppercase tracking-wider">
+                          Select {type}
+                        </span>
+                      </div>
+
+                      <div
+                        role="radiogroup"
+                        aria-label={`Select missing ${type} slot`}
+                        className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3"
+                      >
+                        {typeSlots.map((slot) => {
+                          const isSelected = selectedSlotIds[type] === slot.slotId;
+                          const isFull = slot.remainingCapacity <= 0;
+                          const clash = getExistingClash(slot);
+                          const isClashing = Boolean(clash);
+                          const isDisabled = isFull || isClashing || isSubmitting || isLocked;
+
+                          return (
+                            <button
+                              key={slot.slotId}
+                              type="button"
+                              role="radio"
+                              aria-checked={isSelected}
+                              disabled={isDisabled}
+                              onClick={() => handleSelectSlot(type, slot.slotId)}
+                              className={cx(
+                                "relative flex flex-col justify-between rounded-md border p-3.5 text-left transition-all min-h-[44px]",
+                                isSelected
+                                  ? "border-primary bg-primary-soft/10 ring-1 ring-primary"
+                                  : "border-hairline bg-surface hover:border-hairline-strong",
+                                isDisabled
+                                  ? "opacity-60 cursor-not-allowed bg-surface-soft"
+                                  : "cursor-pointer"
+                              )}
+                            >
+                              <div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-medium text-ink text-sm">
+                                    {slot.groupNumber ? `Group ${slot.groupNumber}` : slot.slotId}
+                                  </span>
+                                  <StatusBadge
+                                    tone={isFull ? "neutral" : isClashing ? "neutral" : "success"}
+                                  >
+                                    {isFull ? "Full (0 seats)" : `${slot.remainingCapacity} seats left`}
+                                  </StatusBadge>
+                                </div>
+                                <div className="mt-2 text-xs text-muted">
+                                  {slot.day} · {slot.startTime}–{slot.endTime}
+                                </div>
+                                <div className="text-xs text-muted">
+                                  Room: <span className="font-medium text-ink">{slot.room}</span>
+                                </div>
+
+                                {isClashing && clash ? (
+                                  <div className="mt-2 rounded bg-signature-peach/20 px-2 py-1 text-xs text-signature-coral">
+                                    Clashes with {clash.courseCode} ({clash.day} {clash.startTime}–{clash.endTime})
+                                  </div>
+                                ) : null}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-end pt-2 border-t border-hairline">
+                <button
+                  type="button"
+                  disabled={
+                    !allMissingSelected ||
+                    hasZeroCapacitySelectedMissing ||
+                    hasScheduleClashSelectedMissing ||
+                    isSubmitting
+                  }
+                  onClick={handleAssignMissingSlots}
+                  className={cx(
+                    "inline-flex items-center justify-center rounded-lg px-5 py-2 text-sm font-medium transition-colors min-h-[44px]",
+                    allMissingSelected &&
+                      !hasZeroCapacitySelectedMissing &&
+                      !hasScheduleClashSelectedMissing &&
+                      !isSubmitting
+                      ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
+                      : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
+                  )}
+                >
+                  {isSubmitting
+                    ? "Assigning missing slots…"
+                    : `Assign missing ${missingComponentTypes.join(" & ")} slot`}
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           {/* Changing slot selection workspace */}
           {activeOldSlot ? (
@@ -614,6 +1152,8 @@ export default function CourseSlotAssignmentForm({
             </div>
           ) : null}
 
+          {renderReadinessPanel()}
+
           <p className="text-caption text-muted">
             Slot changes atomically swap seats in real time and ensure no overlapping timetable clashes.
           </p>
@@ -639,6 +1179,14 @@ export default function CourseSlotAssignmentForm({
           Select one available slot for each required component type. Seat capacity will be reserved atomically.
         </p>
       </div>
+
+      {isLocked && (
+        <Alert tone="info" title="Schedule locked">
+          {scheduleStatus === "processed"
+            ? "This schedule is finalized and processed. Reopen the schedule below before assigning additional courses."
+            : "This schedule is currently in Ready for Student Review mode. Reopen the schedule below if you need to add more courses."}
+        </Alert>
+      )}
 
       {submitSuccess ? (
         <Alert tone="success" title="Slots Assigned">
@@ -761,6 +1309,8 @@ export default function CourseSlotAssignmentForm({
           );
         })}
       </div>
+
+      {renderReadinessPanel()}
 
       {/* Summary and Action */}
       <div className="flex flex-col gap-4 border-t border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
