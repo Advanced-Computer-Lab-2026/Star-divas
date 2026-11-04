@@ -1313,3 +1313,600 @@ test("removeAssignedSlot: successfully removes slot and updates schedule", async
   assert.equal(result.assignedSlots.length, 1);
   assert.equal(result.assignedSlots[0].slotId, "CSEN701-L-G1");
 });
+
+
+// ==========================================
+// Requirement 80 Unit Tests: Mark Ready for Student Review
+// ==========================================
+
+test("Requirement 80: successfully marks a completed and valid draft schedule as readyForStudentReview", async () => {
+  const existingSchedule = {
+    _id: "6ae4beb7e943ef3b1b133999",
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "draft",
+    version: 1,
+    assignedSlots: [
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-L-G1",
+        type: "lecture",
+        day: "Saturday",
+        startTime: "08:15",
+        endTime: "09:45",
+        room: "H1",
+      },
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-T-G1",
+        type: "tutorial",
+        day: "Sunday",
+        startTime: "10:00",
+        endTime: "11:30",
+        room: "C6.201",
+      },
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-B-G1",
+        type: "lab",
+        day: "Tuesday",
+        startTime: "11:45",
+        endTime: "13:15",
+        room: "C6.101",
+      },
+    ],
+  } as unknown as ScheduleDocument;
+
+  const offering = createMockOffering(true);
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => existingSchedule,
+    findCourseOffering: async () => offering,
+    findCoursesByCodes: async () => [{ code: "CSEN 701", creditHours: 4 }],
+    commitMarkReadyForReview: async (input: { studentId: string; termId: string; totalCreditHours: number }) => ({
+      scheduleId: "6ae4beb7e943ef3b1b133999",
+      studentId: input.studentId,
+      termId: input.termId,
+      status: "readyForStudentReview" as const,
+      version: 2,
+      totalCreditHours: input.totalCreditHours,
+    }),
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("advisor");
+
+  const result = await service.markReadyForReview(staff, {
+    studentId: "64-10001",
+    termId: "6ae4beb7e943ef3b1b133976",
+  });
+
+  assert.equal(result.studentId, "64-10001");
+  assert.equal(result.status, "readyForStudentReview");
+  assert.equal(result.version, 2);
+  assert.equal(result.totalCreditHours, 4);
+});
+
+test("Requirement 80: throws if actor is unauthorized (student role)", async () => {
+  const service = new ScheduleSlotAssignmentService({} as ScheduleSlotAssignmentRepository);
+  const studentActor = createMockActor("normalStudent");
+
+  await assert.rejects(
+    service.markReadyForReview(studentActor, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentAuthorizationError
+  );
+});
+
+test("Requirement 80: throws if target student is not an advising student", async () => {
+  const normalStudent = { ...createMockStudent(), role: "normalStudent" };
+  const mockRepo = {
+    findStudent: async () => normalStudent,
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  await assert.rejects(
+    service.markReadyForReview(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentStudentRoleError
+  );
+});
+
+test("Requirement 80: throws if advising deadline has passed", async () => {
+  const passedTerm = {
+    ...createMockTerm(),
+    advisingDeadline: new Date(Date.now() - 100000000), // In the past
+  };
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => passedTerm,
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  await assert.rejects(
+    service.markReadyForReview(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentDeadlineError
+  );
+});
+
+test("Requirement 80: throws if schedule has empty assigned slots", async () => {
+  const emptySchedule = {
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "draft",
+    assignedSlots: [],
+  } as unknown as ScheduleDocument;
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => emptySchedule,
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  await assert.rejects(
+    service.markReadyForReview(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentValidationError
+  );
+});
+
+test("Requirement 80: throws if a course is missing a required component type from published offering", async () => {
+  // Offering has lecture, tutorial, lab; but schedule only has lecture and tutorial
+  const partialSchedule = {
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "draft",
+    assignedSlots: [
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-L-G1",
+        type: "lecture",
+        day: "Saturday",
+        startTime: "08:15",
+        endTime: "09:45",
+      },
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-T-G1",
+        type: "tutorial",
+        day: "Sunday",
+        startTime: "10:00",
+        endTime: "11:30",
+      },
+    ],
+  } as unknown as ScheduleDocument;
+
+  const offering = createMockOffering(true);
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => partialSchedule,
+    findCourseOffering: async () => offering,
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  await assert.rejects(
+    service.markReadyForReview(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentValidationError
+  );
+});
+
+test("Requirement 80: throws if timetable clash exists between assigned slots", async () => {
+  // Assigned slots on same day and overlapping time
+  const clashingSchedule = {
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "draft",
+    assignedSlots: [
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-L-G1",
+        type: "lecture",
+        day: "Saturday",
+        startTime: "08:15",
+        endTime: "09:45",
+      },
+      {
+        courseCode: "CSEN 702",
+        slotId: "CSEN702-L-G1",
+        type: "lecture",
+        day: "Saturday",
+        startTime: "09:00", // Overlaps with 08:15-09:45
+        endTime: "10:30",
+      },
+    ],
+  } as unknown as ScheduleDocument;
+
+  const offering1 = {
+    isPublished: true,
+    slots: [{ slotId: "CSEN701-L-G1", type: "lecture" }],
+  };
+  const offering2 = {
+    isPublished: true,
+    slots: [{ slotId: "CSEN702-L-G1", type: "lecture" }],
+  };
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => clashingSchedule,
+    findCourseOffering: async (_t: string, code: string) => code === "CSEN 701" ? offering1 : offering2,
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  await assert.rejects(
+    service.markReadyForReview(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentClashError
+  );
+});
+
+
+// ==========================================
+// Requirement 81 Unit Tests: Process Schedule
+// ==========================================
+
+test("Requirement 81: successfully processes and finalizes a valid advising schedule", async () => {
+  const readySchedule = {
+    _id: "6ae4beb7e943ef3b1b133999",
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "readyForStudentReview",
+    version: 2,
+    assignedSlots: [
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-L-G1",
+        type: "lecture",
+        day: "Saturday",
+        startTime: "08:15",
+        endTime: "09:45",
+        room: "H1",
+      },
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-T-G1",
+        type: "tutorial",
+        day: "Sunday",
+        startTime: "10:00",
+        endTime: "11:30",
+        room: "C6.201",
+      },
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-B-G1",
+        type: "lab",
+        day: "Tuesday",
+        startTime: "11:45",
+        endTime: "13:15",
+        room: "C6.101",
+      },
+    ],
+  } as unknown as ScheduleDocument;
+
+  const offering = createMockOffering(true);
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => readySchedule,
+    findCourseOffering: async () => offering,
+    findCoursesByCodes: async () => [{ code: "CSEN 701", creditHours: 4 }],
+    findBlockingRequests: async () => ({
+      pendingSlotChangesCount: 0,
+      unresolvedExtraHoursCount: 0,
+    }),
+    commitProcessSchedule: async (input: { studentId: string; termId: string; totalCreditHours: number }) => ({
+      scheduleId: "6ae4beb7e943ef3b1b133999",
+      studentId: input.studentId,
+      termId: input.termId,
+      status: "processed" as const,
+      version: 3,
+      totalCreditHours: input.totalCreditHours,
+    }),
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  const result = await service.processSchedule(staff, {
+    studentId: "64-10001",
+    termId: "6ae4beb7e943ef3b1b133976",
+  });
+
+  assert.equal(result.studentId, "64-10001");
+  assert.equal(result.status, "processed");
+  assert.equal(result.version, 3);
+  assert.equal(result.totalCreditHours, 4);
+});
+
+test("Requirement 81: blocks processing while slot-change requests are pending", async () => {
+  const readySchedule = {
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "readyForStudentReview",
+    assignedSlots: [
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-L-G1",
+        type: "lecture",
+        day: "Saturday",
+        startTime: "08:15",
+        endTime: "09:45",
+      },
+    ],
+  } as unknown as ScheduleDocument;
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => readySchedule,
+    findBlockingRequests: async () => ({
+      pendingSlotChangesCount: 1, // Pending slot change!
+      unresolvedExtraHoursCount: 0,
+    }),
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("advisor");
+
+  await assert.rejects(
+    service.processSchedule(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentValidationError
+  );
+});
+
+test("Requirement 81: blocks processing while extra-hours approval or payment choice is unresolved", async () => {
+  const readySchedule = {
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "readyForStudentReview",
+    assignedSlots: [
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-L-G1",
+        type: "lecture",
+        day: "Saturday",
+        startTime: "08:15",
+        endTime: "09:45",
+      },
+    ],
+  } as unknown as ScheduleDocument;
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => readySchedule,
+    findBlockingRequests: async () => ({
+      pendingSlotChangesCount: 0,
+      unresolvedExtraHoursCount: 1, // Unresolved extra-hours!
+    }),
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  await assert.rejects(
+    service.processSchedule(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentValidationError
+  );
+});
+
+test("Requirement 81: throws if schedule is already processed", async () => {
+  const processedSchedule = {
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "processed",
+    assignedSlots: [{ slotId: "CSEN701-L-G1" }],
+  } as unknown as ScheduleDocument;
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => processedSchedule,
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  await assert.rejects(
+    service.processSchedule(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentValidationError
+  );
+});
+
+test("Requirement 81: throws if actor is student role", async () => {
+  const service = new ScheduleSlotAssignmentService({} as ScheduleSlotAssignmentRepository);
+  const student = createMockActor("advisingStudent");
+
+  await assert.rejects(
+    service.processSchedule(student, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+    }),
+    SlotAssignmentAuthorizationError
+  );
+});
+
+
+// ==========================================
+// Requirement 82 Unit Tests: Reopen Schedule
+// ==========================================
+
+test("Requirement 82: successfully reopens a processed advising schedule with a valid reason", async () => {
+  const processedSchedule = {
+    _id: "6ae4beb7e943ef3b1b133999",
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "processed",
+    version: 3,
+    totalCreditHours: 4,
+    assignedSlots: [
+      {
+        courseCode: "CSEN 701",
+        slotId: "CSEN701-L-G1",
+        type: "lecture",
+        day: "Saturday",
+        startTime: "08:15",
+        endTime: "09:45",
+      },
+    ],
+  } as unknown as ScheduleDocument;
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => processedSchedule,
+    commitReopenSchedule: async (input: { studentId: string; termId: string; reason: string }) => ({
+      scheduleId: "6ae4beb7e943ef3b1b133999",
+      studentId: input.studentId,
+      termId: input.termId,
+      status: "reopened" as const,
+      version: 4,
+      reopenReason: input.reason,
+      totalCreditHours: 4,
+    }),
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("advisor");
+
+  const result = await service.reopenSchedule(staff, {
+    studentId: "64-10001",
+    termId: "6ae4beb7e943ef3b1b133976",
+    reason: "Student submitted prerequisite waiver approved by dean",
+  });
+
+  assert.equal(result.studentId, "64-10001");
+  assert.equal(result.status, "reopened");
+  assert.equal(result.version, 4);
+  assert.equal(result.reopenReason, "Student submitted prerequisite waiver approved by dean");
+});
+
+test("Requirement 82: throws if reason is missing or empty", async () => {
+  const processedSchedule = {
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "processed",
+  } as unknown as ScheduleDocument;
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => processedSchedule,
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  await assert.rejects(
+    service.reopenSchedule(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+      reason: "   ",
+    }),
+    SlotAssignmentValidationError
+  );
+});
+
+test("Requirement 82: throws if schedule is not in processed status", async () => {
+  const draftSchedule = {
+    studentId: "64-10001",
+    term: "6ae4beb7e943ef3b1b133976",
+    status: "readyForStudentReview",
+  } as unknown as ScheduleDocument;
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => createMockTerm(),
+    findSchedule: async () => draftSchedule,
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("coordinator");
+
+  await assert.rejects(
+    service.reopenSchedule(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+      reason: "Needs modification",
+    }),
+    SlotAssignmentValidationError
+  );
+});
+
+test("Requirement 82: throws if actor is student role", async () => {
+  const service = new ScheduleSlotAssignmentService({} as ScheduleSlotAssignmentRepository);
+  const student = createMockActor("normalStudent");
+
+  await assert.rejects(
+    service.reopenSchedule(student, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+      reason: "Student attempting to reopen",
+    }),
+    SlotAssignmentAuthorizationError
+  );
+});
+
+test("Requirement 82: throws if advising deadline has passed", async () => {
+  const passedTerm = {
+    ...createMockTerm(),
+    advisingDeadline: new Date(Date.now() - 100000000),
+  };
+
+  const mockRepo = {
+    findStudent: async () => createMockStudent(),
+    findTerm: async () => passedTerm,
+  } as unknown as ScheduleSlotAssignmentRepository;
+
+  const service = new ScheduleSlotAssignmentService(mockRepo);
+  const staff = createMockActor("advisor");
+
+  await assert.rejects(
+    service.reopenSchedule(staff, {
+      studentId: "64-10001",
+      termId: "6ae4beb7e943ef3b1b133976",
+      reason: "Late reopen attempt",
+    }),
+    SlotAssignmentDeadlineError
+  );
+});
