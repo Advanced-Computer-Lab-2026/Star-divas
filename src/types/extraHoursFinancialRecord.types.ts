@@ -56,6 +56,9 @@ export interface ExtraHoursFinancialRecord {
   installmentPeriod: string | null;
   recordType: FinancialRecordType;
   status: FinancialRecordStatus;
+  reversalReason: string | null;
+  reversedBy: string | null;
+  reversedAt: string | null;
   createdAt: string;
 }
 
@@ -78,6 +81,9 @@ export interface ExtraHoursFinancialRecordProjection {
   installmentPeriod: string | null;
   recordType: string;
   status: string;
+  reversalReason: string | null;
+  reversedBy: string | null;
+  reversedAt: Date | null;
   createdAt: Date;
 }
 

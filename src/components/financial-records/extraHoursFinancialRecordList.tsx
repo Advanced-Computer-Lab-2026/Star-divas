@@ -84,6 +84,7 @@ export default function ExtraHoursFinancialRecordList() {
   const [filterInputs, setFilterInputs] = useState<ExtraHoursFinancialRecordFilters>({});
   const [filters, setFilters] = useState<ExtraHoursFinancialRecordFilters>({});
   const [selectedRecord, setSelectedRecord] = useState<ExtraHoursFinancialRecord | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const params = new URLSearchParams({ limit: "20" });
@@ -136,6 +137,14 @@ export default function ExtraHoursFinancialRecordList() {
     setRevision(value => value + 1);
   }
 
+  function handleReversed(action: "refund" | "cancel") {
+    setSelectedRecord(null);
+    setSuccessMessage(action === "refund"
+      ? "The payment was refunded to the student's wallet."
+      : "The deferred charge was cancelled without a wallet credit.");
+    setRevision(value => value + 1);
+  }
+
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSearch(searchInput.trim());
@@ -183,6 +192,7 @@ export default function ExtraHoursFinancialRecordList() {
         {search && <SecondaryButton type="button" size="sm" onClick={clearSearch}>Clear</SecondaryButton>}
       </div>
     </form>
+    {successMessage && <Alert tone="success">{successMessage}</Alert>}
     <form onSubmit={applyFilters} className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4">
       <h2 className="text-title-md font-normal text-ink">Filter financial records</h2>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -293,6 +303,7 @@ export default function ExtraHoursFinancialRecordList() {
     {selectedRecord && <ExtraHoursFinancialRecordDetailsDialog
       record={selectedRecord}
       onClose={() => setSelectedRecord(null)}
+      onReversed={handleReversed}
     />}
   </section>;
 }
