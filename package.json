@@ -13,6 +13,7 @@
     "seed:academic-history": "node scripts/seed-academic-history.mjs",
     "seed:student-schedule": "node --env-file=.env.local scripts/seed-student-schedule.mjs",
     "seed:extra-hours-financial-records": "node --env-file=.env.local scripts/seed-extra-hours-financial-records.mjs",
+    "seed:extra-hours-refund-test": "node --env-file=.env.local scripts/seed-extra-hours-refund-test.mjs",
     "repair:term-dates": "node --env-file=.env.local scripts/repair-term-date-conflicts.mjs",
     "audit:db-integrity": "node --env-file=.env.local scripts/audit-db-integrity.mjs",
     "repair:db-integrity": "node --env-file=.env.local scripts/repair-database-integrity.mjs",
