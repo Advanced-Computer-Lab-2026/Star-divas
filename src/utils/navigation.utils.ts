@@ -6,15 +6,17 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
   normalStudent: [{ label: "Schedule", href: "/student/schedule" }],
   advisingStudent: [
     { label: "Schedule", href: "/student/schedule" },
+    { label: "Slot-change requests", href: "/student/slot-changes" },
     { label: "Academic history", href: "/student/academic-history" },
     { label: "Transcript", href: "/student/transcript" },
     { label: "Preferences", href: "/student/preferences" },
     { label: "Wallet", href: "/student/wallet" },
   ],
-  advisor: [{ label: "Advising students", href: "/advisor/students" }],
+  advisor: [{ label: "Advising students", href: "/advisor/students" }, { label: "Slot-change requests", href: "/advising/slot-changes" }],
   coordinator: [
     { label: "Students", href: "/coordinator/students" },
     { label: "Pending work", href: "/coordinator/workflow" },
+    { label: "Slot-change requests", href: "/advising/slot-changes" },
     { label: "Advisors", href: "/coordinator/advisors" },
     { label: "Course offerings", href: "/coordinator/course-offerings" },
     { label: "Schedule templates", href: "/coordinator/schedule-templates" },
