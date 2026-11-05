@@ -6,6 +6,7 @@ import {
 } from "@/constants";
 import type {
   ExtraHoursFinancialRecordActor,
+  ExtraHoursFinancialRecordExportQuery,
   ExtraHoursFinancialRecordPage,
   ExtraHoursFinancialRecordProjection,
   ExtraHoursFinancialRecordQuery,
@@ -124,5 +125,35 @@ export class ExtraHoursFinancialRecordService {
         })).toString("base64url")
         : null;
     return { items, nextCursor };
+  }
+
+  async listAll(
+    actor: ExtraHoursFinancialRecordActor | null,
+    query: ExtraHoursFinancialRecordExportQuery,
+  ): Promise<ExtraHoursFinancialRecordPage["items"]> {
+    const viewer = requireActor(actor);
+    const items: ExtraHoursFinancialRecordPage["items"] = [];
+    let cursor: ExtraHoursFinancialRecordQuery["cursor"];
+
+    while (true) {
+      const page = await this.list(viewer, {
+        ...query,
+        limit: 50,
+        ...(cursor ? { cursor } : {}),
+      });
+      items.push(...page.items);
+      if (!page.nextCursor) return items;
+
+      const last = page.items.at(-1);
+      if (!last) return items;
+      cursor = {
+        version: 1,
+        userId: viewer.userId,
+        search: query.search ?? null,
+        filters: extraHoursFinancialRecordCursorFilters(query),
+        createdAt: last.createdAt,
+        id: last.id,
+      };
+    }
   }
 }
