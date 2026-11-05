@@ -6,11 +6,20 @@ import { User } from "@/models/User";
 import type { StudentDirectoryQuery } from "@/validators/student-directory.validator";
 
 interface DirectoryRequestRecord {
+  _id?: unknown;
   studentId?: string;
   requesterStudentId?: string;
   status: string;
   coordinatorDecision?: string;
   settlementStatus?: string;
+  settlementOption?: string | null;
+  currentGroup?: number;
+  desiredGroups?: number[];
+  matchedWithStudentId?: string | null;
+  courseCode?: string;
+  requestedHours?: number;
+  totalCost?: number;
+  courses?: Array<{ code?: string }>;
   updatedAt?: Date | null;
   submittedAt?: Date | null;
   resolvedAt?: Date | null;

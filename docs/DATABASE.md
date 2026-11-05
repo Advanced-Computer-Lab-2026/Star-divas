@@ -215,6 +215,8 @@ Credit-hour allowance and bachelor-project eligibility are calculated from semes
 
 The coordinator student directory derives workflow status, blocking step, and last update from the current-term schedule, swap, slot-change, mandatory-removal, and extra-hours records. It must not treat a user-editable `workflowStatus` value as authoritative. Pending actions take precedence over completed request history.
 
+Requirement 122: Coordinator `/coordinator/workflow` calls `GET /api/coordinator/workflow` and reads the same current-term records and system-derived student workflow as the directory. It groups every Normal Student and Advising Student by student type, work/request type, and assigned Advisor. Entries include open and completed group swaps (completed swaps are shown for both participants), advising draft/review/processing states, pending slot-change and approval requests, and approved extra-hours settlement states. Students without a current request still appear with their derived workflow status and blocking step. The dashboard is read-only and never writes the `users.workflowStatus` field.
+
 ## terms
 
 One document per academic term. Offerings, advising, and whole-schedule swaps use these dates. Values are calendar dates stored as MongoDB dates at UTC midnight. Advising and swap deadlines remain open through the selected date in the `Africa/Cairo` time zone; an action is blocked on the following Cairo calendar day.
