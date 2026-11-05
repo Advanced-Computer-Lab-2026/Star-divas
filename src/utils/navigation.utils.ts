@@ -14,6 +14,7 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
   advisor: [{ label: "Advising students", href: "/advisor/students" }],
   coordinator: [
     { label: "Students", href: "/coordinator/students" },
+    { label: "Pending work", href: "/coordinator/workflow" },
     { label: "Advisors", href: "/coordinator/advisors" },
     { label: "Course offerings", href: "/coordinator/course-offerings" },
     { label: "Schedule templates", href: "/coordinator/schedule-templates" },

@@ -15,6 +15,13 @@ function groupedByStudent<T extends RecordWithStudentId>(records: T[], getId: (r
 
 export async function listStudents(filters: StudentDirectoryQuery) {
   const records = await findStudentDirectoryRecords(filters);
+  return mapStudentDirectoryRecords(records, filters);
+}
+
+export function mapStudentDirectoryRecords(
+  records: Awaited<ReturnType<typeof findStudentDirectoryRecords>>,
+  filters: StudentDirectoryQuery,
+) {
   const schedulesByStudent = groupedByStudent(records.schedules, (record) => record.studentId);
   const swapsByStudent = groupedByStudent(records.swapRequests, (record) => record.requesterStudentId);
   const slotChangesByStudent = groupedByStudent(records.slotChangeRequests, (record) => record.studentId);
@@ -55,7 +62,7 @@ export async function listStudents(filters: StudentDirectoryQuery) {
         major: student.major ?? null,
         currentSemester: student.currentSemester ?? null,
         studyGroup: (student as { studyGroup?: number | null }).studyGroup ?? null,
-        assignedAdvisorId: student.assignedAdvisorId ?? null,
+        assignedAdvisorId: student.assignedAdvisorId ? String(student.assignedAdvisorId) : null,
         academicStanding: student.academicStanding ?? null,
         accountStatus: student.accountStatus,
         assignedAdvisorName: student.assignedAdvisorName,
