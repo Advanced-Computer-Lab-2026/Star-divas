@@ -26,6 +26,7 @@ const financialRecordSchema = new Schema({
   },
   reversalReason: { type: String, default: null },
   reversedBy: { type: Schema.Types.ObjectId, ref: "users", default: null },
+  reversedAt: { type: Date, default: null },
   receiptUrl: { type: String, default: null },
 }, {
   collection: "financial_records", timestamps: true,

@@ -31,4 +31,5 @@ export interface IOfferingSlot extends IBaseSlot {
  */
 export interface IScheduleSlot extends IBaseSlot {
   courseCode: string;
+  extraHoursRequestId?: string | null;
 }

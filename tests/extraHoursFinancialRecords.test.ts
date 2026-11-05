@@ -22,6 +22,7 @@ import {
   buildExtraHoursFinancialRecordSearchConditions,
   cairoDateRange,
 } from "@/utils/extraHoursFinancialRecords.utils";
+import { formatCairoDateTime } from "@/utils/format.utils";
 import { navigationForRole } from "@/utils/navigation.utils";
 import { proxy } from "@/proxy";
 
@@ -50,6 +51,9 @@ function row(changes: Partial<ExtraHoursFinancialRecordProjection> = {}): ExtraH
     installmentPeriod: null,
     recordType: "payment",
     status: "paid",
+    reversalReason: null,
+    reversedBy: null,
+    reversedAt: null,
     createdAt: new Date("2026-10-09T10:00:00.000Z"),
     ...changes,
   };
@@ -113,6 +117,9 @@ test("DTO contains only the linked student, request and financial details", asyn
     installmentPeriod: null,
     recordType: "payment",
     status: "paid",
+    reversalReason: null,
+    reversedBy: null,
+    reversedAt: null,
     createdAt: "2026-10-09T10:00:00.000Z",
   });
   assert.equal(JSON.stringify(data).includes("passwordHash"), false);
@@ -316,6 +323,9 @@ test("financial-record row exposes an accessible details action", () => {
     installmentPeriod: null,
     recordType: "payment",
     status: "paid",
+    reversalReason: "Request cancelled after settlement.",
+    reversedBy: staffId,
+    reversedAt: "2026-10-10T12:30:00.000Z",
     createdAt: "2026-10-09T10:00:00.000Z",
   };
   const markup = renderToStaticMarkup(createElement(ExtraHoursFinancialRecordRow, {
@@ -339,11 +349,15 @@ test("financial-record details dialog shows linked and financial fields with an 
     installmentPeriod: "Winter installment",
     recordType: "payment",
     status: "paid",
+    reversalReason: "Request cancelled after settlement.",
+    reversedBy: staffId,
+    reversedAt: "2026-10-10T12:30:00.000Z",
     createdAt: "2026-10-09T10:00:00.000Z",
   };
   const markup = renderToStaticMarkup(createElement(ExtraHoursFinancialRecordDetailsDialog, {
     record,
     onClose() {},
+    onReversed() {},
   }));
   assert.ok(markup.includes('aria-labelledby="financial-record-details-title"'));
   assert.ok(markup.includes('id="financial-record-details-title"'));
@@ -358,6 +372,13 @@ test("financial-record details dialog shows linked and financial fields with an 
     "Winter installment",
     "Payment",
     "Paid",
+    "Request cancelled after settlement.",
+    staffId,
+    "Reversed on",
+    formatCairoDateTime("2026-10-10T12:30:00.000Z"),
+    "Refund this payment",
+    "Reason for reversal",
+    "Refund to wallet",
     recordId,
     "Relevant date",
     "Cairo time",

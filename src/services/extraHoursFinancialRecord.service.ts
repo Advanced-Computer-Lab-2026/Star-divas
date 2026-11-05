@@ -60,6 +60,11 @@ function toRecord(record: ExtraHoursFinancialRecordProjection): ExtraHoursFinanc
     !includes(SETTLEMENT_OPTIONS, record.settlementOption) ||
     !includes(FINANCIAL_RECORD_TYPES, record.recordType) ||
     !includes(FINANCIAL_RECORD_STATUSES, record.status) ||
+    (record.reversalReason !== null && typeof record.reversalReason !== "string") ||
+    (record.reversedBy !== null && (typeof record.reversedBy !== "string" ||
+      !/^[a-f0-9]{24}$/i.test(record.reversedBy))) ||
+    (record.reversedAt !== null && (!(record.reversedAt instanceof Date) ||
+      !Number.isFinite(record.reversedAt.getTime()))) ||
     typeof record.referenceNumber !== "string" ||
     !record.referenceNumber.trim() ||
     (record.installmentPeriod !== null && typeof record.installmentPeriod !== "string") ||
@@ -79,6 +84,9 @@ function toRecord(record: ExtraHoursFinancialRecordProjection): ExtraHoursFinanc
     installmentPeriod: record.installmentPeriod,
     recordType: record.recordType,
     status: record.status,
+    reversalReason: record.reversalReason,
+    reversedBy: record.reversedBy,
+    reversedAt: record.reversedAt?.toISOString() ?? null,
     createdAt: record.createdAt.toISOString(),
   };
 }

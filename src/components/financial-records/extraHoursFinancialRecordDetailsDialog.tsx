@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useRef, type MouseEvent } from "react";
+import { useState, type FormEvent } from "react";
+import Alert from "@/components/ui/alert";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge, { type StatusBadgeTone } from "@/components/ui/statusBadge";
+import TextField from "@/components/ui/textField";
 import type { ExtraHoursFinancialRecord } from "@/types/extraHoursFinancialRecord.types";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 import { formatWalletAmount } from "@/utils/wallet.utils";
@@ -10,6 +13,7 @@ import { formatWalletAmount } from "@/utils/wallet.utils";
 interface ExtraHoursFinancialRecordDetailsDialogProps {
   record: ExtraHoursFinancialRecord;
   onClose: () => void;
+  onReversed: (action: "refund" | "cancel") => void;
 }
 
 function statusTone(status: string): StatusBadgeTone {
@@ -22,8 +26,19 @@ function statusTone(status: string): StatusBadgeTone {
 export default function ExtraHoursFinancialRecordDetailsDialog({
   record,
   onClose,
+  onReversed,
 }: ExtraHoursFinancialRecordDetailsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [reason, setReason] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const action = record.recordType === "payment" && record.status === "paid" &&
+    (record.settlementOption === "gateway" || record.settlementOption === "wallet")
+    ? "refund"
+    : record.recordType === "deferredCharge" && record.status === "deferred" &&
+      record.settlementOption === "installment"
+      ? "cancel"
+      : null;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -36,6 +51,35 @@ export default function ExtraHoursFinancialRecordDetailsDialog({
 
   function handleBackdropClick(event: MouseEvent<HTMLDialogElement>) {
     if (event.target === event.currentTarget) onClose();
+  }
+
+  async function submitReversal(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!action || isSubmitting) return;
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/financial-records/extra-hours/${record.id}/reverse`, {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      const result = await response.json() as {
+        data?: { action?: "refund" | "cancel" };
+        error?: string;
+      };
+      if (!response.ok || result.data?.action !== action) {
+        setError(result.error ?? "Unable to reverse this charge. Refresh the list and try again.");
+        return;
+      }
+      onReversed(action);
+    } catch {
+      setError("Unable to reach financial records. Check your connection and try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -105,7 +149,48 @@ export default function ExtraHoursFinancialRecordDetailsDialog({
               <StatusBadge tone={statusTone(record.status)} dot>{humanizeLabel(record.status)}</StatusBadge>
             </dd>
           </div>
+          {record.reversalReason && <div>
+            <dt className="text-caption text-muted">Reversal reason</dt>
+            <dd className="mt-1 text-sm font-medium text-ink">{record.reversalReason}</dd>
+          </div>}
+          {record.reversedBy && <div>
+            <dt className="text-caption text-muted">Reversed by account</dt>
+            <dd className="mt-1 break-all text-sm font-medium text-ink">{record.reversedBy}</dd>
+          </div>}
+          {record.reversedAt && <div>
+            <dt className="text-caption text-muted">Reversed on</dt>
+            <dd className="mt-1 text-sm font-medium text-ink">{formatCairoDateTime(record.reversedAt)}</dd>
+          </div>}
         </dl>
+        {action && <form onSubmit={submitReversal} className="space-y-4 border-t border-hairline pt-4">
+          <div className="space-y-2">
+            <h3 className="text-title-md font-normal text-ink">
+              {action === "refund" ? "Refund this payment" : "Cancel this deferred charge"}
+            </h3>
+            <p className="text-sm text-body">
+              {action === "refund"
+                ? "The amount will be credited to the student's wallet, and this request's schedule additions will be removed."
+                : "This request will be cancelled and its schedule additions removed. The charge will be removed from the next installment; no wallet credit will be made."}
+            </p>
+          </div>
+          {error && <Alert tone="error">{error}</Alert>}
+          <TextField
+            label="Reason for reversal"
+            value={reason}
+            onChange={event => setReason(event.target.value)}
+            maxLength={1000}
+            required
+            disabled={isSubmitting}
+          />
+          <div className="flex flex-wrap justify-end gap-2">
+            <SecondaryButton type="button" size="sm" disabled={isSubmitting} onClick={onClose}>Keep charge</SecondaryButton>
+            <SecondaryButton type="submit" size="sm" tone="danger" disabled={isSubmitting || !reason.trim()}>
+              {isSubmitting
+                ? "Processing…"
+                : action === "refund" ? "Refund to wallet" : "Cancel deferred charge"}
+            </SecondaryButton>
+          </div>
+        </form>}
       </div>
     </dialog>
   );
