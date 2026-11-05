@@ -88,7 +88,14 @@ function requireStudentFields(target: IUserDocument) {
     major: target.major,
     gpa: target.gpa,
     currentSemester: target.currentSemester,
-    record,
+    record: {
+      completedHours: record.completedHours ?? 0,
+      completed: Array.isArray(record.completed) ? record.completed : [],
+      current: Array.isArray(record.current) ? record.current : [],
+      remaining: Array.isArray(record.remaining) ? record.remaining : [],
+      failed: Array.isArray(record.failed) ? record.failed : [],
+      unattended: Array.isArray(record.unattended) ? record.unattended : [],
+    },
   };
 }
 

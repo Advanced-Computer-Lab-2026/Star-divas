@@ -19,6 +19,15 @@ export class CourseOfferingRepository {
     await connectToDatabase();
     return Types.ObjectId.isValid(id) ? Course.findById(id).select("code").lean().exec() : null;
   }
+
+  async findCourseByCode(courseCode: string) {
+    await connectToDatabase();
+    return Course.findOne({ code: courseCode.trim() })
+      .select("code title creditHours faculty")
+      .lean()
+      .exec();
+  }
+
   /**
    * Insert a new course offering document into MongoDB.
    */
