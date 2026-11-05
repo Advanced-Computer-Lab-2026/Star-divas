@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Star-divas: GUC Schedule Management System</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #181d26;
+        --surface-light: #f8fafc;
+        --card-white: #ffffff;
+        --ink-dark: #181d26;
+        --ink-light: #ffffff;
+        --muted-dark: #cbd5e1;
+        --muted-light: #475569;
+        --hairline: #e2e8f0;
+        --coral: #aa2d00;
+        --peach: #fcab79;
+        --mint: #a8d8c4;
+        --forest: #0a2e0e;
+        --success: #166534;
+        --success-bg: #dcfce7;
+        --danger: #991b1b;
+        --danger-bg: #fee2e2;
+        --font-main: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html, body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+        font-family: var(--font-main);
+        color: var(--ink-light);
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+      }
+
+      /* Common scene container */
+      .scene {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1920px;
+        height: 1080px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+      }
+
+      /* Badges & Pills */
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 24px;
+        border-radius: 9999px;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+      .pill-danger {
+        background: var(--danger-bg);
+        color: var(--danger);
+        border: 2px solid #f87171;
+      }
+      .pill-success {
+        background: var(--success-bg);
+        color: var(--success);
+        border: 2px solid #86efac;
+      }
+      .pill-brand {
+        background: #2d3748;
+        color: #f8fafc;
+        border: 2px solid #4a5568;
+      }
+
+      /* SCENE 1: The Chaos */
+      #scene-1 {
+        background: #181d26;
+        color: #ffffff;
+        text-align: center;
+        padding: 80px;
+        opacity: 1; /* Pre-visible at frame 0 */
+      }
+      #scene-1 .headline {
+        font-size: 80px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+        margin-bottom: 24px;
+      }
+      #scene-1 .subhead {
+        font-size: 36px;
+        color: var(--muted-dark);
+        margin-bottom: 48px;
+        font-weight: 400;
+      }
+      .clash-card {
+        background: #242b35;
+        border: 3px solid #ef4444;
+        border-radius: 20px;
+        padding: 36px 52px;
+        width: 1000px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+      }
+      .clash-info {
+        text-align: left;
+      }
+      .clash-title {
+        font-size: 32px;
+        font-weight: 700;
+        color: #f87171;
+        margin-bottom: 8px;
+      }
+      .clash-desc {
+        font-size: 28px;
+        color: #e2e8f0;
+      }
+
+      /* SCENE 2: The Grid */
+      #scene-2 {
+        background: #f8fafc;
+        color: var(--ink-dark);
+        padding: 60px 100px;
+        justify-content: flex-start;
+        opacity: 0;
+      }
+      .scene-header {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        margin-bottom: 40px;
+        margin-top: 30px;
+      }
+      .scene-title {
+        font-size: 56px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: var(--ink-dark);
+      }
+      .scene-kicker {
+        font-size: 28px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: var(--coral);
+        letter-spacing: 0.08em;
+        margin-bottom: 8px;
+      }
+      .grid-table {
+        width: 100%;
+        background: #ffffff;
+        border: 2px solid var(--hairline);
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.06);
+      }
+      .grid-header {
+        display: grid;
+        grid-template-columns: 160px repeat(5, 1fr);
+        background: #f1f5f9;
+        border-bottom: 2px solid var(--hairline);
+        font-weight: 700;
+        font-size: 28px;
+        color: #1e293b;
+        padding: 18px 24px;
+        text-align: center;
+      }
+      .grid-row {
+        display: grid;
+        grid-template-columns: 160px repeat(5, 1fr);
+        border-bottom: 2px solid var(--hairline);
+        height: 120px;
+      }
+      .grid-row:last-child {
+        border-bottom: none;
+      }
+      .grid-day {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 28px;
+        background: #f8fafc;
+        border-right: 2px solid var(--hairline);
+        color: #334155;
+      }
+      .grid-cell {
+        padding: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-right: 2px solid var(--hairline);
+      }
+      .grid-cell:last-child {
+        border-right: none;
+      }
+      .slot-card {
+        width: 100%;
+        height: 100%;
+        border-radius: 12px;
+        padding: 12px 18px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        opacity: 0;
+        transform: scale(0.9);
+      }
+      .slot-course {
+        font-size: 28px;
+        font-weight: 800;
+      }
+      .slot-meta {
+        font-size: 20px;
+        margin-top: 4px;
+        opacity: 0.9;
+        font-weight: 600;
+      }
+
+      /* SCENE 3: Capacity & Swaps */
+      #scene-3 {
+        background: #181d26;
+        color: #ffffff;
+        padding: 80px 120px;
+        opacity: 0;
+      }
+      .split-container {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 60px;
+        align-items: center;
+      }
+      .feature-box {
+        background: #232a35;
+        border: 2px solid #334155;
+        border-radius: 24px;
+        padding: 44px;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+      }
+      .feature-box-title {
+        font-size: 34px;
+        font-weight: 700;
+        margin-bottom: 28px;
+        color: #f8fafc;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .capacity-item {
+        margin-bottom: 26px;
+      }
+      .capacity-header {
+        display: flex;
+        justify-content: space-between;
+        font-size: 28px;
+        font-weight: 600;
+        margin-bottom: 10px;
+      }
+      .progress-bar-bg {
+        width: 100%;
+        height: 16px;
+        background: #334155;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .progress-bar-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 8px;
+        background: var(--coral);
+      }
+      .group-card {
+        background: #2a3442;
+        border: 3px solid #38a169;
+        border-radius: 18px;
+        padding: 28px;
+        margin-top: 24px;
+      }
+      .group-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      .group-card-title {
+        font-size: 32px;
+        font-weight: 800;
+        color: #86efac;
+      }
+
+      /* SCENE 4: Verification & PDF */
+      #scene-4 {
+        background: #ffffff;
+        color: var(--ink-dark);
+        text-align: center;
+        padding: 80px;
+        opacity: 0;
+      }
+      .summary-card {
+        background: #f8fafc;
+        border: 2px solid #e2e8f0;
+        border-radius: 28px;
+        padding: 52px 72px;
+        max-width: 1040px;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        margin-bottom: 40px;
+      }
+      .summary-stat-row {
+        display: flex;
+        justify-content: space-around;
+        margin: 36px 0;
+        padding: 28px 0;
+        border-top: 2px solid #e2e8f0;
+        border-bottom: 2px solid #e2e8f0;
+      }
+      .stat-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .stat-number {
+        font-size: 60px;
+        font-weight: 900;
+        color: var(--ink-dark);
+      }
+      .stat-label {
+        font-size: 28px;
+        color: var(--muted-light);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-top: 6px;
+      }
+      .btn-download {
+        display: inline-flex;
+        align-items: center;
+        gap: 16px;
+        background: var(--ink-dark);
+        color: #ffffff;
+        font-size: 28px;
+        font-weight: 700;
+        padding: 20px 42px;
+        border-radius: 14px;
+        border: none;
+        box-shadow: 0 10px 20px rgba(24, 29, 38, 0.2);
+        cursor: pointer;
+      }
+      .verified-stamp {
+        display: inline-flex;
+        align-items: center;
+        gap: 16px;
+        background: var(--success-bg);
+        border: 3px solid #16a34a;
+        color: var(--success);
+        font-size: 32px;
+        font-weight: 800;
+        padding: 16px 40px;
+        border-radius: 100px;
+        margin-top: 28px;
+        opacity: 0;
+        transform: scale(0.8);
+      }
+      .footer-quote {
+        font-size: 28px;
+        color: var(--muted-light);
+        margin-top: 24px;
+        font-style: italic;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="18"
+      data-width="1920"
+      data-height="1080"
+    >
+      <!-- Audio Tracks -->
+      <audio
+        id="bgm"
+        data-start="0"
+        data-duration="18"
+        data-track-index="0"
+        data-volume="0.85"
+        src="assets/music/happy-beats-business-moves-vol-1-by-ende-dot-app.mp3"
+      ></audio>
+
+      <!-- SFX Elements on Track 1 and Track 2 -->
+      <audio id="sfx-clash" data-start="0.6" data-duration="0.09" data-track-index="1" data-volume="0.6" src="assets/sfx/click1.ogg"></audio>
+      <audio id="sfx-slot1" data-start="4.02" data-duration="0.69" data-track-index="1" data-volume="0.5" src="assets/sfx/card-place-1.ogg"></audio>
+      <audio id="sfx-slot2" data-start="5.03" data-duration="0.69" data-track-index="1" data-volume="0.5" src="assets/sfx/card-place-1.ogg"></audio>
+      <audio id="sfx-slot3" data-start="6.03" data-duration="0.69" data-track-index="1" data-volume="0.5" src="assets/sfx/card-place-1.ogg"></audio>
+      <audio id="sfx-click" data-start="14.8" data-duration="0.06" data-track-index="1" data-volume="0.7" src="assets/sfx/mouseclick1.ogg"></audio>
+      <audio id="sfx-stamp" data-start="15.5" data-duration="0.60" data-track-index="2" data-volume="0.8" src="assets/sfx/card-slide-1.ogg"></audio>
+
+      <!-- SCENE 1: The Chaos (0.0s - 3.5s) -->
+      <div id="scene-1" class="scene clip" data-start="0" data-duration="3.5" data-track-index="0">
+        <div class="pill pill-danger" style="margin-bottom: 24px;">Advising Day at GUC</div>
+        <h1 class="headline">Still queuing with paper petitions<br>in 2026?</h1>
+        <p class="subhead">Paper forms. Endless queues. Inevitable schedule clashes.</p>
+        <div class="clash-card" id="clash-box">
+          <div class="clash-info">
+            <div class="clash-title">⚠️ SCHEDULE CONFLICT DETECTED</div>
+            <div class="clash-desc">CSEN 704 overlaps with NETW 701 on Monday</div>
+          </div>
+          <div class="pill pill-danger">REJECTED</div>
+        </div>
+      </div>
+
+      <!-- SCENE 2: The Precision Timetable (3.5s - 8.0s) -->
+      <div id="scene-2" class="scene clip" data-start="3.5" data-duration="4.5" data-track-index="0">
+        <div class="scene-header">
+          <div>
+            <div class="scene-kicker">Star-divas Schedule Engine</div>
+            <h2 class="scene-title">Instant Clash-Free Weekly Timetable</h2>
+          </div>
+          <div class="pill pill-success">✓ 0 Conflicts Detected</div>
+        </div>
+        <div class="grid-table">
+          <div class="grid-header">
+            <div>Day</div>
+            <div>Slot 1 (08:30)</div>
+            <div>Slot 2 (10:15)</div>
+            <div>Slot 3 (12:00)</div>
+            <div>Slot 4 (13:45)</div>
+            <div>Slot 5 (15:30)</div>
+          </div>
+          <div class="grid-row">
+            <div class="grid-day">Mon</div>
+            <div class="grid-cell">
+              <div id="slot-1" class="slot-card" style="background: #fed7aa; color: #7c2d12;">
+                <div class="slot-course">CSEN 704</div>
+                <div class="slot-meta" data-layout-ignore="true">Lecture • Hall 3</div>
+              </div>
+            </div>
+            <div class="grid-cell"></div>
+            <div class="grid-cell">
+              <div id="slot-2" class="slot-card" style="background: #bbf7d0; color: #14532d;">
+                <div class="slot-course">DMET 706</div>
+                <div class="slot-meta" data-layout-ignore="true">Tutorial • C7.201</div>
+              </div>
+            </div>
+            <div class="grid-cell"></div>
+            <div class="grid-cell"></div>
+          </div>
+          <div class="grid-row">
+            <div class="grid-day">Tue</div>
+            <div class="grid-cell"></div>
+            <div class="grid-cell">
+              <div id="slot-3" class="slot-card" style="background: #fef08a; color: #713f12;">
+                <div class="slot-course">NETW 701</div>
+                <div class="slot-meta" data-layout-ignore="true">Lab • B4.102</div>
+              </div>
+            </div>
+            <div class="grid-cell"></div>
+            <div class="grid-cell"></div>
+            <div class="grid-cell"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCENE 3: Live Capacity & Swaps (8.0s - 13.5s) -->
+      <div id="scene-3" class="scene clip" data-start="8.0" data-duration="5.5" data-track-index="0">
+        <div style="text-align: center; margin-bottom: 36px;">
+          <div class="pill pill-brand" style="margin-bottom: 12px;">Real-Time Advising Intelligence</div>
+          <h2 style="font-size: 52px; font-weight: 800;">Live Course Capacities & Group Swaps</h2>
+        </div>
+        <div class="split-container">
+          <div class="feature-box">
+            <div class="feature-box-title">
+              <span>Course Offering Capacities</span>
+              <span class="pill pill-brand">Requirement 75</span>
+            </div>
+            <div class="capacity-item">
+              <div class="capacity-header">
+                <span>CSEN 704 (Lecture 1)</span>
+                <span id="cap-text-1">18 / 25 seats (72%)</span>
+              </div>
+              <div class="progress-bar-bg">
+                <div id="bar-1" class="progress-bar-fill" style="background: #38bdf8;"></div>
+              </div>
+            </div>
+            <div class="capacity-item">
+              <div class="capacity-header">
+                <span>DMET 706 (Tutorial 2)</span>
+                <span id="cap-text-2">24 / 25 seats (96%)</span>
+              </div>
+              <div class="progress-bar-bg">
+                <div id="bar-2" class="progress-bar-fill" style="background: #f87171;"></div>
+              </div>
+            </div>
+            <div class="capacity-item">
+              <div class="capacity-header">
+                <span>NETW 701 (Lab 3)</span>
+                <span id="cap-text-3">12 / 20 seats (60%)</span>
+              </div>
+              <div class="progress-bar-bg">
+                <div id="bar-3" class="progress-bar-fill" style="background: #4ade80;"></div>
+              </div>
+            </div>
+          </div>
+          <div class="feature-box">
+            <div class="feature-box-title">
+              <span>Eligible Swap Groups</span>
+              <span class="pill pill-brand">Requirement 34</span>
+            </div>
+            <p style="color: #cbd5e1; font-size: 28px; margin-bottom: 20px;">
+              Discovery engine computes clash-free destination groups instantly.
+            </p>
+            <div class="group-card" id="group-card">
+              <div class="group-card-header">
+                <div class="group-card-title">Destination Group 72</div>
+                <div class="pill pill-success">ELIGIBLE DESTINATION</div>
+              </div>
+              <div style="font-size: 28px; color: #e2e8f0; line-height: 1.5;">
+                ✓ Same courses • Different slot timing<br>
+                ✓ 0 lecture overlaps with current record
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCENE 4: Verification & PDF (13.5s - 18.0s) -->
+      <div id="scene-4" class="scene clip" data-start="13.5" data-duration="4.5" data-track-index="0">
+        <div class="summary-card">
+          <div class="pill pill-success" style="margin-bottom: 20px;">Official Verification</div>
+          <h2 style="font-size: 52px; font-weight: 800; color: #181d26;">Schedule Processed Successfully</h2>
+          <div class="summary-stat-row">
+            <div class="stat-item">
+              <div class="stat-number">12</div>
+              <div class="stat-label">Canonical Credit Hours</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-number">3</div>
+              <div class="stat-label">Courses Registered</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-number">0</div>
+              <div class="stat-label">Time Clashes</div>
+            </div>
+          </div>
+          <button class="btn-download" id="btn-dl">
+            <span>📄 Download Official Schedule PDF</span>
+          </button>
+          <br>
+          <div class="verified-stamp" id="stamp-verified">
+            <span>✓ SCHEDULE PROCESSED & VERIFIED</span>
+          </div>
+        </div>
+        <p class="footer-quote">
+          "Star-divas: Advisors can finally drink their coffee in peace."
+        </p>
+      </div>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // SCENE 1 (0.0s -> 3.5s)
+      tl.set("#scene-1", { opacity: 1 }, 0);
+      tl.from("#scene-1 .headline", { y: 20, opacity: 0.8, duration: 0.4, ease: "power3.out" }, 0.1);
+      // Clash alert card drops in on beat // beat-locked: 0.60s
+      tl.from("#clash-box", { y: 40, opacity: 0, scale: 0.95, duration: 0.4, ease: "back.out(1.5)" }, 0.6);
+      tl.to("#scene-1", { opacity: 0, duration: 0.25, ease: "power2.in" }, 3.25);
+
+      // SCENE 2 (3.5s -> 8.0s)
+      tl.to("#scene-2", { opacity: 1, duration: 0.25, ease: "power2.out" }, 3.5);
+      // Sequential slot cards pop in on beats // beat-grid: 4.02s, 5.03s, 6.03s
+      tl.to("#slot-1", { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.7)" }, 4.02);
+      tl.to("#slot-2", { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.7)" }, 5.03);
+      tl.to("#slot-3", { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.7)" }, 6.03);
+      tl.to("#scene-2", { opacity: 0, duration: 0.25, ease: "power2.in" }, 7.75);
+
+      // SCENE 3 (8.0s -> 13.5s)
+      tl.to("#scene-3", { opacity: 1, duration: 0.25, ease: "power2.out" }, 8.0);
+      // Capacity progress bars fill up
+      tl.to("#bar-1", { width: "72%", duration: 1.0, ease: "power2.out" }, 8.5);
+      tl.to("#bar-2", { width: "96%", duration: 1.0, ease: "power2.out" }, 9.0);
+      tl.to("#bar-3", { width: "60%", duration: 1.0, ease: "power2.out" }, 9.5);
+      // Group swap card highlight // beat-locked: 10.52s
+      tl.from("#group-card", { scale: 0.95, opacity: 0, duration: 0.5, ease: "power2.out" }, 10.52);
+      tl.to("#scene-3", { opacity: 0, duration: 0.25, ease: "power2.in" }, 13.25);
+
+      // SCENE 4 (13.5s -> 18.0s)
+      tl.to("#scene-4", { opacity: 1, duration: 0.25, ease: "power2.out" }, 13.5);
+      tl.from(".summary-card", { y: 30, opacity: 0, duration: 0.4, ease: "power3.out" }, 13.7);
+      // Download button click animation
+      tl.to("#btn-dl", { scale: 0.94, duration: 0.15, yoyo: true, repeat: 1, ease: "power1.inOut" }, 14.8);
+      // Verified stamp slam // beat-locked: 15.50s (holds 2.5s until end)
+      tl.to("#stamp-verified", { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(2)" }, 15.5);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

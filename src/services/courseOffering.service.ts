@@ -6,7 +6,10 @@ import type {
   CreateCourseOfferingInput,
   UpdateCourseOfferingInput,
   ISlot,
+  CourseSlotCapacityDetail,
+  CourseSlotsCapacityResponse,
 } from "@/types/courseOffering.types";
+import type { SlotType } from "@/constants";
 import type { ICourseOfferingDocument } from "@/models/CourseOffering";
 import type { ICourseOffering } from "@/types/courseOffering.types";
 import type { IUserDocument } from "@/models/User";
@@ -74,7 +77,7 @@ function assertOfferingReader(
 ): asserts actor is IUserDocument {
   assertActive(actor);
   if (actor.role === "administrator") return;
-  if (actor.role === "coordinator" && publishedOnly) return;
+  if ((actor.role === "coordinator" || actor.role === "advisor") && publishedOnly) return;
   throw new OfferingAuthorizationError(
     actor.role === "coordinator"
       ? "Coordinators can only view published course offerings"
@@ -292,6 +295,124 @@ export class CourseOfferingService {
       throw new OfferingNotFoundError(`Course offering with ID '${id}' not found.`);
     }
     return this.toDetail(offering);
+  }
+
+  /**
+   * Requirement 75: Select a chosen course and view its available lecture, tutorial, and lab slots with remaining capacities.
+   */
+  async getCourseSlotsWithRemainingCapacity(
+    options: {
+      offeringId?: string;
+      termId?: string;
+      courseCode?: string;
+      type?: SlotType;
+      availableOnly?: boolean;
+    },
+    actor: IUserDocument | null,
+  ): Promise<CourseSlotsCapacityResponse> {
+    assertActive(actor);
+    const allowedRoles = ["administrator", "coordinator", "advisor"];
+    if (!allowedRoles.includes(actor.role)) {
+      throw new OfferingAuthorizationError("Only staff members can view course slots with capacity.");
+    }
+
+    let offering: ICourseOfferingDocument | null = null;
+    if (options.offeringId) {
+      offering = await this.repository.findById(options.offeringId);
+    } else if (options.termId && options.courseCode) {
+      offering = await this.repository.findByTermAndCourse(options.termId, options.courseCode);
+    } else {
+      throw new SlotValidationError("Either offeringId or both termId and courseCode must be provided.");
+    }
+
+    if (!offering) {
+      throw new OfferingNotFoundError("Course offering not found.");
+    }
+
+    // Staff access rules: coordinators and advisors can only view published offerings
+    if (actor.role !== "administrator" && !offering.isPublished) {
+      throw new OfferingNotFoundError("Course offering is not published.");
+    }
+
+    // Enrich course info from catalogue if available
+    const courseDoc = await this.repository.findCourseByCode(offering.courseCode);
+
+    const rawSlots = offering.slots || [];
+
+    // Map each slot to detailed capacity info
+    const mappedSlots: CourseSlotCapacityDetail[] = rawSlots.map((s) => {
+      const maxCapacity = s.maxCapacity ?? 0;
+      const assignedCount = s.assignedCount ?? 0;
+      const remainingCapacity = Math.max(0, maxCapacity - assignedCount);
+      const hasRemainingCapacity = remainingCapacity > 0;
+      const isFull = remainingCapacity <= 0;
+      const utilizationPercent =
+        maxCapacity > 0 ? Math.min(100, Math.round((assignedCount / maxCapacity) * 100)) : 0;
+
+      return {
+        slotId: s.slotId,
+        type: s.type,
+        groupNumber: s.groupNumber,
+        day: s.day,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        room: s.room,
+        maxCapacity,
+        assignedCount,
+        remainingCapacity,
+        hasRemainingCapacity,
+        isFull,
+        utilizationPercent,
+      };
+    });
+
+    // Compute summary stats over all slots of the chosen course
+    const totalSlots = mappedSlots.length;
+    const totalMaxCapacity = mappedSlots.reduce((sum, s) => sum + s.maxCapacity, 0);
+    const totalAssignedCount = mappedSlots.reduce((sum, s) => sum + s.assignedCount, 0);
+    const totalRemainingCapacity = mappedSlots.reduce((sum, s) => sum + s.remainingCapacity, 0);
+    const lectureSlotCount = mappedSlots.filter((s) => s.type === "lecture").length;
+    const tutorialSlotCount = mappedSlots.filter((s) => s.type === "tutorial").length;
+    const labSlotCount = mappedSlots.filter((s) => s.type === "lab").length;
+    const availableSlotsCount = mappedSlots.filter((s) => s.hasRemainingCapacity).length;
+    const fullSlotsCount = mappedSlots.filter((s) => s.isFull).length;
+
+    // Apply filters if requested
+    let filteredSlots = mappedSlots;
+    if (options.type) {
+      filteredSlots = filteredSlots.filter((s) => s.type === options.type);
+    }
+    if (options.availableOnly) {
+      filteredSlots = filteredSlots.filter((s) => s.hasRemainingCapacity);
+    }
+
+    return {
+      offeringId: offering._id.toString(),
+      courseCode: offering.courseCode,
+      courseTitle: courseDoc?.title ?? undefined,
+      creditHours: courseDoc?.creditHours ?? undefined,
+      termId: offering.term.toString(),
+      academicYear: offering.academicYear,
+      season: offering.season,
+      isPublished: offering.isPublished,
+      instructors: offering.instructors || [],
+      eligibleCohorts: offering.eligibleCohorts || [],
+      summary: {
+        totalSlots,
+        totalMaxCapacity,
+        totalAssignedCount,
+        totalRemainingCapacity,
+        lectureSlotCount,
+        tutorialSlotCount,
+        labSlotCount,
+        availableSlotsCount,
+        fullSlotsCount,
+      },
+      slots: filteredSlots,
+      lectures: filteredSlots.filter((s) => s.type === "lecture"),
+      tutorials: filteredSlots.filter((s) => s.type === "tutorial"),
+      labs: filteredSlots.filter((s) => s.type === "lab"),
+    };
   }
 
   /**
