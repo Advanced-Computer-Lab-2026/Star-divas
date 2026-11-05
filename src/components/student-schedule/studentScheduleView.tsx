@@ -13,6 +13,8 @@ import EligibleSwapGroupsCard from "./eligibleSwapGroupsCard";
 import RegisteredCoursesCard from "./registeredCoursesCard";
 import ScheduleHeader from "./scheduleHeader";
 import WeeklySchedule from "./weeklySchedule";
+import ScheduleSwapsPanel from "./scheduleSwapsPanel";
+import SlotChangeRequestForm from "./slotChangeRequestForm";
 
 interface StudentScheduleViewProps {
   schedule: WeeklyScheduleData;
@@ -58,8 +60,12 @@ export default function StudentScheduleView({ schedule, title, headerAction }: S
         </div>
       ) : null}
       {!schedule.isStaffView && schedule.student.role === "normalStudent" && schedule.eligibleSwapGroups ? (
-        <EligibleSwapGroupsCard groups={schedule.eligibleSwapGroups} />
+        <>
+          <EligibleSwapGroupsCard groups={schedule.eligibleSwapGroups} />
+          <ScheduleSwapsPanel key={schedule.term.id} schedule={schedule} />
+        </>
       ) : null}
+      {!schedule.isStaffView && schedule.student.role === "advisingStudent" ? <SlotChangeRequestForm key={schedule.term.id} schedule={schedule} /> : null}
     </div>
   );
 }

@@ -1,0 +1,29 @@
+"use client";
+import { useEffect, useState } from "react";
+
+export async function scheduleRequestJson<T>(url: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(url, { credentials: "same-origin", cache: "no-store", ...options });
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error ?? "Unable to load schedule requests.");
+  return body.data as T;
+}
+export function useScheduleRequests<T>(url: string) {
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<{ url: string; revision: number; data?: T; error?: string }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    scheduleRequestJson<T>(url, { signal: controller.signal }).then(data => {
+      if (!controller.signal.aborted) setResult({ url, revision, data });
+    }).catch(error => { if (!controller.signal.aborted) setResult({ url, revision, error: error.message }); });
+    return () => controller.abort();
+  }, [url, revision]);
+  useEffect(() => {
+    const refresh = () => setRevision(value => value + 1);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("schedule-updated", refresh);
+    return () => { window.removeEventListener("focus", refresh); window.removeEventListener("schedule-updated", refresh); };
+  }, []);
+  const current = result?.url === url ? result : undefined;
+  return { data: current?.data, error: current?.error, loading: !current || current.revision !== revision,
+    refresh: () => setRevision(value => value + 1) };
+}

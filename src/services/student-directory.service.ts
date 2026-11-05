@@ -24,6 +24,12 @@ export function mapStudentDirectoryRecords(
 ) {
   const schedulesByStudent = groupedByStudent(records.schedules, (record) => record.studentId);
   const swapsByStudent = groupedByStudent(records.swapRequests, (record) => record.requesterStudentId);
+  for (const record of records.swapRequests) {
+    if (record.status === "completed" && record.matchedWithStudentId && record.matchedWithStudentId !== record.requesterStudentId) {
+      const id = record.matchedWithStudentId;
+      swapsByStudent.set(id, [...(swapsByStudent.get(id) ?? []), record]);
+    }
+  }
   const slotChangesByStudent = groupedByStudent(records.slotChangeRequests, (record) => record.studentId);
   const removalsByStudent = groupedByStudent(records.removalRequests, (record) => record.studentId);
   const extraHoursByStudent = groupedByStudent(records.extraHoursRequests, (record) => record.studentId);

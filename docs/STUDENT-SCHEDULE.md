@@ -1,6 +1,58 @@
-# Student Schedule - requirements 31 through 34 and 49
+# Student Schedule - requirements 31 through 49
 
-## Current state (8 October 2026)
+## Sprint 2 implementation — 5 November 2026
+
+Seif owns requirements 35–48 (36 marks), confirmed against the supplied university workbook and `docs/TODO.md`. Baseline on this checkout: 374 passing tests, 3 intentional skips, lint and production build pass. Work is on `codex/student-schedule-requests`.
+
+Requirements 35–39 now have request models, a session-scoped repository, service, strict validators, private signed-session APIs at `/api/schedule-swaps` and `/api/schedule-swaps/[id]`, and student controls below the existing group preview. Every submission rechecks eligible templates and complete published-offering snapshots. Completion rechecks both processed schedules, course sets, deadline and request state, exchanges both schedules/groups and increments versions in one transaction. Counts remain unchanged because the exchange has zero net seat movement. Public open results use an explicit anonymous allowlist. Own history includes both participants and the captured matched group. Deadline-expired history is derived on reads without database writes.
+
+User-approved decisions: completing another request automatically withdraws the accepter's own open request in the same transaction. Requirement 81 rechecks pending requests inside the processing transaction and serializes submissions against processing. The directory query and workflow grouping include both swap participants, even when search returns only the accepter.
+
+Requirements 35–39 are covered by focused domain/HTTP tests, real MongoDB transactional tests, and production-browser submission/completion/withdrawal flows. Public meeting fields are allowlisted, including when legacy stored meetings contain extra properties.
+
+The subsequent requirements 40–48 implementation adds `/student/slot-changes`, `/advising/slot-changes`, `/api/slot-change-requests` and `/api/slot-change-requests/[id]`. The schedule page contains the self-only submission form; a processed student can still read their history but cannot submit. Staff search/filter/detail/compare/decision controls use shared primitives and tokens. Filters include status, Advisor, exact course and inclusive Cairo submission dates, combined with literal student-ID/name/course search. Details close back to the unchanged filters/page. Every Advisor read/decision is restricted to currently assigned students; Coordinators can review all.
+
+Approval rechecks the published same-course/component alternative and the entire timetable, conditionally moves both seats, preserves `extraHoursRequestId`, increments the schedule version and resolves the pending request in one transaction. Submission changes no timetable/capacity but increments the schedule version to serialize against processing. The approved requirement-81 guard now rechecks pending requests inside the processing transaction and requires the review-ready state. Pending withdrawal/rejection remain available after the deadline because they change no timetable. The directory reader derives expired swap status from the current term deadline so dashboard status agrees with student history.
+
+Final verification: 15 focused domain/HTTP tests pass. Full default suite: **389 passed, 4 opt-in database tests skipped**. Lint, explicit route type generation, TypeScript and production build pass. The explicitly approved isolated MongoDB/browser run passed **9 tests**, covering concurrent completion, duplicate submissions, final-seat approval, real query filters and ownership, rollback after seat movement, current-Advisor access, processing's pending check, real-login browser flows, and submission racing processing. The user-approved Coordinator menu fix preserves every link and the other roles' breakpoint behavior. Student, Advisor and loaded Coordinator screens fit at **1280/900/390px**; Coordinator menu open/close was also verified. Screenshots were visually inspected. Focused new-UI audit: zero findings; the backend scan's additional leads were error-mapping/helper heuristics, with no new query-layer violation.
+
+The first test-database attempt exceeded this cluster's 38-byte database-name limit; the test now generates a guarded 37-byte `acl_req_test_<24 hex characters>` name. Each completed test run removed its temporary database and stopped its server. Existing project records were not changed. A read-only check confirmed Winter 2026/2027 deadlines of 15 Nov (advising) and 20 Nov (swap), both open on 5 Nov. Existing Course duplicate-index and processing `new`-option deprecation warnings are unrelated and were not expanded into this feature's scope.
+
+### Sprint 2 API and verification commands
+
+All new success responses are `{ success: true, data }`; errors use `{ error }`, with validation `details` when applicable. Responses are private/no-store and vary by Cookie. Missing sessions return 401; forbidden role/origin 403; unknown or inaccessible request 404; stale state, deadline, duplicate active request or capacity conflicts 409; invalid/repeated/unknown input 400; database availability failures 503. Identities are always read from the signed session/current account.
+
+| Route | Input / result |
+| --- | --- |
+| `GET /api/schedule-swaps` | Required `term`, optional `view=own|open` and `page` (20 rows). Open results contain only request ID, group options and allowlisted meeting fields; own results contain group/status/date history and whether the viewer requested it. |
+| `POST /api/schedule-swaps` | `{ term, desiredGroups: number[] }`; server derives the requester, current group, schedule and subjects. |
+| `PATCH /api/schedule-swaps/[id]` | `{ action: "complete"|"withdraw" }`; returns only the changed ID/status. |
+| `GET /api/slot-change-requests` | Optional `term`, `page`, `status`; staff additionally use `search`, `advisorId`, `courseCode`, `startDate`, `endDate`. Combined server-side filtering and 20-row pages. |
+| `POST /api/slot-change-requests` | `{ term, courseCode, currentSlotId, preferenceNote? }`; server derives component, offering, student and Advisor. |
+| `GET /api/slot-change-requests/[id]` | Owner/authorized staff details. Staff receive current meeting/capacity, same-component alternatives with remaining seats and actual overlapping meetings. |
+| `PATCH /api/slot-change-requests/[id]` | `{ action: "withdraw" }`, `{ action: "reject", responseNote? }` or `{ action: "approve", approvedSlotId, responseNote? }`. |
+
+Run `npm test`, `npm run lint`, `node node_modules/next/dist/bin/next typegen`, `node node_modules/typescript/bin/tsc --noEmit --incremental false`, then `npm run build`. This Windows sandbox requires elevated execution for Next's configuration/type generation/build and the two Bash audit scripts; that is an environment restriction. The already-declared Playwright dependency was missing in this checkout and has been installed without changing dependency requirements or the checked-in lockfile.
+
+Optional database test: load `.env.local`, set `SCHEDULE_REQUEST_TEST_CONFIRM=isolated-database`, then run `npm run test:schedule-requests:persistence`. Set `SCHEDULE_REQUEST_BROWSER=1` as well to exercise a production `next start` instance using real fixture logins and installed Microsoft Edge at desktop/tablet/mobile widths. The test creates a UUID-named database and deletes only that database after it stops the test server. It never changes source-database users, schedules, passwords or notifications. Browser screenshots go to ignored `.cache/schedule-request-qa/`. Clear the opt-in variables when done.
+
+Integration handoff for requirements 117/119: transitions are persisted by `ScheduleSwapService` and `SlotChangeService`; stable event identities can combine request ID and transition (`open`, `completed`, `withdrawn`, `approved`, `rejected`). Notify only authorized/relevant recipients through the existing publisher. No duplicate feed, email behavior or notification producer was introduced as part of Seif's requirements.
+
+### Sprint 2 shared-file changes
+
+| Existing file | Change |
+| --- | --- |
+| `src/components/student-schedule/studentScheduleView.tsx` | Mounts the role-appropriate swap panel or slot-change form; existing timetable/course/group preview behavior is retained. |
+| `src/utils/navigation.utils.ts`, `src/constants/auth.ts` | Staff/student request links and the advising-student-only history page guard. API authorization remains independent. |
+| `src/components/navigation/topNav.tsx`, `.cursor/skills/ui-design-audit/reference.md` | User-approved Coordinator menu at every width; other roles retain the original breakpoint. |
+| `src/repositories/scheduleSlotAssignment.repository.ts` | User-approved in-transaction pending-request check and review-ready predicate for processing. |
+| `src/repositories/student-directory.repository.ts`, `src/services/student-directory.service.ts` | Deadline-derived expired status and user-approved completed-swap workflow for both participants, including filtered searches. |
+| `package.json` | Opt-in persistence command; no dependency requirements/versions or lockfile changes. |
+| `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md` | Implementation, transaction/data contracts, verification and ownership handoff. |
+
+New files are limited to the two request models, request DTOs/validators, session-scoped repository, pure rule/error helpers and services/runtime composition, HTTP adapters/routes, the two pages, request hook/UI components, and focused unit/persistence/browser tests. Production uses only the configured MongoDB; the in-memory store exists exclusively under `tests/support`.
+
+## Sprint 1 state (8 October 2026)
 
 The Student Schedule vertical slice now implements:
 
@@ -328,7 +380,7 @@ The template/course-offering owner must persist one complete published standard 
 
 Login is merged into `main` and issues the shared signed `guc_session` cookie consumed by Student Schedule. Keep the shared `getAuthenticatedActor` handoff and do not add a second schedule-specific login mechanism.
 
-The requirement 35 owner should consume the returned `templateId` and `studyGroup` through a validated mutation service. It must re-evaluate eligibility, capacity, identity, term, workflow status, and conflicts on the server at submission time; the requirement 34 read result is display data, not authorization for a future swap.
+Requirement 35 now consumes selected eligible group numbers through `ScheduleSwapService`. It re-evaluates eligibility, capacity integrity, identity, term, workflow status and conflicts on the server; the requirement 34 read result remains display data and never authorizes a future swap by itself.
 
 Before the evaluation demo, recheck the representative users, terms, courses, processed schedules, and published schedule templates in the real database. Keep at least one eligible exact match, extra/missing-course exclusions, a no-match empty state, authentication expiry/logout, and mobile layout in the demo checklist. Do not replace real database reads with a production mock fallback.
 
