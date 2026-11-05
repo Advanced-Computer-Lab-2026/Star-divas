@@ -1,4 +1,5 @@
 import type {
+  ExtraHoursFinancialRecordExportQuery,
   ExtraHoursFinancialRecordCursorFilters,
   ExtraHoursFinancialRecordQuery,
 } from "@/types/extraHoursFinancialRecord.types";
@@ -27,7 +28,7 @@ export function extraHoursFinancialRecordFilterKey(query: ExtraHoursFinancialRec
 }
 
 export function extraHoursFinancialRecordCursorFilters(
-  query: ExtraHoursFinancialRecordQuery,
+  query: Pick<ExtraHoursFinancialRecordExportQuery, "fromDate" | "toDate" | "settlementOption" | "status">,
 ): ExtraHoursFinancialRecordCursorFilters {
   return {
     fromDate: query.fromDate ?? null,

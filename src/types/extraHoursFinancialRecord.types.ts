@@ -45,6 +45,11 @@ export interface ExtraHoursFinancialRecordQuery {
   cursor?: ExtraHoursFinancialRecordCursor;
 }
 
+export type ExtraHoursFinancialRecordExportQuery = Omit<
+  ExtraHoursFinancialRecordQuery,
+  "limit" | "cursor"
+>;
+
 export interface ExtraHoursFinancialRecord {
   id: string;
   student: { studentId: string; fullName: string };
