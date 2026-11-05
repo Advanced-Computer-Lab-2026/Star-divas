@@ -27,6 +27,8 @@ type LoadState =
   | { status: "ready"; key: string; page: ExtraHoursFinancialRecordPage }
   | { status: "error"; key: string; message: string; access: "signedOut" | "forbidden" | "retry" };
 
+type ExportFormat = "csv" | "pdf";
+
 function statusTone(status: string): StatusBadgeTone {
   if (status === "paid") return "success";
   if (status === "failed" || status === "cancelled") return "error";
@@ -85,6 +87,8 @@ export default function ExtraHoursFinancialRecordList() {
   const [filters, setFilters] = useState<ExtraHoursFinancialRecordFilters>({});
   const [selectedRecord, setSelectedRecord] = useState<ExtraHoursFinancialRecord | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const params = new URLSearchParams({ limit: "20" });
@@ -145,6 +149,42 @@ export default function ExtraHoursFinancialRecordList() {
     setRevision(value => value + 1);
   }
 
+  async function exportRecords(format: ExportFormat) {
+    setExportingFormat(format);
+    setExportError(null);
+    try {
+      const exportParams = new URLSearchParams({ format });
+      if (search) exportParams.set("search", search);
+      if (filters.fromDate) exportParams.set("fromDate", filters.fromDate);
+      if (filters.toDate) exportParams.set("toDate", filters.toDate);
+      if (filters.settlementOption) exportParams.set("settlementOption", filters.settlementOption);
+      if (filters.status) exportParams.set("status", filters.status);
+      const response = await fetch("/api/financial-records/extra-hours/export?" + exportParams.toString(), {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        const result = await response.json() as { error?: string };
+        throw new Error(result.error ?? `Unable to export financial records (${response.status}).`);
+      }
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `extra-hours-financial-records.${format}`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setSuccessMessage(`Filtered financial records exported as ${format.toUpperCase()}.`);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : "Unable to export financial records. Please try again.");
+    } finally {
+      setExportingFormat(null);
+    }
+  }
+
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSearch(searchInput.trim());
@@ -193,6 +233,7 @@ export default function ExtraHoursFinancialRecordList() {
       </div>
     </form>
     {successMessage && <Alert tone="success">{successMessage}</Alert>}
+    {exportError && <Alert tone="error">{exportError}</Alert>}
     <form onSubmit={applyFilters} className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4">
       <h2 className="text-title-md font-normal text-ink">Filter financial records</h2>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -250,6 +291,16 @@ export default function ExtraHoursFinancialRecordList() {
         {(hasFilters || hasFilterInputs) && <SecondaryButton type="button" size="sm" onClick={clearFilters}>Clear filters</SecondaryButton>}
       </div>
     </form>
+    <div role="group" aria-label="Export filtered financial records" className="flex flex-wrap gap-2">
+        <SecondaryButton type="button" size="sm" disabled={!current || exportingFormat !== null}
+          onClick={() => void exportRecords("csv")}>
+          {exportingFormat === "csv" ? "Preparing CSV…" : "Export CSV"}
+        </SecondaryButton>
+        <SecondaryButton type="button" size="sm" disabled={!current || exportingFormat !== null}
+          onClick={() => void exportRecords("pdf")}>
+          {exportingFormat === "pdf" ? "Preparing PDF…" : "Export PDF"}
+        </SecondaryButton>
+    </div>
     {!current && <Alert>Loading extra-hours financial records…</Alert>}
     {current?.status === "error" && <div className="space-y-4">
       <Alert tone="error">{current.message}</Alert>
