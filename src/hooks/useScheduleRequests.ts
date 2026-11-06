@@ -2,9 +2,16 @@
 import { useEffect, useState } from "react";
 
 export async function scheduleRequestJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(url, { credentials: "same-origin", cache: "no-store", ...options });
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error ?? "Unable to load schedule requests.");
+  const unavailable = "Schedule requests are temporarily unavailable. Please try again.";
+  let response: Response;
+  try { response = await fetch(url, { credentials: "same-origin", cache: "no-store", ...options }); }
+  catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw error;
+    throw new Error(unavailable);
+  }
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(response.status < 500 && typeof body?.error === "string" ? body.error : unavailable);
+  if (!body || typeof body !== "object" || !("data" in body)) throw new Error(unavailable);
   return body.data as T;
 }
 export function useScheduleRequests<T>(url: string) {

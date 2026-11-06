@@ -32,6 +32,11 @@ function createMockActor(role: string): IUserDocument {
   } as unknown as IUserDocument;
 }
 
+test("requirements 30–31 deny Administrator assignment of normal-student schedules", async () => {
+  const service = new ScheduleAssignmentService({} as ScheduleAssignmentRepository);
+  await assert.rejects(() => service.assignStudentToGroup({ studentId: "64-12345", termId: new Types.ObjectId().toString(), studyGroup: 2 }, createMockActor("administrator")), AssignmentAuthorizationError);
+});
+
 function createMockStudent(
   role: "normalStudent" | "advisingStudent" = "normalStudent",
   studyGroup: number | null = null

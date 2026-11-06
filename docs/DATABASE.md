@@ -356,6 +356,8 @@ Compound unique lookup index is `{ term: 1, major: 1, semester: 1, studyGroup: 1
 
 One document per student weekly schedule per academic term (requirements 30–33, 48, 60, 62, 74, 76–82). Normal students receive an automatically processed schedule from their group template. Advising students follow a managed workflow (`draft` → `readyForStudentReview` → `processed` → `reopened`). Reopening increments `version` and requires `reopenReason`.
 
+6 Nov permission correction, approved after the full-workbook review: only Coordinators write standard templates or assign normal-student groups (28–30); only Advisors/Coordinators perform the six advising slot/lifecycle mutations (76–82). Administrators retain read access under 31, including template/term lookup reads. `WeeklySchedule.canEditSchedule` is a server-derived DTO capability, not a stored permission or schema field. The specific Administrator/Coordinator extra-hours reversal transaction under 102 still performs its required related schedule cleanup. Historical schedule activity with an Administrator actor remains readable; no historical data, model field or index changed for this correction.
+
 ```js
 {
   studentId: "64-12345",
@@ -505,6 +507,8 @@ One document per advising-student slot-change request (requirements 40–48). Av
 A schedule cannot be processed while any slot-change request for the student remains `pending` (requirement 81).
 
 Implementation (5 Nov 2026): `SlotChangeRequest` registers `slot_change_requests`, with a unique partial pending index on `{ studentId, term, courseCode, currentSlotId }` and staff status/date/Advisor lookup indexes. `courseCode` disambiguates slot identifiers belonging to different offerings. A missing assigned Advisor is recorded as `null`; Coordinators can still review the request. Staff authorization uses the student's **current** assigned Advisor, while `advisorId` preserves the submission-time Advisor for filtering/history.
+
+6 Nov read-contract clarification: the details DTO enriches the stored original/replacement slot IDs with their currently published offering definitions and the resolver's display name when available. It does not add persisted meeting snapshots or rewrite past decisions. Missing/unpublished definitions remain unavailable rather than fabricated. The weekly reader also projects existing deadline fields to derive request availability; no collection/schema migration is introduced.
 
 Submission records the existing slot, course, component and offering server-side and increments the schedule version to serialize with processing; it changes no timetable or seat. Approval validates the full review-ready timetable, exact same-course/component replacement, published offering, Cairo deadline, current assignment and capacity, then releases the old seat, reserves the new seat, replaces one meeting, increments the schedule version and resolves the request in one transaction. `assignedSlots.extraHoursRequestId` is retained. The schedule remains `readyForStudentReview`. Pending withdrawal/rejection remain possible after the deadline because neither changes the timetable. Processing rechecks pending requests **inside** its transaction. Search is literal and case-insensitive across student ID/name/course, filters combine, submission-date bounds use Cairo calendar dates, and pages contain at most 20 records.
 

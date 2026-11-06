@@ -48,6 +48,9 @@ export interface SlotChangeDetail {
   request: SlotChangeSummary; currentSlot: (IScheduleSlot & { remainingCapacity?: number; maxCapacity?: number; groupNumber?: number }) | null;
   alternatives: Array<IOfferingSlot & { clashes: IScheduleSlot[] }>;
   canResolve: boolean;
+  requestedMeeting?: IScheduleSlot & { groupNumber?: number } | null;
+  approvedMeeting?: IScheduleSlot & { groupNumber?: number } | null;
+  resolvedByName?: string | null;
 }
 export interface SlotChangeFilter extends SlotChangeQuery { studentId?: string; assignedAdvisorId?: string }
 /** Every method in a transaction uses the same database session. */
