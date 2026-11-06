@@ -48,16 +48,16 @@ test("schedule requests: real MongoDB atomicity, final-seat races, filters and p
   const hello = await database.admin().command({ hello: 1 });
   assert.ok(hello.setName || hello.msg === "isdbgrid", "Transactions require a replica set or sharded cluster");
   await Promise.all([User.init(), Term.init(), Course.init(), Schedule.init(), CourseOffering.init(), ScheduleTemplate.init(), ScheduleSwapRequest.init(), SlotChangeRequest.init()]);
-  const ids = Array.from({ length: 7 }, () => new mongoose.Types.ObjectId());
+  const ids = Array.from({ length: 8 }, () => new mongoose.Types.ObjectId());
   const advisorId = ids[5];
   const termId = new mongoose.Types.ObjectId(), courseId = new mongoose.Types.ObjectId();
   const now = new Date("2026-11-05T12:00:00Z");
   const password = `Test-only-${randomUUID()}`;
   const passwordHash = await hash(password, 4);
   const people = ids.map((id, index) => ({ _id: id,
-    fullName: index < 5 ? `Request Test Student ${index + 1}` : index === 5 ? "Request Test Advisor" : "Request Test Coordinator",
-    email: index < 5 ? `requests.student.${index + 1}@student.guc.edu.eg` : index === 5 ? "requests.advisor@guc.edu.eg" : "requests.coordinator@guc.edu.eg",
-    passwordHash, role: index < 3 ? "normalStudent" as const : index < 5 ? "advisingStudent" as const : index === 5 ? "advisor" as const : "coordinator" as const,
+    fullName: index < 5 ? `Request Test Student ${index + 1}` : index === 5 ? "Request Test Advisor" : index === 6 ? "Request Test Coordinator" : "Request Test Administrator",
+    email: index < 5 ? `requests.student.${index + 1}@student.guc.edu.eg` : index === 5 ? "requests.advisor@guc.edu.eg" : index === 6 ? "requests.coordinator@guc.edu.eg" : "requests.admin@guc.edu.eg",
+    passwordHash, role: index < 3 ? "normalStudent" as const : index < 5 ? "advisingStudent" as const : index === 5 ? "advisor" as const : index === 6 ? "coordinator" as const : "administrator" as const,
     accountStatus: "active" as const, inAdvisingSystem: index === 5,
     ...(index < 5 ? { studentId: `98-9010${index}`, studyGroup: index < 3 ? index === 0 ? 1 : 2 : undefined,
       major: "CS" as const, faculty: "MET" as const, currentSemester: 7, ...(index > 2 ? { assignedAdvisorId: advisorId } : {}) } : {}),
@@ -65,22 +65,45 @@ test("schedule requests: real MongoDB atomicity, final-seat races, filters and p
   await User.insertMany(people);
   await Term.create({ _id: termId, academicYear: "2026/2027", season: "Winter", termStart: "2026-09-01", termEnd: "2027-01-31",
     teachingStart: "2026-09-15", teachingEnd: "2027-01-15", swapDeadline: "2026-12-01", advisingDeadline: "2026-12-01" });
-  await Course.create({ _id: courseId, code: "CSEN 901", title: "Schedule Request Test", lectureHours: 3, tutorialHours: 0, labHours: 0, totalHours: 3,
-    creditHours: 3, courseType: "core", faculty: "MET", placements: [{ major: "CS", semester: 7 }], offeringSeasons: ["Winter"] });
-  const slots = [1, 2, 3, 4].map((groupNumber, index) => ({ slotId: `REQUEST-L${groupNumber}`, type: "lecture" as const, groupNumber,
+  await Course.create({ _id: courseId, code: "CSEN 901", title: "Schedule Request Test", lectureHours: 2, tutorialHours: 2, labHours: 2, totalHours: 6,
+    creditHours: 6, courseType: "core", faculty: "MET", placements: [{ major: "CS", semester: 7 }], offeringSeasons: ["Winter"] });
+  const slots: import("../src/types/slot.types").IOfferingSlot[] = [1, 2, 3, 4].map((groupNumber, index) => ({ slotId: `REQUEST-L${groupNumber}`, type: "lecture" as const, groupNumber,
     day: "Saturday" as const, startTime: `${index + 8}:00`.padStart(5, "0"), endTime: `${index + 9}:00`.padStart(5, "0"), room: "H1",
     maxCapacity: index === 0 ? 3 : index === 1 ? 2 : 1, assignedCount: index === 0 ? 3 : index === 1 ? 2 : 0, remainingCapacity: index < 2 ? 0 : 1 }));
+  for (const [prefix, type, day] of [["T", "tutorial", "Sunday"], ["B", "lab", "Monday"]] as const) {
+    for (let group = 1; group <= 3; group++) slots.push({ ...slots[group - 1],
+      slotId: `REQUEST-${prefix}${group}`, type, day, groupNumber: group });
+  }
   const offering = await CourseOffering.create({ term: termId, academicYear: "2026/2027", season: "Winter", courseId, courseCode: "CSEN 901", isPublished: true, eligibleCohorts: [{ major: "CS", semester: 7 }], slots });
   const meeting = (index: number) => ({ courseCode: "CSEN 901", slotId: slots[index].slotId, type: slots[index].type, day: slots[index].day, startTime: slots[index].startTime, endTime: slots[index].endTime, room: slots[index].room });
   await Schedule.insertMany(people.slice(0, 5).map((person, index) => ({ studentId: person.studentId, term: termId, academicYear: "2026/2027", season: "Winter", studentType: person.role,
     studyGroup: index < 3 ? index === 0 ? 1 : 2 : null, status: index < 3 ? "processed" : "readyForStudentReview", version: 1,
-    totalCreditHours: 3, validationStatus: { isValid: true, issues: [] }, assignedSlots: [meeting(index === 1 || index === 2 ? 1 : 0)] })));
-  await ScheduleTemplate.insertMany([0, 1, 2].map(index => ({ term: termId, academicYear: "2026/2027", season: "Winter", faculty: "MET", major: "CS", semester: 7, studyGroup: index + 1, isPublished: true, slots: [meeting(index)] })));
+    totalCreditHours: 6, validationStatus: { isValid: true, issues: [] }, assignedSlots: [meeting(index === 1 || index === 2 ? 1 : 0), meeting(index === 1 || index === 2 ? 5 : 4), meeting(index === 1 || index === 2 ? 8 : 7)] })));
+  await ScheduleTemplate.insertMany([0, 1, 2].map(index => ({ term: termId, academicYear: "2026/2027", season: "Winter", faculty: "MET", major: "CS", semester: 7, studyGroup: index + 1, isPublished: true, slots: [meeting(index), meeting(index + 4), meeting(index + 7)] })));
   const actor = (index: number) => ({ userId: String(ids[index]), role: people[index].role, accountStatus: "active" as const, studentId: people[index].studentId, inAdvisingSystem: index === 5 });
   const repository = new ScheduleRequestRepository();
   const swaps = new ScheduleSwapService(repository, () => now);
   const changes = new SlotChangeService(repository, () => now);
   let losingRequest = "", losingStudent = "", normalPartnerIndex = 1;
+
+  await t.test("weekly reader uses live catalogue/offerings, hides incomplete/reopened drafts and preserves staff read access", async () => {
+    const { ScheduleService } = await import("@/services/schedule.service");
+    const { ScheduleRepository } = await import("@/repositories/schedule.repository");
+    const reader = new ScheduleService(new ScheduleRepository());
+    const query = { studentId: people[3].studentId, term: String(termId) };
+    try {
+      for (const status of ["draft", "reopened"] as const) {
+        await Schedule.updateOne({ studentId: people[3].studentId, term: termId }, { $set: { status } });
+        await assert.rejects(reader.getWeeklySchedule(actor(3), query, now), /not available/);
+        assert.equal((await reader.getWeeklySchedule(actor(5), query, now)).status, status);
+        assert.equal((await reader.getWeeklySchedule(actor(7), query, now)).status, status);
+      }
+    } finally { await Schedule.updateOne({ studentId: people[3].studentId, term: termId }, { $set: { status: "readyForStudentReview" } }); }
+    const result = await reader.getWeeklySchedule(actor(3), query, now);
+    assert.equal(result.registeredCourses?.[0].assignedSlots.length, 3);
+    assert.equal(result.totalRegisteredCreditHours, 6);
+    assert.equal(result.eligibleSwapGroups, undefined);
+  });
 
   await t.test("one swap completer wins; both schedules/groups/versions persist; seat totals are unchanged", async () => {
     const target = await swaps.submit(actor(0), { term: String(termId), desiredGroups: [2] });
@@ -95,6 +118,8 @@ test("schedule requests: real MongoDB atomicity, final-seat races, filters and p
     assert.equal((await repository.schedule(people[0].studentId!, String(termId)))?.studyGroup, 2);
     assert.equal((await repository.schedule(people[winner].studentId!, String(termId)))?.studyGroup, 1);
     assert.equal((await repository.schedule(people[winner].studentId!, String(termId)))?.version, 2);
+    assert.deepEqual((await repository.schedule(people[0].studentId!, String(termId)))?.assignedSlots.map(slot => slot.slotId), ["REQUEST-L2", "REQUEST-T2", "REQUEST-B2"]);
+    assert.deepEqual((await repository.schedule(people[winner].studentId!, String(termId)))?.assignedSlots.map(slot => slot.slotId), ["REQUEST-L1", "REQUEST-T1", "REQUEST-B1"]);
     assert.equal((await User.findById(ids[winner]).lean())?.studyGroup, 1);
     assert.equal((await repository.swap(own[winner - 1].id))?.status, "withdrawn");
     assert.deepEqual((await CourseOffering.findById(offering._id).lean())!.slots, before);
@@ -130,7 +155,7 @@ test("schedule requests: real MongoDB atomicity, final-seat races, filters and p
   });
   await t.test("processing guard rechecks real pending records inside its transaction", async () => {
     const processing = new ScheduleSlotAssignmentRepository();
-    await assert.rejects(processing.commitProcessSchedule({ studentId: losingStudent, termId: String(termId), totalCreditHours: 3 }), /pending slot-change/);
+    await assert.rejects(processing.commitProcessSchedule({ studentId: losingStudent, termId: String(termId), totalCreditHours: 6 }), /pending slot-change/);
     assert.equal((await repository.schedule(losingStudent, String(termId)))?.status, "readyForStudentReview");
   });
   await t.test("a failure after moving seats rolls back actual MongoDB schedule/capacity/request writes", async () => {
@@ -157,11 +182,36 @@ test("schedule requests: real MongoDB atomicity, final-seat races, filters and p
     await assert.rejects(changes.act(actor(5), losingRequest, { action: "reject", responseNote: "" }), /not found/);
     await User.updateOne({ studentId: losingStudent }, { $set: { assignedAdvisorId: advisorId } });
   });
+  await t.test("rejection retains all meetings/seats and exposes a readable response without an approved replacement", async () => {
+    const input = { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-T1", preferenceNote: "Review the tutorial" };
+    const record = await changes.submit(actor(3), input);
+    const before = await repository.schedule(people[3].studentId!, String(termId));
+    const counts = (await CourseOffering.findById(offering._id).lean())!.slots;
+    await changes.act(actor(6), record.id, { action: "reject", responseNote: "Keep the assigned tutorial for this term." });
+    const detail = await changes.detail(actor(3), record.id);
+    assert.equal(detail.request.status, "rejected"); assert.equal(detail.request.approvedSlotId, null);
+    assert.equal(detail.request.responseNote, "Keep the assigned tutorial for this term.");
+    assert.equal(detail.requestedMeeting?.day, "Sunday");
+    assert.deepEqual((await repository.schedule(people[3].studentId!, String(termId)))?.assignedSlots, before?.assignedSlots);
+    assert.deepEqual((await CourseOffering.findById(offering._id).lean())!.slots, counts);
+  });
+  await t.test("submission-date filters use inclusive Cairo calendar boundaries at midnight", async () => {
+    const input = { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-B1", preferenceNote: "Date boundary check" };
+    const beforeMidnight = await new SlotChangeService(repository, () => new Date("2026-11-05T21:59:59Z")).submit(actor(3), input);
+    const afterMidnight = await new SlotChangeService(repository, () => new Date("2026-11-05T22:00:00Z")).submit(actor(4), input);
+    const firstDay = (await changes.list(actor(6), { page: 1, startDate: "2026-11-05", endDate: "2026-11-05" })).items;
+    const nextDay = (await changes.list(actor(6), { page: 1, startDate: "2026-11-06", endDate: "2026-11-06" })).items;
+    assert.ok(firstDay.some(row => row.id === beforeMidnight.id)); assert.ok(!firstDay.some(row => row.id === afterMidnight.id));
+    assert.ok(nextDay.some(row => row.id === afterMidnight.id)); assert.ok(!nextDay.some(row => row.id === beforeMidnight.id));
+    await changes.act(actor(3), beforeMidnight.id, { action: "withdraw" });
+    await changes.act(actor(4), afterMidnight.id, { action: "withdraw" });
+  });
 
   if (process.env.SCHEDULE_REQUEST_BROWSER === "1") {
     const { verifyScheduleRequestBrowser } = await import("./support/scheduleRequestBrowser");
     await t.test("production browser role flows and responsive layouts", async () => {
-      await verifyScheduleRequestBrowser({ people, password, term: String(termId), losingStudent, losingRequest, normalPartnerIndex });
+      await verifyScheduleRequestBrowser({ people, password, term: String(termId), losingStudent, losingRequest, normalPartnerIndex,
+        setDeadlines: async (closed: boolean) => { await Term.updateOne({ _id: termId }, { $set: { swapDeadline: closed ? "2026-01-01" : "2026-12-01", advisingDeadline: closed ? "2026-01-01" : "2026-12-01" } }); } });
     });
   }
   await t.test("submission racing final processing cannot leave a processed schedule with a pending request", async () => {
@@ -172,7 +222,7 @@ test("schedule requests: real MongoDB atomicity, final-seat races, filters and p
     const schedule = (await repository.schedule(losingStudent, String(termId)))!;
     const results = await Promise.allSettled([
       changes.submit(actor(index), { term: String(termId), courseCode: "CSEN 901", currentSlotId: schedule.assignedSlots[0].slotId, preferenceNote: "Processing race" }),
-      new ScheduleSlotAssignmentRepository().commitProcessSchedule({ studentId: losingStudent, termId: String(termId), totalCreditHours: 3 }),
+      new ScheduleSlotAssignmentRepository().commitProcessSchedule({ studentId: losingStudent, termId: String(termId), totalCreditHours: 6 }),
     ]);
     assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
     const saved = (await repository.schedule(losingStudent, String(termId)))!;

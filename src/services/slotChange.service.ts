@@ -72,10 +72,15 @@ export class SlotChangeService {
     const offering = offerings.find(item => item.id === row.courseOfferingId);
     const canonical = offering?.slots.find(slot => slot.slotId === row.currentSlotId);
     const currentSlot = assigned ? { ...assigned, ...(canonical ? { remainingCapacity: canonical.remainingCapacity, maxCapacity: canonical.maxCapacity, groupNumber: canonical.groupNumber } : {}) } : null;
+    const approved = offering?.slots.find(slot => slot.slotId === row.approvedSlotId);
+    const meeting = (slot: typeof canonical) => slot ? { courseCode: row.courseCode, slotId: slot.slotId,
+      type: slot.type, day: slot.day, startTime: slot.startTime, endTime: slot.endTime, room: slot.room, groupNumber: slot.groupNumber } : null;
+    const resolver = row.resolvedBy ? await this.repository.person(row.resolvedBy) : null;
     const alternatives = person.role === "advisingStudent" || !currentSlot ? [] : (offering?.slots ?? [])
       .filter(slot => slot.type === row.componentType && slot.slotId !== row.currentSlotId)
       .map(slot => ({ ...slot, clashes: clashes({ ...slot, courseCode: row.courseCode }, schedule!.assignedSlots.filter(other => !(other.slotId === row.currentSlotId && other.courseCode === row.courseCode))) }));
     return { request: await this.summary(this.repository, row), currentSlot, alternatives,
+      requestedMeeting: meeting(canonical), approvedMeeting: meeting(approved), resolvedByName: resolver?.fullName ?? null,
       canResolve: person.role !== "advisingStudent" && row.status === "pending"
         && schedule?.status === "readyForStudentReview" && !!currentSlot && deadlineOpen(term, "advisingDeadline", this.clock()) };
   }

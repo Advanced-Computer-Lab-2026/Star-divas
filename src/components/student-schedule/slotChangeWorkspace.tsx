@@ -16,10 +16,10 @@ import StatusBadge from "@/components/ui/statusBadge";
 import SlotChangeRequestDetails from "./slotChangeRequestDetails";
 
 function AdvisorFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const { data, error } = useScheduleRequests<{ advisors: Array<{ _id: string; fullName: string; email: string }> }>("/api/advisors");
-  return <div className="space-y-2"><DropDown label="Advisor" searchable value={value} onChange={event => onChange(event.target.value)}
+  const { data, error, refresh, loading } = useScheduleRequests<{ advisors: Array<{ _id: string; fullName: string; email: string }> }>("/api/advisors");
+  return <div className="min-w-0 space-y-2"><DropDown label="Advisor" searchable value={value} onChange={event => onChange(event.target.value)}
     options={[{ value: "", label: "All advisors" }, ...(data?.advisors ?? []).map(advisor => ({ value: advisor._id, label: `${advisor.fullName} (${advisor.email})` }))]} />
-    {error && <Alert tone="error">Unable to load Advisor options. Refresh to try again.</Alert>}</div>;
+    {error && <Alert tone="error">Unable to load Advisor options. <SecondaryButton type="button" disabled={loading} onClick={refresh}>Retry Advisor options</SecondaryButton></Alert>}</div>;
 }
 
 export default function SlotChangeWorkspace({ staff = false, initialTerm = "" }: { staff?: boolean; initialTerm?: string }) {
@@ -29,14 +29,16 @@ export default function SlotChangeWorkspace({ staff = false, initialTerm = "" }:
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
   const params = new URLSearchParams({ page: String(page) });
   if (initialTerm) params.set("term", initialTerm);
   Object.entries(applied).forEach(([key, value]) => { if (value) params.set(key, value); });
   const { data, loading, error, refresh } = useScheduleRequests<RequestPage<SlotChangeSummary>>(`/api/slot-change-requests?${params}`);
   async function withdraw(id: string) {
-    setBusy(true); setActionError("");
+    setBusy(true); setActionError(""); setActionSuccess("");
     try {
       await scheduleRequestJson(`/api/slot-change-requests/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "withdraw" }) });
+      setActionSuccess("Your pending slot-change request was withdrawn.");
       refresh(); window.dispatchEvent(new Event("schedule-updated"));
     } catch (error) { setActionError(error instanceof Error ? error.message : "Unable to withdraw the request."); }
     finally { setBusy(false); }
@@ -44,9 +46,10 @@ export default function SlotChangeWorkspace({ staff = false, initialTerm = "" }:
   return <PageShell><div className="space-y-section">
     <PageHeader title={staff ? "Slot-change requests" : "My slot-change requests"}
       description={staff ? "Review requests, compare available meetings and respond to students." : "Track your requests and staff responses, or withdraw a pending request."}
-      actions={<Link className={secondaryButtonClasses()} href={staff ? "/" : "/student/schedule"}>{staff ? "Back to students" : "Back to schedule"}</Link>} />
+      actions={<Link className={secondaryButtonClasses()} href={staff ? "/" : `/student/schedule${initialTerm ? `?term=${encodeURIComponent(initialTerm)}` : ""}`}>{staff ? "Back to students" : "Back to schedule"}</Link>} />
     <form className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" onSubmit={event => { event.preventDefault(); setApplied(filters); setPage(1); setSelected(null); }}>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <fieldset disabled={busy} className="min-w-0 space-y-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {staff && <TextField label="Search by student ID, student name or course code" value={filters.search} maxLength={100} onChange={event => setFilters({ ...filters, search: event.target.value })} />}
         <DropDown label="Request status" value={filters.status} onChange={event => setFilters({ ...filters, status: event.target.value })}
           options={[{ value: "", label: "All statuses" }, ...SLOT_CHANGE_REQUEST_STATUSES.map(value => ({ value, label: humanizeLabel(value) }))]} />
@@ -62,20 +65,22 @@ export default function SlotChangeWorkspace({ staff = false, initialTerm = "" }:
         <SecondaryButton type="button" onClick={() => { const cleared = { search: "", status: "", advisorId: "", courseCode: "", startDate: "", endDate: "" }; setFilters(cleared); setApplied(cleared); setPage(1); setSelected(null); }}>Clear filters</SecondaryButton>
         <SecondaryButton type="button" disabled={loading} onClick={refresh}>Refresh requests</SecondaryButton>
       </div>
+      </fieldset>
     </form>
     {actionError && <Alert tone="error">{actionError}</Alert>}
+    {actionSuccess && <Alert tone="success">{actionSuccess}</Alert>}
     {error && <Alert tone="error">{error}</Alert>}
     {loading && <Alert tone="neutral">Loading slot-change requests…</Alert>}
     {selected && <SlotChangeRequestDetails key={selected} id={selected} staff={staff} onClose={() => {
       const returnTo = document.getElementById(`request-details-${selected}`);
       setSelected(null); returnTo?.focus();
-    }} onSaved={() => { refresh(); window.dispatchEvent(new Event("schedule-updated")); }} />}
+    }} onBusyChange={setBusy} onSaved={() => { refresh(); window.dispatchEvent(new Event("schedule-updated")); }} />}
     {!loading && !error && !data?.items.length && <EmptyState title="No matching requests">Try clearing the filters. Requests appear here after a student submits one from a review-ready schedule.</EmptyState>}
     <div className="space-y-4">
       {data?.items.map(row => <article key={row.id} className="space-y-4 rounded-md border border-hairline p-4">
         <div className="flex flex-wrap items-center justify-between gap-4"><h2 className="text-title-md font-normal text-ink">{row.courseCode} · {humanizeLabel(row.componentType)}</h2><StatusBadge tone={row.status === "approved" ? "success" : row.status === "rejected" ? "error" : "neutral"}>{humanizeLabel(row.status)}</StatusBadge></div>
         <p className="text-sm text-body">{row.studentName} ({row.studentId}) · {row.academicYear} {row.season} · Advisor: {row.advisorName ?? "Unassigned"}</p>
-        <p className="text-sm text-muted">Submitted {formatCairoDateTime(row.submittedAt)} · Current slot: {row.currentSlotId}</p>
+        <p className="text-sm text-muted">Submitted {formatCairoDateTime(row.submittedAt)} · Requested meeting: {row.currentSlotId}</p>
         {row.preferenceNote && <p className="break-words text-sm text-body">Preference: {row.preferenceNote}</p>}
         {row.responseNote && <p className="break-words text-sm text-body">Response: {row.responseNote}</p>}
         {row.approvedSlotId && <p className="text-sm text-body">Approved replacement: {row.approvedSlotId}</p>}

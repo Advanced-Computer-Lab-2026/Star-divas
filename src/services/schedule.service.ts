@@ -265,9 +265,11 @@ export class ScheduleService {
       }
     }
 
+    const requestDeadline = student.role === "normalStudent" ? term.swapDeadline : term.advisingDeadline;
     return {
       id: schedule.id, student, term, studyGroup: schedule.studyGroup,
       status: schedule.status, version: schedule.version, isStaffView: !isStudent,
+      canEditSchedule: student.role === "advisingStudent" && (viewer.role === "advisor" || viewer.role === "coordinator"),
       slots: orderedSlots.map((slot) => ({
         ...slot, courseName: courses.get(slot.courseCode)!.title,
       })),
@@ -275,6 +277,8 @@ export class ScheduleService {
       registeredCourses,
       totalRegisteredCreditHours,
       eligibleSwapGroups,
+      requestWindow: isStudent ? { deadline: requestDeadline ?? null,
+        isOpen: !!requestDeadline && getUniversityDate(now) <= requestDeadline.slice(0, 10) } : undefined,
     };
   }
 

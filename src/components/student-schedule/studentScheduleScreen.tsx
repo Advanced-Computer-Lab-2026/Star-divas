@@ -18,7 +18,7 @@ import DropDown from "@/components/ui/dropDown";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
-import { cx } from "@/utils/classNames";
+import { TextField } from "@/components/ui/textField";
 import StudentScheduleView from "./studentScheduleView";
 
 function errorTitle(status: number): string {
@@ -179,19 +179,19 @@ export default function StudentScheduleScreen({
   }
 
   const canMarkReady = Boolean(
-    data?.isStaffView &&
+    data?.canEditSchedule &&
     data.student.role === "advisingStudent" &&
     (data.status === "draft" || data.status === "reopened")
   );
 
   const canProcess = Boolean(
-    data?.isStaffView &&
+    data?.canEditSchedule &&
     data.student.role === "advisingStudent" &&
     data.status === "readyForStudentReview"
   );
 
   const canReopen = Boolean(
-    data?.isStaffView &&
+    data?.canEditSchedule &&
     data.student.role === "advisingStudent" &&
     data.status === "processed"
   );
@@ -199,34 +199,20 @@ export default function StudentScheduleScreen({
   const headerAction = (
     <div className="flex flex-wrap items-center gap-2">
       {canMarkReady && (
-        <button
-          type="button"
+        <SecondaryButton size="sm"
           disabled={isBusy || isMarkingReady || (data?.slots.length ?? 0) === 0}
           onClick={handleMarkReadyForReview}
-          className={cx(
-            "inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium transition-colors min-h-[38px]",
-            (data?.slots.length ?? 0) > 0 && !isMarkingReady && !isBusy
-              ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
-              : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
-          )}
         >
           {isMarkingReady ? "Marking ready…" : "Mark ready for student review"}
-        </button>
+        </SecondaryButton>
       )}
       {canProcess && (
-        <button
-          type="button"
+        <SecondaryButton size="sm"
           disabled={isBusy || isProcessing || (data?.slots.length ?? 0) === 0}
           onClick={handleProcessSchedule}
-          className={cx(
-            "inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium transition-colors min-h-[38px]",
-            (data?.slots.length ?? 0) > 0 && !isProcessing && !isBusy
-              ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
-              : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
-          )}
         >
           {isProcessing ? "Processing…" : "Process schedule"}
-        </button>
+        </SecondaryButton>
       )}
       {canReopen && (
         <SecondaryButton
@@ -320,26 +306,24 @@ export default function StudentScheduleScreen({
           <>
             {/* Reopen Prompt Card */}
             {isReopenPromptOpen && (
-              <div className="rounded-lg border border-hairline bg-surface p-4 shadow-sm space-y-3">
+              <div className="rounded-md border border-hairline bg-canvas p-6 space-y-4">
                 <div className="space-y-1">
-                  <h4 className="text-title-sm font-medium text-ink">Reopen schedule</h4>
+                  <h2 className="text-title-md font-normal text-ink">Reopen schedule</h2>
                   <p className="text-sm text-body">
                     Reopening returns the schedule to draft status and hides it from the student until it is completed, validated, and marked ready for review again. A reason is required.
                   </p>
                 </div>
-                <div>
-                  <label htmlFor="reopen-reason-input" className="block text-caption font-semibold text-muted uppercase tracking-wider mb-1">
-                    Reason for reopening <span className="text-signature-coral">*</span>
-                  </label>
-                  <input
+                  <TextField
                     id="reopen-reason-input"
+                    label="Reason for reopening"
+                    autoFocus
+                    required
+                    disabled={isReopening}
                     type="text"
                     value={reopenReason}
                     onChange={(e) => setReopenReason(e.target.value)}
                     placeholder="e.g. Course swap approved; student submitted late prerequisite waiver"
-                    className="w-full rounded-md border border-hairline bg-surface-soft px-3.5 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none min-h-[44px]"
                   />
-                </div>
                 {reopenError && <Alert tone="error">{reopenError}</Alert>}
                 <div className="flex items-center gap-2 justify-end">
                   <SecondaryButton
@@ -352,19 +336,12 @@ export default function StudentScheduleScreen({
                   >
                     Cancel
                   </SecondaryButton>
-                  <button
-                    type="button"
+                  <SecondaryButton size="sm" tone="danger"
                     disabled={!reopenReason.trim() || isReopening}
                     onClick={handleReopenSchedule}
-                    className={cx(
-                      "inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors min-h-[40px]",
-                      reopenReason.trim() && !isReopening
-                        ? "bg-signature-coral text-on-primary hover:bg-signature-coral/90 cursor-pointer"
-                        : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
-                    )}
                   >
                     {isReopening ? "Reopening…" : "Confirm reopen"}
-                  </button>
+                  </SecondaryButton>
                 </div>
               </div>
             )}

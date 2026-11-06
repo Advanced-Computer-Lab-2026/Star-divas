@@ -32,6 +32,8 @@ export interface ScheduleTerm {
   id: string;
   academicYear: string;
   season: TermSeason;
+  swapDeadline?: string;
+  advisingDeadline?: string;
 }
 
 /** Minimal catalogue projection used by the schedule reader. */
@@ -112,9 +114,12 @@ export interface WeeklySchedule {
   slots: WeeklyScheduleSlot[];
   daysOff: TimetableDay[];
   isStaffView: boolean;
+  /** Server-derived UI capability; every mutation independently authorizes its actor. */
+  canEditSchedule?: boolean;
   registeredCourses?: RegisteredCourse[];
   totalRegisteredCreditHours?: number;
   eligibleSwapGroups?: EligibleSwapGroup[];
+  requestWindow?: { deadline: string | null; isOpen: boolean };
 }
 
 export interface ScheduleQuery {

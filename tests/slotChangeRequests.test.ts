@@ -60,6 +60,10 @@ test("47/48: comparison shows remaining seats/clashes; approval moves both capac
   assert.equal(store.schedules[0].status, "readyForStudentReview");
   assert.equal(store.offered[0].slots[0].assignedCount, 0); assert.equal(store.offered[0].slots[1].assignedCount, 1);
   assert.equal(store.slotRows[0].responseNote, "Group 2 approved");
+  const decision = await service.detail(actor(0), row.id);
+  assert.equal(decision.requestedMeeting?.slotId, "L1"); assert.equal(decision.requestedMeeting?.day, "Saturday");
+  assert.equal(decision.approvedMeeting?.slotId, "L2"); assert.equal(decision.approvedMeeting?.startTime, "10:00");
+  assert.equal(decision.resolvedByName, store.people[1].fullName);
   await assert.rejects(service.act(actor(2), row.id, { action: "approve", approvedSlotId: "L3", responseNote: "" }), /pending/);
 });
 test("48: stale/full/wrong-type/deadline alternatives fail; rejection retains timetable and capacity", async () => {

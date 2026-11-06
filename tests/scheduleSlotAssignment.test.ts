@@ -204,6 +204,21 @@ test("assignCourseSlotsSchema: rejects duplicate slotIds", () => {
 // -----------------------------------------------------------------------------
 // Service Authorization Tests
 // -----------------------------------------------------------------------------
+test("requirements 31 and 76–82 reject Administrator access to every advising schedule mutation", async () => {
+  const service = new ScheduleSlotAssignmentService({} as ScheduleSlotAssignmentRepository);
+  const admin = createMockActor("administrator");
+  const input = { studentId: "64-10001", termId: "6ae4beb7e943ef3b1b133976" };
+  const mutations = [
+    () => service.assignCourseSlots({ ...input, courseCode: "CSEN 701", slotIds: ["L1"] }, admin),
+    () => service.changeAssignedSlot(admin, { ...input, courseCode: "CSEN 701", oldSlotId: "L1", newSlotId: "L2" }),
+    () => service.removeAssignedSlot(admin, { ...input, courseCode: "CSEN 701", slotId: "L1" }),
+    () => service.markReadyForReview(admin, input),
+    () => service.processSchedule(admin, input),
+    () => service.reopenSchedule(admin, { ...input, reason: "Read-only regression check" }),
+  ];
+  for (const mutate of mutations) await assert.rejects(mutate, SlotAssignmentAuthorizationError);
+});
+
 test("Requirement 76: throws on missing actor (401)", async () => {
   const service = new ScheduleSlotAssignmentService({} as ScheduleSlotAssignmentRepository);
   await assert.rejects(
