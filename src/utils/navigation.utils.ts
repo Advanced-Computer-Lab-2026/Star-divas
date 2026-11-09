@@ -21,6 +21,7 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
     { label: "Course offerings", href: "/coordinator/course-offerings" },
     { label: "Schedule templates", href: "/coordinator/schedule-templates" },
     { label: "Financial records", href: "/coordinator/financial-records" },
+    { label: "Activity history", href: "/coordinator/activity" },
   ],
   administrator: [
     { label: "Course catalogue", href: "/admin/courses" },
@@ -28,6 +29,7 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
     { label: "Student directory", href: "/admin/students" },
     { label: "Terms", href: "/admin/terms" },
     { label: "Financial records", href: "/admin/financial-records" },
+    { label: "Activity history", href: "/admin/activity" },
   ],
 };
 

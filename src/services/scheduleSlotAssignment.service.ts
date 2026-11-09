@@ -8,6 +8,7 @@
 import type { IUserDocument } from "@/models/User";
 import { isTimeOverlapping } from "@/utils/slot.utils";
 import { isDeadlinePassed } from "@/utils/termDates";
+import { toScheduleActivityStaff } from "@/utils/scheduleActivity.utils";
 import { isRemovedAdvisor, REMOVED_ADVISOR_MESSAGE } from "@/services/advisor.errors";
 import type { SlotType, TimetableDay, ScheduleStatus } from "@/constants";
 import {
@@ -878,6 +879,8 @@ export class ScheduleSlotAssignmentService {
       studentId: input.studentId,
       termId: input.termId,
       totalCreditHours,
+      // Requirement 123: the staff member is recorded in the schedule activity history.
+      staff: toScheduleActivityStaff(actor),
     });
 
     return result;
@@ -943,6 +946,8 @@ export class ScheduleSlotAssignmentService {
       termId: input.termId,
       reason: trimmedReason,
       actorId,
+      // Requirement 123: the staff member is recorded in the schedule activity history.
+      staff: toScheduleActivityStaff(actor),
     });
 
     return result;
