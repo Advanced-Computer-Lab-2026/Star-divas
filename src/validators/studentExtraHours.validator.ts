@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FORMAT_PATTERNS, SETTLEMENT_OPTIONS, SETTLEMENT_STATUSES, TERM_SEASONS } from "@/constants";
+import { EXTRA_HOURS_PAYMENT_CHOICES, FORMAT_PATTERNS, SETTLEMENT_OPTIONS, SETTLEMENT_STATUSES, TERM_SEASONS } from "@/constants";
 import { normalizeWalletAmount } from "@/utils/wallet.utils";
 
 const id = z.string().regex(/^[a-f0-9]{24}$/i);
@@ -16,6 +16,12 @@ export const studentExtraHoursQuerySchema = z.object({
   cursor: cursor.optional(),
 }).strict();
 
+export const extraHoursChoiceParamsSchema = z.object({ id }).strict();
+export const extraHoursChoiceSchema = z.object({
+  choice: z.enum(EXTRA_HOURS_PAYMENT_CHOICES),
+  expectedVersion: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - 1),
+}).strict();
+
 /** Validate an allowlisted persistence projection before exposing financial data. */
 export const approvedExtraHoursSchema = z.object({
   id, academicYear: z.string().regex(FORMAT_PATTERNS.ACADEMIC_YEAR), season: z.enum(TERM_SEASONS).nullable(),
@@ -24,6 +30,8 @@ export const approvedExtraHoursSchema = z.object({
     isRepeat: z.boolean(), pricePerHour: money, subtotal: money }).strict()).min(1).max(34),
   totalCost: money, coordinatorNote: z.string().nullable(), resolvedAt: date.nullable(), submittedAt: date,
   settlementOption: z.enum(SETTLEMENT_OPTIONS).nullable(), settlementStatus: z.enum(SETTLEMENT_STATUSES),
+  paymentChoice: z.enum(EXTRA_HOURS_PAYMENT_CHOICES).nullable().default(null),
+  paymentChoiceVersion: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - 1).default(0),
 }).strict().superRefine((record, context) => {
   const codes = record.courses.map(course => course.code);
   const hours = record.courses.reduce((sum, course) => sum + course.creditHours, 0);

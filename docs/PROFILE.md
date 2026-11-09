@@ -2,6 +2,8 @@
 
 Milestone 2: [Omar Shereef's implementation record](PROFILE-MILESTONE-2.md) tracks requirements 88, 90–95, 97, 117, 119 and 120, exact commit subjects and the agreed Paymob/installment assumptions. Requirement 88 now has an advising-student approved-request reader; settlement actions remain separate pending steps.
 
+Requirement 90 adds persistent pay-now/next-installment choice on approved requests, with same-origin owner-only API updates, optimistic version conflicts and no financial side effects. Payment/deferral execution remains requirements 91/92. Full suite: 439 passed/five skipped; local persistence and real-login production-browser checks passed at three widths; lint/build passed. See the Milestone 2 record for exact semantics and reproduction.
+
 Implemented 9 October 2026 for requirements **4 and 15**, the first stage of the Profile feature plan. The page is read-only. Subsequent implementation stages are [Notifications](NOTIFICATIONS.md) (requirement 5) and [Wallet](WALLET.md) (requirement 89). Their functional testing remains deferred to the final integration stage at the user's request.
 
 ## Scope and role behavior

@@ -2,6 +2,7 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import type { ApprovedExtraHours } from "@/types/studentExtraHours.types";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 import { formatWalletAmount } from "@/utils/wallet.utils";
+import ExtraHoursPaymentChoiceForm from "./extraHoursPaymentChoice";
 
 export default function ApprovedExtraHoursCard({ request }: { request: ApprovedExtraHours }) {
   return <article className="min-w-0 space-y-4 rounded-md border border-hairline bg-canvas p-6">
@@ -26,5 +27,6 @@ export default function ApprovedExtraHoursCard({ request }: { request: ApprovedE
     <div className="flex flex-wrap justify-between gap-4 border-t border-hairline pt-4 text-sm text-ink">
       <p>Total approved hours: {request.requestedHours}</p><p>Total cost: {formatWalletAmount(request.totalCost)}</p>
     </div>
+    <ExtraHoursPaymentChoiceForm key={`${request.id}:${request.paymentChoiceVersion}`} request={request} />
   </article>;
 }
