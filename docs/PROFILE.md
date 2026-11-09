@@ -1,5 +1,7 @@
 # Own profile and assigned advisor
 
+Milestone 2: [Omar Shereef's implementation record](PROFILE-MILESTONE-2.md) tracks requirements 88, 90–95, 97, 117, 119 and 120, exact commit subjects and the agreed Paymob/installment assumptions. Requirement 88 now has an advising-student approved-request reader; settlement actions remain separate pending steps.
+
 Implemented 9 October 2026 for requirements **4 and 15**, the first stage of the Profile feature plan. The page is read-only. Subsequent implementation stages are [Notifications](NOTIFICATIONS.md) (requirement 5) and [Wallet](WALLET.md) (requirement 89). Their functional testing remains deferred to the final integration stage at the user's request.
 
 ## Scope and role behavior
