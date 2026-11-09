@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { COLORS, TIMETABLE_DAYS } from "@/constants";
 import type { WeeklySchedule } from "@/types/schedule.types";
+import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 
 const PAGE_WIDTH = 595;
 const PAGE_HEIGHT = 842;
@@ -89,7 +90,7 @@ export async function createSchedulePdf(schedule: WeeklySchedule): Promise<Uint8
   addLine(`${schedule.student.fullName} (${schedule.student.studentId})`, { font: medium, size: 12, color: ink });
   addLine(`${schedule.term.season} ${schedule.term.academicYear}`, { color: muted });
   addLine(
-    `Study group: ${schedule.studyGroup ?? "Not assigned"}   Schedule version: ${schedule.version}   Status: Processed`,
+    `Study group: ${schedule.studyGroup ?? "Not assigned"} - Schedule version: ${schedule.version} - Status: Processed`,
     { color: muted, gapAfter: 8 },
   );
 
@@ -121,13 +122,13 @@ export async function createSchedulePdf(schedule: WeeklySchedule): Promise<Uint8
     }
     for (const meeting of meetings) {
       addLine(
-        `${meeting.startTime}-${meeting.endTime}  ${meeting.courseCode} - ${meeting.courseName}  ${meeting.type}  Room ${meeting.room}`,
+        `${meeting.startTime}-${meeting.endTime} - ${meeting.courseCode} - ${meeting.courseName} - ${humanizeLabel(meeting.type)} - Room ${meeting.room}`,
         { indent: 8 },
       );
     }
     y -= 4;
   }
 
-  addLine(`Generated: ${new Date().toISOString()}`, { size: 8, color: muted });
+  addLine(`Generated: ${formatCairoDateTime(new Date())} (Cairo)`, { size: 8, color: muted });
   return document.save({ useObjectStreams: false });
 }

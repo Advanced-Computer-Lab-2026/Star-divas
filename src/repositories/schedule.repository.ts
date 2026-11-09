@@ -19,6 +19,16 @@ import type {
   ScheduleTerm,
 } from "@/types/schedule.types";
 
+function deadlineDate(value: unknown): string | undefined {
+  if (!(typeof value === "string" || value instanceof Date)) return undefined;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : undefined;
+}
+function termDto(term: Omit<ScheduleTerm, "id"> & { _id: Types.ObjectId }): ScheduleTerm {
+  return { id: String(term._id), academicYear: term.academicYear, season: term.season,
+    swapDeadline: deadlineDate(term.swapDeadline), advisingDeadline: deadlineDate(term.advisingDeadline) };
+}
+
 /** Read-only projections until colleagues provide the user/course/term models. */
 export class ScheduleRepository implements ScheduleReadRepository {
   async findStudent(studentId: string): Promise<ScheduleStudent | null> {
@@ -34,9 +44,9 @@ export class ScheduleRepository implements ScheduleReadRepository {
     const db = await getDatabase();
     const term = await db.collection<Omit<ScheduleTerm, "id">>("terms").findOne(
       { _id: new Types.ObjectId(termId) },
-      { projection: { academicYear: 1, season: 1 } },
+      { projection: { academicYear: 1, season: 1, swapDeadline: 1, advisingDeadline: 1 } },
     );
-    return term ? { id: term._id.toString(), academicYear: term.academicYear, season: term.season } : null;
+    return term ? termDto(term) : null;
   }
 
   async findCurrentTerms(universityDate: string): Promise<ScheduleTerm[]> {
@@ -49,10 +59,10 @@ export class ScheduleRepository implements ScheduleReadRepository {
         { termStart: { $lte: universityDate }, termEnd: { $gte: universityDate } },
         { termStart: { $lte: end }, termEnd: { $gte: start } },
       ],
-    }, { projection: { academicYear: 1, season: 1 } })
+    }, { projection: { academicYear: 1, season: 1, swapDeadline: 1, advisingDeadline: 1 } })
       .sort({ termStart: -1, academicYear: -1, season: 1 })
       .toArray();
-    return terms.map((term) => ({ id: term._id.toString(), academicYear: term.academicYear, season: term.season }));
+    return terms.map(termDto);
   }
 
   async findSchedule(studentId: string, termId: string): Promise<ScheduleRecord | null> {

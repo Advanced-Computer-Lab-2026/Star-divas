@@ -271,7 +271,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-hairline text-sm font-medium text-ink">
                     {index + 1}
                   </span>
-                  <div className="grid flex-1 gap-4 md:grid-cols-2">
+                  <div className="grid min-w-0 flex-1 gap-4 md:grid-cols-2">
                     <DropDown
                       label="Preference type"
                       value={preference.kind}
@@ -301,7 +301,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
 
                     {preference.kind === "preferTimeRange" ||
                     preference.kind === "avoidTimeRange" ? (
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
                         <TextField
                           label="Start time"
                           type="time"
@@ -332,7 +332,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
                     ) : null}
 
                     {preference.kind === "preferGroup" ? (
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
                         <TextField
                           label="Course code (optional)"
                           value={preference.value.courseCode ?? ""}
@@ -363,7 +363,7 @@ export default function PreferencesEditor({ studentId }: { studentId: string }) 
                       </div>
                     ) : null}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <IconButton label={`Move priority ${index + 1} up`} disabled={index === 0 || !canEdit} onClick={() => moveItem(index, -1)}>
                       <ArrowIcon direction="up" />
                     </IconButton>

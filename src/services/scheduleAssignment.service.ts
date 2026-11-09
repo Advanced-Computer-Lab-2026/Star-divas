@@ -18,7 +18,7 @@ export class AssignmentAuthenticationError extends Error {
 }
 
 export class AssignmentAuthorizationError extends Error {
-  constructor(message = "Only coordinators and administrators can assign schedules") {
+  constructor(message = "Only coordinators can assign schedules") {
     super(message);
     this.name = "AssignmentAuthorizationError";
   }
@@ -106,7 +106,7 @@ export class ScheduleAssignmentService {
     if (!actor) {
       throw new AssignmentAuthenticationError();
     }
-    if (actor.role !== "coordinator" && actor.role !== "administrator") {
+    if (actor.role !== "coordinator") {
       throw new AssignmentAuthorizationError();
     }
   }

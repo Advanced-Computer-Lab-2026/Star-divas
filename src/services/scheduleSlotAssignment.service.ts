@@ -39,7 +39,7 @@ export class SlotAssignmentAuthenticationError extends Error {
 }
 
 export class SlotAssignmentAuthorizationError extends Error {
-  constructor(message = "Only advisors, coordinators, and administrators can assign schedule slots.") {
+  constructor(message = "Only advisors and coordinators can edit advising schedules.") {
     super(message);
     this.name = "SlotAssignmentAuthorizationError";
   }
@@ -100,13 +100,13 @@ export class ScheduleSlotAssignmentService {
   ) {}
 
   /**
-   * Authorizes that the actor is an active Coordinator, Administrator, or in-system Advisor.
+   * Requirements 76–82 authorize an active Coordinator or in-system Advisor.
    */
   authorizeStaff(actor: IUserDocument | null): void {
     if (!actor || actor.accountStatus !== "active") {
       throw new SlotAssignmentAuthenticationError();
     }
-    if (actor.role === "coordinator" || actor.role === "administrator") {
+    if (actor.role === "coordinator") {
       return;
     }
     if (actor.role === "advisor") {
@@ -618,7 +618,7 @@ export class ScheduleSlotAssignmentService {
   /**
    * Requirement 80: Mark a completed and valid advising schedule as Ready for Student Review.
    * Checks that:
-   * 1. Actor is authorized staff (Advisor, Coordinator, Administrator).
+   * 1. Actor is authorized staff (Advisor or Coordinator).
    * 2. Target student is active advising student.
    * 3. Advising deadline has not passed.
    * 4. Schedule exists and has assigned slots.

@@ -287,7 +287,7 @@ export default function AcademicHistoryView({
               history.completed.length === 0 ? (
                 <EmptyState>No completed courses are recorded.</EmptyState>
               ) : (
-                <div className="overflow-x-auto rounded-md border border-hairline">
+                <div role="region" aria-label="Completed course results" tabIndex={0} className="overflow-x-auto rounded-md border border-hairline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border">
                   <table className="w-full min-w-[640px] border-collapse text-left text-sm">
                     <thead className="bg-surface-soft text-muted">
                       <tr>

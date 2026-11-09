@@ -19,7 +19,7 @@ export default function PageHeader({
 }: PageHeaderProps) {
     return (
         <header className="flex flex-col gap-4 border-b border-hairline pb-6 md:flex-row md:items-end md:justify-between">
-            <div>
+            <div className="min-w-0">
                 {kicker ? <p className="mb-2 text-caption text-muted">{kicker}</p> : null}
                 <h1 className="text-display-md font-normal text-ink">{title}</h1>
                 {description ? (
@@ -27,7 +27,7 @@ export default function PageHeader({
                 ) : null}
                 {meta ? <div className="mt-2 space-y-1 text-sm text-muted">{meta}</div> : null}
             </div>
-            {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
+            {actions ? <div className="flex min-w-0 max-w-full flex-wrap gap-2 md:justify-end">{actions}</div> : null}
         </header>
     );
 }

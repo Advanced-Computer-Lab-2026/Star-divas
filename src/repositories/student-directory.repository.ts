@@ -4,6 +4,7 @@ import { Schedule } from "@/models/Schedule";
 import MandatoryCourseRemovalRequest from "@/models/MandatoryCourseRemovalRequest";
 import { User } from "@/models/User";
 import type { StudentDirectoryQuery } from "@/validators/student-directory.validator";
+import { getUniversityDate } from "@/utils/schedule.utils";
 
 interface DirectoryRequestRecord {
   _id?: unknown;
@@ -75,7 +76,9 @@ export async function findStudentDirectoryRecords(filters: StudentDirectoryQuery
 
   const [schedules, swapRequests, slotChangeRequests, removalRequests, extraHoursRequests, exitExamRequests, graduationPlans] = await Promise.all([
     Schedule.find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1 }).lean(),
-    connection.connection.collection<DirectoryRequestRecord>("schedule_swap_requests").find({ requesterStudentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).toArray(),
+    connection.connection.collection<DirectoryRequestRecord>("schedule_swap_requests").find({ term: currentTerm._id,
+      $or: [{ requesterStudentId: { $in: studentIds } }, { status: "completed", matchedWithStudentId: { $in: studentIds } }],
+    }).sort({ updatedAt: -1, submittedAt: -1 }).toArray(),
     connection.connection.collection<DirectoryRequestRecord>("slot_change_requests").find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).toArray(),
     MandatoryCourseRemovalRequest.find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).lean(),
     connection.connection.collection<DirectoryRequestRecord>("extra_hours_requests").find({ studentId: { $in: studentIds }, term: currentTerm._id }).sort({ updatedAt: -1, submittedAt: -1 }).toArray(),
@@ -87,7 +90,10 @@ export async function findStudentDirectoryRecords(filters: StudentDirectoryQuery
     students: studentsWithAdvisor,
     currentTerm,
     schedules,
-    swapRequests,
+    swapRequests: swapRequests.map(record => ({ ...record,
+      status: record.status === "open" && currentTerm.swapDeadline
+        && getUniversityDate(now) > new Date(currentTerm.swapDeadline).toISOString().slice(0, 10) ? "expired" : record.status,
+    })),
     slotChangeRequests,
     removalRequests,
     extraHoursRequests,

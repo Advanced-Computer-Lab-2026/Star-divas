@@ -16,7 +16,7 @@
 
   /* Borders & Dividers */
   --hairline: #dddddd;
-  --border-strong: #9297a0;
+  --border-strong: #767d88;
 
   /* Brand Primary CTA */
   --primary: #181d26;
@@ -37,13 +37,18 @@
   --link: #1b61c9;
   --link-active: #1a3866;
   --info: #254fad;
-  --info-border: #458fff;
+  --info-border: #1b61c9;
   --success: #006400;
   --success-border: #39bf45;
   --error: #b91c1c;
   --error-border: #ef4444;
   --error-surface: #fef2f2;
   --pricing-ink: #1d1f25;
+  --motion-fast: 150ms;
+  --motion-standard: 200ms;
+  --motion-slow: 300ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+  --shadow-popover: 0 8px 24px color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 @theme {
@@ -122,10 +127,34 @@ body {
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
+  line-height: 1.5;
+}
+
+/* Shared interaction tokens; information cards remain flat. */
+button, input, select, textarea, a {
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease);
+}
+button, input, textarea, [role="combobox"] { touch-action: manipulation; }
+button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible {
+  outline: 2px solid var(--info-border);
+  outline-offset: 3px;
+}
+main { scroll-margin-block-start: 80px; }
+/* Contain absolutely positioned screen-reader labels within scrolling tables. */
+main .overflow-x-auto { position: relative; }
+.skip-link { position: fixed; inset-block-start: 8px; inset-inline-start: 16px; z-index: 100; transform: translateY(-200%); padding: 12px 16px; background: var(--primary); color: var(--on-primary); border-radius: var(--radius-sm); }
+.skip-link:focus { transform: translateY(0); }
+@media (hover: hover) {
+  button:enabled:hover { filter: brightness(0.97); }
+  a[aria-current="page"] { text-decoration: underline; text-underline-offset: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
 .course-catalogue-row {
-  transition: background-color 160ms ease;
+  transition: background-color var(--motion-fast) var(--motion-ease);
 }
 
 /* Keep every student-directory column visible on desktop; smaller screens scroll. */

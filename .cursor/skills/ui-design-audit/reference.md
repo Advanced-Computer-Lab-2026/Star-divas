@@ -1,5 +1,7 @@
 # UI rules and shared primitives
 
+9 November application refinement: `docs/DESIGN.md` > Application refinement supersedes the older extraction exceptions below. All icon targets are at least 44px; token-based subtle hover/pressed/focus feedback is allowed on interactive controls; dropdown overlays may use the shared popover shadow while information cards stay flat. Motion uses 150/200/300ms tokens with global reduced-motion support. Auth carousel includes Pause/Resume. Preserve these accessibility improvements when auditing older examples.
+
 Section names in brackets refer to `docs/DESIGN.md`.
 
 ## Tokens
@@ -41,7 +43,7 @@ Section names in brackets refer to `docs/DESIGN.md`.
 
   There's no Pause control. The dot buttons are a carousel control with no shared primitive.
 - Demo-grid meeting cards (DESIGN.md `demo-grid-card`) count as full cards: `border-signature-X bg-signature-X` with X = peach, mint, yellow or mustard.
-- `TopNav` collapses into the menu sheet below 1280px (`xl`), not 768px as DESIGN.md's marketing nav does, because the role link sets plus My profile and Notifications don't fit a tablet row. Links come from the signed-in role (`src/utils/navigation.utils.ts`) and remain stable on `/advising/students/[id]/*`; student-specific links belong on the student's pages.
+- `TopNav` collapses into the menu sheet below 1280px (`xl`), not 768px as DESIGN.md's marketing nav does, because the role link sets plus My profile and Notifications don't fit a tablet row. Coordinators use that same menu at every width (user-approved, 5 Nov 2026): their expanded role link set overflows the 1280px column. Links come from the signed-in role (`src/utils/navigation.utils.ts`) and remain stable on `/advising/students/[id]/*`; student-specific links belong on the student's pages.
 - Timetable days run Saturday to Thursday. Saturday is a valid slot day (team decision, 9 Oct 2026); don't flag Saturday slots.
 - Every page starts with `PageHeader`, which takes `kicker`, `title`, `description`, `meta`, and `actions`.
 - Major sections sit 40px apart: either `space-y-section py-section` on a wrapper, or `py-section` per section. Don't mix the two in one page.
