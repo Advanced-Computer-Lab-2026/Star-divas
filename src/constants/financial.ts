@@ -12,6 +12,10 @@ export const SETTLEMENT_OPTIONS = [
 ] as const;
 export type SettlementOption = (typeof SETTLEMENT_OPTIONS)[number];
 
+/** Student intent; distinct from the method recorded by an actual settlement. */
+export const EXTRA_HOURS_PAYMENT_CHOICES = ["payNow", "nextInstallment"] as const;
+export type ExtraHoursPaymentChoice = (typeof EXTRA_HOURS_PAYMENT_CHOICES)[number];
+
 export const SETTLEMENT_STATUSES = [
   "awaitingPaymentChoice",
   "paid",

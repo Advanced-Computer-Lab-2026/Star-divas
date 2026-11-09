@@ -17,7 +17,7 @@ const row: ApprovedExtraHours = { id: "000000000000000000000101", academicYear: 
     { code: "MATH 301", creditHours: 2, isRepeat: true, pricePerHour: 1000, subtotal: 2000 },
     { code: "CSEN 901", creditHours: 2, isRepeat: false, pricePerHour: 800, subtotal: 1600 },
   ], totalCost: 3600, coordinatorNote: "Approved for this term", resolvedAt: "2026-11-09T10:00:00.000Z",
-  submittedAt: "2026-11-08T10:00:00.000Z", settlementOption: null, settlementStatus: "awaitingPaymentChoice" };
+  submittedAt: "2026-11-08T10:00:00.000Z", settlementOption: null, settlementStatus: "awaitingPaymentChoice", paymentChoice: null, paymentChoiceVersion: 0 };
 function fixture(rows: unknown[] = [row], overrides: Partial<StudentExtraHoursRepositoryPort> = {}) {
   const calls: string[] = [];
   const repository: StudentExtraHoursRepositoryPort = {

@@ -7,7 +7,7 @@ Implement requirements 88, 90, 91, 92, 93, 94, 95, 97, 117, 119 and 120 in that 
 | Requirement | Commit title/message | Status |
 | --- | --- | --- |
 | 88 | `feat(extra-hours): display approved requests and itemized costs` | Reader implemented; verification below |
-| 90 | `feat(settlement): add payment and installment choice` | Pending |
+| 90 | `feat(settlement): add payment and installment choice` | Choice UI/API/persistence implemented; payment/deferral execution remains 91/92 |
 | 91 | `feat(payments): add wallet and Paymob sandbox payments` | Pending |
 | 92 | `feat(settlement): confirm next-installment deferred charges` | Pending |
 | 93 | `feat(payments): support failed gateway payment retries` | Pending |
@@ -55,3 +55,21 @@ Approval-writer handoff: persist `studentId`, `coordinatorDecision: approved`, v
 - No team database mutation, approval, payment or notification was performed. No production-browser success is claimed; browser layout/interaction checks and shared evaluation-data walkthrough remain unrun. Playwright's browser executable is not installed locally.
 
 Branch note: this checkout started clean on `Omar'sBranchSprint2` at `60c2c25`; implementation uses feature branch `feature/profile-settlement`. Earlier planning commits discussed in chat are absent from this checkout's starting history; do not claim they were merged or replace the user's branch.
+
+## Requirement 90 — payment or installment choice (10 November 2026)
+
+The approved-request card now offers native, labelled **Pay now** and **Next university installment** radios and **Save payment choice**. A selection is not a successful payment or confirmed deferred charge. The page explicitly explains that no charge has been made and retains `awaitingPaymentChoice` until the payment (91) or installment-confirmation (92) action completes. Save/reload preserves the selected intention; it can be changed while the approved request is unsettled. This step does not resolve an installment date or call Paymob.
+
+`PATCH /api/extra-hours/[id]/choice` accepts only `{ choice: "payNow" | "nextInstallment", expectedVersion: number }`, without query parameters. The active signed-in Advising Student is resolved again by account ID, and the stored student ID scopes the request. Foreign/missing requests share 404. Strict params/body, invalid JSON rejection, same-origin guard, private/no-store responses and safe errors mirror the existing API conventions. Wrong role/origin = 403; missing session = 401; invalid input = 400; stale version or ineligible state = 409; invalid financial data/database unavailable = 503.
+
+`ExtraHoursChoiceService` revalidates approval, financial arithmetic, settlement state and absence of financial/reversal links. The server-only repository conditionally updates the single request only if it is still approved, awaiting a choice, has no settlement method/financial record/reversal, and its `paymentChoiceVersion` matches. One of two racing version-0 updates wins; the other gets 409. A choice update changes only `paymentChoice`, `paymentChoiceVersion`, `paymentChoiceUpdatedAt` and `updatedAt`; it cannot debit money, create a record or activate hours/courses. No transaction is needed for this single-document atomic preference update. Later settlement writers must revalidate the account/request/choice inside their own financial transaction; the choice itself grants no entitlement.
+
+Compatibility: absent choice/version fields on historical records are projected as null/0 without writes. Null or malformed recorded versions are not silently repaired. New fields/enums are documented in DATABASE.md and constants; `settlementOption` remains reserved for actual wallet/gateway/installment settlement. Choice conflict/session errors disable the stale form and direct the student to refresh/sign in. Network/non-JSON failures do not claim success; a refresh reads the authoritative persisted choice.
+
+Verification:
+
+- Nine new focused tests in `tests/extraHoursChoice.test.ts` plus the existing ten reader tests pass: both choices, role/ownership/account checks, pending/rejected/settled guards, corrupt prices, stale/concurrent versions, strict input/origin/privacy and conditional UI.
+- Full default suite: 439 passed, five opt-in skips, zero failed. Lint and production build/TypeScript passed.
+- Extended disposable MongoDB test passed: one winner for racing choices, version progression across changes, persisted reload, no updates after settlement, unchanged approval data, wallet, financial records and schedules.
+- Production-browser path passed using the installed Microsoft Edge channel, real login and isolated local fixtures: both options saved, next-installment selection persisted through reload, no page overflow at 1280/900/390px. The fixture disables reminder scheduling, starts its own loopback MongoDB/Next server, and cleans its owned processes/temp directory. Opt in with `STUDENT_EXTRA_HOURS_TEST_BROWSER=1` alongside `STUDENT_EXTRA_HOURS_TEST_MONGOD`, then use the persistence test command above; run after `npm run build`.
+- UI scan: one reviewed native-radio lead (there is no shared radio primitive; TextField is not a radio-group replacement). Backend scan: 225 heuristic leads, with new adapter leads reviewed as shared error-class imports and HTTP-boundary Zod validation. Repository/runtime remain server-only. No team database changes, real charges, production keys or notifications.

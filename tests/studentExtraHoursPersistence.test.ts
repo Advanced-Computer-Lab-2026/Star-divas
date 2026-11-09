@@ -8,7 +8,7 @@ import { createServer } from "node:net";
 
 // Opt-in: launches its own loopback-only database, never reads .env.local.
 const executable = process.env.STUDENT_EXTRA_HOURS_TEST_MONGOD;
-test("approved extra-hours reader against disposable local MongoDB", { skip: !executable, timeout: 60000 }, async t => {
+test("approved extra-hours reader and choices against disposable local MongoDB", { skip: !executable, timeout: 120000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), "acl-extra-hours-"));
   const port = await new Promise<number>((accept, reject) => {
     const server = createServer();
@@ -78,4 +78,84 @@ test("approved extra-hours reader against disposable local MongoDB", { skip: !ex
   assert.deepEqual(seen, expected.map(row => String(row._id)));
   assert.equal(new Set(seen).size, 12);
   assert.deepEqual(await database.collection("extra_hours_requests").find().toArray(), before);
+  const { ExtraHoursChoiceService } = await import("@/services/extraHoursChoice.service");
+  const repository = new StudentExtraHoursRepository();
+  const choices = new ExtraHoursChoiceService(repository);
+  const requestId = seen[0];
+  const old = await database.collection("extra_hours_requests").findOne({ _id: new ObjectId(requestId) });
+  const results = await Promise.allSettled([
+    choices.choose(actor, requestId, { choice: "payNow", expectedVersion: 0 }),
+    choices.choose(actor, requestId, { choice: "nextInstallment", expectedVersion: 0 }),
+  ]);
+  assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(results.filter(result => result.status === "rejected").length, 1);
+  const saved = await database.collection("extra_hours_requests").findOne({ _id: new ObjectId(requestId) });
+  assert.ok(saved);
+  assert.equal(saved.paymentChoiceVersion, 1);
+  assert.equal(saved.settlementStatus, "awaitingPaymentChoice");
+  assert.equal(saved.financialRecordId, undefined);
+  assert.equal(saved.settlementOption, undefined);
+  const { paymentChoice, paymentChoiceVersion, paymentChoiceUpdatedAt, updatedAt, ...unchanged } = saved;
+  assert.ok(["payNow", "nextInstallment"].includes(paymentChoice));
+  assert.equal(paymentChoiceVersion, 1);
+  assert.ok(paymentChoiceUpdatedAt instanceof Date && updatedAt instanceof Date);
+  assert.deepEqual(unchanged, old);
+  await choices.choose(actor, requestId, { choice: "nextInstallment", expectedVersion: 1 });
+  assert.equal((await repository.choiceRequest(actor.userId, requestId)), null);
+  const refreshed = await choices.choose(actor, requestId, { choice: "payNow", expectedVersion: 2 });
+  assert.equal(refreshed.version, 3);
+  await database.collection("extra_hours_requests").updateOne({ _id: new ObjectId(requestId) }, { $set: { settlementStatus: "paid" } });
+  assert.equal(await repository.saveChoice({ studentId: base.studentId, requestId, choice: "nextInstallment", expectedVersion: 3, now: new Date() }), false);
+  assert.equal(await database.collection("financial_records").countDocuments(), 0);
+  assert.equal(await database.collection("schedules").countDocuments(), 0);
+  assert.equal((await database.collection("users").findOne({ _id: owner }))?.walletBalance, undefined);
+  if (process.env.STUDENT_EXTRA_HOURS_TEST_BROWSER === "1") {
+    const { chromium } = await import("playwright");
+    const { default: bcrypt } = await import("bcryptjs");
+    const password = "Local-fixture-only-123!";
+    const email = "extra.hours.fixture@student.guc.edu.eg";
+    await database.collection("users").updateOne({ _id: owner }, { $set: { email, fullName: "Extra Hours Fixture", passwordHash: await bcrypt.hash(password, 4) } });
+    await database.collection("extra_hours_requests").updateOne({ _id: new ObjectId(requestId) }, { $set: { settlementStatus: "awaitingPaymentChoice" } });
+    const appPort = port + 1;
+    const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--port", String(appPort), "--hostname", "127.0.0.1"], {
+      windowsHide: true, stdio: "ignore", env: { ...process.env, MONGODB_URI: uri,
+        SESSION_SECRET: "isolated-extra-hours-browser-fixture-secret", ADVISING_REMINDERS: "disabled", ADVISING_REMINDER_EMAILS: "disabled" },
+    });
+    t.after(async () => {
+      if (app.exitCode === null && app.signalCode === null) {
+        const stopped = new Promise<void>(accept => app.once("exit", () => accept())); app.kill(); await stopped;
+      }
+    });
+    const origin = `http://127.0.0.1:${appPort}`;
+    for (let attempt = 0; ; attempt++) {
+      try { await fetch(origin + "/login"); break; }
+      catch (error) { if (attempt >= 40) throw error; await new Promise(accept => setTimeout(accept, 250)); }
+    }
+    const browser = await chromium.launch({ channel: "msedge", headless: true });
+    try {
+      const context = await browser.newContext();
+      const login = await context.request.post(origin + "/api/auth/login", { data: { email, password } });
+      assert.equal(login.status(), 200);
+      const page = await context.newPage();
+      for (const width of [1280, 900, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(origin + "/student/extra-hours");
+        await page.getByRole("heading", { name: "Approved extra hours", exact: true }).waitFor();
+        const form = page.locator("article").filter({ hasText: requestId }).locator("form");
+        await form.getByRole("radio", { name: /Next university installment/ }).check();
+        await form.getByRole("button", { name: "Save payment choice" }).click();
+        await form.getByText("Your choice is saved.", { exact: false }).waitFor();
+        await page.reload();
+        const refreshedForm = page.locator("article").filter({ hasText: requestId }).locator("form");
+        assert.equal(await refreshedForm.getByRole("radio", { name: /Next university installment/ }).isChecked(), true);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        await refreshedForm.getByRole("radio", { name: /Pay now/ }).check();
+        await refreshedForm.getByRole("button", { name: "Save payment choice" }).click();
+        await refreshedForm.getByText("Your choice is saved.", { exact: false }).waitFor();
+      }
+      await context.close();
+    } finally { await browser.close(); }
+    assert.equal(await database.collection("financial_records").countDocuments(), 0);
+    assert.equal(await database.collection("schedules").countDocuments(), 0);
+  }
 });
