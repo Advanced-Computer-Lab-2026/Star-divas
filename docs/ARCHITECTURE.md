@@ -209,3 +209,28 @@ Removed-advisor access (11 Oct 2026): an advisor with `users.inAdvisingSystem !=
 Coordinator advisor management (10 Oct 2026): `/coordinator/advisors` now shows advisor membership management only, with a Student directory link. The duplicate advising-student search, filters, results and pagination are hidden and their directory request is skipped for this page. Requirement 8 filters remain on `/coordinator/students`; requirement 52 filters remain on `/advisor/students`. Requirement 14 assignment/reassignment remains in coordinator advising-student details. Keep these role-specific page responsibilities when changing the shared `AdvisorWorkspace`.
 
 The coordinator advisor directory displays every matching advisor immediately; the three-advisor limit and Show all advisors / Show less toggle were removed. Name/email search and membership controls remain available.
+
+# Calendar sync (requirement 116, 9 November 2026)
+
+Students connect Google Calendar from the Calendar sync card on `/student/schedule` and sync their own **processed** schedule as weekly recurring events.
+
+- Routes: `GET /api/calendar/google` (status), `DELETE /api/calendar/google` (disconnect), `GET /api/calendar/google/connect` (redirect to Google consent), `GET /api/calendar/google/callback` (OAuth redirect target), `POST /api/calendar/google/sync` (body `{ termId? }`). All resolve the student from the signed session only; POST/DELETE also require `isSameOriginMutation`.
+- Layers: `src/lib/calendarApi.ts` (HTTP/error mapping) → `src/services/calendar.service.ts` (rules; injectable, unit-tested) → `src/repositories/calendar.repository.ts` and `src/lib/googleCalendarClient.ts` (Google OAuth/Calendar v3 over `fetch`, no `googleapis` dependency). Wiring is in `src/services/calendarRuntime.service.ts`. Pure event building is `src/utils/calendarEvents.utils.ts`.
+- OAuth: scope `calendar.events` only, `access_type=offline` and `prompt=consent` so a refresh token is returned; a random `state` is kept in the httpOnly, SameSite=Lax `guc_calendar_oauth_state` cookie (path `/api/calendar/google`, 10 minutes) and compared in constant time. Only the encrypted refresh token is stored (see `calendar_connections` in `docs/DATABASE.md`).
+- Events: one per assigned slot, starting on the first matching weekday on or after `terms.teachingStart`, `RRULE:FREQ=WEEKLY;UNTIL=<end of teachingEnd in Cairo, as UTC>`, `timeZone: "Africa/Cairo"`. Title `CODE Title · Type`, location = room, description lists course, type, time, room, instructors (only when the published offering has them) and term.
+- Re-sync deletes the previous sync's events first; a failure part-way rolls back the events it created and remembers any it could not remove.
+- Setup: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, optional `GOOGLE_REDIRECT_URI` in `.env.local` (see `.env.example`). In Google's Testing publishing status only listed test users can connect, and refresh tokens expire after about 7 days.
+
+# Schedule activity history (requirements 123–126, 9 November 2026)
+
+- Pages: `/coordinator/activity` and `/admin/activity` (both render `src/components/schedule-activity/scheduleActivityPage.tsx`), plus a "Schedule activity history" section for one student at the end of `src/components/advisors/advisingStudentDetails.tsx`, shown only in the Coordinator and Administrator workspaces (not to Advisors). Navigation gained "Activity history" for both roles in `src/utils/navigation.utils.ts`.
+- API: `GET /api/schedule-activity` (`studentId?`, `action?` = `processSchedule|reopenSchedule`, `fromDate?`, `toDate?`, `search?`, `page`) and `GET /api/schedule-activity/export` (same filters + `format=csv|pdf`, no page). Session-only actor; authentication is checked before validation; 25 entries per page; export includes every matching entry (up to 10,000, otherwise 422) as a download with `private, no-store`.
+- Layers: `src/lib/scheduleActivityApi.ts` → `src/services/scheduleActivity.service.ts` (Coordinator/Administrator only) → `src/repositories/scheduleActivity.repository.ts`. CSV/PDF in `src/utils/scheduleActivityExport.utils.ts` (formula-safe CSV with BOM; landscape `pdf-lib` table with filter summary and page numbers).
+- Recording: `scheduleActivityRepository.record` runs inside the process/reopen transactions in `src/repositories/scheduleSlotAssignment.repository.ts` (Ahmed Salah's requirement 81/82 code; the user approved this small hook on 9 Nov 2026). `src/services/scheduleSlotAssignment.service.ts` passes `staff: toScheduleActivityStaff(actor)`. The recorder files must not import `server-only`, because the schedule slot tests import that repository directly.
+
+# Advising-deadline reminders (requirement 121, 9 November 2026)
+
+- `src/instrumentation.ts` starts `src/lib/advisingReminderScheduler.ts` on Node.js servers (`next dev` / `next start`): one check 30 s after start, then hourly, never overlapping. Opt out with `ADVISING_REMINDERS=disabled`.
+- `src/services/advisingDeadlineReminder.service.ts` finds terms whose `advisingDeadline` is 0–7 Cairo days away and picks the most urgent stage (7, 3 or 1 day; stage 1 includes the deadline day). It publishes through the existing `notificationPublisherService` (category `schedule`; Advisors link to `/advisor/students`, Coordinators to `/coordinator/workflow`) and records each send in `advising_deadline_reminders`.
+- Emails reuse `sendSmtpEmail` but only when `ADVISING_REMINDER_EMAILS=enabled` and SMTP is configured, so local runs against shared data do not email real staff.
+

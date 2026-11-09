@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 import { SLOT_TYPES } from "@/constants";
 import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import type { WeeklySchedule as WeeklyScheduleData } from "@/types/schedule.types";
+import CalendarSyncCard from "./calendarSyncCard";
 import CourseSlotDetails from "./courseSlotDetails";
 import EligibleSwapGroupsCard from "./eligibleSwapGroupsCard";
 import RegisteredCoursesCard from "./registeredCoursesCard";
@@ -66,6 +67,9 @@ export default function StudentScheduleView({ schedule, title, headerAction }: S
         </>
       ) : null}
       {!schedule.isStaffView && schedule.student.role === "advisingStudent" ? <SlotChangeRequestForm key={schedule.term.id} schedule={schedule} /> : null}
+      {!schedule.isStaffView ? (
+        <CalendarSyncCard termId={schedule.term.id} scheduleStatus={schedule.status} scheduleVersion={schedule.version} />
+      ) : null}
     </div>
   );
 }

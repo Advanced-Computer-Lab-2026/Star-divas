@@ -16,6 +16,7 @@ import StatusBadge from "@/components/ui/statusBadge";
 import { formatCairoDate, formatCairoDateTime, formatSeason, humanizeLabel } from "@/utils/format.utils";
 import { getAdminScheduleHref, getAdvisingScheduleHref } from "@/utils/schedule.utils";
 import { advisorRequest, isRetryableRequestError } from "./advisorUi";
+import ScheduleActivityHistory from "@/components/schedule-activity/scheduleActivityHistory";
 
 /** The administrator workspace is read-only and links to its own directory and schedule view. */
 export function AdvisingStudentDetailsView({ studentId, termId, workspace = "advising" }: { studentId: string; termId?: string; workspace?: "advising" | "administrator" }) {
@@ -167,6 +168,7 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
           <p className="mt-1 text-muted">{formatCairoDate(entry.assignedAt)} — {entry.unassignedAt ? formatCairoDate(entry.unassignedAt) : "Current assignment"}</p>
         </li>)}</ol>}
       </section>
+      {(isAdministrator || isCoordinator) && <ScheduleActivityHistory studentId={studentId} />}
     </>}
     </div>
   </PageShell>;

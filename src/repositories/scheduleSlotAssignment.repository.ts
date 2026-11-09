@@ -11,6 +11,8 @@ import { Course, type ICourseDocument } from "@/models/Course";
 import { CourseOffering, type ICourseOfferingDocument } from "@/models/CourseOffering";
 import { Schedule, type ScheduleDocument } from "@/models/Schedule";
 import type { ScheduleStatus } from "@/constants";
+import { scheduleActivityRepository } from "@/repositories/scheduleActivity.repository";
+import type { ScheduleActivityStaff } from "@/types/scheduleActivity.types";
 import type {
   AssignedSlotDTO,
   MarkReadyForReviewResult,
@@ -537,6 +539,7 @@ export class ScheduleSlotAssignmentRepository {
     studentId: string;
     termId: string;
     totalCreditHours: number;
+    staff?: ScheduleActivityStaff | null;
   }): Promise<ProcessScheduleResult> {
     await connectToDatabase();
     if (!Types.ObjectId.isValid(input.termId)) {
@@ -584,6 +587,19 @@ export class ScheduleSlotAssignmentRepository {
           { session }
         ).exec();
 
+        // Requirement 123: recorded in the same transaction as the status change.
+        await scheduleActivityRepository.record({
+          studentId: input.studentId,
+          scheduleId: String(schedule._id),
+          termId: input.termId,
+          action: "processSchedule",
+          scheduleVersion: schedule.version,
+          previousStatus: "readyForStudentReview",
+          newStatus: "processed",
+          staff: input.staff ?? null,
+          occurredAt: new Date(),
+        }, session);
+
         return schedule;
       });
 
@@ -610,6 +626,7 @@ export class ScheduleSlotAssignmentRepository {
     termId: string;
     reason: string;
     actorId?: string;
+    staff?: ScheduleActivityStaff | null;
   }): Promise<ReopenScheduleResult> {
     await connectToDatabase();
     if (!Types.ObjectId.isValid(input.termId)) {
@@ -652,21 +669,20 @@ export class ScheduleSlotAssignmentRepository {
           { session }
         ).exec();
 
-        try {
-          await mongoose.connection.collection("schedule_activity").insertOne(
-            {
-              studentId: input.studentId,
-              scheduleId: schedule._id,
-              action: "reopenSchedule",
-              reason: input.reason,
-              staffId: input.actorId ? new Types.ObjectId(input.actorId) : null,
-              timestamp: new Date(),
-            },
-            { session }
-          );
-        } catch {
-          // Continue if activity collection insert fails
-        }
+        // Requirement 123: recorded in the same transaction, with the version,
+        // staff details and reason the history must show.
+        await scheduleActivityRepository.record({
+          studentId: input.studentId,
+          scheduleId: String(schedule._id),
+          termId: input.termId,
+          action: "reopenSchedule",
+          scheduleVersion: schedule.version,
+          previousStatus: "processed",
+          newStatus: "reopened",
+          staff: input.staff ?? (input.actorId ? { id: input.actorId, fullName: "", email: "", role: "" } : null),
+          reopeningReason: input.reason,
+          occurredAt: new Date(),
+        }, session);
 
         return schedule;
       });
