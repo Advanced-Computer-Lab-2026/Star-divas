@@ -556,6 +556,8 @@ One document per mandatory course removal or deferral request submitted by an Ad
 
 ## extra_hours_requests
 
+Requirement 88 reader (10 November 2026): `GET /api/extra-hours/me` reads only the session owner's approved requests using this existing collection. It projects itemized stored approval prices and uses descending `{ submittedAt: -1, _id: -1 }` pagination. Recommended reader index: `{ studentId: 1, coordinatorDecision: 1, submittedAt: -1, _id: -1 }`, to provision explicitly with the approval writer; the read route never creates storage/indexes or mutates missing fields. Missing settlement state or inconsistent arithmetic is unavailable data, not a synthetic Awaiting Payment Choice state. No schema migration or shared data write was performed. See [Milestone 2](PROFILE-MILESTONE-2.md).
+
 One document per extra credit hours request submitted by an Advisor (requirements 83–88, 90–96). Non-probation students may request extra hours up to 34 total hours. Hours cost EGP 1,000 for repeated courses and EGP 800 for new courses. Coordinators approve or reject; upon approval, students choose to pay now (wallet/gateway) or defer to the next installment.
 
 ```js
