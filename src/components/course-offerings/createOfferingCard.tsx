@@ -872,8 +872,8 @@ export default function CreateOfferingCard({
                     className={`
                         grid transition-all
                         ${isBuilderOpen
-                            ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-500 ease-out mt-3"
-                            : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-500 ease-in-out mt-0"
+                            ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-[var(--motion-standard)] ease-[var(--motion-ease)] mt-3"
+                            : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-[var(--motion-standard)] ease-[var(--motion-ease)] mt-0"
                         }
                     `}
                 >
@@ -881,7 +881,7 @@ export default function CreateOfferingCard({
                         <div
                             className={`
                                 transition-opacity pb-1
-                                ${isBuilderOpen ? "opacity-100 duration-500" : "opacity-0 duration-500"}
+                                ${isBuilderOpen ? "opacity-100 duration-[var(--motion-standard)]" : "opacity-0 duration-[var(--motion-standard)]"}
                             `}
                         >
                             <SlotBuilderCard
@@ -902,7 +902,7 @@ export default function CreateOfferingCard({
                 <div
                     inert={isBuilderOpen}
                     className={`
-                        transition-all duration-300 ease-out mt-3
+                        transition-all duration-[var(--motion-slow)] ease-[var(--motion-ease)] mt-3
                         ${isBuilderOpen ? "opacity-0 pointer-events-none -translate-y-1 h-0 overflow-hidden mt-0" : "opacity-100 pointer-events-auto translate-y-0"}
                     `}
                 >

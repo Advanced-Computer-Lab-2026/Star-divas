@@ -28,6 +28,8 @@ export default function StaffCourseSlotsPanel({
   studentId,
 }: StaffCourseSlotsPanelProps) {
   const [terms, setTerms] = useState<TermOption[]>([]);
+  const [termsLoading, setTermsLoading] = useState(!propTermId);
+  const [termsError, setTermsError] = useState<string | null>(null);
   const [userSelectedTermId, setUserSelectedTermId] = useState<string>("");
   const selectedTermId = propTermId || userSelectedTermId;
 
@@ -40,11 +42,19 @@ export default function StaffCourseSlotsPanel({
   // Load terms when propTermId is not provided
   useEffect(() => {
     if (propTermId) return;
+    let isCancelled = false;
+    queueMicrotask(() => {
+      if (!isCancelled) { setTermsLoading(true); setTermsError(null); }
+    });
 
     fetch("/api/schedule-templates?meta=terms", { cache: "no-store", credentials: "same-origin" })
       .then(async (res) => {
         const json = await res.json().catch(() => null);
-        if (res.ok && Array.isArray(json?.data) && json.data.length > 0) {
+        if (isCancelled) return;
+        if (!res.ok || !Array.isArray(json?.data)) {
+          throw new Error("Unable to load academic terms.");
+        }
+        if (json.data.length > 0) {
           const termList: TermOption[] = json.data;
           setTerms(termList);
           setUserSelectedTermId((prev) => {
@@ -52,9 +62,15 @@ export default function StaffCourseSlotsPanel({
             return pickDefaultTerm(termList)?.id ?? termList[0]?.id ?? "";
           });
         }
+        setTermsLoading(false);
       })
-      .catch(() => {});
-  }, [propTermId]);
+      .catch(() => {
+        if (isCancelled) return;
+        setTermsLoading(false);
+        setTermsError("Unable to load academic terms. Check your connection and try again.");
+      });
+    return () => { isCancelled = true; };
+  }, [propTermId, reloadToken]);
 
   // Load published offerings for selectedTermId
   useEffect(() => {
@@ -103,6 +119,17 @@ export default function StaffCourseSlotsPanel({
   const handleRetry = () => {
     setReloadToken((prev) => prev + 1);
   };
+
+  if (!propTermId && termsLoading) return <Alert>Loading academic terms…</Alert>;
+  if (!propTermId && termsError) return <Alert tone="error" title="Academic terms unavailable">
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <span>{termsError}</span>
+      <SecondaryButton size="sm" onClick={handleRetry}>Retry academic terms</SecondaryButton>
+    </div>
+  </Alert>;
+  if (!propTermId && terms.length === 0) return <EmptyState title="No academic terms">
+    Course offerings appear here after an Administrator creates an academic term.
+  </EmptyState>;
 
   if (isLoading && offerings.length === 0) {
     return <Alert tone="neutral">Loading course offerings for this term…</Alert>;
@@ -163,14 +190,14 @@ export default function StaffCourseSlotsPanel({
         inert={!selectedOfferingId}
         className={`grid transition-all ${
           selectedOfferingId
-            ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-500 ease-out"
-            : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-800 ease-in-out"
+            ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-[var(--motion-standard)] ease-[var(--motion-ease)]"
+            : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-[var(--motion-standard)] ease-[var(--motion-ease)]"
         }`}
       >
         <div className="overflow-hidden">
           <div
             className={`transition-opacity ${
-              selectedOfferingId ? "opacity-100 duration-500" : "opacity-0 duration-500"
+              selectedOfferingId ? "opacity-100 duration-[var(--motion-standard)]" : "opacity-0 duration-[var(--motion-standard)]"
             }`}
           >
             {selectedOfferingId ? (

@@ -548,8 +548,13 @@ export class ScheduleSlotAssignmentRepository {
 
     try {
       const updatedSchedule = await session.withTransaction(async () => {
+        // Request submission also writes the schedule, so concurrent submission
+        // and processing conflict and retry against the latest pending state.
+        const pending = await mongoose.connection.collection("slot_change_requests")
+          .countDocuments({ studentId: input.studentId, term: { $in: [termObjectId, input.termId] }, status: "pending" }, { session });
+        if (pending) throw new SlotReservationConflictError("Resolve all pending slot-change requests before processing this schedule.");
         const schedule = await Schedule.findOneAndUpdate(
-          { studentId: input.studentId, term: termObjectId },
+          { studentId: input.studentId, term: termObjectId, status: "readyForStudentReview" },
           {
             $set: {
               status: "processed",

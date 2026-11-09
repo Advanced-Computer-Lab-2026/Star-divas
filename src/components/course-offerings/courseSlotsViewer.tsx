@@ -173,10 +173,10 @@ export default function CourseSlotsViewer({
   return (
     <div
       className={cx(
-        "space-y-6 rounded-md border border-hairline bg-canvas p-6 transition-all duration-300 ease-out",
+        "space-y-6 rounded-md border border-hairline bg-canvas p-6 transition-all duration-[var(--motion-slow)] ease-[var(--motion-ease)]",
         fadeState === "fading-out"
-          ? "opacity-0 -translate-y-1 duration-200 ease-in pointer-events-none"
-          : "opacity-100 translate-y-0 duration-300 ease-out",
+          ? "opacity-0 -translate-y-1 duration-[var(--motion-standard)] ease-[var(--motion-ease)] pointer-events-none"
+          : "opacity-100 translate-y-0 duration-[var(--motion-slow)] ease-[var(--motion-ease)]",
         className
       )}
     >
@@ -423,7 +423,7 @@ export default function CourseSlotsViewer({
                   >
                     <div
                       className={cx(
-                        "h-full transition-all duration-300",
+                        "h-full transition-all duration-[var(--motion-slow)]",
                         hasSeats ? "bg-success" : "bg-border-strong"
                       )}
                       style={{ width: `${Math.min(100, slot.utilizationPercent)}%` }}

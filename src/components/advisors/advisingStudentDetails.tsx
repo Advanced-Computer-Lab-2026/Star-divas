@@ -150,7 +150,7 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
           <p className="mt-2 text-sm text-body">{Array.isArray(codes) && codes.length ? codes.join(", ") : "None recorded"}</p>
         </div>)}</div>
         <h3 className="text-base font-medium text-ink">Completed course attempts</h3>
-        <div className="overflow-x-auto rounded-md border border-hairline">
+        <div role="region" aria-label="Advisor assignment history" tabIndex={0} className="overflow-x-auto rounded-md border border-hairline">
           <table className="w-full border-collapse text-left text-sm"><caption className="sr-only">Completed course attempts</caption>
             <thead className="bg-surface-soft text-muted"><tr>{["Course", "Grade", "Academic year", "Season"].map(label => <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium" key={label}>{label}</th>)}</tr></thead>
             <tbody className="divide-y divide-hairline">{student.academicRecord?.completed?.map((attempt, index) => <tr key={`${attempt.code}-${attempt.academicYear}-${attempt.season}-${index}`}>

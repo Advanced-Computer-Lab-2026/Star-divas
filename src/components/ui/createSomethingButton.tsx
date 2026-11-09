@@ -97,10 +97,11 @@ export default function CreateSomethingButton({
         <button
             type={type}
             disabled={isButtonDisabled}
+            aria-busy={isLoading || undefined}
             className={cx(
-                "inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-lg px-6 py-4",
+                "inline-flex min-h-12 min-w-0 max-w-full items-center justify-center gap-2 rounded-lg px-6 py-4 text-center",
                 "bg-primary text-base font-medium leading-none text-on-primary",
-                "cursor-pointer select-none transition-colors duration-150 ease-in-out",
+                "cursor-pointer select-none transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)]",
                 "active:bg-primary-active",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border focus-visible:ring-offset-2",
                 "disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-50",

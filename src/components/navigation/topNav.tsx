@@ -19,6 +19,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
     const [isSigningOut, setIsSigningOut] = useState(false);
     const dialogRef = useRef<HTMLDialogElement>(null);
     const isAuthPage = (AUTH_PATHS as readonly string[]).includes(pathname);
+    const menuOnly = viewer?.role === "coordinator";
     const navigation = viewer ? navigationForRole(viewer.role, pathname) : {
         homeHref: "/", portalLabel: "University Portal", links: [],
     };
@@ -69,11 +70,12 @@ export default function TopNav({ className = "" }: TopNavProps) {
     }, [isMobileMenuOpen, isAuthPage]);
 
     useEffect(() => {
+        if (menuOnly) return;
         const desktop = window.matchMedia("(min-width: 1280px)");
         const onChange = () => { if (desktop.matches) setIsMobileMenuOpen(false); };
         desktop.addEventListener("change", onChange);
         return () => desktop.removeEventListener("change", onChange);
-    }, []);
+    }, [menuOnly]);
 
     if (isAuthPage) return null;
 
@@ -86,7 +88,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
                     <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-primary text-sm font-medium text-on-primary">G</span>
                     <span>GUC Advising</span>
                 </Link>
-                <nav className="ml-6 hidden items-center gap-4 xl:flex" aria-label="Main Navigation">
+                <nav className={menuOnly ? "hidden" : "ml-6 hidden items-center gap-4 xl:flex"} aria-label="Main Navigation">
                     {navigation.links.map(link => <Link key={link.href} href={link.href}
                         aria-current={isCurrent(link.href) ? "page" : undefined}
                         className={`flex min-h-11 items-center whitespace-nowrap text-sm active:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border ${isCurrent(link.href) ? "font-medium text-ink" : "font-normal text-muted"}`}>
@@ -94,11 +96,11 @@ export default function TopNav({ className = "" }: TopNavProps) {
                     </Link>)}
                 </nav>
             </div>
-            <div className="hidden items-center gap-4 xl:flex">
+            <div className={menuOnly ? "hidden" : "hidden items-center gap-4 xl:flex"}>
                 {viewer ? <StatusBadge>{navigation.portalLabel}</StatusBadge> : null}
                 <SecondaryButton size="sm" onClick={signOut} disabled={isSigningOut}>{isSigningOut ? "Signing out…" : "Sign out"}</SecondaryButton>
             </div>
-            <div className="xl:hidden">
+            <div className={menuOnly ? undefined : "xl:hidden"}>
                 <IconButton label="Open navigation menu" aria-expanded={isMobileMenuOpen} aria-controls="mobile-navigation" onClick={() => setIsMobileMenuOpen(true)}>
                     <MenuIcon open={false} />
                 </IconButton>

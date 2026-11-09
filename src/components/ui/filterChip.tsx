@@ -19,7 +19,7 @@ export default function FilterChip({
             type={type}
             className={cx(
                 "inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border px-4 py-2 text-sm",
-                "cursor-pointer select-none transition-colors duration-150",
+                "cursor-pointer select-none transition-colors duration-[var(--motion-fast)]",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border",
                 "disabled:cursor-not-allowed disabled:text-border-strong",
                 selected

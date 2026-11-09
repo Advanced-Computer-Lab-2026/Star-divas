@@ -207,7 +207,7 @@ export default function StudentDirectoryTable({
 
               <td className={CELL}>
                 <div className="flex flex-col items-start gap-2">
-                  {student.studentType === "normalStudent" && (
+                  {workspace === "coordinator" && student.studentType === "normalStudent" && (
                     <SecondaryButton
                       size="sm"
                       className="whitespace-nowrap"

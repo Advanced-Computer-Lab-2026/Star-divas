@@ -23,7 +23,7 @@ export default async function AdminStudentSchedulePage({
           title="Course slots & remaining capacities"
           description="Select a chosen course to inspect its available lecture, tutorial, and lab slots with real-time seat capacities."
         />
-        <StaffCourseSlotsPanel termId={termId} studentId={studentId} />
+        <StaffCourseSlotsPanel termId={termId} />
       </section>
     </StudentScheduleScreen>
   );

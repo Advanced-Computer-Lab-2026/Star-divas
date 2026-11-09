@@ -356,6 +356,8 @@ Compound unique lookup index is `{ term: 1, major: 1, semester: 1, studyGroup: 1
 
 One document per student weekly schedule per academic term (requirements 30–33, 48, 60, 62, 74, 76–82). Normal students receive an automatically processed schedule from their group template. Advising students follow a managed workflow (`draft` → `readyForStudentReview` → `processed` → `reopened`). Reopening increments `version` and requires `reopenReason`.
 
+6 Nov permission correction, approved after the full-workbook review: only Coordinators write standard templates or assign normal-student groups (28–30); only Advisors/Coordinators perform the six advising slot/lifecycle mutations (76–82). Administrators retain read access under 31, including template/term lookup reads. `WeeklySchedule.canEditSchedule` is a server-derived DTO capability, not a stored permission or schema field. The specific Administrator/Coordinator extra-hours reversal transaction under 102 still performs its required related schedule cleanup. Historical schedule activity with an Administrator actor remains readable; no historical data, model field or index changed for this correction.
+
 ```js
 {
   studentId: "64-12345",
@@ -453,6 +455,10 @@ One document per normal student whole-schedule swap request (requirements 34–3
 
 A student may have at most one active (`status: "open"`) request per term. All uncompleted requests expire after `terms.swapDeadline`.
 
+Implementation (5 Nov 2026): `ScheduleSwapRequest` registers `schedule_swap_requests`. A unique partial index on `{ requesterStudentId, term }` where `status: open` enforces one active request. Open browsing uses an explicit anonymous DTO. History is available to both participants; `matchedGroup` (nullable Number) captures the accepter's original group so later schedule changes do not erase the completed exchange's group details. Expired status is calculated from the current inclusive Cairo deadline on request and directory reads without GET writes; an expired row may remain stored as `open`, and submission/completion always recheck the term deadline. If an accepter has their own open request, completion marks it `withdrawn` in the same transaction (user-approved policy).
+
+Swapping exchanges both schedules' entire `assignedSlots` and `studyGroup`, increments both versions and synchronizes `users.studyGroup`. Per-slot counts remain unchanged because this is a two-person exchange, even for full/shared meetings. Transactional term/offering revision writes serialize against deadline/publication changes, and user revision writes serialize against reassignment/account changes. No subjects or credit totals change.
+
 ## slot_change_requests
 
 One document per advising-student slot-change request (requirements 40–48). Available while an advising schedule is `readyForStudentReview` and before `terms.advisingDeadline`. The student requests changing one assigned slot and can include an optional preference note. Advisors and Coordinators review alternative slots against capacity and timetable clashes. Approval atomically updates both slot capacities and the student's schedule.
@@ -499,6 +505,14 @@ One document per advising-student slot-change request (requirements 40–48). Av
 | `resolvedAt` | Decision timestamp. |
 
 A schedule cannot be processed while any slot-change request for the student remains `pending` (requirement 81).
+
+Implementation (5 Nov 2026): `SlotChangeRequest` registers `slot_change_requests`, with a unique partial pending index on `{ studentId, term, courseCode, currentSlotId }` and staff status/date/Advisor lookup indexes. `courseCode` disambiguates slot identifiers belonging to different offerings. A missing assigned Advisor is recorded as `null`; Coordinators can still review the request. Staff authorization uses the student's **current** assigned Advisor, while `advisorId` preserves the submission-time Advisor for filtering/history.
+
+6 Nov read-contract clarification: the details DTO enriches the stored original/replacement slot IDs with their currently published offering definitions and the resolver's display name when available. It does not add persisted meeting snapshots or rewrite past decisions. Missing/unpublished definitions remain unavailable rather than fabricated. The weekly reader also projects existing deadline fields to derive request availability; no collection/schema migration is introduced.
+
+Submission records the existing slot, course, component and offering server-side and increments the schedule version to serialize with processing; it changes no timetable or seat. Approval validates the full review-ready timetable, exact same-course/component replacement, published offering, Cairo deadline, current assignment and capacity, then releases the old seat, reserves the new seat, replaces one meeting, increments the schedule version and resolves the request in one transaction. `assignedSlots.extraHoursRequestId` is retained. The schedule remains `readyForStudentReview`. Pending withdrawal/rejection remain possible after the deadline because neither changes the timetable. Processing rechecks pending requests **inside** its transaction. Search is literal and case-insensitive across student ID/name/course, filters combine, submission-date bounds use Cairo calendar dates, and pages contain at most 20 records.
+
+`npm run test:schedule-requests:persistence` is explicitly opt-in: with `SCHEDULE_REQUEST_TEST_CONFIRM=isolated-database` and a supplied `MONGODB_URI`, it replaces only the URI's database name with a freshly generated `acl_req_test_<UUID>` name, checks the target, tests real transactional races/rollback and deletes only that temporary database. `SCHEDULE_REQUEST_BROWSER=1` also starts a production server against that same isolated database and tests real login/UI flows. It never seeds the source database; outbound SMTP is disabled in the browser test server.
 
 ## mandatory_course_removal_requests
 

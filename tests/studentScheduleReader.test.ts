@@ -102,6 +102,18 @@ test("requirements 31-33 return the complete weekly view, unique credits, and se
   assert.deepEqual(result.registeredCourses?.[0].assignedSlots.map((slot) => slot.type), ["lecture", "tutorial"]);
 });
 
+test("student action availability uses inclusive Cairo deadlines and fails closed when the date is missing", async () => {
+  const repo = new FakeRepository();
+  repo.findTerm = async () => ({ ...term, swapDeadline: "2026-11-06", advisingDeadline: "2026-11-15" });
+  const service = new ScheduleService(repo);
+  const open = await service.getWeeklySchedule(normalViewer, { term: term.id }, new Date("2026-11-06T21:59:59Z"));
+  const closed = await service.getWeeklySchedule(normalViewer, { term: term.id }, new Date("2026-11-06T22:00:00Z"));
+  assert.deepEqual(open.requestWindow, { deadline: "2026-11-06", isOpen: true });
+  assert.deepEqual(closed.requestWindow, { deadline: "2026-11-06", isOpen: false });
+  repo.findTerm = async () => term;
+  assert.deepEqual((await service.getWeeklySchedule(normalViewer, { term: term.id })).requestWindow, { deadline: null, isOpen: false });
+});
+
 test("a student cannot read another student's schedule", async () => {
   const service = new ScheduleService(new FakeRepository());
   await assert.rejects(
@@ -160,6 +172,20 @@ test("staff can inspect an advising draft without receiving student-only credit 
   assert.equal(result.isStaffView, true);
   assert.equal(result.registeredCourses, undefined);
   assert.equal(result.eligibleSwapGroups, undefined);
+});
+
+test("requirement 31 keeps Administrator schedule reads available without editing capability", async () => {
+  const student: ScheduleStudent = { ...normalStudent, role: "advisingStudent" };
+  for (const status of ["draft", "readyForStudentReview", "processed", "reopened"] as const) {
+    const service = new ScheduleService(new FakeRepository(student, schedule({ studentType: "advisingStudent", studyGroup: null, status })));
+    for (const role of ["administrator", "advisor", "coordinator"] as const) {
+      const result = await service.getWeeklySchedule({ ...normalViewer, role, inAdvisingSystem: true }, { studentId: student.studentId, term: term.id });
+      assert.equal(result.isStaffView, true);
+      assert.equal(result.canEditSchedule, role !== "administrator");
+    }
+  }
+  const normal = await new ScheduleService(new FakeRepository()).getWeeklySchedule(normalViewer, { term: term.id });
+  assert.equal(normal.canEditSchedule, false);
 });
 
 test("requirement 32 rejects a stored total that disagrees with canonical course hours", async () => {

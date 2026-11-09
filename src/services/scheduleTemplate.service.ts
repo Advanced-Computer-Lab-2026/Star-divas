@@ -73,13 +73,13 @@ export class ScheduleTemplateService {
     input: CreateScheduleTemplateInput,
     actor: IUserDocument | null
   ): Promise<ScheduleTemplateDetail> {
-    // 1. Authorization: Only coordinators and administrators can create standard schedule templates
+    // 1. Requirement 28: Only coordinators can create standard schedule templates
     if (!actor) {
       throw new ScheduleTemplateAuthenticationError("Sign in to create a schedule template.");
     }
-    if (actor.role !== "coordinator" && actor.role !== "administrator") {
+    if (actor.role !== "coordinator") {
       throw new ScheduleTemplateAuthorizationError(
-        "Only coordinators and administrators can create standard schedule templates."
+        "Only coordinators can create standard schedule templates."
       );
     }
 
@@ -150,7 +150,7 @@ export class ScheduleTemplateService {
     if (!actor) {
       throw new ScheduleTemplateAuthenticationError("Sign in to update a schedule template.");
     }
-    if (actor.role !== "coordinator" && actor.role !== "administrator") {
+    if (actor.role !== "coordinator") {
       throw new ScheduleTemplateAuthorizationError(
         "You are not authorized to update schedule templates."
       );
@@ -232,7 +232,7 @@ export class ScheduleTemplateService {
     if (!actor) {
       throw new ScheduleTemplateAuthenticationError("Sign in to delete a schedule template.");
     }
-    if (actor.role !== "coordinator" && actor.role !== "administrator") {
+    if (actor.role !== "coordinator") {
       throw new ScheduleTemplateAuthorizationError(
         "You are not authorized to delete schedule templates."
       );

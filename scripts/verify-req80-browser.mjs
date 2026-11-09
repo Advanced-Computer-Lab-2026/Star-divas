@@ -126,13 +126,13 @@ async function runBrowserTests() {
     await advisorPage.waitForSelector("text=Assign CSEN 701", { timeout: 10000 });
     console.log("[Advisor] Assigning all required slots for CSEN 701...");
 
-    await advisorPage.locator('[role="radiogroup"][aria-label="Select lecture slot"] button[role="radio"]').first().click();
+    await advisorPage.locator('[role="group"][aria-label="Select lecture slot"] button[aria-pressed]').first().click();
     await advisorPage.waitForTimeout(200);
 
-    await advisorPage.locator('[role="radiogroup"][aria-label="Select tutorial slot"] button[role="radio"]').first().click();
+    await advisorPage.locator('[role="group"][aria-label="Select tutorial slot"] button[aria-pressed]').first().click();
     await advisorPage.waitForTimeout(200);
 
-    await advisorPage.locator('[role="radiogroup"][aria-label="Select lab slot"] button[role="radio"]').first().click();
+    await advisorPage.locator('[role="group"][aria-label="Select lab slot"] button[aria-pressed]').first().click();
     await advisorPage.waitForTimeout(200);
 
     const assignBtn = advisorPage.locator('button:has-text("Assign slots to student")');

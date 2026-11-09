@@ -42,6 +42,15 @@ function createMockTerm(id: string): ITermDocument {
   } as unknown as ITermDocument;
 }
 
+test("requirements 28–31 deny Administrator template mutations before reading or writing data", async () => {
+  const service = new ScheduleTemplateService({} as ScheduleTemplateRepository, {} as TermRepository, {} as CourseOfferingRepository);
+  const actor = createMockActor("administrator");
+  const id = new Types.ObjectId().toString();
+  await assert.rejects(() => service.createScheduleTemplate({ term: id, major: "CS", semester: 7, studyGroup: 1, slots: [] }, actor), ScheduleTemplateAuthorizationError);
+  await assert.rejects(() => service.updateScheduleTemplate(id, { isPublished: true }, actor), ScheduleTemplateAuthorizationError);
+  await assert.rejects(() => service.deleteScheduleTemplate(id, actor), ScheduleTemplateAuthorizationError);
+});
+
 function createMockOffering(termId: string, courseCode: string, isPublished = true): ICourseOfferingDocument {
   return {
     _id: new Types.ObjectId(),
@@ -275,7 +284,7 @@ test("Requirement 28: Service business rules", async (t) => {
     );
   });
 
-  await t.test("Denies non-coordinator/admin roles with ScheduleTemplateAuthorizationError", async () => {
+  await t.test("Denies non-coordinator roles with ScheduleTemplateAuthorizationError", async () => {
     const service = setupService({});
     const student = createMockActor("normalStudent");
 
@@ -587,7 +596,7 @@ test("Requirement 29: Service business rules (Update schedule template)", async 
     );
   });
 
-  await t.test("Denies non-coordinator/admin roles with ScheduleTemplateAuthorizationError", async () => {
+  await t.test("Denies non-coordinator roles with ScheduleTemplateAuthorizationError", async () => {
     const service = setupServiceForUpdate({ exists: true });
     const student = createMockActor("normalStudent");
 
@@ -756,10 +765,10 @@ test("Schedule template deletion: Service business rules", async (t) => {
     assert.deepEqual(calls.countArgs, [[termId, "CS", 7, 1]]);
   });
 
-  await t.test("Administrator can delete an unused template", async () => {
-    const { service } = setupServiceForDelete({});
-    const result = await service.deleteScheduleTemplate(templateId, createMockActor("administrator"));
-    assert.equal(result.id, templateId);
+  await t.test("Administrator cannot delete an unused template", async () => {
+    const { service, calls } = setupServiceForDelete({});
+    await assert.rejects(() => service.deleteScheduleTemplate(templateId, createMockActor("administrator")), ScheduleTemplateAuthorizationError);
+    assert.equal(calls.deleted.length, 0);
   });
 
   await t.test("Denies unauthenticated request", async () => {

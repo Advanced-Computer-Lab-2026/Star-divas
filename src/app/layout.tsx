@@ -9,6 +9,11 @@ export const metadata: Metadata = {
     template: "%s | University Schedule Management System",
   },
   description: "Centralized GUC academic advising and schedule management portal.",
+  openGraph: {
+    title: "GUC Advising",
+    description: "Academic advising, course schedules and student requests in one place.",
+    type: "website",
+  },
 };
 
 // Every page belongs to a signed-in user, so none is prerendered or stored by
@@ -24,9 +29,10 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col font-sans bg-canvas text-body">
+        <a href="#main-content" className="skip-link">Skip to main content</a>
         <ScrollToTop />
         <TopNav />
-        <div className="flex-1">{children}</div>
+        <div className="min-w-0 flex-1">{children}</div>
       </body>
     </html>
   );
