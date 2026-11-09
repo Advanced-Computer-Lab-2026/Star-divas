@@ -9,16 +9,16 @@ export interface IconButtonProps
     /** Accessible name; icon buttons have no visible text. */
     label: string;
     /**
-     * - `md`: `button-icon-circular` (40px, hairline outline)
-     * - `sm`: 32px borderless variant for controls nested inside tags
+     * - `md`: 44px circular control with a hairline outline
+     * - `sm`: 44px borderless variant for controls nested inside tags
      */
     size?: IconButtonSize;
     tone?: IconButtonTone;
 }
 
 const SIZE_STYLES: Record<IconButtonSize, string> = {
-    md: "h-10 w-10",
-    sm: "h-8 w-8",
+    md: "h-11 w-11",
+    sm: "h-11 w-11",
 };
 
 const SIZE_BORDER: Record<IconButtonSize, string> = {
@@ -47,7 +47,7 @@ export default function IconButton({
             title={label}
             className={cx(
                 "inline-flex shrink-0 items-center justify-center rounded-full",
-                "cursor-pointer select-none transition-colors duration-150",
+                "cursor-pointer select-none transition-colors duration-[var(--motion-fast)]",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border",
                 "disabled:cursor-not-allowed",
                 SIZE_STYLES[size],

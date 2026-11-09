@@ -98,19 +98,19 @@ async function runBrowserTests() {
     console.log("[Advisor] Assign CSEN 701 form is active. Selecting component slots...");
 
     // Select Lecture slot
-    const lectureRadio = advisorPage.locator('[role="radiogroup"][aria-label="Select lecture slot"] button[role="radio"]').first();
+    const lectureRadio = advisorPage.locator('[role="group"][aria-label="Select lecture slot"] button[aria-pressed]').first();
     await lectureRadio.click();
     await advisorPage.waitForTimeout(300);
     console.log("[Advisor] Selected Lecture slot Group 1");
 
     // Select Tutorial slot
-    const tutorialRadio = advisorPage.locator('[role="radiogroup"][aria-label="Select tutorial slot"] button[role="radio"]').first();
+    const tutorialRadio = advisorPage.locator('[role="group"][aria-label="Select tutorial slot"] button[aria-pressed]').first();
     await tutorialRadio.click();
     await advisorPage.waitForTimeout(300);
     console.log("[Advisor] Selected Tutorial slot Group 1");
 
     // Select Lab slot
-    const labRadio = advisorPage.locator('[role="radiogroup"][aria-label="Select lab slot"] button[role="radio"]').first();
+    const labRadio = advisorPage.locator('[role="group"][aria-label="Select lab slot"] button[aria-pressed]').first();
     await labRadio.click();
     await advisorPage.waitForTimeout(300);
     console.log("[Advisor] Selected Lab slot Group 1");

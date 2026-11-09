@@ -255,14 +255,14 @@ export default function CoordinatorCourseOfferingsPage() {
           inert={!selectedOfferingId}
           className={`grid transition-all ${
             selectedOfferingId
-              ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-500 ease-out"
-              : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-800 ease-in-out"
+              ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-[var(--motion-standard)] ease-[var(--motion-ease)]"
+              : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-[var(--motion-standard)] ease-[var(--motion-ease)]"
           }`}
         >
           <div className="overflow-hidden">
             <div
               className={`transition-opacity ${
-                selectedOfferingId ? "opacity-100 duration-500" : "opacity-0 duration-500"
+                selectedOfferingId ? "opacity-100 duration-[var(--motion-standard)]" : "opacity-0 duration-[var(--motion-standard)]"
               }`}
             >
               {selectedOfferingId ? (

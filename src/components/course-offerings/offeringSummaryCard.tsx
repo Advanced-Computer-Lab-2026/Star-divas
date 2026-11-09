@@ -119,7 +119,7 @@ export default function OfferingSummaryCard({
     return (
         <div
             className={cx(
-                "w-full rounded-md border text-left transition-colors duration-150 ease-out overflow-hidden",
+                "w-full rounded-md border text-left transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] overflow-hidden",
                 isExpanded
                     ? "border-border-strong bg-surface-soft"
                     : "border-hairline bg-canvas active:bg-surface-soft",
@@ -146,7 +146,7 @@ export default function OfferingSummaryCard({
                         </span>
                         <div
                             className={cx(
-                                "flex items-center justify-center w-8 h-8 rounded-full border border-hairline bg-surface-soft text-muted transition-transform duration-200",
+                                "flex items-center justify-center w-8 h-8 rounded-full border border-hairline bg-surface-soft text-muted transition-transform duration-[var(--motion-standard)]",
                                 isExpanded && "rotate-180 bg-canvas text-ink border-border-strong"
                             )}
                             aria-hidden="true"
@@ -185,8 +185,8 @@ export default function OfferingSummaryCard({
                 className={`
                     grid transition-all
                     ${isExpanded
-                        ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-500 ease-out"
-                        : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-500 ease-in-out"
+                        ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-[var(--motion-standard)] ease-[var(--motion-ease)]"
+                        : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-[var(--motion-standard)] ease-[var(--motion-ease)]"
                     }
                 `}
             >
@@ -194,7 +194,7 @@ export default function OfferingSummaryCard({
                     <div
                         className={`
                             border-t border-hairline bg-canvas p-6 space-y-6 transition-opacity
-                            ${isExpanded ? "opacity-100 duration-500" : "opacity-0 duration-500"}
+                            ${isExpanded ? "opacity-100 duration-[var(--motion-standard)]" : "opacity-0 duration-[var(--motion-standard)]"}
                         `}
                     >
                         {deleteError ? (

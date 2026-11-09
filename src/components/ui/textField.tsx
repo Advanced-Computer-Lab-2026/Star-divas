@@ -55,7 +55,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
         const message = error || helperText;
 
         return (
-            <div className="flex flex-col w-full text-left">
+            <div className="flex min-w-0 flex-col w-full text-left">
                 {label ? (
                     <label
                         htmlFor={inputId}
@@ -76,13 +76,13 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
             w-full h-11 px-4 py-3
             bg-canvas text-ink text-sm
             rounded-sm border
-            transition-all duration-150 ease-in-out
-            placeholder:text-border-strong
+            transition-all duration-[var(--motion-fast)] ease-[var(--motion-ease)]
+            placeholder:text-muted
             focus:outline-none
             disabled:bg-surface-soft disabled:text-muted disabled:cursor-not-allowed
             ${error
                             ? "border-error-border focus:border-error-border focus:ring-1 focus:ring-error-border"
-                            : "border-hairline focus:border-info-border focus:ring-1 focus:ring-info-border"
+                            : "border-border-strong focus:border-info-border focus:ring-1 focus:ring-info-border"
                         }
             ${trailing ? "pr-16" : ""}
             ${className}

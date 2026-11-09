@@ -108,13 +108,13 @@ async function runBrowserTests() {
     await advisorPage.waitForSelector("text=Assign CSEN 701", { timeout: 10000 });
     console.log("[Advisor] Assigning initial slots for CSEN 701...");
 
-    await advisorPage.locator('[role="radiogroup"][aria-label="Select lecture slot"] button[role="radio"]').first().click();
+    await advisorPage.locator('[role="group"][aria-label="Select lecture slot"] button[aria-pressed]').first().click();
     await advisorPage.waitForTimeout(300);
 
-    await advisorPage.locator('[role="radiogroup"][aria-label="Select tutorial slot"] button[role="radio"]').first().click();
+    await advisorPage.locator('[role="group"][aria-label="Select tutorial slot"] button[aria-pressed]').first().click();
     await advisorPage.waitForTimeout(300);
 
-    await advisorPage.locator('[role="radiogroup"][aria-label="Select lab slot"] button[role="radio"]').first().click();
+    await advisorPage.locator('[role="group"][aria-label="Select lab slot"] button[aria-pressed]').first().click();
     await advisorPage.waitForTimeout(300);
 
     const assignBtn = advisorPage.locator('button:has-text("Assign slots to student")');
@@ -140,7 +140,7 @@ async function runBrowserTests() {
     console.log("[Advisor] Replacement slot selection workspace is active.");
 
     // Pick an alternative tutorial slot
-    const altTutorialRadio = advisorPage.locator('[role="radiogroup"][aria-label="Select replacement tutorial slot"] button[role="radio"]').first();
+    const altTutorialRadio = advisorPage.locator('[role="group"][aria-label="Select replacement tutorial slot"] button[aria-pressed]').first();
     const hasAlt = await altTutorialRadio.count();
     assert(hasAlt > 0, "At least one alternative tutorial slot must be available");
     await altTutorialRadio.click();

@@ -208,6 +208,19 @@ test("schedule requests: real MongoDB atomicity, final-seat races, filters and p
   });
 
   if (process.env.SCHEDULE_REQUEST_BROWSER === "1") {
+    if (process.env.UI_UPGRADE_QA === "1") {
+      // Populate academic screens only inside this owned, disposable database.
+      await Course.insertMany(["CSEN 701", "CSEN 801"].map((code, index) => ({
+        code, title: index === 0 ? "Academic QA Foundations" : "Academic QA Elective",
+        lectureHours: 2, tutorialHours: 2, labHours: 0, totalHours: 4, creditHours: 4,
+        courseType: "core", faculty: "MET", placements: [{ major: "CS", semester: index + 5 }], offeringSeasons: ["Winter"],
+      })));
+      await User.updateMany({ role: "advisingStudent" }, { $set: {
+        gpa: 1.7,
+        academicRecord: { completedHours: 4, completed: [{ code: "CSEN 701", grade: "A", academicYear: "2025/2026", season: "Winter" }],
+          current: ["CSEN 901"], remaining: ["CSEN 801"], failed: [], unattended: [] },
+      } });
+    }
     const { verifyScheduleRequestBrowser } = await import("./support/scheduleRequestBrowser");
     await t.test("production browser role flows and responsive layouts", async () => {
       await verifyScheduleRequestBrowser({ people, password, term: String(termId), losingStudent, losingRequest, normalPartnerIndex,

@@ -227,6 +227,10 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     await admin.goto("/admin/students");
     await admin.getByRole("link", { name: /^Open student/ }).first().waitFor();
     assert.equal(await admin.getByRole("button", { name: /^(Assign|Reassign) group$/ }).count(), 0, "Admin directory has no assignment actions");
+    if (process.env.UI_UPGRADE_QA === "1") {
+      const { verifyUiUpgradeBrowser } = await import("./uiUpgradeBrowser");
+      await verifyUiUpgradeBrowser({ browser, base, signIn, fixture });
+    }
     assert.deepEqual(errors, [], "Browser must have no uncaught client errors");
   } catch (error) {
     // Keep connection strings/passwords out of test output, including server diagnostics.
