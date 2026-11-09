@@ -15,6 +15,7 @@ export interface ApprovedExtraHours {
   settlementStatus: SettlementStatus;
   paymentChoice: ExtraHoursPaymentChoice | null;
   paymentChoiceVersion: number;
+  gatewayPending?: boolean;
 }
 
 export interface ExtraHoursChoiceInput { choice: ExtraHoursPaymentChoice; expectedVersion: number }

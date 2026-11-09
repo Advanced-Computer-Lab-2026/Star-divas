@@ -5,12 +5,14 @@ import Alert from "@/components/ui/alert";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import type { ExtraHoursPaymentChoice } from "@/constants";
 import type { ApprovedExtraHours } from "@/types/studentExtraHours.types";
+import ExtraHoursPaymentActions from "./extraHoursPaymentActions";
 
 export default function ExtraHoursPaymentChoiceForm({ request }: { request: ApprovedExtraHours }) {
   const group = useId();
   const [choice, setChoice] = useState<ExtraHoursPaymentChoice | null>(request.paymentChoice);
   const [saved, setSaved] = useState({ choice: request.paymentChoice, version: request.paymentChoiceVersion });
   const [busy, setBusy] = useState(false);
+  const [paymentLocked, setPaymentLocked] = useState(Boolean(request.gatewayPending));
   const [feedback, setFeedback] = useState<{ error: boolean; message: string; status?: number } | null>(null);
   if (request.settlementStatus !== "awaitingPaymentChoice" || request.settlementOption !== null) return null;
   async function save(event: React.FormEvent) {
@@ -32,8 +34,8 @@ export default function ExtraHoursPaymentChoiceForm({ request }: { request: Appr
       setFeedback({ error: true, message: "Unable to save your choice. Check your connection and refresh the requests before retrying." });
     } finally { setBusy(false); }
   }
-  return <form onSubmit={save} className="space-y-4 border-t border-hairline pt-4" aria-busy={busy}>
-    <fieldset disabled={busy || feedback?.status === 409 || feedback?.status === 401 || feedback?.status === 403} className="space-y-3">
+  return <div className="space-y-4"><form onSubmit={save} className="space-y-4 border-t border-hairline pt-4" aria-busy={busy}>
+    <fieldset disabled={busy || paymentLocked || feedback?.status === 409 || feedback?.status === 401 || feedback?.status === 403} className="space-y-3">
       <legend className="text-base font-medium text-ink">How would you like to settle this request?</legend>
       <p id={group + "-help"} className="text-sm text-muted">Choose an option first. Your request stays awaiting payment choice until payment or installment confirmation is completed.</p>
       {([
@@ -49,5 +51,7 @@ export default function ExtraHoursPaymentChoiceForm({ request }: { request: Appr
     {saved.choice && <p className="text-sm text-body">Saved choice: {saved.choice === "payNow" ? "Pay now" : "Next university installment"}. No charge confirmed.</p>}
     {feedback && <Alert tone={feedback.error ? "error" : "success"}>{feedback.message}</Alert>}
     {feedback?.status === 401 && <Link href="/login" className={secondaryButtonClasses({ size: "sm" })}>Sign in</Link>}
-  </form>;
+  </form>
+    <ExtraHoursPaymentActions key={saved.version} request={{ ...request, paymentChoice: saved.choice, paymentChoiceVersion: saved.version }} onLockChange={setPaymentLocked} />
+  </div>;
 }

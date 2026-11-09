@@ -3,10 +3,12 @@ import type { ApprovedExtraHours } from "@/types/studentExtraHours.types";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 import { formatWalletAmount } from "@/utils/wallet.utils";
 import ExtraHoursPaymentChoiceForm from "./extraHoursPaymentChoice";
+import Alert from "@/components/ui/alert";
 
 export default function ApprovedExtraHoursCard({ request }: { request: ApprovedExtraHours }) {
   return <article className="min-w-0 space-y-4 rounded-md border border-hairline bg-canvas p-6">
     <SectionHeading level="h3" title={`${request.season ?? "Academic term"} ${request.academicYear}`} />
+    {request.settlementStatus === "paid" && <Alert tone="success">Payment complete. Your approved extra-hours courses and credit hours are active.</Alert>}
     <dl className="grid gap-4 text-sm sm:grid-cols-2">
       <div><dt className="text-muted">Coordinator decision</dt><dd className="text-ink">Approved{request.resolvedAt ? ` · ${formatCairoDateTime(request.resolvedAt)}` : " · Date not recorded"}</dd></div>
       <div><dt className="text-muted">Settlement status</dt><dd className="text-ink">{humanizeLabel(request.settlementStatus)}</dd></div>

@@ -8,7 +8,7 @@ Implement requirements 88, 90, 91, 92, 93, 94, 95, 97, 117, 119 and 120 in that 
 | --- | --- | --- |
 | 88 | `feat(extra-hours): display approved requests and itemized costs` | Reader implemented; verification below |
 | 90 | `feat(settlement): add payment and installment choice` | Choice UI/API/persistence implemented; payment/deferral execution remains 91/92 |
-| 91 | `feat(payments): add wallet and Paymob sandbox payments` | Pending |
+| 91 | `feat(payments): add wallet and Paymob sandbox payments` | Implemented; real Paymob round trip pending test configuration |
 | 92 | `feat(settlement): confirm next-installment deferred charges` | Pending |
 | 93 | `feat(payments): support failed gateway payment retries` | Pending |
 | 94 | `feat(receipts): add payment and deferred confirmation downloads` | Pending |
@@ -23,6 +23,7 @@ For each step: implement frontend/API/persistence integration, test appropriate 
 ## Agreed assumptions — discuss with team ASAP
 
 - Omar selected **Paymob sandbox**, using hosted checkout and verified provider callbacks. No browser return URL may settle a payment. Sandbox credentials must stay in ignored environment configuration; real provider testing still needs setup.
+
 - Omar authorized a provisional **university-configured installment source**. Resolve the next eligible installment server-side; snapshot its identity/label/due date when confirming. With no configured applicable installment, leave the request Awaiting Payment Choice and show deferral unavailable. Never invent a university date or let a student supply the installment label. **Team discussion ASAP:** configuration owner, eligibility/overdue policy, actual evaluation dates and billing-system integration.
 - Read the documented `extra_hours_requests` collection used by other features. Approval alone must not activate hours/courses. Future successful payment/deferral will activate eligibility; slot assignment remains in scheduling. Coordinate the entitlement representation with Omar Khaled, and retain request attribution on slots for Yahia's reversal flow.
 - Reuse current wallet/financial-record/refund semantics. A payment and its wallet/entitlement effects must be atomic and idempotent; do not rewrite a refunded debit into a credit.
@@ -73,3 +74,36 @@ Verification:
 - Extended disposable MongoDB test passed: one winner for racing choices, version progression across changes, persisted reload, no updates after settlement, unchanged approval data, wallet, financial records and schedules.
 - Production-browser path passed using the installed Microsoft Edge channel, real login and isolated local fixtures: both options saved, next-installment selection persisted through reload, no page overflow at 1280/900/390px. The fixture disables reminder scheduling, starts its own loopback MongoDB/Next server, and cleans its owned processes/temp directory. Opt in with `STUDENT_EXTRA_HOURS_TEST_BROWSER=1` alongside `STUDENT_EXTRA_HOURS_TEST_MONGOD`, then use the persistence test command above; run after `npm run build`.
 - UI scan: one reviewed native-radio lead (there is no shared radio primitive; TextField is not a radio-group replacement). Backend scan: 225 heuristic leads, with new adapter leads reviewed as shared error-class imports and HTTP-boundary Zod validation. Repository/runtime remain server-only. No team database changes, real charges, production keys or notifications.
+
+## Requirement 91 — wallet and Paymob payment (10 November 2026)
+
+Saved Pay now choices offer Wallet and Paymob sandbox, with the full amount before confirmation. Wallet success reloads authoritative Paid/active status. Paymob requires a billing phone and redirects to hosted checkout; the app never collects card data. No split payment. Pending checkout locks alternative payment/choice. Failed attempts remain recorded; retry controls remain requirement 93.
+
+### API and implementation
+
+- `POST /api/extra-hours/[id]/pay`: `{ method: "wallet", expectedVersion }` or `{ method: "gateway", expectedVersion, phone }`, strict body/params, no queries or client amounts/identity/card data. Signed active owning Advising Student and same-origin required. Success returns paid status/reference/amount/method or checkoutUrl. Safe errors: 400 input; 401 session; 403 role/origin; 404 foreign/missing request; 409 stale/ineligible/pending; 422 funds; 503 configuration/data/provider unavailable; generic 500 otherwise. Responses are private/no-store.
+- Layers: thin routes → `extraHoursPaymentApi` → validators and injected `ExtraHoursPaymentService` → session-bound `ExtraHoursPaymentRepository` → existing User/FinancialRecord and documented collections. Types/errors/runtime are separate feature modules. Server-only PaymobClient uses native fetch; no new package.
+- Wallet transaction re-reads account, approval, itemized arithmetic, saved choice/version, term/course references and recorded balance. It conditionally debits, inserts one uniquely referenced payment/resulting balance and links/marks the request paid with activatedAt. Replay returns its matching existing payment. Any failure rolls back everything; different requests cannot spend the same funds.
+- Gateway creation durably claims the request/attempt before the external call (no transaction spans network I/O). The returned order binds to the claim. No wallet debit or entitlement before verified payment. Network/rejected/malformed responses or interrupted binding remain claimed for reconciliation; do not unlock on timeout or blindly retry a possibly chargeable intention.
+- `POST /api/payments/paymob/callback?hmac=...` is provider-authenticated, not session/Origin authenticated. Strict transaction parsing and constant-time HMAC-SHA512 use the documented field order, configured integration, bound order and exact EGP amount. Neither the return URL nor unsigned merchant metadata can settle a request. Verified success atomically inserts payment/activates request; failed callbacks retain failed records and Failed status. Pending/auth-only/refund/void/child callbacks cannot create entitlement. Duplicate success is idempotent; a later success for the same failed attempt retains failure history. Replay after a platform refund does not reactivate. Raw callbacks/card data/checkout secrets are not stored/logged.
+
+### Activation and teammate handoff
+
+Omar's assumption: the paid approved request is course/hour entitlement; meeting selection remains staff scheduling. Current settlementStatus plus the matching ledger entry determines eligibility, not retained activatedAt alone. `scheduleSlotAssignment.repository.ts` now blocks unpaid extra-hours courses, requires exactly one matching paid/deferred request and ledger entry, touches the request in the seat/schedule transaction to conflict with refunds, and stamps assignedSlots.extraHoursRequestId. Staff slot replacement preserves attribution. Existing reversal removes/releases attributed slots and revokes eligibility. No guessed slots/capacity changes at payment time; no legacy/duplicate request migration. Preserve the shared repository's existing non-server-only test seam.
+
+### Setup — not executed against shared data
+
+1. Privately check the `.env.local` target. Writers require MongoDB replica-set/sharded transactions and explicit indexes. PowerShell: `$env:EXTRA_HOURS_PAYMENT_INDEX_CONFIRM='payment-indexes'; node --env-file=.env.local scripts/provision-extra-hours-payments.mjs`. This guarded script only creates declared financial-reference/attempt indexes, without balance/record changes or syncIndexes. Missing indexes disable writers. Duplicate legacy references require review, not automatic deletion.
+2. Add `.env.local` values from `.env.example`: PAYMOB_SECRET_KEY (`sk_test_...`), PAYMOB_PUBLIC_KEY (`pk_test_...`), test PAYMOB_INTEGRATION_ID, PAYMOB_HMAC_SECRET and PAYMOB_APP_ORIGIN (public HTTPS origin without trailing slash). Live keys rejected. Callback path `/api/payments/paymob/callback`; return page `/student/extra-hours`. No real keys were inspected/written in this change.
+3. Reconcile uncertain attempts with Paymob before any reset. No automatic reconciliation tool or real sandbox round trip has been verified. Requirement 93 must preserve uncertainty and late-success safety when adding retries.
+
+Official references: [Intention API](https://developers.paymob.com/paymob-docs/intention-apis/create-intention), [callbacks](https://developers.paymob.com/paymob-docs/developers/transaction-callbacks), [HMAC field order](https://developers.paymob.com/paymob-docs/developers/webhook-callbacks-and-hmac/hmac/hmac-transaction-callback).
+
+### Verification
+
+- 13 new tests in `tests/extraHoursPayment.test.ts`; full suite **452 passed, six opt-in skips, zero failures**. Tests cover exact balances/replay/rollback, permissions/foreign IDs, approval/choice/version/price guards, checkout locks/configuration, pending/failure/late success, callback duplicates/mismatches, independent HMAC vector, strict input and HTTP errors.
+- `tests/extraHoursPaymentPersistence.test.ts` passed on its owned disposable loopback replica set: duplicate wallet replay, competing spends, injected post-debit failure, unpaid-course blocking, gateway lock/amount/idempotence, paid assignment/replacement attribution, refund cleanup/revocation and no reactivation after refund. Real adapter payload/response checked with stubbed HTTP transport; this is not a real Paymob payment.
+- Real-login production Edge browser: successful wallet confirmation at 1280/900/390px, final balance correct, no overflow; unconfigured Paymob did not claim. Existing 88/90 persistence/browser regression also passed. Owned databases/Next processes/temp directories cleaned; no shared-data mutation.
+- Reproduce after `npm run build`: set EXTRA_HOURS_PAYMENT_TEST_MONGOD to local mongod.exe, optionally EXTRA_HOURS_PAYMENT_TEST_BROWSER=1, then `node --import ./tests/support/serverOnly.mjs --import tsx --test tests/extraHoursPaymentPersistence.test.ts`. It never reads `.env.local` or accepts a shared DB target; test server overrides credentials/reminders/Paymob configuration.
+- Lint, build/TypeScript and provisioning syntax checks passed. UI scan retains one reviewed native-radio lead; backend callback session/catch leads are expected for HMAC verification and delegated adapter error handling. Existing duplicate course-index/deprecated-new warnings observed in scheduling models, without test failure.
+- Outstanding: real Paymob test credentials/public callback round trip, operational reconciliation, shared index provisioning/evaluation walkthrough. Requirements 92 onward remain separate: no deferred writer, receipt or notification producer here.

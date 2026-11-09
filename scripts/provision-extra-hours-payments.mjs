@@ -1,0 +1,12 @@
+import { MongoClient } from "mongodb";
+if (process.env.EXTRA_HOURS_PAYMENT_INDEX_CONFIRM !== "payment-indexes") throw new Error("Set EXTRA_HOURS_PAYMENT_INDEX_CONFIRM=payment-indexes after checking the target database.");
+if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI is required.");
+const client = new MongoClient(process.env.MONGODB_URI);
+try {
+  await client.connect();
+  const db = client.db();
+  await db.collection("financial_records").createIndex({ referenceNumber: 1 }, { unique: true });
+  await db.collection("extra_hours_payment_attempts").createIndex({ orderId: 1 }, { unique: true, partialFilterExpression: { orderId: { $type: "number" } } });
+  await db.collection("extra_hours_payment_attempts").createIndex({ requestId: 1, createdAt: -1 });
+  console.log("Payment indexes provisioned. No records or balances changed.");
+} finally { await client.close(); }
