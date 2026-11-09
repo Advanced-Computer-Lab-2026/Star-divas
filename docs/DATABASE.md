@@ -889,6 +889,86 @@ One document per recorded schedule lifecycle or advisor event (requirements 12, 
 
 Indexes on `{ studentId: 1, timestamp: -1 }` for student advising history views and `{ action: 1, timestamp: -1 }` for global filtered audits.
 
+### Requirements 123–126 implementation (9 November 2026)
+
+- Model: `src/models/ScheduleActivity.ts` (`strict: false`, because advisor membership code still inserts raw `assignAdvisor`/`removeAdvisor` documents with extra fields such as `advisorId`). It also stores `term` (ref `terms`). Indexes `{ action: 1, timestamp: -1, _id: -1 }` and `{ studentId: 1, timestamp: -1, _id: -1 }`.
+- Writer: `scheduleActivityRepository.record(input, session)` in `src/repositories/scheduleActivity.repository.ts`. Called inside the same transaction as the schedule change by `commitProcessSchedule` (`processSchedule`, `readyForStudentReview` → `processed`) and `commitReopenSchedule` (`reopenSchedule`, `processed` → `reopened`, with `reopeningReason`) in `src/repositories/scheduleSlotAssignment.repository.ts`; the service passes the staff member's id, full name, GUC email and role. If the insert fails, the process/reopen rolls back.
+- Older reopen entries (6 in Atlas on 9 Nov 2026) used `reason` and stored only `staffId`, without `scheduleVersion`. The reader maps `reason` to the reopening reason, fills missing staff name/email/role from `users` by `staffId`, and shows the version as "Not recorded". They were not rewritten.
+- The history lists only `processSchedule` and `reopenSchedule` (requirement 123 scope). Date filters use inclusive Cairo calendar days on `timestamp` (reusing `cairoDateRange`). Search matches a student-ID prefix, or any part of `staffName`/`staffEmail`, or the `_id` of staff accounts whose name/email match (so older entries are found too).
+
+## advising_deadline_reminders
+
+One document per recipient, academic term, deadline date and reminder stage (requirement 121). Written by the reminder check after it publishes the matching in-app notification, so each reminder and its optional email go out at most once. Changing a term's `advisingDeadline` starts a fresh set of reminders for the new date.
+
+```js
+{
+  recipientId: "<user_id>",
+  recipientRole: "advisor",
+  term: "<term_id>",
+  deadline: "2026-11-15",
+  stage: 7,
+  openCount: 4,
+  notificationId: "<notification_id>",
+  emailStatus: "disabled",
+  emailAttempts: 0,
+  emailMessageId: null,
+  emailError: null,
+  emailedAt: null,
+  createdAt: "2026-11-09T10:00:30Z",
+  updatedAt: "2026-11-09T10:00:30Z"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `recipientId` | Reference to `users._id` of the Advisor or Coordinator. |
+| `recipientRole` | `advisor` or `coordinator`. |
+| `term` | Reference to `terms._id`. |
+| `deadline` | `terms.advisingDeadline` as `YYYY-MM-DD` when the reminder was sent. |
+| `stage` | Days-before stage: `7`, `3` or `1` (`ADVISING_REMINDER_STAGE_DAYS`). Stage 1 also covers the deadline day itself. |
+| `openCount` | Open schedules covered by the reminder (the Advisor's assigned ones, or all for a Coordinator). |
+| `notificationId` | Reference to the in-app `notifications._id` (event key `advising-deadline-reminder:<termId>:<deadline>:<stage>d`, category `schedule`). |
+| `emailStatus` | `disabled` (emails off), `pending`, `sent` or `failed`. Failed emails are retried on later checks up to 3 attempts. |
+| `emailAttempts`, `emailMessageId`, `emailError`, `emailedAt` | Email delivery bookkeeping. |
+
+Index: unique `{ recipientId: 1, term: 1, deadline: 1, stage: 1 }`.
+
+"Open" means every active Advising Student whose schedule for the term is not `processed`: `draft`, `readyForStudentReview`, `reopened`, or no schedule yet (`notStarted`). Advisors (active and `inAdvisingSystem: true`) are reminded about their assigned open schedules only; every active Coordinator gets a summary of all of them, by status and by advisor, including those without an active advisor.
+
+## calendar_connections
+
+One document per student and calendar provider (requirement 116). Created when a Normal Student or Advising Student connects Google Calendar through OAuth from `/student/schedule`. The platform never asks for or stores a calendar password: it stores only the Google OAuth **refresh token**, encrypted with AES-256-GCM using a key derived from `SESSION_SECRET` (`src/lib/calendarTokenCipher.ts`). Rotating `SESSION_SECRET` makes stored tokens unreadable; students then connect again.
+
+```js
+{
+  userId: "<user_id>",
+  provider: "google",
+  encryptedRefreshToken: "v1.<iv>.<tag>.<ciphertext>",
+  syncedEventIds: ["<google_event_id>", "<google_event_id>"],
+  syncedTermId: "<term_id>",
+  syncedScheduleVersion: 3,
+  lastSyncedAt: "2026-11-09T10:00:00Z",
+  connectedAt: "2026-11-09T09:58:00Z",
+  createdAt: "2026-11-09T09:58:00Z",
+  updatedAt: "2026-11-09T10:00:00Z"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `userId` | Reference to `users._id` (`mongoose.Schema.Types.ObjectId`, ref: `users`). Immutable. |
+| `provider` | `google` (`CALENDAR_PROVIDERS` in `src/constants/calendar.ts`). Immutable. |
+| `encryptedRefreshToken` | Encrypted OAuth refresh token. Never returned by any API. |
+| `syncedEventIds` | Calendar event IDs created by the last sync. The next sync deletes these before creating fresh events, so re-syncing never duplicates classes. Reconnecting keeps them. |
+| `syncedTermId` | Reference to `terms._id` of the last synced schedule, or null. |
+| `syncedScheduleVersion` | `schedules.version` at the last sync; the UI asks the student to sync again when the schedule version changes. |
+| `lastSyncedAt` | Time of the last successful sync, or null. |
+| `connectedAt` | Time of the latest OAuth connection. |
+
+Index: unique `{ userId: 1, provider: 1 }`. Disconnecting removes the synced events where Google allows it, revokes the token and deletes the document.
+
+Sync reads, without writing: the selected (or single current) `terms` row for `teachingStart`/`teachingEnd`, the student's `schedules` row (only `status: "processed"` can be synced), `courses.title`, and published `course_offerings.instructors` for the same term.
+
 ## Integrity audit and repair
 
 `npm run audit:db-integrity` is read-only. In addition to dangling references, duplicate business keys, required fields, and capacity arithmetic, it reconciles every `course_offerings.slots.assignedCount` with the number of `schedules.assignedSlots` references. It also reports schedule/template slots that do not resolve through the same term, course code, and slot ID, over-capacity assignments, numeric groups on Advising Students, and missing groups on Normal Student schedules.
