@@ -556,6 +556,8 @@ One document per mandatory course removal or deferral request submitted by an Ad
 
 ## extra_hours_requests
 
+Requirement 91: optional `gatewayAttemptId` (ObjectId ref `extra_hours_payment_attempts`), `activatedAt` (successful settlement Date), `entitlementRevision` (assignment/refund conflict counter). Payment links the financial record, sets paid/method and increments paymentChoiceVersion atomically. Current status and matching record determine entitlement, not activation timestamp alone. Checkout claim prevents alternative settlement/choice. No implicit index creation. See [Milestone 2](PROFILE-MILESTONE-2.md).
+
 Requirement 90 choice fields (10 November 2026): optional `paymentChoice` = `payNow|nextInstallment|null`, optional `paymentChoiceVersion` = nonnegative integer, optional `paymentChoiceUpdatedAt` = Date. Historical missing fields read as null/0 without migration. `PATCH /api/extra-hours/[id]/choice` atomically sets intention/timestamps and increments the matching version only for the owning approved `awaitingPaymentChoice` request with no financial record, settlement option or reversal. A saved intention is not `settlementOption` and does not change financial status or activate entitlement. Requirements 91/92 must revalidate the authoritative request in their financial transaction and transition the financial outcome only after actual payment/deferred confirmation. Existing staff readers/refunds retain their contracts. No new collection or shared migration.
 
 Requirement 88 reader (10 November 2026): `GET /api/extra-hours/me` reads only the session owner's approved requests using this existing collection. It projects itemized stored approval prices and uses descending `{ submittedAt: -1, _id: -1 }` pagination. Recommended reader index: `{ studentId: 1, coordinatorDecision: 1, submittedAt: -1, _id: -1 }`, to provision explicitly with the approval writer; the read route never creates storage/indexes or mutates missing fields. Missing settlement state or inconsistent arithmetic is unavailable data, not a synthetic Awaiting Payment Choice state. No schema migration or shared data write was performed. See [Milestone 2](PROFILE-MILESTONE-2.md).
@@ -631,7 +633,13 @@ One document per extra credit hours request submitted by an Advisor (requirement
 
 Coordinator approval alone does not activate extra hours; hours and courses are applied to the usable schedule only after payment or installment confirmation (requirements 87, 91, and 92).
 
+## extra_hours_payment_attempts
+
+Requirement 91 checkout claims; server-only payment repository, no card/raw callback/billing phone/checkout secret storage. `_id` = ObjectId sent as special_reference; `requestId` and `userId` = ObjectId refs to extra_hours_requests/users; `studentId` = university ID; `amount` = valid EGP approval snapshot; `status` = creating/pending/paid/failed; `orderId` = provider numeric order/null; `transactionId` = verified numeric transaction/null; `createdAt`/`updatedAt` = Dates. Unique partial `{ orderId: 1 }` with `{ orderId: { $type: "number" } }`, plus `{ requestId: 1, createdAt: -1 }`, provisioned explicitly by the guarded script. `_id` is uniquely indexed by MongoDB. Unknown/unbound callbacks cannot settle via unsigned merchant metadata. Uncertain claims must be reconciled, never cleared by blind timeout/retry. See [Milestone 2](PROFILE-MILESTONE-2.md).
+
 ## financial_records
+
+Requirement 91 writer atomically records wallet debit/resulting balance and paid request; gateway success never debits wallet. Both use `payment` rows with EGP, term and request linkage. Unique references: `EH-W-<requestId>` (wallet), `PM-<transactionId>` (gateway success), `PM-FAIL-<transactionId>` (retained gateway failure). Failed callbacks create no entitlement or successful request financialRecordId. Full unique reference index required; guarded explicit provisioning in `scripts/provision-extra-hours-payments.mjs`. Existing refund semantics unchanged.
 
 One document per financial transaction, payment attempt, deferred charge, or refund (requirements 89–94, 97–102, 127). Directly tracks extra-hours settlement, student wallet ledger history, third-party payment references, and installment charges.
 

@@ -5,7 +5,7 @@ import { User } from "@/models/User";
 import type { ExtraHoursQuery, StudentExtraHoursChoiceRepositoryPort, StudentExtraHoursRepositoryPort } from "@/types/studentExtraHours.types";
 
 function iso(value: unknown): unknown { return value instanceof Date ? value.toISOString() : value; }
-function details(row: Record<string, unknown>) {
+export function extraHoursDetails(row: Record<string, unknown>) {
   return { id: String(row._id), academicYear: row.academicYear, season: row.season ?? null,
     requestedHours: row.requestedHours,
     courses: Array.isArray(row.courses) ? row.courses.map((course: Record<string, unknown> | null) => course && typeof course === "object" ? ({
@@ -17,11 +17,12 @@ function details(row: Record<string, unknown>) {
     settlementStatus: row.settlementStatus,
     paymentChoice: row.paymentChoice === undefined ? null : row.paymentChoice,
     paymentChoiceVersion: row.paymentChoiceVersion === undefined ? 0 : row.paymentChoiceVersion,
+    gatewayPending: row.gatewayAttemptId != null && row.settlementStatus === "awaitingPaymentChoice",
   };
 }
 const projection = { academicYear: 1, season: 1, requestedHours: 1, courses: 1, totalCost: 1,
   coordinatorNote: 1, resolvedAt: 1, submittedAt: 1, settlementOption: 1, settlementStatus: 1,
-  paymentChoice: 1, paymentChoiceVersion: 1 };
+  paymentChoice: 1, paymentChoiceVersion: 1, gatewayAttemptId: 1 };
 
 export class StudentExtraHoursRepository implements StudentExtraHoursRepositoryPort, StudentExtraHoursChoiceRepositoryPort {
   async account(id: string) {
@@ -40,7 +41,7 @@ export class StudentExtraHoursRepository implements StudentExtraHoursRepositoryP
         { submittedAt: new Date(cursor.submittedAt), _id: { $lt: new Types.ObjectId(cursor.id) } } ] } : {}),
     }, { projection })
       .sort({ submittedAt: -1, _id: -1 }).limit(limit + 1).toArray();
-    return rows.map(details);
+    return rows.map(extraHoursDetails);
   }
   async choiceRequest(studentId: string, id: string) {
     const connection = await connectToDatabase();
@@ -48,7 +49,7 @@ export class StudentExtraHoursRepository implements StudentExtraHoursRepositoryP
     if (!database) throw new Error("Database handle is unavailable.");
     const row = await database.collection("extra_hours_requests").findOne({ _id: new Types.ObjectId(id), studentId },
       { projection: { ...projection, coordinatorDecision: 1, financialRecordId: 1, reversedAt: 1 } });
-    return row ? { details: details(row), coordinatorDecision: row.coordinatorDecision, financialRecordId: row.financialRecordId,
+    return row ? { details: extraHoursDetails(row), coordinatorDecision: row.coordinatorDecision, financialRecordId: row.financialRecordId,
       reversedAt: row.reversedAt, settlementOption: row.settlementOption } : null;
   }
   async saveChoice(input: Parameters<StudentExtraHoursChoiceRepositoryPort["saveChoice"]>[0]) {
@@ -57,7 +58,7 @@ export class StudentExtraHoursRepository implements StudentExtraHoursRepositoryP
     if (!database) throw new Error("Database handle is unavailable.");
     const result = await database.collection("extra_hours_requests").updateOne({
       _id: new Types.ObjectId(input.requestId), studentId: input.studentId, coordinatorDecision: "approved",
-      settlementStatus: "awaitingPaymentChoice", financialRecordId: null, reversedAt: null, settlementOption: null,
+      settlementStatus: "awaitingPaymentChoice", financialRecordId: null, reversedAt: null, settlementOption: null, gatewayAttemptId: null,
       ...(input.expectedVersion === 0 ? { $or: [{ paymentChoiceVersion: 0 }, { paymentChoiceVersion: { $exists: false } }] } :
         { paymentChoiceVersion: input.expectedVersion }),
     }, { $set: { paymentChoice: input.choice, paymentChoiceUpdatedAt: input.now, updatedAt: input.now }, $inc: { paymentChoiceVersion: 1 } });

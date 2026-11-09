@@ -1,5 +1,7 @@
 # Own wallet — requirement 89
 
+10 November writer update: requirement 91 initiates wallet payment from `/student/extra-hours`, with an atomic sufficient-funds debit, one linked payment/resulting balance and request activation. The wallet screen remains read-only; Paymob never debits it. Paid-slot attribution survives assignment/replacement and was tested through refund-to-wallet on an isolated replica set. This supersedes the historical reader-only handoff below for wallet/gateway writers. Shared-index provisioning/real Paymob round trip remain unrun; deferred confirmation remains requirement 92. See [Milestone 2](PROFILE-MILESTONE-2.md).
+
 Implemented 9 October 2026 as stage 3 of the Profile plan. **Advising Students** can select Wallet or open `/student/wallet`. Final unit, real-MongoDB, production HTTP and browser verification passed on 9 October 2026. See [the combined verification record](PROFILE-VERIFICATION.md) for exact results and the payment-writer handoff.
 
 ## Scope

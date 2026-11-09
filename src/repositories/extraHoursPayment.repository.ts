@@ -1,0 +1,114 @@
+import "server-only";
+import { Types, type ClientSession } from "mongoose";
+import { connectToDatabase } from "@/lib/db";
+import { User } from "@/models/User";
+import { FinancialRecord } from "@/models/FinancialRecord";
+import { extraHoursDetails } from "./studentExtraHours.repository";
+import { ExtraHoursPaymentError } from "@/services/extraHoursPayment.errors";
+import type { PaymentAttempt, PaymentRepository, PaymentStore } from "@/types/extraHoursPayment.types";
+
+const attemptsCollection = "extra_hours_payment_attempts";
+function conflict(): never { throw new ExtraHoursPaymentError("conflict", "The request or wallet changed. Refresh before continuing."); }
+class MongoPaymentStore implements PaymentStore {
+  constructor(private readonly session: ClientSession) {}
+  private async database() {
+    const db = (await connectToDatabase()).connection.db;
+    if (!db) throw new Error("Database handle is unavailable.");
+    return db;
+  }
+  newId() { return new Types.ObjectId().toHexString(); }
+  async account(id: string) {
+    const row = await User.findById(id).select("studentId role accountStatus walletBalance fullName email").session(this.session).lean().exec();
+    return row ? { id: String(row._id), studentId: row.studentId, role: row.role, accountStatus: row.accountStatus,
+      walletBalance: row.walletBalance, fullName: row.fullName, email: row.email } : null;
+  }
+  async request(id: string, studentId: string) {
+    const row = await (await this.database()).collection("extra_hours_requests").findOne({ _id: new Types.ObjectId(id), studentId }, { session: this.session });
+    return row ? { ...extraHoursDetails(row), studentId: row.studentId, term: row.term ? String(row.term) : null,
+      coordinatorDecision: row.coordinatorDecision, financialRecordId: row.financialRecordId ? String(row.financialRecordId) : null,
+      gatewayAttemptId: row.gatewayAttemptId ? String(row.gatewayAttemptId) : null, reversedAt: row.reversedAt ?? null } : null;
+  }
+  async paidRecord(id: string) {
+    const row = await FinancialRecord.findById(id).select("referenceNumber amount settlementOption status extraHoursRequestId studentId").session(this.session).lean().exec();
+    return row ? { reference: row.referenceNumber, amount: row.amount, method: row.settlementOption, status: row.status,
+      requestId: String(row.extraHoursRequestId), studentId: row.studentId } : null;
+  }
+  async references(term: string, courses: Array<{ code: string; creditHours: number }>) {
+    const db = await this.database();
+    const foundTerm = await db.collection("terms").findOne({ _id: new Types.ObjectId(term) }, { session: this.session, projection: { _id: 1 } });
+    const foundCourses = await db.collection("courses").find({ code: { $in: courses.map(course => course.code) } },
+      { session: this.session, projection: { code: 1, creditHours: 1 } }).toArray();
+    return Boolean(foundTerm) && foundCourses.length === courses.length && courses.every(course => foundCourses.some(found => found.code === course.code && found.creditHours === course.creditHours));
+  }
+  async debit(id: string, balance: number, nextBalance: number) {
+    const result = await User.updateOne({ _id: id, role: "advisingStudent", accountStatus: "active", walletBalance: balance },
+      { $set: { walletBalance: nextBalance } }, { session: this.session }).exec();
+    if (result.modifiedCount !== 1) conflict();
+  }
+  async record(input: Parameters<PaymentStore["record"]>[0]) {
+    await FinancialRecord.create([{ _id: new Types.ObjectId(input.id), studentId: input.studentId, extraHoursRequestId: new Types.ObjectId(input.requestId),
+      term: new Types.ObjectId(input.term), recordType: "payment", amount: input.amount, currency: "EGP", settlementOption: input.method,
+      status: input.status, referenceNumber: input.reference, resultingWalletBalance: input.resultingBalance, createdAt: input.now, updatedAt: input.now }], { session: this.session });
+  }
+  async settle(id: string, recordId: string, method: "wallet" | "gateway", now: Date) {
+    const result = await (await this.database()).collection("extra_hours_requests").updateOne({ _id: new Types.ObjectId(id), coordinatorDecision: "approved",
+      settlementStatus: { $in: ["awaitingPaymentChoice", "failed"] }, financialRecordId: null, reversedAt: null }, {
+      $set: { settlementStatus: "paid", settlementOption: method, financialRecordId: new Types.ObjectId(recordId), activatedAt: now, updatedAt: now },
+      $inc: { paymentChoiceVersion: 1 },
+    }, { session: this.session });
+    if (result.modifiedCount !== 1) conflict();
+  }
+  async claim(attempt: PaymentAttempt, version: number) {
+    const db = await this.database();
+    const account = await User.updateOne({ _id: attempt.userId, studentId: attempt.studentId, accountStatus: "active", role: "advisingStudent" },
+      { $inc: { __v: 1 } }, { session: this.session }).exec();
+    if (account.modifiedCount !== 1) conflict();
+    const result = await db.collection("extra_hours_requests").updateOne({ _id: new Types.ObjectId(attempt.requestId), studentId: attempt.studentId,
+      coordinatorDecision: "approved", paymentChoice: "payNow", paymentChoiceVersion: version, gatewayAttemptId: null,
+      settlementStatus: "awaitingPaymentChoice", settlementOption: null, financialRecordId: null, reversedAt: null },
+    { $set: { gatewayAttemptId: new Types.ObjectId(attempt.id), updatedAt: new Date() } }, { session: this.session });
+    if (result.modifiedCount !== 1) conflict();
+    const { id, ...stored } = attempt;
+    await db.collection(attemptsCollection).insertOne({ _id: new Types.ObjectId(id), ...stored,
+      requestId: new Types.ObjectId(stored.requestId), userId: new Types.ObjectId(stored.userId), createdAt: new Date(), updatedAt: new Date() }, { session: this.session });
+  }
+  async attemptByOrder(orderId: number): Promise<PaymentAttempt | null> {
+    const row = await (await this.database()).collection(attemptsCollection).findOne({ orderId }, { session: this.session });
+    return row ? { id: String(row._id), requestId: String(row.requestId), studentId: row.studentId, userId: String(row.userId),
+      status: row.status, amount: row.amount, orderId: row.orderId, transactionId: row.transactionId } as PaymentAttempt : null;
+  }
+  async finishAttempt(id: string, status: "paid" | "failed", transactionId: number) {
+    const result = await (await this.database()).collection(attemptsCollection).updateOne({ _id: new Types.ObjectId(id), status: { $in: ["creating", "pending", "failed"] } },
+      { $set: { status, transactionId, updatedAt: new Date() } }, { session: this.session });
+    if (result.matchedCount !== 1) conflict();
+  }
+  async failRequest(id: string) {
+    const result = await (await this.database()).collection("extra_hours_requests").updateOne({ _id: new Types.ObjectId(id), settlementStatus: "awaitingPaymentChoice", financialRecordId: null },
+      { $set: { settlementStatus: "failed", updatedAt: new Date() } }, { session: this.session });
+    if (result.modifiedCount !== 1) conflict();
+  }
+}
+export class ExtraHoursPaymentRepository implements PaymentRepository {
+  async transaction<T>(work: (store: PaymentStore) => Promise<T>): Promise<T> {
+    const connection = await connectToDatabase();
+    const db = connection.connection.db;
+    if (!db) throw new Error("Database handle is unavailable.");
+    // Writers depend on uniqueness; never provision indexes implicitly on shared data.
+    try {
+      const indexes = await db.collection("financial_records").listIndexes().toArray();
+      const attemptIndexes = await db.collection(attemptsCollection).listIndexes().toArray();
+      if (!indexes.some(index => index.unique && !index.partialFilterExpression && !index.sparse && index.key.referenceNumber === 1 && Object.keys(index.key).length === 1) ||
+          !attemptIndexes.some(index => index.unique && index.key.orderId === 1 && index.partialFilterExpression)) throw new Error("Missing indexes.");
+    } catch { throw new ExtraHoursPaymentError("unavailable", "Payment storage is not configured. Contact university administration."); }
+    const session = await connection.startSession();
+    try { return await session.withTransaction(() => work(new MongoPaymentStore(session))); }
+    finally { await session.endSession(); }
+  }
+  async bindOrder(attemptId: string, orderId: number) {
+    const db = (await connectToDatabase()).connection.db!;
+    const result = await db.collection(attemptsCollection).updateOne({ _id: new Types.ObjectId(attemptId), status: "creating", orderId: null },
+      { $set: { orderId, status: "pending", updatedAt: new Date() } });
+    if (result.modifiedCount !== 1) throw new ExtraHoursPaymentError("unavailable", "Checkout confirmation needs reconciliation. Do not start a second payment.");
+  }
+}
+export const extraHoursPaymentRepository = new ExtraHoursPaymentRepository();

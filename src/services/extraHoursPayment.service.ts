@@ -1,0 +1,107 @@
+import type { PaymentAccount, PaymentActor, PaymentRepository, PaymentResult, PaymentStore, PaymobPort, PaymobTransaction } from "@/types/extraHoursPayment.types";
+import { storedPaymentRequestSchema } from "@/validators/extraHoursPayment.validator";
+import { normalizeWalletAmount } from "@/utils/wallet.utils";
+import { ExtraHoursPaymentError } from "./extraHoursPayment.errors";
+
+function conflict(message = "This request changed or is no longer payable. Refresh before continuing."): never { throw new ExtraHoursPaymentError("conflict", message); }
+function authorize(actor: PaymentActor | null) {
+  if (!actor || actor.accountStatus !== "active" || !/^[a-f0-9]{24}$/i.test(actor.userId)) throw new ExtraHoursPaymentError("authentication", "Sign in to pay for extra hours.");
+  if (actor.role !== "advisingStudent") throw new ExtraHoursPaymentError("access", "Only the owning Advising Student can pay.");
+}
+async function owner(store: PaymentStore, actor: PaymentActor | null): Promise<PaymentAccount & { studentId: string }> {
+  if (!actor || actor.accountStatus !== "active") throw new ExtraHoursPaymentError("authentication", "Sign in to pay for extra hours.");
+  if (actor.role !== "advisingStudent") throw new ExtraHoursPaymentError("access", "Only the owning Advising Student can pay.");
+  const account = await store.account(actor.userId);
+  if (!account || account.accountStatus !== "active") throw new ExtraHoursPaymentError("authentication", "Sign in to continue.");
+  if (account.role !== "advisingStudent" || !account.studentId) throw new ExtraHoursPaymentError("access", "Your account cannot make this payment.");
+  return account as PaymentAccount & { studentId: string };
+}
+async function readRequest(store: PaymentStore, id: string, studentId: string) {
+  const row = await store.request(id, studentId);
+  if (!row) throw new ExtraHoursPaymentError("notFound", "Extra-hours request not found.");
+  const result = storedPaymentRequestSchema.safeParse(row);
+  if (!result.success) throw new ExtraHoursPaymentError("unavailable", "The approved payment details are incomplete or inconsistent. Contact university administration.");
+  if (!await store.references(result.data.term, result.data.courses)) throw new ExtraHoursPaymentError("unavailable", "The approved term or course references are unavailable. Contact university administration.");
+  return result.data;
+}
+type PayRequest = Awaited<ReturnType<typeof readRequest>>;
+function payable(request: PayRequest, version: number) {
+  if (request.coordinatorDecision !== "approved" || request.paymentChoice !== "payNow" || request.paymentChoiceVersion !== version ||
+      request.settlementStatus !== "awaitingPaymentChoice" || request.settlementOption !== null || request.financialRecordId || request.reversedAt != null || request.gatewayAttemptId) conflict();
+}
+async function paid(store: PaymentStore, request: PayRequest): Promise<PaymentResult> {
+  if (!request.financialRecordId || request.settlementStatus !== "paid") conflict();
+  const record = await store.paidRecord(request.financialRecordId);
+  if (!record || record.status !== "paid" || record.amount !== request.totalCost || record.requestId !== request.id || record.studentId !== request.studentId ||
+      (record.method !== "wallet" && record.method !== "gateway")) throw new ExtraHoursPaymentError("unavailable", "Payment record is unavailable.");
+  return { status: "paid", reference: record.reference, amount: record.amount, method: record.method };
+}
+export class ExtraHoursPaymentService {
+  constructor(private readonly repository: PaymentRepository, private readonly paymob: PaymobPort) {}
+  async wallet(actor: PaymentActor | null, id: string, version: number): Promise<PaymentResult> {
+    authorize(actor);
+    return this.repository.transaction(async store => {
+      const account = await owner(store, actor);
+      const request = await readRequest(store, id, account.studentId);
+      if (request.settlementStatus === "paid") return paid(store, request); // Safe replay after a lost response.
+      payable(request, version);
+      const balance = normalizeWalletAmount(account.walletBalance);
+      if (balance === null) throw new ExtraHoursPaymentError("unavailable", "Your wallet balance is not recorded correctly. Contact university administration.");
+      if (balance < request.totalCost) throw new ExtraHoursPaymentError("funds", "Your wallet has insufficient funds. No payment was made.");
+      const nextBalance = normalizeWalletAmount((Math.round(balance * 100) - Math.round(request.totalCost * 100)) / 100);
+      if (nextBalance === null) throw new ExtraHoursPaymentError("unavailable", "Your wallet balance cannot be updated safely.");
+      const now = new Date(), recordId = store.newId(), reference = "EH-W-" + request.id;
+      await store.debit(account.id, balance, nextBalance);
+      await store.record({ id: recordId, requestId: id, studentId: account.studentId, term: request.term, amount: request.totalCost,
+        method: "wallet", status: "paid", resultingBalance: nextBalance, reference, now });
+      await store.settle(id, recordId, "wallet", now);
+      return { status: "paid", reference, amount: request.totalCost, method: "wallet" };
+    });
+  }
+  async checkout(actor: PaymentActor | null, id: string, version: number, phone: string) {
+    authorize(actor);
+    // Fail before claiming a request if no sandbox integration is configured.
+    this.paymob.assertConfigured();
+    const claim = await this.repository.transaction(async store => {
+      const account = await owner(store, actor);
+      const request = await readRequest(store, id, account.studentId);
+      payable(request, version);
+      const attemptId = store.newId();
+      await store.claim({ id: attemptId, requestId: id, userId: account.id, studentId: account.studentId, amount: request.totalCost,
+        status: "creating", orderId: null, transactionId: null }, version);
+      return { attemptId, amount: request.totalCost, fullName: account.fullName, email: account.email };
+    });
+    // No database transaction spans the external network call. An uncertain result stays locked.
+    const checkout = await this.paymob.create({ ...claim, phone });
+    await this.repository.bindOrder(claim.attemptId, checkout.orderId);
+    return { checkoutUrl: checkout.checkoutUrl };
+  }
+  /** Caller must authenticate the Paymob signature before invoking this method. */
+  async processVerifiedTransaction(transaction: PaymobTransaction) {
+    return this.repository.transaction(async store => {
+      const attempt = await store.attemptByOrder(transaction.order.id);
+      if (!attempt) throw new ExtraHoursPaymentError("unavailable", "Payment order is not ready for confirmation. Retry the callback.");
+      if (transaction.currency !== "EGP" || transaction.amount_cents !== Math.round(attempt.amount * 100)) conflict("Payment amount or currency mismatch.");
+      if (transaction.pending || transaction.is_auth || transaction.is_refunded || transaction.is_voided || transaction.has_parent_transaction ||
+          !transaction.is_standalone_payment) return { accepted: true, settled: false };
+      const request = await readRequest(store, attempt.requestId, attempt.studentId);
+      if (attempt.status === "paid") {
+        if (attempt.transactionId !== transaction.id) conflict("A different transaction already settled this order; reconciliation is required.");
+        return { accepted: true, settled: request.settlementStatus === "paid" };
+      }
+      if (request.coordinatorDecision !== "approved" || request.gatewayAttemptId !== attempt.id || request.financialRecordId || request.reversedAt != null ||
+          !["awaitingPaymentChoice", "failed"].includes(request.settlementStatus) || request.totalCost !== attempt.amount) conflict();
+      const success = transaction.success && !transaction.error_occured;
+      if (!success && attempt.status === "failed") return { accepted: true, settled: false };
+      const now = new Date();
+      const reference = (success ? "PM-" : "PM-FAIL-") + transaction.id;
+      const recordId = store.newId();
+      await store.record({ id: recordId, requestId: request.id, studentId: attempt.studentId, term: request.term, amount: attempt.amount,
+        method: "gateway", reference, status: success ? "paid" : "failed", resultingBalance: null, now });
+      if (success) await store.settle(request.id, recordId, "gateway", now);
+      else await store.failRequest(request.id);
+      await store.finishAttempt(attempt.id, success ? "paid" : "failed", transaction.id);
+      return { accepted: true, settled: success };
+    });
+  }
+}

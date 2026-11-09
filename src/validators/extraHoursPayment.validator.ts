@@ -1,0 +1,22 @@
+import { z } from "zod";
+import { approvedExtraHoursSchema } from "./studentExtraHours.validator";
+const id = z.string().regex(/^[a-f0-9]{24}$/i);
+export const extraHoursPaymentParamsSchema = z.object({ id }).strict();
+export const extraHoursPaySchema = z.discriminatedUnion("method", [
+  z.object({ method: z.literal("wallet"), expectedVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1) }).strict(),
+  z.object({ method: z.literal("gateway"), expectedVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1),
+    phone: z.string().regex(/^\+?[0-9]{10,15}$/, "Enter a valid billing phone number.") }).strict(),
+]);
+export const storedPaymentRequestSchema = approvedExtraHoursSchema.safeExtend({
+  studentId: z.string(), term: id, coordinatorDecision: z.string(),
+  financialRecordId: id.nullable(), reversedAt: z.unknown(), gatewayAttemptId: id.nullable(),
+});
+const numberId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+export const paymobIntentionResponseSchema = z.object({ intention_order_id: numberId, client_secret: z.string().min(1) });
+export const paymobCallbackSchema = z.object({ type: z.literal("TRANSACTION"), obj: z.object({
+  id: numberId, order: z.object({ id: numberId }).passthrough(), amount_cents: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  currency: z.string(), integration_id: numberId, created_at: z.string().min(1), owner: numberId,
+  success: z.boolean(), pending: z.boolean(), is_auth: z.boolean(), is_capture: z.boolean(), is_refunded: z.boolean(),
+  is_voided: z.boolean(), is_standalone_payment: z.boolean(), error_occured: z.boolean(), has_parent_transaction: z.boolean(), is_3d_secure: z.boolean(),
+  source_data: z.object({ pan: z.string(), sub_type: z.string(), type: z.string() }).passthrough(),
+}).passthrough() }).passthrough();

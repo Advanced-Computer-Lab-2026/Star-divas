@@ -1,5 +1,7 @@
 # Student Schedule - requirements 31 through 49
 
+10 November 2026 Requirement 91 integration: `scheduleSlotAssignment.repository.ts` now requires a settled approved extra-hours entitlement and matching financial record when assigning a course linked to an extra-hours request, tags each new slot with extraHoursRequestId, and preserves the tag on staff replacement. Request touching inside the seat/schedule transaction conflicts with concurrent refunds; the existing reversal removes attributed additions/releases capacity. Withdrawn requests do not gate ordinary assignment; ambiguous active requests are rejected. No other scheduling rules were changed; no server-only marker added to this shared test seam. A disposable-replica-set test verified unpaid blocking, successful attribution/replacement and refund revocation. See [Milestone 2](PROFILE-MILESTONE-2.md).
+
 ## Sprint 2 implementation — 5 November 2026
 
 Seif owns requirements 35–48 (36 marks), confirmed against the supplied university workbook and `docs/TODO.md`. Baseline on this checkout: 374 passing tests, 3 intentional skips, lint and production build pass. The branch was renamed at the user's request to `student-schedule-requests`.
