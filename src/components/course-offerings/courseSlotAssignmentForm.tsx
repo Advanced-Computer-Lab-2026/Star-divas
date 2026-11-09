@@ -2,6 +2,9 @@
 
 import React, { useState, useEffect, useMemo, useId, useCallback } from "react";
 import Alert from "@/components/ui/alert";
+import SecondaryButton from "@/components/ui/secondaryButton";
+import SelectableTile from "@/components/ui/selectableTile";
+import TextField from "@/components/ui/textField";
 import StatusBadge from "@/components/ui/statusBadge";
 import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import type { CourseSlotCapacityDetail } from "@/types/courseOffering.types";
@@ -38,6 +41,7 @@ export default function CourseSlotAssignmentForm({
 }: CourseSlotAssignmentFormProps) {
   const [existingSlots, setExistingSlots] = useState<ExistingSlot[]>([]);
   const [isLoadingSchedule, setIsLoadingSchedule] = useState<boolean>(true);
+  const [scheduleLoadError, setScheduleLoadError] = useState<string | null>(null);
   const [reloadScheduleToken, setReloadScheduleToken] = useState<number>(0);
 
   const [selectedSlotIds, setSelectedSlotIds] = useState<Record<string, string>>({});
@@ -93,6 +97,7 @@ export default function CourseSlotAssignmentForm({
     queueMicrotask(() => {
       if (!isCancelled) {
         setIsLoadingSchedule(true);
+        setScheduleLoadError(null);
       }
     });
 
@@ -110,8 +115,7 @@ export default function CourseSlotAssignmentForm({
           return;
         }
         if (!res.ok) {
-          setExistingSlots([]);
-          setScheduleStatus("draft");
+          setScheduleLoadError("Unable to load this student's schedule. Retry before assigning or changing slots.");
           setIsLoadingSchedule(false);
           return;
         }
@@ -122,7 +126,7 @@ export default function CourseSlotAssignmentForm({
       })
       .catch(() => {
         if (isCancelled) return;
-        setExistingSlots([]);
+        setScheduleLoadError("Unable to load this student's schedule. Check your connection and try again.");
         setIsLoadingSchedule(false);
       });
 
@@ -564,12 +568,12 @@ export default function CourseSlotAssignmentForm({
     const isReadyOrProcessed = scheduleStatus === "readyForStudentReview" || scheduleStatus === "processed";
 
     return (
-      <div className="space-y-3 rounded-md border border-hairline bg-surface p-4">
+      <div className="space-y-3 rounded-md border border-hairline bg-canvas p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-caption font-semibold text-muted uppercase tracking-wider">
-                Schedule Status
+              <span className="text-caption font-medium text-muted">
+                Schedule status
               </span>
               <StatusBadge
                 tone={scheduleStatus === "processed" ? "success" : "info"}
@@ -585,7 +589,7 @@ export default function CourseSlotAssignmentForm({
                   : "Draft"}
               </StatusBadge>
             </div>
-            <p className="text-xs text-muted">
+            <p className="text-sm text-muted">
               {scheduleStatus === "readyForStudentReview"
                 ? "This completed schedule is accessible to the advising student in read-only mode."
                 : scheduleStatus === "processed"
@@ -595,100 +599,83 @@ export default function CourseSlotAssignmentForm({
           </div>
 
           {!isReadyOrProcessed && (
-            <button
+            <SecondaryButton size="sm"
               type="button"
               disabled={isMarkingReady}
               onClick={handleMarkReadyForReview}
-              className={cx(
-                "inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors min-h-[44px]",
-                !isMarkingReady
-                  ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
-                  : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
-              )}
+              className="min-w-0"
             >
               {isMarkingReady ? "Marking ready…" : "Mark ready for student review"}
-            </button>
+            </SecondaryButton>
           )}
 
           {scheduleStatus === "readyForStudentReview" && (
-            <button
+            <SecondaryButton size="sm"
               type="button"
               disabled={isProcessing}
               onClick={handleProcessSchedule}
-              className={cx(
-                "inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors min-h-[44px]",
-                !isProcessing
-                  ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
-                  : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
-              )}
+              className="min-w-0"
             >
               {isProcessing ? "Processing…" : "Process schedule"}
-            </button>
+            </SecondaryButton>
           )}
 
           {scheduleStatus === "processed" && !isReopenPromptOpen && (
-            <button
+            <SecondaryButton size="sm"
               type="button"
               disabled={isReopening}
               onClick={() => {
                 setIsReopenPromptOpen(true);
                 setReopenError(null);
               }}
-              className="inline-flex items-center justify-center rounded-lg border border-hairline bg-surface-soft px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-surface-muted min-h-[44px] cursor-pointer"
+              className="min-w-0"
             >
               Reopen schedule
-            </button>
+            </SecondaryButton>
           )}
         </div>
 
         {/* Reopen Reason Prompt */}
         {isReopenPromptOpen && (
-          <div className="rounded-lg border border-hairline bg-surface-soft p-3.5 space-y-3">
+          <div className="rounded-md border border-hairline bg-surface-soft p-4 space-y-4">
             <div className="space-y-1">
               <h5 className="text-sm font-medium text-ink">Reopen processed schedule</h5>
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 Returns the schedule to draft status and hides it from the student until it is completed and validated again.
               </p>
             </div>
-            <div>
-              <label htmlFor="form-reopen-reason-input" className="block text-caption font-semibold text-muted uppercase tracking-wider mb-1">
-                Reason for reopening <span className="text-signature-coral">*</span>
-              </label>
-              <input
-                id="form-reopen-reason-input"
+              <TextField
+                id={`${formId}-reopen-reason`}
+                label="Reason for reopening"
+                required
+                autoFocus
+                disabled={isReopening}
                 type="text"
                 value={reopenReason}
                 onChange={(e) => setReopenReason(e.target.value)}
                 placeholder="e.g. Schedule adjustments approved by coordinator"
-                className="w-full rounded-md border border-hairline bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none min-h-[40px]"
               />
-            </div>
             {reopenError && <Alert tone="error">{reopenError}</Alert>}
-            <div className="flex items-center gap-2 justify-end">
-              <button
+            <div className="flex flex-wrap items-center gap-2 justify-end">
+              <SecondaryButton size="sm"
                 type="button"
                 onClick={() => {
                   setIsReopenPromptOpen(false);
                   setReopenError(null);
                 }}
                 disabled={isReopening}
-                className="rounded-lg border border-hairline px-3 py-1.5 text-sm font-medium text-ink hover:bg-surface-muted min-h-[36px]"
+                className="min-w-0"
               >
                 Cancel
-              </button>
-              <button
+              </SecondaryButton>
+              <SecondaryButton size="sm"
                 type="button"
                 disabled={!reopenReason.trim() || isReopening}
                 onClick={handleReopenSchedule}
-                className={cx(
-                  "inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium transition-colors min-h-[36px]",
-                  reopenReason.trim() && !isReopening
-                    ? "bg-signature-coral text-on-primary hover:bg-signature-coral/90 cursor-pointer"
-                    : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
-                )}
+                className="min-w-0"
               >
                 {isReopening ? "Reopening…" : "Confirm reopen"}
-              </button>
+              </SecondaryButton>
             </div>
           </div>
         )}
@@ -724,10 +711,19 @@ export default function CourseSlotAssignmentForm({
 
   if (isLoadingSchedule) {
     return (
-      <div className="rounded-md border border-hairline bg-surface-soft p-4 text-sm text-muted">
+      <Alert>
         Checking student schedule for existing course assignments…
-      </div>
+      </Alert>
     );
+  }
+
+  if (scheduleLoadError) {
+    return <Alert tone="error" title="Schedule unavailable">
+      <div className="space-y-4">
+        <p>{scheduleLoadError}</p>
+        <SecondaryButton size="sm" onClick={() => setReloadScheduleToken(value => value + 1)}>Retry schedule</SecondaryButton>
+      </div>
+    </Alert>;
   }
 
   // If already assigned
@@ -742,13 +738,13 @@ export default function CourseSlotAssignmentForm({
       : [];
 
     return (
-      <div className="rounded-md border border-hairline bg-surface-soft p-5">
+      <div className="rounded-md border border-hairline bg-surface-soft p-6">
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge tone={missingComponentTypes.length === 0 ? "success" : "neutral"} dot>
               {missingComponentTypes.length === 0 ? "Fully assigned" : `Partially assigned · Missing ${missingComponentTypes.join(", ")}`}
             </StatusBadge>
-            <h4 className="text-title-sm font-medium text-ink">
+            <h4 className="text-base font-medium text-ink">
               {courseCode}
               {courseTitle ? ` · ${courseTitle}` : ""} is scheduled for this student
             </h4>
@@ -758,7 +754,7 @@ export default function CourseSlotAssignmentForm({
             <Alert tone="info" title="Schedule locked">
               {scheduleStatus === "processed"
                 ? "This schedule is finalized and processed. Click Reopen schedule below if you need to make changes to course slots."
-                : "This schedule is currently Ready for Student Review (read-only). Click Process schedule below to finalize, or Reopen to make changes."}
+                : "This schedule is currently Ready for Student Review (read-only). Resolve any pending slot-change requests, then select Process schedule below to finalize."}
             </Alert>
           ) : missingComponentTypes.length > 0 ? (
             <Alert tone="info" title="Missing required slots">
@@ -772,18 +768,18 @@ export default function CourseSlotAssignmentForm({
           )}
 
           {changeSlotSuccess ? (
-            <Alert tone="success" title="Slot Changed">
+            <Alert tone="success" title="Slot changed">
               {changeSlotSuccess}
             </Alert>
           ) : null}
 
           {changeSlotError ? (
-            <Alert tone="error" title="Cannot Change Slot">
+            <Alert tone="error" title="Unable to change slot">
               {changeSlotError}
             </Alert>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {alreadyAssignedSlots.map((slot) => {
               const isSelectedForChange = changingSlotId === slot.slotId;
               const isPendingRemoval = removingSlotId === slot.slotId;
@@ -793,13 +789,13 @@ export default function CourseSlotAssignmentForm({
                   className={cx(
                     "rounded-md border p-3 text-sm transition-colors",
                     isSelectedForChange
-                      ? "border-primary bg-surface-strong shadow-xs"
+                      ? "border-border-strong bg-surface-soft"
                       : isPendingRemoval
-                      ? "border-signature-coral/40 bg-signature-peach/5"
+                      ? "border-error-border bg-error-surface"
                       : "border-hairline bg-canvas"
                   )}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <SlotTypeBadge type={slot.type.toLowerCase() as SlotType} />
                       <span className="font-medium text-ink">{slot.slotId}</span>
@@ -813,8 +809,8 @@ export default function CourseSlotAssignmentForm({
                   </div>
 
                   {!isLocked ? (
-                    <div className="mt-3 pt-2 border-t border-hairline flex items-center gap-2">
-                      <button
+                    <div className="mt-3 pt-2 border-t border-hairline flex flex-wrap items-center gap-2">
+                      <SecondaryButton size="sm"
                         type="button"
                         onClick={() => {
                           if (isSelectedForChange) {
@@ -828,17 +824,12 @@ export default function CourseSlotAssignmentForm({
                             setChangeSlotSuccess(null);
                           }
                         }}
-                        className={cx(
-                          "flex-1 inline-flex items-center justify-center rounded px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
-                          isSelectedForChange
-                            ? "bg-surface-strong border border-hairline text-muted hover:text-ink cursor-pointer"
-                            : "bg-surface border border-hairline text-ink hover:bg-surface-strong cursor-pointer"
-                        )}
+                        className="min-w-0"
                       >
                         {isSelectedForChange ? "Cancel" : `Change ${slot.type.toLowerCase()}`}
-                      </button>
+                      </SecondaryButton>
 
-                      <button
+                      <SecondaryButton size="sm" tone={isPendingRemoval ? "default" : "danger"}
                         type="button"
                         onClick={() => {
                           if (isPendingRemoval) {
@@ -851,45 +842,40 @@ export default function CourseSlotAssignmentForm({
                             setChangeSlotSuccess(null);
                           }
                         }}
-                        className={cx(
-                          "inline-flex items-center justify-center rounded px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[36px]",
-                          isPendingRemoval
-                            ? "bg-signature-peach/30 text-signature-coral border border-signature-coral cursor-pointer"
-                            : "text-muted hover:text-signature-coral border border-hairline bg-surface hover:bg-surface-strong cursor-pointer"
-                        )}
+                        className="min-w-0"
                       >
                         {isPendingRemoval ? "Cancel" : "Remove"}
-                      </button>
+                      </SecondaryButton>
                     </div>
                   ) : (
-                    <div className="mt-3 pt-2 border-t border-hairline flex items-center justify-between text-xs text-muted">
+                    <div className="mt-3 pt-2 border-t border-hairline flex items-center justify-between text-sm text-muted">
                       <span>Assigned & locked</span>
                       <span className="font-medium text-ink capitalize">{scheduleStatus === "readyForStudentReview" ? "In review" : "Finalized"}</span>
                     </div>
                   )}
 
                   {isPendingRemoval ? (
-                    <div className="mt-2 rounded border border-signature-coral/30 bg-signature-peach/10 p-2.5 text-xs space-y-2">
+                    <div className="mt-2 rounded-md border border-error-border bg-error-surface p-3 text-sm space-y-2">
                       <p className="text-ink">
                         Remove this {slot.type.toLowerCase()} slot? The seat will be released immediately.
                       </p>
-                      <div className="flex items-center justify-end gap-2">
-                        <button
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <SecondaryButton size="sm"
                           type="button"
                           disabled={isRemovingSlot}
                           onClick={() => setRemovingSlotId(null)}
-                          className="px-2 py-1 text-muted hover:text-ink cursor-pointer"
+                          className="min-w-0"
                         >
                           Cancel
-                        </button>
-                        <button
+                        </SecondaryButton>
+                        <SecondaryButton size="sm" tone="danger"
                           type="button"
                           disabled={isRemovingSlot}
                           onClick={() => handleRemoveSlot(slot.slotId)}
-                          className="rounded bg-signature-coral px-3 py-1 text-white hover:opacity-90 font-medium cursor-pointer min-h-[32px]"
+                          className="min-w-0"
                         >
                           {isRemovingSlot ? "Removing…" : "Confirm removal"}
-                        </button>
+                        </SecondaryButton>
                       </div>
                     </div>
                   ) : null}
@@ -905,7 +891,7 @@ export default function CourseSlotAssignmentForm({
                 <h5 className="text-sm font-medium text-ink">
                   Assign missing {missingComponentTypes.join(", ")} slot(s) for {courseCode}
                 </h5>
-                <p className="text-xs text-muted">
+                <p className="text-sm text-muted">
                   Select available slots for the missing component(s) to complete this course without timetable clashes.
                 </p>
               </div>
@@ -917,7 +903,7 @@ export default function CourseSlotAssignmentForm({
               ) : null}
 
               {submitError ? (
-                <Alert tone="error" title="Assignment Error">
+                <Alert tone="error" title="Unable to assign slots">
                   {submitError}
                 </Alert>
               ) : null}
@@ -929,15 +915,15 @@ export default function CourseSlotAssignmentForm({
                     <div key={type} className="space-y-2">
                       <div className="flex items-center gap-2">
                         <SlotTypeBadge type={type} />
-                        <span className="text-xs font-medium text-ink uppercase tracking-wider">
+                        <span className="text-sm font-medium text-ink">
                           Select {type}
                         </span>
                       </div>
 
                       <div
-                        role="radiogroup"
+                        role="group"
                         aria-label={`Select missing ${type} slot`}
-                        className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3"
+                        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
                       >
                         {typeSlots.map((slot) => {
                           const isSelected = selectedSlotIds[type] === slot.slotId;
@@ -947,25 +933,17 @@ export default function CourseSlotAssignmentForm({
                           const isDisabled = isFull || isClashing || isSubmitting || isLocked;
 
                           return (
-                            <button
+                            <SelectableTile selected={isSelected}
                               key={slot.slotId}
                               type="button"
-                              role="radio"
-                              aria-checked={isSelected}
+
+
                               disabled={isDisabled}
                               onClick={() => handleSelectSlot(type, slot.slotId)}
-                              className={cx(
-                                "relative flex flex-col justify-between rounded-md border p-3.5 text-left transition-all min-h-[44px]",
-                                isSelected
-                                  ? "border-primary bg-primary-soft/10 ring-1 ring-primary"
-                                  : "border-hairline bg-surface hover:border-hairline-strong",
-                                isDisabled
-                                  ? "opacity-60 cursor-not-allowed bg-surface-soft"
-                                  : "cursor-pointer"
-                              )}
+                              className="min-w-0"
                             >
-                              <div>
-                                <div className="flex items-center justify-between gap-2">
+                              <span className="block">
+                                <span className="flex flex-wrap items-center justify-between gap-2">
                                   <span className="font-medium text-ink text-sm">
                                     {slot.groupNumber ? `Group ${slot.groupNumber}` : slot.slotId}
                                   </span>
@@ -974,21 +952,21 @@ export default function CourseSlotAssignmentForm({
                                   >
                                     {isFull ? "Full (0 seats)" : `${slot.remainingCapacity} seats left`}
                                   </StatusBadge>
-                                </div>
-                                <div className="mt-2 text-xs text-muted">
+                                </span>
+                                <span className="block mt-2 text-sm text-muted">
                                   {slot.day} · {slot.startTime}–{slot.endTime}
-                                </div>
-                                <div className="text-xs text-muted">
+                                </span>
+                                <span className="block text-sm text-muted">
                                   Room: <span className="font-medium text-ink">{slot.room}</span>
-                                </div>
+                                </span>
 
                                 {isClashing && clash ? (
-                                  <div className="mt-2 rounded bg-signature-peach/20 px-2 py-1 text-xs text-signature-coral">
+                                  <span className="block mt-2 rounded-sm bg-error-surface px-2 py-1 text-sm text-error">
                                     Clashes with {clash.courseCode} ({clash.day} {clash.startTime}–{clash.endTime})
-                                  </div>
+                                  </span>
                                 ) : null}
-                              </div>
-                            </button>
+                              </span>
+                            </SelectableTile>
                           );
                         })}
                       </div>
@@ -998,7 +976,7 @@ export default function CourseSlotAssignmentForm({
               </div>
 
               <div className="flex items-center justify-end pt-2 border-t border-hairline">
-                <button
+                <SecondaryButton size="sm"
                   type="button"
                   disabled={
                     !allMissingSelected ||
@@ -1007,20 +985,12 @@ export default function CourseSlotAssignmentForm({
                     isSubmitting
                   }
                   onClick={handleAssignMissingSlots}
-                  className={cx(
-                    "inline-flex items-center justify-center rounded-lg px-5 py-2 text-sm font-medium transition-colors min-h-[44px]",
-                    allMissingSelected &&
-                      !hasZeroCapacitySelectedMissing &&
-                      !hasScheduleClashSelectedMissing &&
-                      !isSubmitting
-                      ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
-                      : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
-                  )}
+                  className="min-w-0"
                 >
                   {isSubmitting
                     ? "Assigning missing slots…"
                     : `Assign missing ${missingComponentTypes.join(" & ")} slot`}
-                </button>
+                </SecondaryButton>
               </div>
             </div>
           ) : null}
@@ -1028,25 +998,25 @@ export default function CourseSlotAssignmentForm({
           {/* Changing slot selection workspace */}
           {activeOldSlot ? (
             <div className="mt-2 rounded-md border border-hairline bg-canvas p-4 space-y-4">
-              <div className="flex items-center justify-between border-b border-hairline pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-3">
                 <div>
                   <h5 className="text-sm font-medium text-ink">
                     Select a replacement {activeOldSlot.type.toLowerCase()} slot
                   </h5>
-                  <p className="text-xs text-muted">
+                  <p className="text-sm text-muted">
                     Currently assigned: <span className="font-medium text-ink">{activeOldSlot.slotId}</span> ({activeOldSlot.day} {activeOldSlot.startTime}–{activeOldSlot.endTime})
                   </p>
                 </div>
-                <button
+                <SecondaryButton size="sm"
                   type="button"
                   onClick={() => {
                     setChangingSlotId(null);
                     setSelectedReplacementSlotId(null);
                   }}
-                  className="text-xs text-muted hover:text-ink cursor-pointer"
+                  className="min-w-0"
                 >
                   Close
-                </button>
+                </SecondaryButton>
               </div>
 
               {availableAlternatives.length === 0 ? (
@@ -1055,9 +1025,9 @@ export default function CourseSlotAssignmentForm({
                 </p>
               ) : (
                 <div
-                  role="radiogroup"
+                  role="group"
                   aria-label={`Select replacement ${activeOldSlot.type.toLowerCase()} slot`}
-                  className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3"
+                  className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
                 >
                   {availableAlternatives.map((altSlot) => {
                     const isSelected = selectedReplacementSlotId === altSlot.slotId;
@@ -1073,23 +1043,17 @@ export default function CourseSlotAssignmentForm({
                     const isDisabled = isFull || isClashing || isChangingSlot;
 
                     return (
-                      <button
+                      <SelectableTile selected={isSelected}
                         key={altSlot.slotId}
                         type="button"
-                        role="radio"
-                        aria-checked={isSelected}
+
+
                         disabled={isDisabled}
                         onClick={() => setSelectedReplacementSlotId(altSlot.slotId)}
-                        className={cx(
-                          "relative flex flex-col justify-between rounded-md border p-3.5 text-left transition-all min-h-[44px]",
-                          isSelected
-                            ? "border-primary bg-primary-soft/10 ring-1 ring-primary"
-                            : "border-hairline bg-surface hover:border-hairline-strong",
-                          isDisabled ? "opacity-60 cursor-not-allowed bg-surface-soft" : "cursor-pointer"
-                        )}
+                        className="min-w-0"
                       >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
+                        <span className="block">
+                          <span className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-medium text-ink text-sm">
                               {altSlot.groupNumber ? `Group ${altSlot.groupNumber}` : altSlot.slotId}
                             </span>
@@ -1098,39 +1062,39 @@ export default function CourseSlotAssignmentForm({
                             >
                               {isFull ? "Full (0 seats)" : `${altSlot.remainingCapacity} seats left`}
                             </StatusBadge>
-                          </div>
-                          <div className="mt-2 text-xs text-muted">
+                          </span>
+                          <span className="block mt-2 text-sm text-muted">
                             {altSlot.day} · {altSlot.startTime}–{altSlot.endTime}
-                          </div>
-                          <div className="text-xs text-muted">
+                          </span>
+                          <span className="block text-sm text-muted">
                             Room: <span className="font-medium text-ink">{altSlot.room}</span>
-                          </div>
+                          </span>
 
                           {isClashing && clash ? (
-                            <div className="mt-2 rounded bg-signature-peach/20 px-2 py-1 text-xs text-signature-coral">
+                            <span className="block mt-2 rounded-sm bg-error-surface px-2 py-1 text-sm text-error">
                               Clashes with {clash.courseCode} ({clash.day} {clash.startTime}–{clash.endTime})
-                            </div>
+                            </span>
                           ) : null}
-                        </div>
-                      </button>
+                        </span>
+                      </SelectableTile>
                     );
                   })}
                 </div>
               )}
 
               {availableAlternatives.length > 0 ? (
-                <div className="flex items-center justify-end gap-3 pt-2 border-t border-hairline">
-                  <button
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-hairline">
+                  <SecondaryButton size="sm"
                     type="button"
                     onClick={() => {
                       setChangingSlotId(null);
                       setSelectedReplacementSlotId(null);
                     }}
-                    className="rounded-lg px-4 py-2 text-sm text-muted hover:text-ink min-h-[44px] cursor-pointer"
+                    className="min-w-0"
                   >
                     Cancel
-                  </button>
-                  <button
+                  </SecondaryButton>
+                  <SecondaryButton size="sm"
                     type="button"
                     disabled={!selectedReplacementSlotId || isChangingSlot}
                     onClick={() => {
@@ -1138,15 +1102,10 @@ export default function CourseSlotAssignmentForm({
                         handleChangeSlot(activeOldSlot.slotId, selectedReplacementSlotId);
                       }
                     }}
-                    className={cx(
-                      "inline-flex items-center justify-center rounded-lg px-5 py-2 text-sm font-medium transition-colors min-h-[44px]",
-                      selectedReplacementSlotId && !isChangingSlot
-                        ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
-                        : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
-                    )}
+                    className="min-w-0"
                   >
-                    {isChangingSlot ? "Updating slot atomically…" : "Confirm slot change"}
-                  </button>
+                    {isChangingSlot ? "Updating slot…" : "Confirm slot change"}
+                  </SecondaryButton>
                 </div>
               ) : null}
             </div>
@@ -1155,7 +1114,7 @@ export default function CourseSlotAssignmentForm({
           {renderReadinessPanel()}
 
           <p className="text-caption text-muted">
-            Slot changes atomically swap seats in real time and ensure no overlapping timetable clashes.
+            Changing a slot updates the timetable and seat availability together. Conflicting meetings cannot be selected.
           </p>
         </div>
       </div>
@@ -1169,14 +1128,14 @@ export default function CourseSlotAssignmentForm({
     >
       <div className="flex flex-col gap-1 border-b border-hairline pb-4">
         <div className="flex items-center gap-2">
-          <StatusBadge tone="neutral">Slot Assignment</StatusBadge>
-          <h4 id={`${formId}-heading`} className="text-title-sm font-normal text-ink">
+          <StatusBadge tone="neutral">Slot assignment</StatusBadge>
+          <h4 id={`${formId}-heading`} className="text-base font-normal text-ink">
             Assign {courseCode}
             {courseTitle ? ` · ${courseTitle}` : ""} slots to student {studentId}
           </h4>
         </div>
         <p className="text-sm text-body">
-          Select one available slot for each required component type. Seat capacity will be reserved atomically.
+          Select one available slot for each required component type. Seats are reserved when you confirm the assignment.
         </p>
       </div>
 
@@ -1184,12 +1143,12 @@ export default function CourseSlotAssignmentForm({
         <Alert tone="info" title="Schedule locked">
           {scheduleStatus === "processed"
             ? "This schedule is finalized and processed. Reopen the schedule below before assigning additional courses."
-            : "This schedule is currently in Ready for Student Review mode. Reopen the schedule below if you need to add more courses."}
+            : "This schedule is ready for student review. New course assignments are locked while the student reviews it."}
         </Alert>
       )}
 
       {submitSuccess ? (
-        <Alert tone="success" title="Slots Assigned">
+        <Alert tone="success" title="Slots assigned">
           {submitSuccess}
         </Alert>
       ) : null}
@@ -1215,7 +1174,7 @@ export default function CourseSlotAssignmentForm({
           return (
             <div key={type} className="space-y-3">
               <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-medium text-on-primary">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-sm font-medium text-on-primary">
                   {typeIndex + 1}
                 </span>
                 <span className="text-sm font-medium capitalize text-ink">
@@ -1227,9 +1186,9 @@ export default function CourseSlotAssignmentForm({
               </div>
 
               <div
-                role="radiogroup"
+                role="group"
                 aria-label={`Select ${type} slot`}
-                className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
               >
                 {typeSlots.map((slot) => {
                   const isSelected = selectedSlotId === slot.slotId;
@@ -1239,25 +1198,18 @@ export default function CourseSlotAssignmentForm({
                   const isDisabled = isFull || isClashing;
 
                   return (
-                    <button
+                    <SelectableTile selected={isSelected}
                       type="button"
                       key={slot.slotId}
-                      role="radio"
-                      aria-checked={isSelected}
+
+
                       disabled={isDisabled}
                       onClick={() => handleSelectSlot(type, slot.slotId)}
-                      className={cx(
-                        "flex flex-col justify-between rounded-md border p-3.5 text-left transition-all min-h-[44px]",
-                        isSelected
-                          ? "border-primary bg-canvas shadow-xs ring-1 ring-primary"
-                          : isDisabled
-                          ? "border-hairline bg-surface-strong/50 opacity-60 cursor-not-allowed"
-                          : "border-hairline bg-canvas hover:border-border-strong cursor-pointer"
-                      )}
+                      className="min-w-0"
                     >
-                      <div className="w-full">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
+                      <span className="block w-full">
+                        <span className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="flex items-center gap-2">
                             <span
                               className={cx(
                                 "flex h-4 w-4 items-center justify-center rounded-full border",
@@ -1267,13 +1219,13 @@ export default function CourseSlotAssignmentForm({
                               )}
                             >
                               {isSelected ? (
-                                <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                                <span className="h-2 w-2 rounded-full bg-on-primary" />
                               ) : null}
                             </span>
                             <span className="text-sm font-medium text-ink">
                               Group {slot.groupNumber}
                             </span>
-                          </div>
+                          </span>
 
                           <StatusBadge
                             tone={isFull ? "neutral" : isClashing ? "neutral" : "success"}
@@ -1282,26 +1234,26 @@ export default function CourseSlotAssignmentForm({
                               ? "Full (0 seats)"
                               : `${slot.remainingCapacity} seats left`}
                           </StatusBadge>
-                        </div>
+                        </span>
 
-                        <div className="mt-2.5 space-y-1 text-sm text-body">
-                          <div>
+                        <span className="block mt-3 space-y-1 text-sm text-body">
+                          <span className="block">
                             <span className="font-normal text-ink">{slot.day}</span>
                             <span className="mx-1 text-muted" aria-hidden="true">·</span>
                             <span className="text-muted">{slot.startTime} – {slot.endTime}</span>
-                          </div>
-                          <div className="text-muted">
+                          </span>
+                          <span className="block text-muted">
                             Room: <span className="font-medium text-ink">{slot.room}</span>
-                          </div>
-                        </div>
+                          </span>
+                        </span>
 
                         {isClashing && existingClash ? (
-                          <div className="mt-2 rounded bg-signature-peach/20 px-2 py-1 text-xs text-signature-coral">
+                          <span className="block mt-2 rounded-sm bg-error-surface px-2 py-1 text-sm text-error">
                             Clashes with {existingClash.courseCode} ({existingClash.day} {existingClash.startTime}–{existingClash.endTime})
-                          </div>
+                          </span>
                         ) : null}
-                      </div>
-                    </button>
+                      </span>
+                    </SelectableTile>
                   );
                 })}
               </div>
@@ -1326,19 +1278,14 @@ export default function CourseSlotAssignmentForm({
           )}
         </div>
 
-        <button
+        <SecondaryButton size="sm"
           type="button"
           disabled={!canSubmit}
           onClick={handleAssignSlots}
-          className={cx(
-            "inline-flex items-center justify-center rounded-lg px-6 py-2.5 text-base font-medium transition-colors min-h-[44px]",
-            canSubmit
-              ? "bg-primary text-on-primary hover:bg-primary-active cursor-pointer"
-              : "bg-surface-strong text-muted cursor-not-allowed opacity-60"
-          )}
+          className="min-w-0"
         >
-          {isSubmitting ? "Assigning slots atomically…" : "Assign slots to student"}
-        </button>
+          {isSubmitting ? "Assigning slots…" : "Assign slots to student"}
+        </SecondaryButton>
       </div>
     </div>
   );

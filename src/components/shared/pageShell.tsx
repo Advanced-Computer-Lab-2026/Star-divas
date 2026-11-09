@@ -10,8 +10,8 @@ export default function PageShell({
     className?: string;
 }) {
     return (
-        <main className="min-h-screen bg-canvas px-4 py-section text-ink md:px-6">
-            <div className={cx("mx-auto w-full max-w-[1280px]", className)}>{children}</div>
+        <main id="main-content" tabIndex={-1} className="min-w-0 bg-canvas px-4 py-section text-ink md:px-6">
+            <div className={cx("mx-auto min-w-0 w-full max-w-[1280px]", className)}>{children}</div>
         </main>
     );
 }

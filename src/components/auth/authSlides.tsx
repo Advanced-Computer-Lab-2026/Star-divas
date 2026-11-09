@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { cx } from "@/utils/classNames";
+import SecondaryButton from "@/components/ui/secondaryButton";
 
 const SLIDES = [
     { lead: "Your schedule,", accent: "sorted." },
@@ -52,21 +53,23 @@ function useReducedMotion() {
 /** Brand panel beside the auth forms: a colorful week preview with the next class highlighted in coral, and a rotating phrase. */
 export default function AuthSlides() {
     const [active, setActive] = useState(0);
+    const [paused, setPaused] = useState(false);
     const reducedMotion = useReducedMotion();
 
     useEffect(() => {
-        if (reducedMotion) return;
+        if (reducedMotion || paused) return;
         const timer = setInterval(
             () => setActive((current) => (current + 1) % SLIDES.length),
             SLIDE_INTERVAL_MS
         );
         return () => clearInterval(timer);
-    }, [reducedMotion]);
+    }, [reducedMotion, paused]);
 
     return (
         <aside
-            className="hidden border-l border-signature-cream bg-signature-cream lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:p-12"
+            className="hidden min-w-0 border-l border-signature-cream bg-signature-cream lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:p-12"
             aria-label="About GUC Advising"
+            aria-roledescription="carousel"
         >
             <div className="w-full max-w-[640px]" aria-hidden="true">
                 <div className="rounded-md border border-hairline bg-canvas p-6">
@@ -87,7 +90,7 @@ export default function AuthSlides() {
                                 style={{ gridColumn: column, gridRow: `${row} / span ${span}` }}
                             >
                                 <span className="text-sm font-medium leading-tight">{course}</span>
-                                <span className="text-sm leading-tight">{kind}</span>
+                                <span className="hidden text-sm leading-tight xl:block">{kind}</span>
                                 {tone === "coral" ? <span className="mt-auto text-sm font-medium leading-tight">Up next</span> : null}
                             </div>
                         ))}
@@ -96,13 +99,13 @@ export default function AuthSlides() {
             </div>
 
             <div>
-                <div className="relative h-32" aria-live="off">
+                <div className="relative h-32" aria-live={paused || reducedMotion ? "polite" : "off"} aria-atomic="true">
                     {SLIDES.map((slide, index) => (
                         <p
                             key={slide.lead}
                             aria-hidden={index !== active}
                             className={cx(
-                                "absolute inset-x-0 bottom-0 text-display-md font-normal text-ink motion-safe:transition-opacity motion-safe:duration-700",
+                                "absolute inset-x-0 bottom-0 text-display-md font-normal text-ink motion-safe:transition-opacity motion-safe:duration-[var(--motion-standard)]",
                                 index === active ? "opacity-100" : "opacity-0"
                             )}
                         >
@@ -113,24 +116,28 @@ export default function AuthSlides() {
                     ))}
                 </div>
                 <p className="mt-4 text-base text-body">GUC academic advising, in one place.</p>
-                <div className="mt-6 flex">
+                <div className="mt-6 flex flex-wrap items-center gap-2">
                     {SLIDES.map((slide, index) => (
                         <button
                             key={slide.lead}
                             type="button"
                             aria-label={`Show slide ${index + 1}: ${slide.lead} ${slide.accent}`}
                             aria-current={index === active}
-                            onClick={() => setActive(index)}
+                            onFocus={() => setPaused(true)}
+                            onClick={() => { setPaused(true); setActive(index); }}
                             className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border"
                         >
                             <span
                                 className={cx(
-                                    "h-2 rounded-full motion-safe:transition-all motion-safe:duration-300",
+                                    "h-2 rounded-full motion-safe:transition-[width] motion-safe:duration-[var(--motion-standard)]",
                                     index === active ? "w-6 bg-ink" : "w-2 bg-border-strong"
                                 )}
                             />
                         </button>
                     ))}
+                    {!reducedMotion && <SecondaryButton size="sm" onClick={() => setPaused(value => !value)}>
+                        {paused ? "Resume slides" : "Pause slides"}
+                    </SecondaryButton>}
                 </div>
             </div>
         </aside>

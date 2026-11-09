@@ -286,7 +286,7 @@ export default function DropDown({
 
     // Keyboard navigation
     const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement | HTMLInputElement>) => {
-        if (disabled) return;
+        if (disabled || e.currentTarget.matches(":disabled")) return;
         const fromSearch = e.currentTarget === searchRef.current;
 
         if (e.key === "Enter" || (e.key === " " && !fromSearch)) {
@@ -333,7 +333,7 @@ export default function DropDown({
     };
 
     return (
-        <div ref={containerRef} className="relative flex flex-col w-full text-left">
+        <div ref={containerRef} className="relative flex min-w-0 flex-col w-full text-left">
             {label ? (
                 <label
                     id={`${dropdownId}-label`}
@@ -361,6 +361,8 @@ export default function DropDown({
                 aria-controls={`${dropdownId}-list`}
                 aria-activedescendant={!searchable && activeOptionId ? activeOptionId : undefined}
                 aria-labelledby={label ? `${dropdownId}-label` : undefined}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error || helperText ? `${dropdownId}-message` : undefined}
                 disabled={disabled}
                 onClick={toggleOpen}
                 onKeyDown={handleKeyDown}
@@ -369,7 +371,7 @@ export default function DropDown({
           flex items-center justify-between
           bg-canvas text-sm text-left
           rounded-sm border
-          transition-colors duration-150 ease-out
+          transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)]
           focus:outline-none
           disabled:bg-surface-soft disabled:text-muted disabled:cursor-not-allowed
           ${
@@ -377,21 +379,21 @@ export default function DropDown({
                   ? "border-error-border focus-visible:ring-1 focus-visible:ring-error-border"
                   : isOpen
                   ? "border-info-border ring-1 ring-info-border"
-                  : "border-hairline focus-visible:border-info-border focus-visible:ring-1 focus-visible:ring-info-border"
+                  : "border-border-strong focus-visible:border-info-border focus-visible:ring-1 focus-visible:ring-info-border"
           }
           ${className}
         `.trim().replace(/\s+/g, " ")}
             >
                 <span
                     className={`truncate ${
-                        selectedOption ? "text-ink font-normal" : "text-border-strong"
+                        selectedOption ? "text-ink font-normal" : "text-muted"
                     }`}
                 >
                     {selectedOption ? selectedOption.label : placeholder}
                 </span>
 
                 <span
-                    className={`ml-2 inline-flex text-muted transition-transform duration-200 ease-out ${
+                    className={`ml-2 inline-flex text-muted transition-transform duration-[var(--motion-standard)] ease-[var(--motion-ease)] ${
                         isOpen ? "rotate-180 text-ink" : "rotate-0"
                     }`}
                 >
@@ -404,7 +406,7 @@ export default function DropDown({
                 inert={!isOpen}
                 className={`
           absolute left-0 right-0 top-[calc(100%+8px)] z-50
-          transition-all duration-200 ease-out origin-top
+          transition-all duration-[var(--motion-standard)] ease-[var(--motion-ease)] origin-top
           ${
               isOpen
                   ? "opacity-100 scale-y-100 translate-y-0 pointer-events-auto visible"
@@ -412,7 +414,7 @@ export default function DropDown({
           }
         `}
             >
-                <div className="w-full bg-canvas border border-hairline rounded-sm">
+                <div className="w-full bg-canvas border border-border-strong rounded-sm shadow-(--shadow-popover)">
                 {searchable ? (
                     <div className="border-b border-hairline p-2">
                         <TextField
@@ -451,7 +453,7 @@ export default function DropDown({
                     className="w-full max-h-60 overflow-y-auto py-1 focus:outline-none"
                 >
                     {visibleOptions.length === 0 ? (
-                        <li className="px-4 py-3 text-sm text-muted select-none">
+                        <li role="option" aria-disabled="true" aria-selected="false" className="px-4 py-3 text-sm text-muted select-none">
                             {search.trim() ? "No matches" : "No options available"}
                         </li>
                     ) : (
@@ -470,9 +472,9 @@ export default function DropDown({
                                     onClick={() => selectOption(opt)}
                                     className={`
                     relative flex items-center justify-between
-                    px-4 py-3 text-sm
+                    min-h-11 px-4 py-3 text-sm
                     cursor-pointer select-none
-                    transition-colors duration-150 ease-out
+                    transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)]
                     ${
                         opt.disabled
                             ? "text-border-strong cursor-not-allowed bg-transparent"
@@ -498,9 +500,9 @@ export default function DropDown({
             </div>
 
             {error ? (
-                <p className="mt-1 text-sm text-error">{error}</p>
+                <p id={`${dropdownId}-message`} className="mt-1 text-sm text-error">{error}</p>
             ) : helperText ? (
-                <p className="mt-1 text-sm text-muted">{helperText}</p>
+                <p id={`${dropdownId}-message`} className="mt-1 text-sm text-muted">{helperText}</p>
             ) : null}
         </div>
     );

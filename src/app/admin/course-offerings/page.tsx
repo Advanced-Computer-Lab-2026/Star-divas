@@ -446,8 +446,8 @@ export default function CourseOfferingsPage() {
                                     className={`
                                     flex transition-all
                                     ${isFormOpen
-                                        ? "opacity-0 pointer-events-none scale-95 duration-150 ease-out"
-                                        : "opacity-100 pointer-events-auto scale-100 duration-400 ease-in-out delay-150"
+                                        ? "opacity-0 pointer-events-none scale-95 duration-[var(--motion-fast)] ease-[var(--motion-ease)]"
+                                        : "opacity-100 pointer-events-auto scale-100 duration-[var(--motion-standard)] ease-[var(--motion-ease)] delay-[var(--motion-fast)]"
                                     }
                                 `}
                                 >
@@ -470,8 +470,8 @@ export default function CourseOfferingsPage() {
                     className={`
                         grid transition-all
                         ${isFormOpen
-                            ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-500 ease-out"
-                            : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-800 ease-in-out"
+                            ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-[var(--motion-standard)] ease-[var(--motion-ease)]"
+                            : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-[var(--motion-standard)] ease-[var(--motion-ease)]"
                         }
                     `}
                 >
@@ -479,7 +479,7 @@ export default function CourseOfferingsPage() {
                         <div
                             className={`
                                 pt-section transition-opacity
-                                ${isFormOpen ? "opacity-100 duration-500" : "opacity-0 duration-500"}
+                                ${isFormOpen ? "opacity-100 duration-[var(--motion-standard)]" : "opacity-0 duration-[var(--motion-standard)]"}
                             `}
                         >
                             {editingOffering ? (

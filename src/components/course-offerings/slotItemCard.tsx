@@ -46,7 +46,7 @@ export default function SlotItemCard({
         <div
             className={cx(
                 "relative flex flex-col gap-3 p-4 rounded-md border sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
-                "transition-all duration-200 ease-out",
+                "transition-all duration-[var(--motion-standard)] ease-[var(--motion-ease)]",
                 isRemoving ? "opacity-0 -translate-y-1 scale-95" : "opacity-100 translate-y-0 scale-100",
                 isSelected
                     ? "border-border-strong bg-surface-soft"

@@ -14,8 +14,8 @@ export default function AuthCard({
     footer?: React.ReactNode;
 }) {
     return (
-        <main className="grid min-h-screen bg-canvas text-ink lg:grid-cols-2">
-            <div className="flex flex-col px-4 py-6 md:px-6 lg:px-12 lg:py-12">
+        <main id="main-content" tabIndex={-1} className="grid min-h-screen bg-canvas text-ink lg:grid-cols-2">
+            <div className="flex min-w-0 flex-col px-4 py-6 md:px-6 lg:px-12 lg:py-12">
                 <div className="flex items-center gap-2 text-base font-medium text-ink">
                     <span className="flex h-7 w-7 items-center justify-center rounded-sm bg-primary text-sm font-medium text-on-primary">
                         G

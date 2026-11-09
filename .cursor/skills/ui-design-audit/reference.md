@@ -1,5 +1,7 @@
 # UI rules and shared primitives
 
+9 November application refinement: `docs/DESIGN.md` > Application refinement supersedes the older extraction exceptions below. All icon targets are at least 44px; token-based subtle hover/pressed/focus feedback is allowed on interactive controls; dropdown overlays may use the shared popover shadow while information cards stay flat. Motion uses 150/200/300ms tokens with global reduced-motion support. Auth carousel includes Pause/Resume. Preserve these accessibility improvements when auditing older examples.
+
 Section names in brackets refer to `docs/DESIGN.md`.
 
 ## Tokens

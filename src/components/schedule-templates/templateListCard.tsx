@@ -190,8 +190,8 @@ export default function TemplateListCard({
           className={`
             grid transition-all
             ${isExpanded
-              ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-500 ease-out"
-              : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-500 ease-in-out"
+              ? "grid-rows-[1fr] opacity-100 translate-y-0 duration-[var(--motion-standard)] ease-[var(--motion-ease)]"
+              : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none duration-[var(--motion-standard)] ease-[var(--motion-ease)]"
             }
           `}
         >
