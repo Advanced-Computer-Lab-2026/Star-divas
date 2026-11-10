@@ -6,6 +6,7 @@ import ExtraHoursPaymentChoiceForm from "./extraHoursPaymentChoice";
 import Alert from "@/components/ui/alert";
 import ExtraHoursInstallment from "./extraHoursInstallment";
 import ExtraHoursRetry from "./extraHoursRetry";
+import ExtraHoursReceiptView from "./extraHoursReceipt";
 
 export default function ApprovedExtraHoursCard({ request }: { request: ApprovedExtraHours }) {
   return <article className="min-w-0 space-y-4 rounded-md border border-hairline bg-canvas p-6">
@@ -35,5 +36,6 @@ export default function ApprovedExtraHoursCard({ request }: { request: ApprovedE
     <ExtraHoursPaymentChoiceForm key={`${request.id}:${request.paymentChoiceVersion}`} request={request} />
     <ExtraHoursRetry key={`retry:${request.id}:${request.paymentChoiceVersion}`} request={request} />
     {request.settlementStatus === "deferredToNextInstallment" && <ExtraHoursInstallment request={request} />}
+    <ExtraHoursReceiptView request={request} />
   </article>;
 }

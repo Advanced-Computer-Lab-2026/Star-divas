@@ -5,9 +5,28 @@ import { isSameOriginMutation } from "@/lib/sameOrigin";
 import { ExtraHoursPaymentError } from "@/services/extraHoursPayment.errors";
 import type { ExtraHoursPaymentService } from "@/services/extraHoursPayment.service";
 import type { PaymentActor, PaymobTransaction } from "@/types/extraHoursPayment.types";
-import { extraHoursPaymentParamsSchema, extraHoursPaySchema, extraHoursRetrySchema, installmentConfirmSchema } from "@/validators/extraHoursPayment.validator";
+import { extraHoursPaymentParamsSchema, extraHoursPaySchema, extraHoursRetrySchema, installmentConfirmSchema, extraHoursReceiptQuerySchema } from "@/validators/extraHoursPayment.validator";
+import { createExtraHoursReceiptPdf } from "@/utils/extraHoursReceiptPdf.utils";
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 const failure = (error: string, status: number) => NextResponse.json({ error }, { status, headers });
+export function createExtraHoursReceiptHandler(getActor: (request: Request) => Promise<PaymentActor | null>, service: ExtraHoursPaymentService) {
+  return async (request: Request, context: { params: Promise<{ id: string }> }) => {
+    try {
+      const actor = await getActor(request);
+      if (!actor) throw new ExtraHoursPaymentError("authentication", "Sign in to view your receipt.");
+      const { id } = extraHoursPaymentParamsSchema.parse(await context.params);
+      const query = new URL(request.url).searchParams;
+      if ([...query.keys()].some(key => query.getAll(key).length !== 1)) return failure("Repeated query parameters are not supported.", 400);
+      const { format } = extraHoursReceiptQuerySchema.parse(Object.fromEntries(query));
+      const data = await service.receipt(actor, id);
+      if (format === "json") return NextResponse.json({ success: true, data }, { headers });
+      const bytes = await createExtraHoursReceiptPdf(data);
+      return new Response(Buffer.from(bytes), { headers: { ...headers, "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="extra-hours-${data.kind === "paid" ? "receipt" : "confirmation"}-${id}.pdf"`,
+        "X-Content-Type-Options": "nosniff" } });
+    } catch (error) { return errorResponse(error); }
+  };
+}
 function errorResponse(error: unknown) {
   if (error instanceof z.ZodError) return NextResponse.json({ error: "Invalid payment request.", details: z.flattenError(error) }, { status: 400, headers });
   if (error instanceof ExtraHoursPaymentError) {

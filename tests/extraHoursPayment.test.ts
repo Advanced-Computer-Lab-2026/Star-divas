@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { PDFDocument } from "pdf-lib";
+import { createExtraHoursReceiptPdf } from "@/utils/extraHoursReceiptPdf.utils";
+import { createExtraHoursReceiptHandler } from "@/lib/extraHoursPaymentApi";
 import { ExtraHoursPaymentService } from "@/services/extraHoursPayment.service";
 import { ExtraHoursPaymentError } from "@/services/extraHoursPayment.errors";
 import { extraHoursPaySchema } from "@/validators/extraHoursPayment.validator";
@@ -25,7 +28,9 @@ function fixture() {
     newId: () => (++nextId).toString(16).padStart(24, "0"),
     async account() { return state.account; }, async request(_id, studentId) { return state.request?.studentId === studentId ? state.request : null; },
     async references() { return true; },
-    async paidRecord(recordId) { const record = state.records.find(row => row.id === recordId); return record ? { ...record } : null; },
+    async paidRecord(recordId) { const record = state.records.find(row => row.id === recordId); return record ? {
+      reference: record.reference, amount: record.amount, method: record.method, status: record.status, requestId: record.requestId,
+      studentId: record.studentId, term: record.term, currency: "EGP", recordType: "payment", confirmedAt: record.now.toISOString() } : null; },
     async hasRecordReference(reference) { return state.records.some(record => record.reference === reference); },
     async debit(_id, _balance, nextBalance) { state.account!.walletBalance = nextBalance; },
     async record(row) { state.records.push(row); },
@@ -299,4 +304,72 @@ test("retry HTTP rejects cross-origin, unknown fields, malformed bodies and inva
   assert.equal((await missing(req(JSON.stringify(f.input)), context)).status, 401);
   const result = await handler(req(JSON.stringify(f.input)), context);
   assert.equal(result.status, 200); assert.equal(result.headers.get("cache-control"), "private, no-store");
+});
+
+test("receipts read authoritative wallet/gateway records without mutating settlement", async () => {
+  for (const method of ["wallet", "gateway"] as const) {
+    const f = fixture();
+    if (method === "wallet") await f.service.wallet(actor, id, 1);
+    else { await f.service.checkout(actor, id, 1, "+201000000000"); await f.service.processVerifiedTransaction(event()); }
+    const before = structuredClone(f.state());
+    const receipt = await f.service.receipt(actor, id);
+    assert.equal(receipt.kind, "paid"); assert.equal(receipt.method, method); assert.equal(receipt.amount, 1600);
+    assert.equal(receipt.reference, method === "wallet" ? "EH-W-" + id : "PM-900");
+    assert.equal(receipt.confirmedAt, before.records[0].now.toISOString());
+    assert.deepEqual(f.state(), before);
+    const pdf = await PDFDocument.load(await createExtraHoursReceiptPdf(receipt));
+    assert.equal(pdf.getTitle(), "Extra-hours payment receipt"); assert.equal(pdf.getPageCount(), 1);
+  }
+});
+test("deferred document keeps recorded installment snapshot and explicit unpaid kind", async () => {
+  const f = fixture(); f.state().request!.paymentChoice = "nextInstallment";
+  await f.service.confirmInstallment(actor, id, installmentInput);
+  f.state().installment!.label = "Changed configuration";
+  const before = structuredClone(f.state()), receipt = await f.service.receipt(actor, id);
+  assert.equal(receipt.kind, "deferred"); assert.equal(receipt.method, "installment");
+  assert.equal(receipt.installment!.label, "Fixture next installment");
+  assert.equal(receipt.confirmedAt, before.deferred[0].now.toISOString());
+  assert.deepEqual(f.state(), before);
+  const pdf = await PDFDocument.load(await createExtraHoursReceiptPdf(receipt));
+  assert.equal(pdf.getTitle(), "Deferred-payment confirmation");
+});
+test("documents reject foreign, wrong-role, unsettled, reversed, review and inconsistent records", async () => {
+  const f = fixture(); await assert.rejects(f.service.receipt(null, id));
+  await assert.rejects(f.service.receipt({ ...actor, role: "coordinator" }, id));
+  await assert.rejects(f.service.receipt(actor, id));
+  await f.service.wallet(actor, id, 1);
+  f.state().request!.studentId = "64-99999"; await assert.rejects(f.service.receipt(actor, id));
+  f.state().request!.studentId = "64-12345";
+  f.state().request!.paymentReconciliationRequired = true; await assert.rejects(f.service.receipt(actor, id));
+  f.state().request!.paymentReconciliationRequired = false;
+  f.state().records[0].amount = 1; await assert.rejects(f.service.receipt(actor, id));
+  f.state().records[0].amount = 1600; f.state().request!.settlementStatus = "refunded";
+  await assert.rejects(f.service.receipt(actor, id));
+});
+test("document HTTP enforces authentication, strict query, private PDF/JSON and safe failures", async () => {
+  const f = fixture(); await f.service.wallet(actor, id, 1);
+  const handler = createExtraHoursReceiptHandler(async () => actor, f.service);
+  const context = { params: Promise.resolve({ id }) };
+  const base = `http://localhost/api/extra-hours/${id}/receipt`;
+  for (const query of ["?format=pdf&format=json", "?studentId=64-12345", "?format=html"]) {
+    assert.equal((await handler(new Request(base + query), context)).status, 400);
+  }
+  const json = await handler(new Request(base), context);
+  assert.equal(json.status, 200); assert.equal(json.headers.get("Cache-Control"), "private, no-store");
+  assert.equal((await json.json()).data.kind, "paid");
+  const response = await handler(new Request(base + "?format=pdf"), context);
+  assert.equal(response.headers.get("Content-Type"), "application/pdf");
+  assert.match(response.headers.get("Content-Disposition")!, /attachment; filename="extra-hours-receipt-/);
+  assert.equal(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString(), "%PDF-");
+  const anonymous = createExtraHoursReceiptHandler(async () => null, f.service);
+  assert.equal((await anonymous(new Request(base), context)).status, 401);
+});
+test("PDF paginates long stored labels and courses without font errors", async () => {
+  const f = fixture(); f.state().request!.paymentChoice = "nextInstallment";
+  await f.service.confirmInstallment(actor, id, installmentInput);
+  const receipt = await f.service.receipt(actor, id);
+  receipt.installment!.label = "MEETING DEMO — installment ".repeat(20);
+  receipt.courses = Array.from({ length: 34 }, () => receipt.courses[0]);
+  const pdf = await PDFDocument.load(await createExtraHoursReceiptPdf(receipt));
+  assert.ok(pdf.getPageCount() > 1);
 });
