@@ -2,6 +2,16 @@ import { z } from "zod";
 import { approvedExtraHoursSchema } from "./studentExtraHours.validator";
 const id = z.string().regex(/^[a-f0-9]{24}$/i);
 export const extraHoursPaymentParamsSchema = z.object({ id }).strict();
+export const installmentConfirmSchema = z.object({
+  expectedVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1), installmentId: id,
+  installmentVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1),
+}).strict();
+export const installmentSchema = z.object({ id, label: z.string().trim().min(1).max(160), dueAt: z.iso.datetime(),
+  version: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1) }).strict();
+export const deferredRecordSchema = z.object({ requestId: id, studentId: z.string(), term: id, status: z.literal("deferred"),
+  method: z.literal("installment"), recordType: z.literal("deferredCharge"), currency: z.literal("EGP"),
+  reference: z.string().min(1), amount: z.number().positive(), installment: installmentSchema, confirmedAt: z.iso.datetime(),
+}).strict();
 export const extraHoursPaySchema = z.discriminatedUnion("method", [
   z.object({ method: z.literal("wallet"), expectedVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1) }).strict(),
   z.object({ method: z.literal("gateway"), expectedVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1),

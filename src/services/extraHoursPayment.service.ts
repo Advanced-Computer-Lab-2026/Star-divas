@@ -1,5 +1,5 @@
-import type { PaymentAccount, PaymentActor, PaymentRepository, PaymentResult, PaymentStore, PaymobPort, PaymobTransaction } from "@/types/extraHoursPayment.types";
-import { storedPaymentRequestSchema } from "@/validators/extraHoursPayment.validator";
+import type { DeferredResult, InstallmentPreview, PaymentAccount, PaymentActor, PaymentRepository, PaymentResult, PaymentStore, PaymobPort, PaymobTransaction } from "@/types/extraHoursPayment.types";
+import { deferredRecordSchema, installmentSchema, storedPaymentRequestSchema } from "@/validators/extraHoursPayment.validator";
 import { normalizeWalletAmount } from "@/utils/wallet.utils";
 import { ExtraHoursPaymentError } from "./extraHoursPayment.errors";
 
@@ -36,8 +36,53 @@ async function paid(store: PaymentStore, request: PayRequest): Promise<PaymentRe
       (record.method !== "wallet" && record.method !== "gateway")) throw new ExtraHoursPaymentError("unavailable", "Payment record is unavailable.");
   return { status: "paid", reference: record.reference, amount: record.amount, method: record.method };
 }
+function deferrable(request: PayRequest) {
+  if (request.coordinatorDecision !== "approved" || request.paymentChoice !== "nextInstallment" || request.settlementStatus !== "awaitingPaymentChoice" ||
+    request.financialRecordId || request.settlementOption !== null || request.gatewayAttemptId || request.reversedAt != null) conflict();
+}
+async function deferred(store: PaymentStore, request: PayRequest): Promise<DeferredResult> {
+  if (!request.financialRecordId || request.settlementOption !== "installment") conflict();
+  const parsed = deferredRecordSchema.safeParse(await store.deferredRecord(request.financialRecordId));
+  if (!parsed.success || parsed.data.requestId !== request.id || parsed.data.studentId !== request.studentId || parsed.data.term !== request.term || parsed.data.amount !== request.totalCost) {
+    throw new ExtraHoursPaymentError("unavailable", "Your deferred confirmation is unavailable. Contact university administration.");
+  }
+  return { status: "deferredToNextInstallment", reference: parsed.data.reference, amount: parsed.data.amount, installment: parsed.data.installment, confirmedAt: parsed.data.confirmedAt };
+}
 export class ExtraHoursPaymentService {
   constructor(private readonly repository: PaymentRepository, private readonly paymob: PaymobPort) {}
+  async installmentPreview(actor: PaymentActor | null, id: string): Promise<InstallmentPreview> {
+    authorize(actor);
+    return this.repository.transaction(async store => {
+      const account = await owner(store, actor), request = await readRequest(store, id, account.studentId);
+      if (request.settlementStatus === "deferredToNextInstallment") return { state: "confirmed", confirmation: await deferred(store, request) };
+      deferrable(request);
+      const next = await store.nextInstallment(account.studentId, new Date());
+      if (!next) return { state: "unavailable", message: "No upcoming university installment is configured for you. Choose Pay now or contact university administration." };
+      const parsed = installmentSchema.safeParse(next);
+      if (!parsed.success) throw new ExtraHoursPaymentError("unavailable", "Your next installment details are unavailable.");
+      return { state: "available", amount: request.totalCost, installment: parsed.data };
+    });
+  }
+  async confirmInstallment(actor: PaymentActor | null, id: string, input: { expectedVersion: number; installmentId: string; installmentVersion: number }): Promise<DeferredResult> {
+    authorize(actor);
+    return this.repository.transaction(async store => {
+      const account = await owner(store, actor), request = await readRequest(store, id, account.studentId);
+      if (request.settlementStatus === "deferredToNextInstallment") return deferred(store, request);
+      deferrable(request);
+      if (request.paymentChoiceVersion !== input.expectedVersion) conflict();
+      const now = new Date();
+      const parsed = installmentSchema.safeParse(await store.nextInstallment(account.studentId, now));
+      if (!parsed.success) throw new ExtraHoursPaymentError("unavailable", "No valid upcoming installment is configured. No charge was created.");
+      if (parsed.data.id !== input.installmentId || parsed.data.version !== input.installmentVersion || new Date(parsed.data.dueAt) <= now) conflict("Your next installment changed. Refresh its details before confirming.");
+      await store.touchAccount(account.id, account.studentId);
+      await store.lockInstallment(parsed.data, account.studentId);
+      const recordId = store.newId(), reference = "EH-D-" + request.id;
+      await store.recordDeferred({ id: recordId, requestId: request.id, studentId: account.studentId, term: request.term, amount: request.totalCost,
+        reference, installment: parsed.data, now });
+      await store.defer(request.id, recordId, input.expectedVersion, now);
+      return { status: "deferredToNextInstallment", reference, amount: request.totalCost, installment: parsed.data, confirmedAt: now.toISOString() };
+    });
+  }
   async wallet(actor: PaymentActor | null, id: string, version: number): Promise<PaymentResult> {
     authorize(actor);
     return this.repository.transaction(async store => {

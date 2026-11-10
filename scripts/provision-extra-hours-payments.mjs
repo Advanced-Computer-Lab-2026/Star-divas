@@ -8,5 +8,6 @@ try {
   await db.collection("financial_records").createIndex({ referenceNumber: 1 }, { unique: true });
   await db.collection("extra_hours_payment_attempts").createIndex({ orderId: 1 }, { unique: true, partialFilterExpression: { orderId: { $type: "number" } } });
   await db.collection("extra_hours_payment_attempts").createIndex({ requestId: 1, createdAt: -1 });
+  await db.collection("university_installments").createIndex({ studentIds: 1, active: 1, dueAt: 1, _id: 1 });
   console.log("Payment indexes provisioned. No records or balances changed.");
 } finally { await client.close(); }

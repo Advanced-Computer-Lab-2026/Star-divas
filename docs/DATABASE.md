@@ -635,11 +635,19 @@ One document per extra credit hours request submitted by an Advisor (requirement
 
 Coordinator approval alone does not activate extra hours; hours and courses are applied to the usable schedule only after payment or installment confirmation (requirements 87, 91, and 92).
 
+## university_installments
+
+Requirement 92 provisional explicit installment configuration (team policy discussion pending). Canonical server-only model `UniversityInstallment`, registered as `university_installments`, autoCreate/autoIndex disabled. Fields: `_id` ObjectId, `label` required string up to 160 characters, `dueAt` required Date, `studentIds` array of university IDs, `active` boolean, `version` nonnegative integer, optional `fixtureTag`, timestamps. Index `{ studentIds: 1, active: 1, dueAt: 1, _id: 1 }` is provisioned explicitly. Resolver selects the earliest active future installment scoped to the current student, with ID tie-break. Configuration writers must increment version; confirmations also advance it to serialize changes. No guessed term-based billing dates or normal-request provisioning.
+
+Meeting source `9be05533c569a3183f7063af` is labelled synthetic, December 1 2026 10:00 UTC (12:00 Cairo), scoped only to `64-10001`, created by guarded `scripts/seed-installment-meeting-test.mjs`. No charge or wallet change was made during preparation. Cleanup refuses used/linked configuration. Details/manual test in PROFILE-MILESTONE-2.
+
 ## extra_hours_payment_attempts
 
 Requirement 91 checkout claims; server-only payment repository, no card/raw callback/billing phone/checkout secret storage. `_id` = ObjectId sent as special_reference; `requestId` and `userId` = ObjectId refs to extra_hours_requests/users; `studentId` = university ID; `amount` = valid EGP approval snapshot; `status` = creating/pending/paid/failed; `orderId` = provider numeric order/null; `transactionId` = verified numeric transaction/null; `createdAt`/`updatedAt` = Dates. Unique partial `{ orderId: 1 }` with `{ orderId: { $type: "number" } }`, plus `{ requestId: 1, createdAt: -1 }`, provisioned explicitly by the guarded script. `_id` is uniquely indexed by MongoDB. Unknown/unbound callbacks cannot settle via unsigned merchant metadata. Uncertain claims must be reconciled, never cleared by blind timeout/retry. See [Milestone 2](PROFILE-MILESTONE-2.md).
 
 ## financial_records
+
+Requirement 92 adds optional `installmentId` (ObjectId ref university_installments), `installmentDueAt` (Date), `installmentVersion` (snapshot integer) and `confirmedAt` (Date), alongside `installmentPeriod` (label). New confirmations use deferredCharge/installment/deferred, reference `EH-D-<requestId>`, no resulting wallet balance. Snapshots stay immutable across config changes. Confirmation and paid entitlement are mutually exclusive; replay adds no charge. Existing cancellation preserves history without wallet credit. Non-installment/historical rows default added fields to null; no migration or invented historical dates.
 
 Requirement 91 writer atomically records wallet debit/resulting balance and paid request; gateway success never debits wallet. Both use `payment` rows with EGP, term and request linkage. Unique references: `EH-W-<requestId>` (wallet), `PM-<transactionId>` (gateway success), `PM-FAIL-<transactionId>` (retained gateway failure). Failed callbacks create no entitlement or successful request financialRecordId. Full unique reference index required; guarded explicit provisioning in `scripts/provision-extra-hours-payments.mjs`. Existing refund semantics unchanged.
 

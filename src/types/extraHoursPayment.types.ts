@@ -6,6 +6,10 @@ export interface PaymentAttempt {
   status: "creating" | "pending" | "paid" | "failed"; orderId: number | null; transactionId: number | null;
 }
 export interface PaymentResult { status: "paid"; reference: string; amount: number; method: "wallet" | "gateway" }
+export interface Installment { id: string; label: string; dueAt: string; version: number }
+export interface DeferredResult { status: "deferredToNextInstallment"; reference: string; amount: number; installment: Installment; confirmedAt: string }
+export type InstallmentPreview = { state: "available"; amount: number; installment: Installment } |
+  { state: "unavailable"; message: string } | { state: "confirmed"; confirmation: DeferredResult };
 export interface PaymentStore {
   account(id: string): Promise<PaymentAccount | null>;
   request(id: string, studentId: string): Promise<unknown | null>;
@@ -20,6 +24,12 @@ export interface PaymentStore {
   finishAttempt(id: string, status: "paid" | "failed", transactionId: number): Promise<void>;
   failRequest(id: string): Promise<void>;
   newId(): string;
+  nextInstallment(studentId: string, now: Date): Promise<unknown | null>;
+  lockInstallment(installment: Installment, studentId: string): Promise<void>;
+  touchAccount(userId: string, studentId: string): Promise<void>;
+  recordDeferred(input: { id: string; requestId: string; studentId: string; term: string; amount: number; reference: string; installment: Installment; now: Date }): Promise<void>;
+  defer(requestId: string, recordId: string, version: number, now: Date): Promise<void>;
+  deferredRecord(id: string): Promise<unknown | null>;
 }
 export interface PaymentRepository {
   transaction<T>(work: (store: PaymentStore) => Promise<T>): Promise<T>;

@@ -19,9 +19,9 @@ Implement requirements 88, 90, 91, 92, 93, 94, 95, 97, 117, 119 and 120 in that 
 | Requirement | Commit title/message | Status |
 | --- | --- | --- |
 | 88 | `feat(extra-hours): display approved requests and itemized costs` | Reader implemented; verification below |
-| 90 | `feat(settlement): add payment and installment choice` | Choice UI/API/persistence implemented; payment/deferral execution remains 91/92 |
+| 90 | `feat(settlement): add payment and installment choice` | Choice UI/API/persistence implemented; execution covered by 91/92 |
 | 91 | `feat(payments): add wallet and Paymob sandbox payments` | Implemented; real Paymob round trip pending test configuration |
-| 92 | `feat(settlement): confirm next-installment deferred charges` | Pending |
+| 92 | `feat(settlement): confirm next-installment deferred charges` | Implemented; configured source/policy provisional; meeting ready |
 | 93 | `feat(payments): support failed gateway payment retries` | Pending |
 | 94 | `feat(receipts): add payment and deferred confirmation downloads` | Pending |
 | 95 | `feat(extra-hours): display decision and settlement history` | Pending |
@@ -118,4 +118,30 @@ Official references: [Intention API](https://developers.paymob.com/paymob-docs/i
 - Real-login production Edge browser: successful wallet confirmation at 1280/900/390px, final balance correct, no overflow; unconfigured Paymob did not claim. Existing 88/90 persistence/browser regression also passed. Owned databases/Next processes/temp directories cleaned; no shared-data mutation.
 - Reproduce after `npm run build`: set EXTRA_HOURS_PAYMENT_TEST_MONGOD to local mongod.exe, optionally EXTRA_HOURS_PAYMENT_TEST_BROWSER=1, then `node --import ./tests/support/serverOnly.mjs --import tsx --test tests/extraHoursPaymentPersistence.test.ts`. It never reads `.env.local` or accepts a shared DB target; test server overrides credentials/reminders/Paymob configuration.
 - Lint, build/TypeScript and provisioning syntax checks passed. UI scan retains one reviewed native-radio lead; backend callback session/catch leads are expected for HMAC verification and delegated adapter error handling. Existing duplicate course-index/deprecated-new warnings observed in scheduling models, without test failure.
-- Outstanding: real Paymob test credentials/public callback round trip, operational reconciliation, shared index provisioning/evaluation walkthrough. Requirements 92 onward remain separate: no deferred writer, receipt or notification producer here.
+- Outstanding for Paymob: real test credentials/public callback round trip and operational reconciliation. Deferred confirmation is covered by requirement 92 below; receipts and notification production remain later steps.
+
+## Requirement 92 — next-installment confirmation (10 November 2026)
+
+After saving Next university installment, the card previews the server-resolved label, Cairo due date and approved amount. Confirm next installment is a separate explicit financial action. No configured future installment means unavailable, leaving the request unchanged. No inferred term/date or student-entered billing label. Confirmation creates one outstanding deferred charge, activates approved courses/hours and shows Deferred to next installment, never Paid. Wallet balance/history do not change. Reference, amount, installment, due date and confirmation time survive reload; PDF remains requirement 94.
+
+`GET /api/extra-hours/[id]/installment` returns available preview, unavailable message or the owning student's existing confirmation. `POST` accepts only `{ expectedVersion, installmentId, installmentVersion }`. Same strict signed-session/ownership/Origin/private-response/error boundary as payments. Client amounts/identities/labels/dates rejected. Wrong role, foreign request, stale choice/source, pending gateway, paid/refunded/ineligible request or malformed financial data cannot defer. Missing/invalid source yields a nonmutating unavailable response (confirmation 503).
+
+The transaction re-reads account/request/source, checks Next installment choice and both versions, touches the active account, conditionally advances source version, inserts `deferredCharge`/`installment`/`deferred` reference `EH-D-<requestId>`, and links/activates the request as deferredToNextInstallment. It never calls Paymob/debits wallet. Failure rolls back config version, charge and activation. Duplicate/concurrent confirmation returns one matching record. Financial snapshots installmentId, installmentPeriod, installmentDueAt, installmentVersion and confirmedAt remain unchanged by configuration edits. Legacy records without snapshots fail safely rather than borrowing today's configuration.
+
+Provisional source: new server-only UniversityInstallment model/collection with explicit studentIds, active flag, label, dueAt, version. Select earliest active future dueAt, stable ID tie-break. Configuration edits must increment version; confirmation advances it for transactional conflict detection. No normal-request provisioning. Explicit index added to guarded payment setup script. No Administrator billing CRUD or real university integration claimed. Team source/policy/ownership discussion remains ASAP; demo date below is synthetic, not official billing policy.
+
+Existing assignment guards accept deferred entitlement; existing cancellation cancels the charge/request and removes attributed additions without wallet credit. Deferred and paid remain mutually exclusive. Notifications wait for requirement 117.
+
+Verification: seven new focused cases (20 payment/installment cases total), full suite **459 passed/six skipped/zero failed**, lint/build/TypeScript pass. Owned disposable-replica-set tests pass: absent/expired/inactive/foreign source, stale source version, racing/repeated confirmation, rollback, immutable snapshot, wallet nonmutation, no wallet payment after deferral, assignment and deferred cancellation. Production real-login Edge tests at **1280/900/390px** pass for preview/confirmation/reload and wallet regression, no overflow; owned processes/temp data cleaned. UI: one reviewed existing native-radio lead; backend 232 heuristic leads, new route delegates error handling. Reuse the payment persistence test command with EXTRA_HOURS_PAYMENT_TEST_BROWSER=1 after build.
+
+### Meeting setup and exact manual test
+
+Guarded `scripts/seed-installment-meeting-test.mjs` requires INSTALLMENT_MEETING_CONFIRM=installment-meeting and --apply/--cleanup. It is idempotent, preserves earlier applicable configuration and refuses cleanup after use/linked charges. Ran apply: source **9be05533c569a3183f7063af**, only student **64-10001**, label **MEETING DEMO — December 2026 installment (synthetic)**, due **1 December 2026, 12:00 Cairo**. No balance/request/charge changed in source preparation; lookup index provisioned explicitly. No credentials stored.
+
+The fresh CSEN 704 meeting request **5f68d1ac967c3ad5c17a43bd** remains Awaiting payment choice/choice null, zero charges, total EGP 3,200. Original pending request and paid DMET 706 preserved; wallet EGP 1,800. Production app restarted on http://127.0.0.1:3100 with reminders disabled; real login/readback 200, source active/version 0. Setup deliberately does not confirm it.
+
+1. Sign in as the existing Advising Student → Extra hours → Refresh. Locate MEETING DEMO 88–92, **CSEN 704**, 4 × EGP 800 = EGP 3,200. Old DMET 706 remains Paid.
+2. Select Next university installment → Save payment choice. Expect the synthetic December installment, date and EGP 3,200; wallet unchanged at EGP 1,800.
+3. Click Confirm next installment. Expect Deferred to next installment, explicit unpaid/outstanding charge, reference **EH-D-5f68d1ac967c3ad5c17a43bd**, amount EGP 3,200 and confirmation time. Choice/payment controls disappear.
+4. Reload then open Wallet. Confirmation persists; balance remains **EGP 1,800**, no new wallet debit, no second deferred charge on refresh.
+5. Optionally sign in as Coordinator/Administrator → Financial records → search **64-10001**. Expect exactly one new EGP 3,200 installment/deferred record for the meeting request alongside the earlier paid wallet record. A deferred confirmation is not a paid receipt.
