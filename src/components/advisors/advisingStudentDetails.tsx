@@ -82,6 +82,7 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
           <Link href={`/advising/students/${encodeURIComponent(studentId)}/rules`} className={secondaryButtonClasses({ size: "sm" })}>Schedule rules</Link>
           <Link href={`/advising/students/${encodeURIComponent(studentId)}/academic-history`} className={secondaryButtonClasses({ size: "sm" })}>Academic history</Link>
           <Link href={`/advising/students/${encodeURIComponent(studentId)}/transcript`} className={secondaryButtonClasses({ size: "sm" })}>Transcript</Link>
+          <Link href={`/${isCoordinator ? "coordinator" : "advisor"}/graduation-plans?studentId=${encodeURIComponent(studentId)}`} className={secondaryButtonClasses({ size: "sm" })}>Graduation plans</Link>
         </>}
         {student && isAdministrator ? <Link href={`/admin/students/${encodeURIComponent(studentId)}/rules`} className={secondaryButtonClasses({ size: "sm" })}>Advising rules</Link> : null}
         {selectedTermHasSchedule ? <Link href={selectedScheduleHref} className={secondaryButtonClasses({ size: "sm" })}>View schedule</Link> : null}
