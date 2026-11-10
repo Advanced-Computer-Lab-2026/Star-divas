@@ -70,7 +70,8 @@ export function graduationContext(snapshot: GraduationSnapshot, now: Date, start
   });
   const { academicRecord: _record, ...summary } = student;
   void _record;
-  return { student: summary, failedCourseCodes: [...new Set(student.academicRecord.failed ?? [])].filter(code => codes.includes(code)), courses, terms, exitExams: snapshot.exits, issues: window.issues };
+  const passedCourseCodes = student.academicRecord.completed.filter(attempt => !codes.includes(attempt.code) && !["F", "FA", "FAIL", "FAILED", "ABS", "W", "I"].includes(attempt.grade.trim().toUpperCase())).map(attempt => attempt.code);
+  return { student: summary, passedCourseCodes, failedCourseCodes: [...new Set(student.academicRecord.failed ?? [])].filter(code => codes.includes(code)), courses, terms, exitExams: snapshot.exits, issues: window.issues };
 }
 
 /** Drafts may retain invalid placements; finalization rechecks every rule against live data. */
@@ -125,4 +126,29 @@ export function plannedGraduationTerms(context: GraduationContext, input: { term
     return { term: term.id, academicYear: term.academicYear, season: term.season, courses,
       termHours: courses.reduce((sum, code) => sum + (context.courses.find(course => course.code === code)?.creditHours ?? 0), 0) };
   });
+}
+
+/** Check credit capacity and prerequisite dates before applying a course selection. */
+export function graduationSelectionIssue(context: GraduationContext, assignments: Record<string, string>, courseCode: string, termId: string): string | null {
+  const term = context.terms.find(item => item.id === termId);
+  const course = context.courses.find(item => item.code === courseCode);
+  if (!course || (termId && !term)) return "Choose a valid course and term.";
+  if (term && (!course.creditHours || !Number.isFinite(course.creditHours))) return "Credit hours are unavailable for this course.";
+  const used = context.courses.filter(item => item.code !== courseCode && assignments[item.code] === termId)
+    .reduce((sum, item) => sum + (item.creditHours ?? 0), 0);
+  if (term && used + (course.creditHours ?? 0) > term.creditLimit) return "Max credit hours reached";
+  const next = { ...assignments, [courseCode]: termId };
+  for (const dependent of context.courses.filter(item => item.code === courseCode || item.prerequisites.includes(courseCode))) {
+    const destination = context.terms.find(item => item.id === next[dependent.code]);
+    if (!destination) continue;
+    for (const prerequisite of dependent.prerequisites) {
+      if (context.passedCourseCodes.includes(prerequisite)) continue;
+      const before = context.terms.find(item => item.id === next[prerequisite]);
+      if (!before) return context.courses.some(item => item.code === prerequisite)
+        ? `Choose a term for ${prerequisite} first. ${dependent.code} requires it as a prerequisite.`
+        : `${dependent.code} requires ${prerequisite} to be completed first.`;
+      if (before.termEnd >= destination.termStart) return `Cannot take ${dependent.code} in ${destination.season} ${destination.academicYear} before finishing ${prerequisite} in ${before.season} ${before.academicYear}.`;
+    }
+  }
+  return null;
 }

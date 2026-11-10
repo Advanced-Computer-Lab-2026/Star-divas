@@ -48,7 +48,10 @@ export interface GraduationInput { studentId: string; terms: { term: string; cou
 export interface GraduationUpdate extends Omit<GraduationInput, "studentId"> { version: number }
 export interface GraduationContext {
   student: Omit<GraduationStudent, "academicRecord">;
+  hasExistingPlan?: boolean;
+  existingPlanId?: string | null;
   failedCourseCodes: string[];
+  passedCourseCodes: string[];
   courses: (CourseCatalogueRecord & { availableTerms: string[] })[];
   terms: (GraduationTerm & { creditLimit: number; standardCreditLimit: number })[];
   exitExams: ExitExamRequest[]; issues: string[];
@@ -63,6 +66,7 @@ export interface GraduationStore {
   account(id: string): Promise<GraduationPerson | null>;
   snapshot(studentId: string): Promise<GraduationSnapshot>;
   plan(id: string): Promise<GraduationPlan | null>;
+  planForStudent(studentId: string): Promise<GraduationPlan | null>;
   exit(id: string): Promise<ExitExamRequest | null>;
   plans(scope: GraduationScope, query: GraduationQuery): Promise<{ entries: GraduationPlan[]; total: number }>;
   exits(scope: GraduationScope, query: GraduationQuery): Promise<{ entries: ExitExamRequest[]; total: number }>;

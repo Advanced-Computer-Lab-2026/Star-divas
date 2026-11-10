@@ -713,7 +713,7 @@ There must be **one effective wallet row per event**: a payment and a walletDebi
 
 ## graduation_plans
 
-One document per graduation plan created by an Advisor for a graduating advising student (requirements 103–107, 110–114). Maps every remaining course across future terms within credit hour limits. Private drafts are visible only to the creating Advisor; submitted plans are read-only while awaiting Coordinator review; accepted plans become visible to the student.
+At most one graduation-plan document per advising student, created by an Advisor (requirements 103–107, 110–114; single-plan rule requested 10 November 2026). Maps every remaining course across future terms within credit hour limits. Private drafts are visible only to the creating Advisor; submitted plans are read-only while awaiting Coordinator review; accepted plans become visible to the student.
 
 ```js
 {
@@ -764,6 +764,12 @@ One document per graduation plan created by an Advisor for a graduating advising
 | `updatedAt` | Last edit timestamp. |
 
 `privateDraft` is visible only to the creating Advisor (requirement 106). Once submitted or accepted, the plan is locked against direct edits or deletion (requirements 104 and 105).
+
+The user-requested credit cap also applies when creating/updating a private draft: server-calculated term totals above the live limit return 422 without changing the allocation/version. Submit from the editor first persists the current selections, then submits that saved version. A failed save cannot submit; a final-validation failure leaves the new allocation persisted as a private draft. There are no new persisted fields for this interaction.
+
+The unique `{studentId:1}` index named `graduation_plan_student_unique` enforces one plan across every status, including concurrent creation attempts by different Advisors. The service also checks before inserting and returns 409 instead of overwriting an existing plan. Deleting a private draft frees the student's plan slot; rejected work is corrected under its existing ID. `scripts/ensure-graduation-plan-index.mjs` checks for duplicates without deleting any records; provisioning requires `--apply` and `GRADUATION_PLAN_INDEX_CONFIRM=one-plan-per-student`. Provisioned on the configured database on 10 November after a read-only audit found one plan and no duplicates; all plan records were preserved. Future environments with duplicates must review them before provisioning; the script refuses to choose or delete anyone's work.
+
+User-authorized manual test fixture (10 November): `scripts/seed-graduation-planning.mjs` adds eight `GPLN` course rows, 31 published offerings and the missing Summer 2026/2027 term, tagged `fixtureTag=graduation-planning-v1`. Only student `64-10001` gets the eight new remaining-course codes; the three original remaining/failed course rows have their previously empty `offeringSeasons` filled for Winter/Spring/SummerRound1. No graduation-plan document, prior grade/current/failed record, financial row, schedule assignment or existing offering slot/seat count was changed. The loader uses a transaction, previews by default, requires `GRADUATION_FIXTURE_CONFIRM=graduation-planning` plus `--apply`, and refuses incompatible existing settings rather than overwriting them. These are persisted manual-test records, not production mock fallbacks. The verified 11-course sample fills Winter 21 hours and Spring 18 hours; all three seasons are selectable, and academic validation remains enforced. See [manual fixture and course allocation](GRADUATION.md#ready-to-use-manual-test-data-10-november-2026).
 
 Implementation (10 Nov 2026): `src/models/GraduationPlan.ts` registers `graduation_plans`. Additional fields are `horizonStartTerm` (required ObjectId ref `terms`, fixes the start of the next three-season window), `version` (integer >= 1 for optimistic updates), `createdAt` (timestamp), and `reviews` (retained `{ decision: accepted|rejected, note, by: ObjectId ref users, at: Date }` records). `updatedAt` is managed by Mongoose timestamps. Each implemented `terms.term` is required and refers to a configured term; missing future terms block finalization, while partial drafts may retain only configured terms. Totals are always calculated from catalogue hours, never client input.
 

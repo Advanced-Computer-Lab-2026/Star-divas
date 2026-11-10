@@ -12,3 +12,16 @@ export async function graduationRequest<T>(url: string, options: RequestInit = {
 }
 export const graduationHome = (mode: GraduationMode) => mode === "student" ? "/student/graduation-plan" : `/${mode}/graduation-plans`;
 export const graduationDetail = (mode: GraduationMode, id: string) => mode === "student" ? `/student/graduation-plan/${id}` : `/advising/graduation-plans/${id}`;
+
+/** Carry a short-lived success notice across the create/delete navigation. */
+export function rememberGraduationNotice(key: string) {
+  try { sessionStorage.setItem(`graduation-notice:${key}`, String(Date.now())); } catch { /* Storage may be disabled. */ }
+}
+export function consumeGraduationNotice(key: string): boolean {
+  try {
+    const value = sessionStorage.getItem(`graduation-notice:${key}`);
+    sessionStorage.removeItem(`graduation-notice:${key}`);
+    const age = value ? Date.now() - Number(value) : Infinity;
+    return age >= 0 && age < 15000;
+  } catch { return false; }
+}

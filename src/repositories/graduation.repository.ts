@@ -71,6 +71,11 @@ export class MongoGraduationRepository implements GraduationRepository {
     const row = await ExitExamRequestModel.findById(id).session(this.session).lean();
     return row ? (await this.summaries([record<ExitExamRequest>(row)]))[0] : null;
   }
+  async planForStudent(studentId: string): Promise<GraduationPlan | null> {
+    await connectToDatabase();
+    const row = await GraduationPlanModel.findOne({ studentId }).session(this.session).lean();
+    return row ? record<GraduationPlan>(row) : null;
+  }
   private async summaries<T extends { studentId: string; advisorId: string }>(rows: T[]): Promise<T[]> {
     if (!rows.length) return rows;
     const people = await User.find({ $or: [{ studentId: { $in: rows.map(row => row.studentId) } }, { _id: { $in: rows.map(row => oid(row.advisorId)) } }] })
@@ -80,7 +85,7 @@ export class MongoGraduationRepository implements GraduationRepository {
       advisorEmail: people.find(person => String(person._id) === row.advisorId)?.email ?? "" }));
   }
 
-  private async filter(scope: GraduationScope, query: GraduationQuery) {
+  private async filter(scope: GraduationScope, query: GraduationQuery, studentSearch = false) {
     const conditions: Record<string, unknown>[] = [];
     if (scope.advisorId) conditions.push({ advisorId: oid(scope.advisorId) });
     if (scope.studentId) conditions.push({ studentId: scope.studentId });
@@ -93,14 +98,19 @@ export class MongoGraduationRepository implements GraduationRepository {
     if (submittedAt) conditions.push({ submittedAt });
     if (query.search) {
       const literal = new RegExp(escapeRegex(query.search), "i");
-      const advisors = await User.find({ role: "advisor", $or: [{ fullName: literal }, { email: literal }] }).select("_id").session(this.session).lean();
-      conditions.push({ $or: [{ studentId: query.search }, { advisorId: { $in: advisors.map(advisor => advisor._id) } }] });
+      if (studentSearch) {
+        const students = await User.find({ role: { $in: ["advisingStudent", "normalStudent"] }, $or: [{ fullName: literal }, { email: literal }] }).select("studentId").session(this.session).lean();
+        conditions.push({ $or: [{ studentId: literal }, { studentId: { $in: students.map(student => student.studentId).filter(Boolean) } }] });
+      } else {
+        const advisors = await User.find({ role: "advisor", $or: [{ fullName: literal }, { email: literal }] }).select("_id").session(this.session).lean();
+        conditions.push({ $or: [{ studentId: literal }, { advisorId: { $in: advisors.map(advisor => advisor._id) } }] });
+      }
     }
     return conditions.length ? { $and: conditions } : {};
   }
   async plans(scope: GraduationScope, query: GraduationQuery) {
     await connectToDatabase();
-    const filter = await this.filter(scope, query);
+    const filter = await this.filter(scope, query, Boolean(scope.advisorId));
     const total = await GraduationPlanModel.countDocuments(filter).session(this.session);
     const rows = await GraduationPlanModel.find(filter).sort({ submittedAt: -1, _id: -1 }).skip((query.page - 1) * GRADUATION_PAGE_SIZE).limit(GRADUATION_PAGE_SIZE).session(this.session).lean();
     return { total, entries: await this.summaries(rows.map(row => record<GraduationPlan>(row))) };

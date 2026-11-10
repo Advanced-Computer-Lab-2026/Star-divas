@@ -16,6 +16,7 @@ import { EXIT_EXAM_LABELS } from "@/constants/graduation";
 import type { ExitExamRequest, GraduationContext, GraduationPage } from "@/types/graduation.types";
 import { formatCairoDateTime } from "@/utils/format.utils";
 import { graduationHome, graduationRequest, type GraduationMode } from "./graduationClient";
+import { useGraduationAction } from "@/hooks/useGraduationAction";
 
 export default function ExitExamWorkspace({ mode, initialStudent = "" }: { mode: GraduationMode; initialStudent?: string }) {
   const [studentId, setStudentId] = useState(initialStudent);
@@ -29,6 +30,7 @@ export default function ExitExamWorkspace({ mode, initialStudent = "" }: { mode:
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const { feedback, setFeedback, label } = useGraduationAction();
   useEffect(() => {
     const controller = new AbortController();
     graduationRequest<GraduationPage<ExitExamRequest>>(`/api/exit-exam-requests?${query}&page=${page}`, { signal: controller.signal })
@@ -37,18 +39,19 @@ export default function ExitExamWorkspace({ mode, initialStudent = "" }: { mode:
     return () => controller.abort();
   }, [query, page, refresh]);
   async function loadStudent(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError(""); setContext(null);
-    try { setContext(await graduationRequest<GraduationContext>(`/api/graduation-plans/context?studentId=${encodeURIComponent(studentId.trim())}`)); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load this student."); }
+    event.preventDefault(); setBusy(true); setError(""); setContext(null); setFeedback({ action: "load", phase: "pending" });
+    try { setContext(await graduationRequest<GraduationContext>(`/api/graduation-plans/context?studentId=${encodeURIComponent(studentId.trim())}`)); setFeedback({ action: "load", phase: "success" }); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load this student."); setFeedback({ action: "load", phase: "error" }); }
     finally { setBusy(false); }
   }
   async function requestExit(event: FormEvent) {
     event.preventDefault(); if (!context || context.failedCourseCodes.length !== 1) return;
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setError(""); setMessage(""); setFeedback({ action: "request", phase: "pending" });
     try {
       await graduationRequest("/api/exit-exam-requests", { method: "POST", body: JSON.stringify({ studentId: context.student.studentId, courseCode: context.failedCourseCodes[0], reason }) });
       setReason(""); setContext(null); setPage(1); setRefresh(value => value + 1); setMessage("Exit-exam request submitted for Coordinator review.");
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "The request failed."); }
+      setFeedback({ action: "request", phase: "success" });
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "The request failed."); setFeedback({ action: "request", phase: "error" }); }
     finally { setBusy(false); }
   }
   return <PageShell>
@@ -61,7 +64,7 @@ export default function ExitExamWorkspace({ mode, initialStudent = "" }: { mode:
       {mode === "advisor" && <section className="space-y-4" aria-labelledby="new-exit-heading"><SectionHeading id="new-exit-heading" title="Request an exit exam" />
         <form onSubmit={loadStudent} className="space-y-4 rounded-md border border-hairline p-6">
           <TextField label="Advising student ID" placeholder="64-12345" required value={studentId} disabled={busy} onChange={event => { setStudentId(event.target.value); setContext(null); }} />
-          <SecondaryButton type="submit" disabled={busy}>Check eligibility</SecondaryButton>
+          <SecondaryButton type="submit" disabled={busy} aria-live="polite">{label("load", "Check eligibility")}</SecondaryButton>
         </form>
         {context && <form onSubmit={requestExit} className="space-y-4 rounded-md border border-hairline p-6">
           <p className="text-sm text-body">{context.student.fullName} · {context.student.studentId}</p>
@@ -71,9 +74,10 @@ export default function ExitExamWorkspace({ mode, initialStudent = "" }: { mode:
               const term = context.terms.find(term => term.id === id); return term ? `${term.season} ${term.academicYear}` : "";
             }).join(", ") || "None in the next three seasons"}</p>
             <TextField label="Explain why this course cannot be repeated before graduation" helperText="If an offering exists, explain why no valid placement remains. The Coordinator will assess your explanation." required maxLength={2000} value={reason} disabled={busy} onChange={event => setReason(event.target.value)} />
-            <CreateSomethingButton type="submit" showIcon={false} disabled={busy || !reason.trim()}>Submit exit-exam request</CreateSomethingButton>
+            <CreateSomethingButton type="submit" showIcon={false} disabled={busy || !reason.trim()} aria-live="polite">{label("request", "Submit exit-exam request")}</CreateSomethingButton>
           </>}
         </form>}
+        {!context && feedback?.action === "request" && feedback.phase === "success" && <SecondaryButton disabled aria-live="polite">Submitted</SecondaryButton>}
       </section>}
       <form onSubmit={event => { event.preventDefault(); setQuery(status ? `status=${status}` : ""); setPage(1); setData(null); setRefresh(value => value + 1); }} className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" aria-label="Filter exit-exam requests">
         <DropDown label="Request status" value={status} onChange={event => setStatus(event.target.value)} options={[{ value: "", label: "All statuses" }, ...Object.entries(EXIT_EXAM_LABELS).map(([value, label]) => ({ value, label }))]} />
@@ -95,10 +99,12 @@ function ExitExamCard({ request, coordinator, onDecision }: { request: ExitExamR
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const { setFeedback, label } = useGraduationAction();
   async function decide(decision: "approved" | "rejected") {
-    setBusy(true); setError("");
-    try { await graduationRequest(`/api/exit-exam-requests/${request.id}/decision`, { method: "POST", body: JSON.stringify({ version: request.version, decision, note }) }); onDecision(); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "The decision failed."); }
+    const action = decision === "approved" ? "approve" : "reject";
+    setBusy(true); setError(""); setFeedback({ action, phase: "pending" });
+    try { await graduationRequest(`/api/exit-exam-requests/${request.id}/decision`, { method: "POST", body: JSON.stringify({ version: request.version, decision, note }) }); setFeedback({ action, phase: "success" }); onDecision(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "The decision failed."); setFeedback({ action, phase: "error" }); }
     finally { setBusy(false); }
   }
   return <article className="space-y-4 rounded-md border border-hairline p-6">
@@ -112,7 +118,7 @@ function ExitExamCard({ request, coordinator, onDecision }: { request: ExitExamR
     {coordinator && request.status === "pending" && <form onSubmit={event => { event.preventDefault(); decide("approved"); }} className="space-y-4 border-t border-hairline pt-4">
       {error && <Alert tone="error">{error}</Alert>}
       <TextField label={`Response note for ${request.courseCode}, ${request.studentId}`} required maxLength={2000} value={note} disabled={busy} onChange={event => setNote(event.target.value)} />
-      <div className="flex flex-wrap gap-2"><SecondaryButton type="submit" disabled={busy || !note.trim()}>Approve exit exam</SecondaryButton><SecondaryButton tone="danger" disabled={busy || !note.trim()} onClick={() => decide("rejected")}>Reject exit exam</SecondaryButton></div>
+      <div className="flex flex-wrap gap-2"><SecondaryButton type="submit" disabled={busy || !note.trim()} aria-live="polite">{label("approve", "Approve exit exam")}</SecondaryButton><SecondaryButton tone="danger" disabled={busy || !note.trim()} aria-live="polite" onClick={() => decide("rejected")}>{label("reject", "Reject exit exam")}</SecondaryButton></div>
     </form>}
   </article>;
 }

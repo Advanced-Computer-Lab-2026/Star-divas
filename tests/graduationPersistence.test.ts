@@ -74,6 +74,15 @@ test("graduation: MongoDB persistence, races, filtered visibility and optional p
   const service = new GraduationService(new MongoGraduationRepository(), () => new Date("2026-11-10T12:00:00Z"));
   const input: GraduationInput = { studentId: people[3].studentId!, terms: codes.map((code, index) => ({ term: String(termIds[index]), courses: [code] })), exitExamRequestId: null };
 
+  await t.test("one-plan unique index prevents simultaneous creation by two Advisors", async () => {
+    const results = await Promise.allSettled([service.createPlan(actor(0), input), service.createPlan(actor(1), input)]);
+    assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
+    assert.equal(await GraduationPlanModel.countDocuments({ studentId: input.studentId }), 1);
+    const index = (await GraduationPlanModel.collection.indexes()).find(index => index.name === "graduation_plan_student_unique");
+    assert.equal(index?.unique, true);
+    await GraduationPlanModel.deleteMany({});
+  });
+
   await t.test("real private drafts are hidden by list queries and direct reads", async () => {
     const draft = await service.createPlan(actor(0), { ...input, terms: [] });
     assert.equal((await service.listPlans(actor(0), { page: 1 })).total, 1);
@@ -99,12 +108,19 @@ test("graduation: MongoDB persistence, races, filtered visibility and optional p
   });
   await t.test("combined status/Advisor/search/Cairo date filters exclude drafts and search literal text", async () => {
     let plan = await service.createPlan(actor(0), input); plan = await service.submitPlan(actor(0), plan.id, 1);
-    await service.createPlan(actor(0), { ...input, terms: [] });
+    await service.createPlan(actor(0), { ...input, studentId: people[4].studentId!, terms: [] });
     await GraduationPlanModel.updateOne({ _id: plan.id }, { $set: { submittedAt: new Date("2026-11-09T22:30:00Z") } });
     const query = { page: 1, advisorId: String(ids[0]), status: "submitted" as const, fromDate: "2026-11-10", toDate: "2026-11-10", search: "Graduation QA Advisor 1" };
     assert.equal((await service.listPlans(actor(2), query)).total, 1);
     assert.equal((await service.listPlans(actor(2), { ...query, search: people[0].email.toUpperCase() })).total, 1);
     assert.equal((await service.listPlans(actor(2), { ...query, search: people[3].studentId })).total, 1);
+    assert.equal((await service.listPlans(actor(2), { ...query, search: people[3].studentId!.slice(0, 4) })).total, 1);
+    assert.equal((await service.listPlans(actor(0), { page: 1, search: people[3].studentId!.slice(-3) })).total, 1);
+    assert.equal((await service.listPlans(actor(0), { page: 1, search: people[3].fullName.toUpperCase() })).total, 1);
+    assert.equal((await service.listPlans(actor(0), { page: 1, search: people[3].email.toUpperCase() })).total, 1);
+    assert.equal((await service.listPlans(actor(0), { page: 1, search: people[0].fullName })).total, 0);
+    assert.equal((await service.listPlans(actor(0), { page: 1, search: people[0].email })).total, 0);
+    assert.equal((await service.listPlans(actor(1), { page: 1, search: people[3].email })).total, 0);
     assert.equal((await service.listPlans(actor(2), { ...query, search: ".*" })).total, 0);
     assert.equal((await service.listPlans(actor(2), { ...query, toDate: "2026-11-09", fromDate: "2026-11-09" })).total, 0);
     await GraduationPlanModel.deleteMany({});
@@ -137,14 +153,36 @@ test("graduation: MongoDB persistence, races, filtered visibility and optional p
     const raw = await GraduationPlanModel.findById(plan.id).lean();
     const { _id: _discard, ...fields } = raw!;
     void _discard;
-    await GraduationPlanModel.insertMany(Array.from({ length: 22 }, () => ({ ...fields, status: "submitted", submittedAt: new Date("2026-11-10T12:00:00Z") })));
+    const studentIds = Array.from({ length: 22 }, (_, index) => `98-${91000 + index}`);
+    const { _id: _studentId, ...studentFields } = people[3];
+    void _studentId;
+    await User.insertMany(studentIds.map((studentId, index) => ({ ...studentFields, studentId, email: `graduation.pagination.${index}@student.guc.edu.eg` })));
+    await GraduationPlanModel.insertMany(studentIds.map(studentId => ({ ...fields, studentId, status: "submitted", submittedAt: new Date("2026-11-10T12:00:00Z") })));
     assert.equal((await service.listPlans(actor(2), { page: 1 })).entries.length, 20);
     const second = await service.listPlans(actor(2), { page: 2 });
     assert.equal(second.entries.length, 2); assert.equal(second.total, 22); assert.equal(second.totalPages, 2);
     await GraduationPlanModel.deleteMany({});
   });
+  const creditStudentId = "98-90207";
+  await t.test("over-limit draft creation and updates are rejected without losing the existing allocation", async () => {
+    const heavyId = new mongoose.Types.ObjectId();
+    await Course.create({ _id: heavyId, code: "CSEN 704", title: "Credit limit boundary fixture", lectureHours: 12, tutorialHours: 12, labHours: 0, totalHours: 24,
+      creditHours: 24, courseType: "core", faculty: "MET", placements: [{ major: "CS", semester: 7 }], offeringSeasons: ["Winter", "Spring"], prerequisites: [] });
+    await CourseOffering.insertMany([0, 1].map(index => ({ term: termIds[index], academicYear: "2026/2027", season: index === 0 ? "Winter" : "Spring", courseId: heavyId,
+      courseCode: "CSEN 704", isPublished: true, slots: [], eligibleCohorts: [{ major: "CS", semester: 7 }] })));
+    await User.create({ ...people[3], _id: new mongoose.Types.ObjectId(), studentId: creditStudentId, email: "graduation.credit-limit@student.guc.edu.eg", fullName: "Credit Limit Test Student",
+      academicRecord: { ...people[3].academicRecord!, remaining: ["CSEN 701", "CSEN 704"], failed: [] } });
+    const overLimit = { studentId: creditStudentId, terms: [{ term: String(termIds[0]), courses: ["CSEN 701", "CSEN 704"] }], exitExamRequestId: null };
+    await assert.rejects(service.createPlan(actor(0), overLimit));
+    assert.equal(await GraduationPlanModel.countDocuments({ studentId: creditStudentId }), 0);
+    const draft = await service.createPlan(actor(0), { ...overLimit, terms: [{ term: String(termIds[0]), courses: ["CSEN 704"] }] });
+    await assert.rejects(service.updatePlan(actor(0), draft.id, { ...overLimit, version: draft.version }));
+    const unchanged = (await service.getPlan(actor(0), draft.id)).plan;
+    assert.equal(unchanged.version, draft.version); assert.equal(unchanged.terms[0].termHours, 24);
+    await service.deletePlan(actor(0), draft.id, draft.version);
+  });
   if (process.env.GRADUATION_BROWSER === "1") {
     const { verifyGraduationBrowser } = await import("./support/graduationBrowser");
-    await t.test("real login, UI workflow, role permissions, accessibility and responsive theme", () => verifyGraduationBrowser({ people, password, studentId: input.studentId }));
+    await t.test("real login, UI workflow, role permissions, accessibility and responsive theme", () => verifyGraduationBrowser({ people, password, studentId: input.studentId, otherStudentId: people[4].studentId!, creditStudentId }));
   }
 });
