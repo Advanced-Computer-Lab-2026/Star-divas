@@ -1,5 +1,6 @@
 import type { DeferredResult, InstallmentPreview, PaymentAccount, PaymentActor, PaymentRepository, PaymentResult, PaymentStore, PaymobPort, PaymobTransaction } from "@/types/extraHoursPayment.types";
-import { deferredRecordSchema, installmentSchema, storedPaymentRequestSchema } from "@/validators/extraHoursPayment.validator";
+import { deferredRecordSchema, installmentSchema, storedPaymentRequestSchema, paidReceiptRecordSchema } from "@/validators/extraHoursPayment.validator";
+import type { ExtraHoursReceipt } from "@/types/extraHoursReceipt.types";
 import { normalizeWalletAmount } from "@/utils/wallet.utils";
 import { ExtraHoursPaymentError } from "./extraHoursPayment.errors";
 
@@ -50,6 +51,29 @@ async function deferred(store: PaymentStore, request: PayRequest): Promise<Defer
 }
 export class ExtraHoursPaymentService {
   constructor(private readonly repository: PaymentRepository, private readonly paymob: PaymobPort) {}
+  async receipt(actor: PaymentActor | null, id: string): Promise<ExtraHoursReceipt> {
+    authorize(actor);
+    return this.repository.transaction(async store => {
+      const account = await owner(store, actor), request = await readRequest(store, id, account.studentId);
+      if (request.coordinatorDecision !== "approved" || request.reversedAt != null || request.paymentReconciliationRequired ||
+          !request.financialRecordId) conflict("A receipt or confirmation is only available for a current completed settlement.");
+      const common = { requestId: request.id, studentId: account.studentId, academicYear: request.academicYear,
+        season: request.season, courses: request.courses, amount: request.totalCost };
+      if (request.settlementStatus === "deferredToNextInstallment") {
+        const result = await deferred(store, request);
+        return { ...common, kind: "deferred", reference: result.reference, method: "installment",
+          confirmedAt: result.confirmedAt, installment: result.installment };
+      }
+      if (request.settlementStatus !== "paid") conflict("This request has no completed payment.");
+      const parsed = paidReceiptRecordSchema.safeParse(await store.paidRecord(request.financialRecordId));
+      if (!parsed.success || parsed.data.requestId !== request.id || parsed.data.studentId !== account.studentId ||
+          parsed.data.term !== request.term || parsed.data.amount !== request.totalCost || parsed.data.method !== request.settlementOption) {
+        throw new ExtraHoursPaymentError("unavailable", "Your payment receipt is unavailable. Contact university administration.");
+      }
+      return { ...common, kind: "paid", reference: parsed.data.reference, method: parsed.data.method,
+        confirmedAt: parsed.data.confirmedAt, installment: null };
+    });
+  }
   async installmentPreview(actor: PaymentActor | null, id: string): Promise<InstallmentPreview> {
     authorize(actor);
     return this.repository.transaction(async store => {

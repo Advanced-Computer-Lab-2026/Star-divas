@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { approvedExtraHoursSchema } from "./studentExtraHours.validator";
+import { EXTRA_HOURS_DOCUMENT_FORMATS, EXTRA_HOURS_PAID_METHODS } from "@/constants/extraHoursReceipt";
 const id = z.string().regex(/^[a-f0-9]{24}$/i);
+export const extraHoursReceiptQuerySchema = z.object({ format: z.enum(EXTRA_HOURS_DOCUMENT_FORMATS).default("json") }).strict();
+export const paidReceiptRecordSchema = z.object({ reference: z.string().min(1).max(200), amount: z.number().positive(),
+  method: z.enum(EXTRA_HOURS_PAID_METHODS), status: z.literal("paid"), requestId: id, studentId: z.string().min(1),
+  term: id, currency: z.literal("EGP"), recordType: z.literal("payment"), confirmedAt: z.iso.datetime(),
+}).strict();
 export const extraHoursPaymentParamsSchema = z.object({ id }).strict();
 export const extraHoursRetrySchema = z.object({ expectedVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1),
   attemptId: id, phone: z.string().regex(/^\+?[0-9]{10,15}$/, "Enter a valid billing phone number.") }).strict();

@@ -78,6 +78,11 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
   assert.equal(await db.collection("financial_records").countDocuments({ extraHoursRequestId: new ObjectId(id) }), 1);
   const paid = await requests.findOne({ _id: new ObjectId(id) });
   assert.ok(paid?.activatedAt instanceof Date); assert.equal(paid?.settlementStatus, "paid");
+  const paidReceipt = await service.receipt(actor, id);
+  assert.equal(paidReceipt.kind, "paid"); assert.equal(paidReceipt.reference, replayed[0].reference);
+  assert.equal(paidReceipt.method, "wallet"); assert.equal(paidReceipt.amount, 1600);
+  const storedPayment = await db.collection("financial_records").findOne({ extraHoursRequestId: new ObjectId(id) });
+  assert.equal(paidReceipt.confirmedAt, storedPayment!.createdAt.toISOString());
   const poisoned: PaymentRepository = { bindOrder: (...args) => repository.bindOrder(...args), transaction: work => repository.transaction(store => {
     const failing = Object.create(store) as PaymentStore;
     failing.settle = async () => { throw new Error("Injected transaction failure after debit and insert"); };
@@ -166,6 +171,9 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
   await db.collection("university_installments").updateOne({ _id: installmentId }, { $set: { label: "Updated fixture installment" }, $inc: { version: 1 } });
   const historical = await service.installmentPreview(actor, deferredId);
   assert.ok(historical.state === "confirmed"); assert.equal(historical.confirmation.installment.label, "Fixture next installment");
+  const deferredDocument = await service.receipt(actor, deferredId);
+  assert.equal(deferredDocument.kind, "deferred"); assert.equal(deferredDocument.installment!.label, "Fixture next installment");
+  assert.equal(deferredDocument.confirmedAt, deferredRecord!.confirmedAt.toISOString());
   await assert.rejects(service.wallet(actor, deferredId, 1));
   const rollbackId = await newDeferredRequest();
   const currentInstallment = await service.installmentPreview(actor, rollbackId); assert.ok(currentInstallment.state === "available");
@@ -287,6 +295,12 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         await card.getByRole("button", { name: "Confirm wallet payment", exact: true }).click();
         await card.getByText("Payment complete.", { exact: false }).waitFor();
+        await card.getByRole("button", { name: "View payment receipt", exact: true }).click();
+        await card.getByText("Payment receipt · Paid", { exact: true }).waitFor();
+        const download = page.waitForEvent("download");
+        await card.getByRole("button", { name: "Download payment receipt (PDF)", exact: true }).click();
+        assert.match((await download).suggestedFilename(), /^extra-hours-receipt-.*\.pdf$/);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         assert.equal(await card.getByRole("button", { name: "Confirm wallet payment" }).count(), 0);
       }
       for (const width of [1280, 900, 390]) {
@@ -300,6 +314,12 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
         await page.reload();
         await card.getByText("Deferred to next installment. This is an outstanding charge", { exact: false }).waitFor();
         assert.equal(await card.getByRole("button", { name: "Confirm next installment" }).count(), 0);
+        await card.getByRole("button", { name: "View deferred-payment confirmation", exact: true }).click();
+        await card.getByText("Deferred-payment confirmation · Unpaid / outstanding", { exact: true }).waitFor();
+        const download = page.waitForEvent("download");
+        await card.getByRole("button", { name: "Download deferred-payment confirmation (PDF)", exact: true }).click();
+        assert.match((await download).suggestedFilename(), /^extra-hours-confirmation-.*\.pdf$/);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       }
       for (const width of [1280, 900, 390]) {
         const browserFailure = await failedPayment(width === 390);

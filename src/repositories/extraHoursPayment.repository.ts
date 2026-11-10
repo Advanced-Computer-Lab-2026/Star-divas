@@ -30,9 +30,10 @@ class MongoPaymentStore implements PaymentStore {
       gatewayAttemptId: row.gatewayAttemptId ? String(row.gatewayAttemptId) : null, reversedAt: row.reversedAt ?? null } : null;
   }
   async paidRecord(id: string) {
-    const row = await FinancialRecord.findById(id).select("referenceNumber amount settlementOption status extraHoursRequestId studentId").session(this.session).lean().exec();
+    const row = await FinancialRecord.findById(id).select("referenceNumber amount settlementOption status extraHoursRequestId studentId term currency recordType createdAt").session(this.session).lean().exec();
     return row ? { reference: row.referenceNumber, amount: row.amount, method: row.settlementOption, status: row.status,
-      requestId: String(row.extraHoursRequestId), studentId: row.studentId } : null;
+      requestId: String(row.extraHoursRequestId), studentId: row.studentId, term: String(row.term), currency: row.currency,
+      recordType: row.recordType, confirmedAt: row.createdAt?.toISOString() } : null;
   }
   async references(term: string, courses: Array<{ code: string; creditHours: number }>) {
     const db = await this.database();

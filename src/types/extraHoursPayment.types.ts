@@ -15,7 +15,7 @@ export interface PaymentStore {
   account(id: string): Promise<PaymentAccount | null>;
   request(id: string, studentId: string): Promise<unknown | null>;
   references(term: string, courses: Array<{ code: string; creditHours: number }>): Promise<boolean>;
-  paidRecord(id: string): Promise<{ reference: string; amount: number; method: string; status: string; requestId: string; studentId: string } | null>;
+  paidRecord(id: string): Promise<{ reference: string; amount: number; method: string; status: string; requestId: string; studentId: string; term?: string; currency?: string; recordType?: string; confirmedAt?: string } | null>;
   hasRecordReference(reference: string): Promise<boolean>;
   debit(id: string, balance: number, nextBalance: number): Promise<void>;
   settle(requestId: string, recordId: string, method: "wallet" | "gateway", now: Date): Promise<void>;
