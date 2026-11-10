@@ -1,5 +1,15 @@
 # Omar Shereef — Profile Milestone 2
 
+## Ready-to-run manual fixture — 10 November 2026
+
+User requested runnable tests on the named existing accounts. Added only a labelled synthetic approved request `5df78f35fe8b9d4f754e24d3` for `advisingstudent@student.guc.edu.eg`, student ID `64-10001`, using its pending request's existing term and the canonical four-hour DMET 706 course. Rate EGP 800/hour, total EGP 3,200. Its Coordinator note says MANUAL TEST 88/90/91 and no real university billing. Original pending request `6ae4c1252e0d707e21f47d5b`, user credentials/profile and EGP 5,000 balance were preserved. No payment, charge or schedule addition was made by preparation.
+
+Fixture helper: `scripts/seed-profile-payment-manual-test.mjs`. It requires `PROFILE_PAYMENT_MANUAL_CONFIRM=profile-payment-manual`, `.env.local` loading and `--apply` or `--cleanup`. Deterministic tagged identity makes apply idempotent without resetting used data. Cleanup refuses after a choice/version change, payment, gateway attempt or related schedule activity; it never resets a wallet or deletes financial history. Apply requires the expected account, staff, pending request, term, canonical course and untouched balance; no guesses/seeding unrelated users.
+
+Explicitly provisioned the declared financial-reference/payment-attempt indexes through the guarded payment-index script. Verified with the running production server on port 3100: real login 200, own approved request read 200 with exact course/rate/total/awaiting status, wallet read 200 with EGP 5,000. No credential values were recorded. Paymob remains unconfigured; no real sandbox payment is claimed.
+
+Manual steps: sign in as the Advising Student → Extra hours → Refresh → verify labelled 4 × EGP 800 = EGP 3,200 → save Pay now/reload → save Next university installment/reload (no charge) → switch/save Pay now → Wallet → Confirm wallet payment. Expected after the user's payment: Paid/active status, exactly one EGP 3,200 debit, wallet EGP 1,800; repeated refresh adds no debit. Do not pay before finishing the choice/reload checks. Admin/Coordinator/Advisor/Normal Student are denied this student-only page. Existing wallet rows predate this fixture.
+
 ## Scope and order
 
 Implement requirements 88, 90, 91, 92, 93, 94, 95, 97, 117, 119 and 120 in that order, with one meaningful verified commit per requirement where practical. Existing Sprint 1 profile, notification feed and wallet reader are preserved. No other member's requirement is claimed as Omar's work.
