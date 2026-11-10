@@ -1,6 +1,6 @@
 # Application architecture
 
-The Next.js application root is the repository root. This guide defines the intended layer boundaries. Implemented vertical slices include Course Offerings, Academic History, Academic Terms, Course Catalogue, Login, Student Schedule, the student/advisor directories, and Own Profile; folder README examples remain documentation only and do not define additional features.
+The Next.js application root is the repository root. This guide defines the intended layer boundaries. Implemented vertical slices include Course Offerings, Academic History, Advising Rules, Academic Terms, Course Catalogue, Login, Student Schedule, the student/advisor directories, and Own Profile; folder README examples remain documentation only and do not define additional features.
 
 Before significant application work, read [root instructions](../AGENTS.md), [requirements](REQUIREMENTS.md), [database specifications](DATABASE.md), and [team assignments](TODO.md). These remain the project specifications. Folder README examples do not authorize new features or change those specifications.
 
@@ -97,6 +97,10 @@ MongoDB
 The client initiates an API request. The Route Handler receives and parses it, validates untrusted input with a Zod schema, calls a service with validated input, and returns an HTTP response. The validator checks input shape and values; it does not itself invoke the service. Validation errors are handled at the API boundary. Services enforce business rules and authorization, coordinate workflows, and call repositories. Repositories own database queries through Mongoose models. Models describe persistence structure and constraints. MongoDB stores the documents.
 
 Pages and layouts focus on routing and rendering. The diagram describes the intended client/API flow; it does not require pages to make HTTP requests to their own server during build-time rendering.
+
+## Advising rules
+
+Requirements 59, 60, 63–70, and 79 use `/advising/students/[studentId]/rules` for Advisors and Coordinators, and a read-only Administrator view at `/admin/students/[studentId]/rules`. `GET /api/advising-students/[studentId]/rules` returns the advising reason, calculated allowance, schedule status, bachelor eligibility, mandatory courses, eligible courses, and live draft validation. Saves go to `PUT .../rules/mandatory` and `PUT .../rules/bachelor-project`. Advisors submit removals with `POST .../rules/removal-requests`. Coordinators use `/coordinator/mandatory-removals` and `/api/mandatory-course-removals`. `AdvisingRulesService` owns the rules. `AdvisingRulesRepository` owns the schedule selection and removal queries. Approval of a removal deletes that course from open drafts in the same transaction.
 
 ## Dependency rules
 

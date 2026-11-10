@@ -403,6 +403,8 @@ One document per student weekly schedule per academic term (requirements 30–33
 | `reopenReason` | Mandatory explanation recorded when an Advisor or Coordinator reopens a processed schedule (requirement 82). |
 | `totalCreditHours` | Calculated sum of credit hours of all assigned courses. |
 | `hasBachelorProject` | `true` if the bachelor project is included (requirement 60). |
+| `bachelorProjectSeason` | `Winter` or `Spring` when the project is included. `null` otherwise. |
+| `selectedCourses` | Draft course selections. Each entry has `courseCode` and `inclusion`: `mandatory`, `eligible`, or `bachelorCompanion`. |
 | `validationStatus` | System validation record (requirement 79). Contains `isValid` (boolean) and `issues` (list of strings or objects detailing timetable clashes, missing slots, prerequisite errors, or capacity limits). A draft cannot transition to `readyForStudentReview` while `isValid` is `false`. |
 | `assignedSlots` | Weekly timetable slots assigned to the student. |
 | `assignedSlots.courseCode` | Reference to `courses.code`. |
@@ -553,6 +555,8 @@ One document per mandatory course removal or deferral request submitted by an Ad
 | `resolvedBy` | Reference to `users._id` of the Coordinator who resolved the request (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` while pending. |
 | `submittedAt` | Submission timestamp. |
 | `resolvedAt` | Decision timestamp. |
+
+Implementation (10 Nov 2026): Advisors submit from the student rules page. Coordinators list, search, filter, open, and decide at `/coordinator/mandatory-removals`. Approval removes the course from `draft` and `reopened` schedules in the same transaction. Search matches a student ID, course code, or advisor name or email, and combines with advisor, status, and Cairo submission-date filters.
 
 ## extra_hours_requests
 
