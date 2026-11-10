@@ -36,7 +36,7 @@ export default function StudentExtraHoursView() {
   function refresh() { setCursors([null]); setRevision(value => value + 1); }
   return <PageShell>
     <PageHeader kicker="My account" title="Approved extra hours" description="Your Coordinator-approved courses, credit hours and itemized costs."
-      actions={<><Link href="/student/extra-hours/history" className={secondaryButtonClasses({ size: "sm" })}>Decision history</Link><SecondaryButton size="sm" onClick={refresh} disabled={!current}>Refresh</SecondaryButton></>} />
+      actions={<><Link href="/student/payments" className={secondaryButtonClasses({ size: "sm" })}>Payment history</Link><Link href="/student/extra-hours/history" className={secondaryButtonClasses({ size: "sm" })}>Decision history</Link><SecondaryButton size="sm" onClick={refresh} disabled={!current}>Refresh</SecondaryButton></>} />
     <section aria-label="Approved extra-hours requests" aria-busy={!current} className="space-y-4 py-section">
       {!current && <Alert>Loading approved extra-hours requests…</Alert>}
       {current && "error" in current && <>
