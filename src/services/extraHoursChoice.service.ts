@@ -22,7 +22,7 @@ export class ExtraHoursChoiceService {
     const parsed = approvedExtraHoursSchema.safeParse(stored.details);
     if (!parsed.success) throw new StudentExtraHoursDataError();
     const request = parsed.data;
-    if (request.settlementStatus !== "awaitingPaymentChoice" || request.gatewayPending || stored.financialRecordId != null || stored.reversedAt != null || stored.settlementOption != null) {
+    if (request.settlementStatus !== "awaitingPaymentChoice" || request.gatewayPending || request.paymentReconciliationRequired || stored.financialRecordId != null || stored.reversedAt != null || stored.settlementOption != null) {
       throw new ExtraHoursChoiceConflictError("This request can no longer change payment choice. Refresh its details.");
     }
     if (request.paymentChoiceVersion !== input.expectedVersion) throw new ExtraHoursChoiceConflictError("Your payment choice changed. Refresh before trying again.");

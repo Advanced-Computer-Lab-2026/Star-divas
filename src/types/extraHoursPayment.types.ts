@@ -3,7 +3,8 @@ export type PaymentActor = ExtraHoursActor;
 export interface PaymentAccount { id: string; studentId?: string; role: string; accountStatus: string; walletBalance?: number; fullName: string; email: string }
 export interface PaymentAttempt {
   id: string; requestId: string; userId: string; studentId: string; amount: number;
-  status: "creating" | "pending" | "paid" | "failed"; orderId: number | null; transactionId: number | null;
+  status: "creating" | "pending" | "paid" | "failed" | "cancelled" | "reconciliation"; orderId: number | null; transactionId: number | null;
+  terminalVerifiedAt?: string | null; previousAttemptId?: string | null; supersededBy?: string | null;
 }
 export interface PaymentResult { status: "paid"; reference: string; amount: number; method: "wallet" | "gateway" }
 export interface Installment { id: string; label: string; dueAt: string; version: number }
@@ -15,14 +16,18 @@ export interface PaymentStore {
   request(id: string, studentId: string): Promise<unknown | null>;
   references(term: string, courses: Array<{ code: string; creditHours: number }>): Promise<boolean>;
   paidRecord(id: string): Promise<{ reference: string; amount: number; method: string; status: string; requestId: string; studentId: string } | null>;
+  hasRecordReference(reference: string): Promise<boolean>;
   debit(id: string, balance: number, nextBalance: number): Promise<void>;
   settle(requestId: string, recordId: string, method: "wallet" | "gateway", now: Date): Promise<void>;
   record(input: { id: string; requestId: string; studentId: string; term: string; amount: number; method: "wallet" | "gateway";
-    reference: string; status: "paid" | "failed"; resultingBalance: number | null; now: Date }): Promise<void>;
+    reference: string; status: "paid" | "failed" | "cancelled"; resultingBalance: number | null; now: Date }): Promise<void>;
   claim(attempt: PaymentAttempt, version: number): Promise<void>;
   attemptByOrder(order: number): Promise<PaymentAttempt | null>;
-  finishAttempt(id: string, status: "paid" | "failed", transactionId: number): Promise<void>;
-  failRequest(id: string): Promise<void>;
+  finishAttempt(id: string, status: "paid" | "failed" | "cancelled", transactionId: number): Promise<void>;
+  failRequest(id: string, status?: "failed" | "cancelled"): Promise<void>;
+  attemptById(id: string): Promise<PaymentAttempt | null>;
+  claimRetry(attempt: PaymentAttempt, previousId: string, version: number): Promise<void>;
+  reconcileAttempt(requestId: string, attemptId: string, transactionId: number): Promise<void>;
   newId(): string;
   nextInstallment(studentId: string, now: Date): Promise<unknown | null>;
   lockInstallment(installment: Installment, studentId: string): Promise<void>;

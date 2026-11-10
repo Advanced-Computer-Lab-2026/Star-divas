@@ -15,7 +15,7 @@ export default function ExtraHoursPaymentChoiceForm({ request }: { request: Appr
   const [busy, setBusy] = useState(false);
   const [paymentLocked, setPaymentLocked] = useState(Boolean(request.gatewayPending));
   const [feedback, setFeedback] = useState<{ error: boolean; message: string; status?: number } | null>(null);
-  if (request.settlementStatus !== "awaitingPaymentChoice" || request.settlementOption !== null) return null;
+  if (request.settlementStatus !== "awaitingPaymentChoice" || request.settlementOption !== null || request.paymentReconciliationRequired) return null;
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (!choice || busy) return;

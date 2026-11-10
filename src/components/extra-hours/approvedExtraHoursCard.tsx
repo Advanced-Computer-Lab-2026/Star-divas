@@ -5,10 +5,12 @@ import { formatWalletAmount } from "@/utils/wallet.utils";
 import ExtraHoursPaymentChoiceForm from "./extraHoursPaymentChoice";
 import Alert from "@/components/ui/alert";
 import ExtraHoursInstallment from "./extraHoursInstallment";
+import ExtraHoursRetry from "./extraHoursRetry";
 
 export default function ApprovedExtraHoursCard({ request }: { request: ApprovedExtraHours }) {
   return <article className="min-w-0 space-y-4 rounded-md border border-hairline bg-canvas p-6">
     <SectionHeading level="h3" title={`${request.season ?? "Academic term"} ${request.academicYear}`} />
+    {request.paymentReconciliationRequired && <Alert tone="error">An additional gateway confirmation needs university review. Do not make another payment. Contact university administration with this request reference.</Alert>}
     {request.settlementStatus === "paid" && <Alert tone="success">Payment complete. Your approved extra-hours courses and credit hours are active.</Alert>}
     <dl className="grid gap-4 text-sm sm:grid-cols-2">
       <div><dt className="text-muted">Coordinator decision</dt><dd className="text-ink">Approved{request.resolvedAt ? ` · ${formatCairoDateTime(request.resolvedAt)}` : " · Date not recorded"}</dd></div>
@@ -31,6 +33,7 @@ export default function ApprovedExtraHoursCard({ request }: { request: ApprovedE
       <p>Total approved hours: {request.requestedHours}</p><p>Total cost: {formatWalletAmount(request.totalCost)}</p>
     </div>
     <ExtraHoursPaymentChoiceForm key={`${request.id}:${request.paymentChoiceVersion}`} request={request} />
+    <ExtraHoursRetry key={`retry:${request.id}:${request.paymentChoiceVersion}`} request={request} />
     {request.settlementStatus === "deferredToNextInstallment" && <ExtraHoursInstallment request={request} />}
   </article>;
 }

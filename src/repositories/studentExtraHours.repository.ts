@@ -18,11 +18,13 @@ export function extraHoursDetails(row: Record<string, unknown>) {
     paymentChoice: row.paymentChoice === undefined ? null : row.paymentChoice,
     paymentChoiceVersion: row.paymentChoiceVersion === undefined ? 0 : row.paymentChoiceVersion,
     gatewayPending: row.gatewayAttemptId != null && row.settlementStatus === "awaitingPaymentChoice",
+    gatewayAttemptId: row.gatewayAttemptId ? String(row.gatewayAttemptId) : null,
+    paymentReconciliationRequired: row.paymentReconciliationRequired === undefined ? false : row.paymentReconciliationRequired,
   };
 }
 const projection = { academicYear: 1, season: 1, requestedHours: 1, courses: 1, totalCost: 1,
   coordinatorNote: 1, resolvedAt: 1, submittedAt: 1, settlementOption: 1, settlementStatus: 1,
-  paymentChoice: 1, paymentChoiceVersion: 1, gatewayAttemptId: 1 };
+  paymentChoice: 1, paymentChoiceVersion: 1, gatewayAttemptId: 1, paymentReconciliationRequired: 1 };
 
 export class StudentExtraHoursRepository implements StudentExtraHoursRepositoryPort, StudentExtraHoursChoiceRepositoryPort {
   async account(id: string) {
@@ -59,6 +61,7 @@ export class StudentExtraHoursRepository implements StudentExtraHoursRepositoryP
     const result = await database.collection("extra_hours_requests").updateOne({
       _id: new Types.ObjectId(input.requestId), studentId: input.studentId, coordinatorDecision: "approved",
       settlementStatus: "awaitingPaymentChoice", financialRecordId: null, reversedAt: null, settlementOption: null, gatewayAttemptId: null,
+      paymentReconciliationRequired: { $ne: true },
       ...(input.expectedVersion === 0 ? { $or: [{ paymentChoiceVersion: 0 }, { paymentChoiceVersion: { $exists: false } }] } :
         { paymentChoiceVersion: input.expectedVersion }),
     }, { $set: { paymentChoice: input.choice, paymentChoiceUpdatedAt: input.now, updatedAt: input.now }, $inc: { paymentChoiceVersion: 1 } });

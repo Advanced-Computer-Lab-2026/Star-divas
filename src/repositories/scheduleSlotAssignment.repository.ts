@@ -109,7 +109,7 @@ export class ScheduleSlotAssignmentRepository {
         let attributedSlots = input.newSlots;
         if (related.length) {
           const active = related.filter(request => request.coordinatorDecision === "approved" &&
-            ["paid", "deferredToNextInstallment"].includes(request.settlementStatus) && request.financialRecordId && !request.reversedAt);
+            ["paid", "deferredToNextInstallment"].includes(request.settlementStatus) && request.financialRecordId && !request.reversedAt && !request.paymentReconciliationRequired);
           if (active.length !== 1) throw new SlotReservationConflictError("This extra-hours course requires a successfully settled approved request.");
           const request = active[0];
           const record = await connection.connection.db!.collection("financial_records").findOne({

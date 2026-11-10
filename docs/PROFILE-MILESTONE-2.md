@@ -22,7 +22,7 @@ Implement requirements 88, 90, 91, 92, 93, 94, 95, 97, 117, 119 and 120 in that 
 | 90 | `feat(settlement): add payment and installment choice` | Choice UI/API/persistence implemented; execution covered by 91/92 |
 | 91 | `feat(payments): add wallet and Paymob sandbox payments` | Implemented; real Paymob round trip pending test configuration |
 | 92 | `feat(settlement): confirm next-installment deferred charges` | Implemented; configured source/policy provisional; meeting ready |
-| 93 | `feat(payments): support failed gateway payment retries` | Pending |
+| 93 | `feat(payments): support failed gateway payment retries` | Implemented/tested locally; genuine Paymob round trip still needs configuration |
 | 94 | `feat(receipts): add payment and deferred confirmation downloads` | Pending |
 | 95 | `feat(extra-hours): display decision and settlement history` | Pending |
 | 97 | `feat(payments): display student payment and charge history` | Pending |
@@ -145,3 +145,28 @@ The fresh CSEN 704 meeting request **5f68d1ac967c3ad5c17a43bd** remains Awaiting
 3. Click Confirm next installment. Expect Deferred to next installment, explicit unpaid/outstanding charge, reference **EH-D-5f68d1ac967c3ad5c17a43bd**, amount EGP 3,200 and confirmation time. Choice/payment controls disappear.
 4. Reload then open Wallet. Confirmation persists; balance remains **EGP 1,800**, no new wallet debit, no second deferred charge on refresh.
 5. Optionally sign in as Coordinator/Administrator → Financial records → search **64-10001**. Expect exactly one new EGP 3,200 installment/deferred record for the meeting request alongside the earlier paid wallet record. A deferred confirmation is not a paid receipt.
+
+## Requirement 93 — failed/cancelled gateway retries (10 November 2026)
+
+Approved own requests whose latest gateway attempt is Failed/Cancelled now show Retry gateway payment, billing phone and Retry Paymob payment. `POST /api/extra-hours/[id]/retry` accepts only `{ expectedVersion, attemptId, phone }`, with the existing signed-active-owner/Origin/strict-body/private-response boundary. No client amount, reference, method, status or identity override. It revalidates the live approval, prices, choice/version, absence of successful financial/reversal links and reconciliation flags, and the matching latest attempt's user/student/request/amount, terminal state and server-verified terminal timestamp. Pending/creating/unknown, paid/deferred/refunded/reversed, foreign, stale and unverified attempts cannot retry.
+
+The transaction links the old attempt's supersededBy to a fresh attempt, preserves the old status/transaction/evidence/financial row, claims the new attempt on the request, advances choice version and returns the request to awaitingPaymentChoice. Only after commit does it call Paymob's normal Intention API and bind the new order. A second stale submission cannot create another intention. Missing configuration fails before changing the request. Provider timeout/uncertain response leaves the new claim pending; never clear it or old evidence on a timer. The service rechecks reconciliation before returning a new checkout URL. No wallet effect or entitlement until verified success.
+
+Callbacks retain failed/cancelled financial records (`PM-FAIL-<transactionId>` / `PM-CANCEL-<transactionId>`), suppress repeated/out-of-order terminal references, and record terminalVerifiedAt. Cancellation qualification is conservative: a verified non-success voided standalone transaction; a browser back/return/cancel parameter alone is not proof. Old pre-93 failures without stored proof need a verified duplicate callback/reconciliation, not invented proof. A late failure on a superseded order cannot fail the current checkout. A late success is retained in an add-to-set reconciliationTransactionIds audit array, with attempt reconciliation state and request paymentReconciliationRequired/time; it does not silently apply hours again. Further payment/choice/assignment is blocked for review. This prevents duplicate application settlement, not a guarantee against all processor-side late charges; resolving/refunding such external exceptions remains operational reconciliation, never an automatic wallet credit.
+
+Public own-request projection adds gatewayAttemptId and reconciliation flag; no card/provider secrets. The card displays a review notice when flagged and hides payment/retry controls. Shared assignment guard excludes flagged entitlements. Existing valid paid/deferred history is not reset or deleted.
+
+Verification: eight new focused cases (28 payment/installment/retry tests total); full default suite **467 passed/six skipped/zero failed**. Lint/build/TypeScript pass. Owned replica-set tests verify racing retries create one new attempt, linked history/proof, cancellation retry, failed-claim rollback, unchanged wallet, old late-success evidence and no double activation. Production Edge at 1280/900/390px verifies failed/cancelled controls, phone/submit, missing-config feedback, no unintended new attempt and no overflow, alongside wallet/installment regression. Browser retry tests do not claim a real Paymob redirect/payment; genuine sandbox setup remains unconfigured. UI scan: one reviewed existing native-radio lead. Backend: 233 heuristics, new route delegates authentication/error handling to the existing adapter.
+
+### Runnable manual examples
+
+User's designated test account now has two clearly labelled **MEETING DEMO 93** examples, via guarded/idempotent `scripts/seed-gateway-retry-manual-test.mjs` (`GATEWAY_RETRY_MANUAL_CONFIRM=gateway-retry-manual`, --apply/--cleanup):
+
+- Failed: request **eb979f5bba7c4b072eb1c785**.
+- Cancelled: request **165353ad5e0f266d18d8039b**.
+
+Each uses a synthetic failed/cancelled gateway record and unverified attempt, no paid charge or entitlement. Negative reserved provider-order IDs cannot match a valid positive-ID Paymob callback. No verified-terminal proof is fabricated, so these examples cannot become genuine payable retry attempts even after keys are configured. Cleanup refuses changed/linked activity and never resets balances or real history. Original pending, paid DMET 706 and deferred CSEN 704 records are preserved. Wallet remains EGP 1,800. No notifications or real gateway transactions were created.
+
+Manual test now: sign in as the Advising Student → Extra hours → Refresh → find each MEETING DEMO 93 card → enter billing phone `+201000000000` → Retry Paymob payment. Expected: **Paymob sandbox isn't configured**; request remains Failed/Cancelled, wallet EGP 1,800, no new attempt/charge. Real-login readback 200 and this nonmutating 503 path were verified after restarting port 3100 with reminders disabled.
+
+Full sandbox test once configured: use a genuine approved request, complete a failed/cancelled sandbox checkout and wait for its verified callback → retry with billing phone → a new hosted checkout opens → complete sandbox success → request Paid, exactly one successful charge/activation, old failure retained and wallet unchanged. Refreshing Paid must not offer retry. Leaving a checkout without verified termination must remain Pending. Keep synthetic diagnostic examples distinct from this end-to-end test.

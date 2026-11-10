@@ -5,7 +5,7 @@ import { ExtraHoursPaymentService } from "@/services/extraHoursPayment.service";
 import { ExtraHoursPaymentError } from "@/services/extraHoursPayment.errors";
 import { extraHoursPaySchema } from "@/validators/extraHoursPayment.validator";
 import { verifyPaymobTransaction } from "@/utils/paymobHmac.utils";
-import { createExtraHoursInstallmentHandler, createExtraHoursPaymentHandler, createPaymobCallbackHandler } from "@/lib/extraHoursPaymentApi";
+import { createExtraHoursInstallmentHandler, createExtraHoursPaymentHandler, createExtraHoursRetryHandler, createPaymobCallbackHandler } from "@/lib/extraHoursPaymentApi";
 import type { PaymentAccount, PaymentActor, PaymentAttempt, PaymentRepository, PaymentStore, PaymobPort, PaymobTransaction } from "@/types/extraHoursPayment.types";
 
 const id = "000000000000000000000101", userId = "000000000000000000000001";
@@ -13,26 +13,37 @@ const actor: PaymentActor = { userId, role: "advisingStudent", accountStatus: "a
 function request() { return { id, academicYear: "2026/2027", season: "Winter", studentId: "64-12345", term: "000000000000000000000201",
   requestedHours: 2, courses: [{ code: "CSEN 901", creditHours: 2, isRepeat: false, pricePerHour: 800, subtotal: 1600 }], totalCost: 1600,
   coordinatorNote: null, resolvedAt: null, submittedAt: "2026-11-08T10:00:00.000Z", coordinatorDecision: "approved", financialRecordId: null as string | null,
-  reversedAt: null, gatewayAttemptId: null as string | null, paymentChoice: "payNow", paymentChoiceVersion: 1, settlementOption: null as string | null, settlementStatus: "awaitingPaymentChoice" }; }
+  reversedAt: null, gatewayAttemptId: null as string | null, paymentReconciliationRequired: false, paymentChoice: "payNow", paymentChoiceVersion: 1, settlementOption: null as string | null, settlementStatus: "awaitingPaymentChoice" }; }
 function fixture() {
   let state = { account: { id: userId, studentId: "64-12345", role: "advisingStudent", accountStatus: "active", walletBalance: 5000,
     fullName: "Example Student", email: "example@student.guc.edu.eg" } as PaymentAccount | null,
-    request: request() as ReturnType<typeof request> | null, records: [] as Parameters<PaymentStore["record"]>[0][], attempt: null as PaymentAttempt | null,
+    request: request() as ReturnType<typeof request> | null, records: [] as Parameters<PaymentStore["record"]>[0][], attempt: null as PaymentAttempt | null, previousAttempts: [] as PaymentAttempt[],
     installment: { id: "000000000000000000000401", label: "Fixture next installment", dueAt: "2099-12-01T10:00:00.000Z", version: 0 } as { id: string; label: string; dueAt: string; version: number } | null,
     deferred: [] as Parameters<PaymentStore["recordDeferred"]>[0][] };
-  let failSettle = false, failProvider = false, calls = 0, config = true;
+  let failSettle = false, failProvider = false, calls = 0, config = true, nextId = 0x300;
   const store: PaymentStore = {
-    newId: () => "000000000000000000000301",
+    newId: () => (++nextId).toString(16).padStart(24, "0"),
     async account() { return state.account; }, async request(_id, studentId) { return state.request?.studentId === studentId ? state.request : null; },
     async references() { return true; },
     async paidRecord(recordId) { const record = state.records.find(row => row.id === recordId); return record ? { ...record } : null; },
+    async hasRecordReference(reference) { return state.records.some(record => record.reference === reference); },
     async debit(_id, _balance, nextBalance) { state.account!.walletBalance = nextBalance; },
     async record(row) { state.records.push(row); },
     async settle(_id, recordId, method) { if (failSettle) throw new Error("Injected write failure"); Object.assign(state.request!, { financialRecordId: recordId, settlementStatus: "paid", settlementOption: method }); },
     async claim(attempt) { state.attempt = attempt; state.request!.gatewayAttemptId = attempt.id; },
-    async attemptByOrder(orderId) { return state.attempt?.orderId === orderId ? state.attempt : null; },
-    async finishAttempt(_id, status, transactionId) { Object.assign(state.attempt!, { status, transactionId }); },
-    async failRequest() { state.request!.settlementStatus = "failed"; },
+    async attemptByOrder(orderId) { return state.attempt?.orderId === orderId ? state.attempt : state.previousAttempts.find(attempt => attempt.orderId === orderId) ?? null; },
+    async attemptById(id) { return state.attempt?.id === id ? state.attempt : state.previousAttempts.find(attempt => attempt.id === id) ?? null; },
+    async claimRetry(attempt) {
+      state.attempt!.supersededBy = attempt.id; state.previousAttempts.push(state.attempt!); state.attempt = attempt;
+      state.request!.gatewayAttemptId = attempt.id; state.request!.settlementStatus = "awaitingPaymentChoice"; state.request!.paymentChoiceVersion++;
+    },
+    async finishAttempt(id, status, transactionId) {
+      const attempt = await store.attemptById(id); Object.assign(attempt!, { status, transactionId, terminalVerifiedAt: new Date().toISOString() });
+    },
+    async failRequest(_id, status = "failed") { state.request!.settlementStatus = status; },
+    async reconcileAttempt(_id, attemptId) {
+      const attempt = await store.attemptById(attemptId); attempt!.status = "reconciliation"; state.request!.paymentReconciliationRequired = true;
+    },
     async nextInstallment() { return state.installment; },
     async lockInstallment() { state.installment!.version++; },
     async touchAccount() {},
@@ -51,7 +62,7 @@ function fixture() {
   const repository: PaymentRepository = { async transaction(work) { const before = structuredClone(state); try { return await work(store); } catch (error) { state = before; throw error; } },
     async bindOrder(_id, orderId) { state.attempt!.orderId = orderId; state.attempt!.status = "pending"; } };
   const provider: PaymobPort = { assertConfigured() { if (!config) throw new ExtraHoursPaymentError("unavailable", "Unconfigured sandbox"); },
-    async create() { calls++; if (failProvider) throw new ExtraHoursPaymentError("unavailable", "Uncertain result"); return { orderId: 123, checkoutUrl: "https://accept.paymob.com/unifiedcheckout/?publicKey=pk_test_example&clientSecret=example" }; } };
+    async create() { calls++; if (failProvider) throw new ExtraHoursPaymentError("unavailable", "Uncertain result"); return { orderId: 122 + calls, checkoutUrl: "https://accept.paymob.com/unifiedcheckout/?publicKey=pk_test_example&clientSecret=example" }; } };
   return { service: new ExtraHoursPaymentService(repository, provider), state: () => state,
     failSettle: () => { failSettle = true; }, failProvider: () => { failProvider = true; }, unconfigure: () => { config = false; }, calls: () => calls };
 }
@@ -101,7 +112,8 @@ test("gateway success activates once without wallet mutation; duplicate callback
   assert.equal((await f.service.processVerifiedTransaction(event())).settled, true);
   assert.equal((await f.service.processVerifiedTransaction(event())).settled, true);
   assert.equal(f.state().records.length, 1); assert.equal(f.state().account!.walletBalance, 5000);
-  await assert.rejects(f.service.processVerifiedTransaction(event({ id: 901 })));
+  assert.equal((await f.service.processVerifiedTransaction(event({ id: 901 }))).reconciliationRequired, true);
+  assert.equal(f.state().records.length, 1);
 });
 test("failure/pending/auth/void callbacks never activate; failures remain visible", async () => {
   for (const change of [{ pending: true }, { is_auth: true }, { is_voided: true }, { success: false }]) {
@@ -207,4 +219,84 @@ test("installment HTTP preview is private and confirmation rejects foreign origi
   assert.equal((await handler(post(installmentInput, "https://attacker.test"), context)).status, 403);
   assert.equal((await handler(post({ ...installmentInput, amount: 1, label: "Fake period" }), context)).status, 400);
   assert.equal((await handler(post(installmentInput), context)).status, 200);
+});
+
+async function failedFixture(cancelled = false) {
+  const f = fixture(); await f.service.checkout(actor, id, 1, "+201000000000");
+  await f.service.processVerifiedTransaction(event({ success: false, is_voided: cancelled }));
+  const input = { expectedVersion: 1, attemptId: f.state().attempt!.id, phone: "+201000000000" };
+  return { ...f, input };
+}
+test("failed and cancelled retries create a new linked attempt, preserving failed records and wallet", async () => {
+  for (const cancelled of [false, true]) {
+    const f = await failedFixture(cancelled); const previous = f.state().attempt!.id;
+    assert.equal(f.state().request!.settlementStatus, cancelled ? "cancelled" : "failed");
+    assert.ok("checkoutUrl" in await f.service.retry(actor, id, f.input));
+    assert.notEqual(f.state().attempt!.id, previous); assert.equal(f.state().previousAttempts[0].id, previous);
+    assert.equal(f.state().previousAttempts[0].supersededBy, f.state().attempt!.id);
+    assert.equal(f.state().records.length, 1); assert.equal(f.state().request!.settlementStatus, "awaitingPaymentChoice");
+    assert.equal(f.state().account!.walletBalance, 5000);
+    await f.service.processVerifiedTransaction(event({ id: 901, order: { id: 124 } }));
+    await f.service.processVerifiedTransaction(event({ id: 901, order: { id: 124 } }));
+    assert.deepEqual(f.state().records.map(record => record.status), [cancelled ? "cancelled" : "failed", "paid"]);
+  }
+});
+test("pending/unverified, foreign, stale and reversed attempts cannot retry", async () => {
+  const pending = fixture(); await pending.service.checkout(actor, id, 1, "+201000000000");
+  await assert.rejects(pending.service.retry(actor, id, { expectedVersion: 1, attemptId: pending.state().attempt!.id, phone: "+201000000000" }));
+  for (const kind of ["unverified", "foreign", "stale", "reversed", "reconciliation", "paid", "refunded"] as const) {
+    const f = await failedFixture();
+    if (kind === "unverified") f.state().attempt!.terminalVerifiedAt = null;
+    if (kind === "foreign") f.state().attempt!.userId = id;
+    if (kind === "stale") f.input.expectedVersion = 0;
+    if (kind === "reversed") f.state().request!.financialRecordId = id;
+    if (kind === "reconciliation") f.state().request!.paymentReconciliationRequired = true;
+    if (kind === "paid" || kind === "refunded") f.state().request!.settlementStatus = kind;
+    await assert.rejects(f.service.retry(actor, id, f.input)); assert.equal(f.calls(), 1);
+  }
+});
+test("repeated stale retry submits only one new intention", async () => {
+  const f = await failedFixture(); await f.service.retry(actor, id, f.input);
+  await assert.rejects(f.service.retry(actor, id, f.input)); assert.equal(f.calls(), 2);
+});
+test("late failure from superseded order cannot fail the new checkout", async () => {
+  const f = await failedFixture(); await f.service.retry(actor, id, f.input);
+  await f.service.processVerifiedTransaction(event({ success: false }));
+  assert.equal(f.state().request!.settlementStatus, "awaitingPaymentChoice"); assert.equal(f.state().records.length, 1);
+});
+test("out-of-order duplicate terminal callbacks keep their records once without regressing cancellation", async () => {
+  const f = await failedFixture();
+  await f.service.processVerifiedTransaction(event({ id: 901, success: false, is_voided: true }));
+  await f.service.processVerifiedTransaction(event({ success: false }));
+  assert.equal(f.state().request!.settlementStatus, "cancelled");
+  assert.deepEqual(f.state().records.map(record => record.status), ["failed", "cancelled"]);
+});
+test("late success from superseded order is durably flagged without applying hours twice", async () => {
+  const f = await failedFixture(); await f.service.retry(actor, id, f.input);
+  const late = await f.service.processVerifiedTransaction(event());
+  assert.equal(late.reconciliationRequired, true); assert.equal(f.state().request!.paymentReconciliationRequired, true);
+  assert.equal(f.state().previousAttempts[0].status, "reconciliation");
+  await f.service.processVerifiedTransaction(event({ id: 901, order: { id: 124 } }));
+  assert.equal(f.state().records.length, 1); assert.equal(f.state().request!.financialRecordId, null);
+  assert.equal(f.state().account!.walletBalance, 5000);
+});
+test("unconfigured retry preserves failure; uncertain retry preserves the new pending claim", async () => {
+  const absent = await failedFixture(); absent.unconfigure(); await assert.rejects(absent.service.retry(actor, id, absent.input));
+  assert.equal(absent.state().attempt!.status, "failed"); assert.equal(absent.state().previousAttempts.length, 0);
+  const unknown = await failedFixture(); unknown.failProvider(); await assert.rejects(unknown.service.retry(actor, id, unknown.input));
+  assert.equal(unknown.state().attempt!.status, "creating"); assert.equal(unknown.state().previousAttempts.length, 1);
+  await assert.rejects(unknown.service.retry(actor, id, { ...unknown.input, expectedVersion: 2, attemptId: unknown.state().attempt!.id }));
+  assert.equal(unknown.calls(), 2);
+});
+test("retry HTTP rejects cross-origin, unknown fields, malformed bodies and invalid sessions", async () => {
+  const f = await failedFixture(); const handler = createExtraHoursRetryHandler(async () => actor, f.service);
+  const url = "https://example.test/api/extra-hours/" + id + "/retry", context = { params: Promise.resolve({ id }) };
+  const req = (body: string, origin = "https://example.test") => new Request(url, { method: "POST", headers: { Origin: origin }, body });
+  assert.equal((await handler(req(JSON.stringify(f.input), "https://attacker.test"), context)).status, 403);
+  assert.equal((await handler(req("{"), context)).status, 400);
+  assert.equal((await handler(req(JSON.stringify({ ...f.input, amount: 1 })), context)).status, 400);
+  const missing = createExtraHoursRetryHandler(async () => null, f.service);
+  assert.equal((await missing(req(JSON.stringify(f.input)), context)).status, 401);
+  const result = await handler(req(JSON.stringify(f.input)), context);
+  assert.equal(result.status, 200); assert.equal(result.headers.get("cache-control"), "private, no-store");
 });

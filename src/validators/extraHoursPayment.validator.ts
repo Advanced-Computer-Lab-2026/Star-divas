@@ -2,6 +2,8 @@ import { z } from "zod";
 import { approvedExtraHoursSchema } from "./studentExtraHours.validator";
 const id = z.string().regex(/^[a-f0-9]{24}$/i);
 export const extraHoursPaymentParamsSchema = z.object({ id }).strict();
+export const extraHoursRetrySchema = z.object({ expectedVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1),
+  attemptId: id, phone: z.string().regex(/^\+?[0-9]{10,15}$/, "Enter a valid billing phone number.") }).strict();
 export const installmentConfirmSchema = z.object({
   expectedVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1), installmentId: id,
   installmentVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1),

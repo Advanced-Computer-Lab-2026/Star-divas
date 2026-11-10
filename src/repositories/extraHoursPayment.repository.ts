@@ -41,6 +41,9 @@ class MongoPaymentStore implements PaymentStore {
       { session: this.session, projection: { code: 1, creditHours: 1 } }).toArray();
     return Boolean(foundTerm) && foundCourses.length === courses.length && courses.every(course => foundCourses.some(found => found.code === course.code && found.creditHours === course.creditHours));
   }
+  async hasRecordReference(reference: string) {
+    return Boolean(await FinancialRecord.exists({ referenceNumber: reference }).session(this.session).exec());
+  }
   async debit(id: string, balance: number, nextBalance: number) {
     const result = await User.updateOne({ _id: id, role: "advisingStudent", accountStatus: "active", walletBalance: balance },
       { $set: { walletBalance: nextBalance } }, { session: this.session }).exec();
@@ -76,17 +79,49 @@ class MongoPaymentStore implements PaymentStore {
   async attemptByOrder(orderId: number): Promise<PaymentAttempt | null> {
     const row = await (await this.database()).collection(attemptsCollection).findOne({ orderId }, { session: this.session });
     return row ? { id: String(row._id), requestId: String(row.requestId), studentId: row.studentId, userId: String(row.userId),
-      status: row.status, amount: row.amount, orderId: row.orderId, transactionId: row.transactionId } as PaymentAttempt : null;
+      status: row.status, amount: row.amount, orderId: row.orderId, transactionId: row.transactionId,
+      terminalVerifiedAt: row.terminalVerifiedAt instanceof Date ? row.terminalVerifiedAt.toISOString() : null,
+      previousAttemptId: row.previousAttemptId ? String(row.previousAttemptId) : null, supersededBy: row.supersededBy ? String(row.supersededBy) : null } as PaymentAttempt : null;
   }
-  async finishAttempt(id: string, status: "paid" | "failed", transactionId: number) {
-    const result = await (await this.database()).collection(attemptsCollection).updateOne({ _id: new Types.ObjectId(id), status: { $in: ["creating", "pending", "failed"] } },
-      { $set: { status, transactionId, updatedAt: new Date() } }, { session: this.session });
+  async finishAttempt(id: string, status: "paid" | "failed" | "cancelled", transactionId: number) {
+    const result = await (await this.database()).collection(attemptsCollection).updateOne({ _id: new Types.ObjectId(id), status: { $in: ["creating", "pending", "failed", "cancelled"] } },
+      { $set: { status, transactionId, terminalVerifiedAt: new Date(), updatedAt: new Date() } }, { session: this.session });
     if (result.matchedCount !== 1) conflict();
   }
-  async failRequest(id: string) {
-    const result = await (await this.database()).collection("extra_hours_requests").updateOne({ _id: new Types.ObjectId(id), settlementStatus: "awaitingPaymentChoice", financialRecordId: null },
-      { $set: { settlementStatus: "failed", updatedAt: new Date() } }, { session: this.session });
+  async failRequest(id: string, status: "failed" | "cancelled" = "failed") {
+    const result = await (await this.database()).collection("extra_hours_requests").updateOne({ _id: new Types.ObjectId(id), settlementStatus: { $in: ["awaitingPaymentChoice", "failed", "cancelled"] }, financialRecordId: null },
+      { $set: { settlementStatus: status, updatedAt: new Date() } }, { session: this.session });
     if (result.modifiedCount !== 1) conflict();
+  }
+  async attemptById(id: string) {
+    const row = await (await this.database()).collection(attemptsCollection).findOne({ _id: new Types.ObjectId(id) }, { session: this.session });
+    return row ? { id: String(row._id), requestId: String(row.requestId), userId: String(row.userId), studentId: row.studentId, amount: row.amount,
+      status: row.status, orderId: row.orderId, transactionId: row.transactionId,
+      terminalVerifiedAt: row.terminalVerifiedAt instanceof Date ? row.terminalVerifiedAt.toISOString() : null,
+      previousAttemptId: row.previousAttemptId ? String(row.previousAttemptId) : null, supersededBy: row.supersededBy ? String(row.supersededBy) : null } as PaymentAttempt : null;
+  }
+  async claimRetry(attempt: PaymentAttempt, previousId: string, version: number) {
+    const db = await this.database();
+    await this.touchAccount(attempt.userId, attempt.studentId);
+    const prior = await db.collection(attemptsCollection).updateOne({ _id: new Types.ObjectId(previousId), requestId: new Types.ObjectId(attempt.requestId),
+      userId: new Types.ObjectId(attempt.userId), status: { $in: ["failed", "cancelled"] }, terminalVerifiedAt: { $type: "date" }, supersededBy: null },
+      { $set: { supersededBy: new Types.ObjectId(attempt.id), updatedAt: new Date() } }, { session: this.session });
+    if (prior.modifiedCount !== 1) conflict();
+    const claimed = await db.collection("extra_hours_requests").updateOne({ _id: new Types.ObjectId(attempt.requestId), studentId: attempt.studentId,
+      coordinatorDecision: "approved", paymentChoice: "payNow", paymentChoiceVersion: version, gatewayAttemptId: new Types.ObjectId(previousId),
+      settlementStatus: { $in: ["failed", "cancelled"] }, settlementOption: null, financialRecordId: null, reversedAt: null, paymentReconciliationRequired: { $ne: true } },
+      { $set: { gatewayAttemptId: new Types.ObjectId(attempt.id), settlementStatus: "awaitingPaymentChoice", updatedAt: new Date() }, $inc: { paymentChoiceVersion: 1 } }, { session: this.session });
+    if (claimed.modifiedCount !== 1) conflict();
+    const { id, ...stored } = attempt;
+    await db.collection(attemptsCollection).insertOne({ _id: new Types.ObjectId(id), ...stored, requestId: new Types.ObjectId(attempt.requestId),
+      userId: new Types.ObjectId(attempt.userId), previousAttemptId: new Types.ObjectId(previousId), createdAt: new Date(), updatedAt: new Date() }, { session: this.session });
+  }
+  async reconcileAttempt(requestId: string, attemptId: string, transactionId: number) {
+    const db = await this.database();
+    await db.collection(attemptsCollection).updateOne({ _id: new Types.ObjectId(attemptId) },
+      { $set: { status: "reconciliation", updatedAt: new Date() }, $addToSet: { reconciliationTransactionIds: transactionId } }, { session: this.session });
+    await db.collection("extra_hours_requests").updateOne({ _id: new Types.ObjectId(requestId) },
+      { $set: { paymentReconciliationRequired: true, paymentReconciliationAt: new Date() } }, { session: this.session });
   }
   async nextInstallment(studentId: string, now: Date) {
     const row = await UniversityInstallment.findOne({ active: true, studentIds: studentId, dueAt: { $gt: now } })
