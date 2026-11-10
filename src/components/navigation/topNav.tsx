@@ -20,6 +20,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const isAuthPage = (AUTH_PATHS as readonly string[]).includes(pathname);
     const expandedTopLinks = viewer?.role === "advisingStudent" || viewer?.role === "coordinator";
+    const topBarWidth = viewer?.role === "coordinator" ? "max-w-[1536px]" : "max-w-[1280px]";
     const navigation = viewer ? navigationForRole(viewer.role, pathname) : {
         homeHref: "/", portalLabel: "University Portal", links: [],
     };
@@ -86,7 +87,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
     </Link>);
 
     return <header className={`sticky top-0 z-40 h-16 w-full border-b border-hairline bg-canvas text-ink ${expandedTopLinks ? "xl:h-auto" : ""} ${className}`}>
-        <div className={`mx-auto flex h-full max-w-[1280px] items-center justify-between px-4 md:px-6 ${expandedTopLinks ? "xl:h-16" : ""}`}>
+        <div className={`mx-auto flex h-full ${topBarWidth} items-center justify-between px-4 md:px-6 ${expandedTopLinks ? "xl:h-16" : ""}`}>
             <div className="flex items-center">
                 <Link href={navigation.homeHref} className="flex min-h-11 shrink-0 items-center gap-2 text-base font-medium active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border">
                     <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-primary text-sm font-medium text-on-primary">G</span>
@@ -106,8 +107,8 @@ export default function TopNav({ className = "" }: TopNavProps) {
                 </IconButton>
             </div>
         </div>
-        {expandedTopLinks && <div className="mx-auto hidden max-w-[1280px] px-4 pb-3 md:px-6 xl:block">
-            <nav className={`flex flex-wrap items-center gap-y-1 ${viewer?.role === "coordinator" ? "gap-x-2" : "gap-x-4"}`} aria-label="Main Navigation">
+        {expandedTopLinks && <div className={`mx-auto hidden ${topBarWidth} px-4 pb-3 md:px-6 xl:block`}>
+            <nav className={`flex flex-wrap items-center gap-y-1 ${viewer?.role === "coordinator" ? "justify-between gap-x-2" : "gap-x-4"}`} aria-label="Main Navigation">
                 {topLinks}
             </nav>
         </div>}
