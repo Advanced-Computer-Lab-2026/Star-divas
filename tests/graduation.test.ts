@@ -3,7 +3,7 @@ import test from "node:test";
 import { GraduationError, GraduationService } from "@/services/graduation.service";
 import { createGraduationHandlers } from "@/lib/graduationApi";
 import type { ExitExamRequest, GraduationActor, GraduationInput, GraduationPerson, GraduationPlan, GraduationQuery, GraduationRepository, GraduationScope, GraduationSnapshot, GraduationStore } from "@/types/graduation.types";
-import { graduationContext, graduationIssues, graduationWindow, standardGraduationHours } from "@/utils/graduation.utils";
+import { graduationContext, graduationIssues, graduationSelectionIssue, graduationWindow, standardGraduationHours } from "@/utils/graduation.utils";
 import { graduationCreateSchema, graduationDecisionSchema, graduationQuerySchema, exitExamCreateSchema } from "@/validators/graduation.validator";
 import { navigationForRole } from "@/utils/navigation.utils";
 
@@ -42,6 +42,7 @@ class MemoryStore implements GraduationRepository {
   async account(userId: string) { return this.people.find(person => person.userId === userId) ?? null; }
   async snapshot(studentId: string) { return { ...structuredClone(this.data), student: this.data.student?.studentId === studentId ? structuredClone(this.data.student) : null, exits: structuredClone(this.exitsData) }; }
   async plan(planId: string) { return structuredClone(this.plansData.find(plan => plan.id === planId) ?? null); }
+  async planForStudent(studentId: string) { return structuredClone(this.plansData.find(plan => plan.studentId === studentId) ?? null); }
   async exit(exitId: string) { return structuredClone(this.exitsData.find(exit => exit.id === exitId) ?? null); }
   private visible<T extends { studentId: string; advisorId: string; status: string }>(rows: T[], scope: GraduationScope, query: GraduationQuery) {
     const entries = rows.filter(row => (!scope.advisorId || row.advisorId === scope.advisorId) && (!scope.studentId || row.studentId === scope.studentId) &&
@@ -71,6 +72,27 @@ class MemoryStore implements GraduationRepository {
 const setup = () => { const store = new MemoryStore(); return { store, service: new GraduationService(store, () => now) }; };
 const status = (code: number) => (error: unknown) => error instanceof GraduationError && error.status === code;
 
+test("one plan per student: own draft can be found again and another Advisor cannot create a duplicate", async () => {
+  const { service, store } = setup();
+  const plan = await service.createPlan(advisor, validInput());
+  assert.equal((await service.context(advisor, plan.studentId)).existingPlanId, plan.id);
+  const hidden = await service.context(otherAdvisor, plan.studentId);
+  assert.equal(hidden.existingPlanId, null);
+  for (const actor of [advisor, otherAdvisor]) await assert.rejects(service.createPlan(actor, validInput()), status(409));
+  assert.equal(store.plansData.length, 1);
+  assert.equal((await service.listPlans(otherAdvisor, { page: 1 })).total, 0);
+});
+test("one plan per student: submitted/accepted plans remain unique and deleting a private draft frees its student", async () => {
+  const { service } = setup();
+  let plan = await service.createPlan(advisor, validInput());
+  await service.deletePlan(advisor, plan.id, plan.version);
+  plan = await service.createPlan(advisor, validInput());
+  plan = await service.submitPlan(advisor, plan.id, plan.version);
+  await assert.rejects(service.createPlan(advisor, validInput()), status(409));
+  plan = await service.decidePlan(coordinator, plan.id, { version: plan.version, decision: "accepted", note: "Approved" });
+  await assert.rejects(service.createPlan(advisor, validInput()), status(409));
+});
+
 test("103: computes semester limits, ceil probation reduction and no probation increase", () => {
   assert.deepEqual([3, 4, 5, 6, 7, 8, 10].map(semester => standardGraduationHours(semester, false)), [34, 34, 30, 30, 28, 24, 24]);
   assert.equal(standardGraduationHours(5, true), 23);
@@ -95,10 +117,11 @@ test("103: approvals for a different term or unrelated courses cannot lift a ter
   const { service, store } = setup();
   store.data.courses[0].creditHours = 30;
   store.data.approvals = [{ term: id(12), requestedHours: 10, courses: ["A"] }];
-  const plan = await service.createPlan(advisor, validInput());
-  await assert.rejects(service.submitPlan(advisor, plan.id, 1), status(422));
+  const plan = await service.createPlan(advisor, { ...validInput(), terms: [] });
+  await assert.rejects(service.updatePlan(advisor, plan.id, { ...validInput(), version: 1 }), status(422));
   store.data.approvals = [{ term: id(11), requestedHours: 10, courses: ["NOT-IN-PLAN"] }];
-  await assert.rejects(service.submitPlan(advisor, plan.id, 1), error => status(422)(error) && (error as GraduationError).issues.some(issue => /covering/.test(issue)));
+  const updated = await service.updatePlan(advisor, plan.id, { ...validInput(), version: 1 });
+  await assert.rejects(service.submitPlan(advisor, plan.id, updated.version), error => status(422)(error) && (error as GraduationError).issues.some(issue => /covering/.test(issue)));
 });
 test("103: expired planning windows and missing credit hours cannot be finalized", async () => {
   const { service, store } = setup();
@@ -130,14 +153,65 @@ test("103: same-term, later and failed prerequisites never count as passed", asy
 test("103: standard/approved limits are recomputed, termHours from the client is never trusted", async () => {
   const { service, store } = setup();
   store.data.courses[0].creditHours = 30;
+  await assert.rejects(service.createPlan(advisor, validInput()), status(422));
+  store.data.approvals = [{ term: id(11), requestedHours: 2, courses: ["A"] }];
   const plan = await service.createPlan(advisor, validInput());
   assert.equal(plan.terms[0].termHours, 30);
-  await assert.rejects(service.submitPlan(advisor, plan.id, 1), status(422));
-  store.data.approvals = [{ term: id(11), requestedHours: 2, courses: ["A"] }];
   const submitted = await service.submitPlan(advisor, plan.id, 1);
   assert.equal(submitted.status, "submitted");
   await service.decidePlan(coordinator, plan.id, { version: submitted.version, decision: "accepted", note: "Approved course roadmap" });
   assert.equal((await service.getPlan(student, plan.id)).exitExamCourseCode, null);
+});
+
+test("credit selections allow exact limits, avoid counting the current course twice and release hours when moved", () => {
+  const context = graduationContext(fixture(), now);
+  context.courses.forEach(course => { course.prerequisites = []; });
+  context.courses[0].creditHours = 18;
+  context.courses[1].creditHours = 10;
+  const full = { A: id(11), B: id(11) };
+  assert.equal(graduationSelectionIssue(context, full, "A", id(11)), null);
+  assert.equal(graduationSelectionIssue(context, { A: id(11) }, "B", id(11)), null);
+  assert.equal(graduationSelectionIssue(context, full, "C", id(11)), "Max credit hours reached");
+  assert.equal(graduationSelectionIssue(context, full, "B", ""), null);
+  assert.equal(graduationSelectionIssue(context, { A: id(11), B: "" }, "C", id(11)), null);
+  assert.equal(graduationSelectionIssue(context, { A: id(11), B: id(12) }, "A", id(12)), "Max credit hours reached");
+});
+test("prerequisite selections require an assigned earlier term, using dates rather than dropdown order", () => {
+  const context = graduationContext(fixture(), now);
+  assert.match(graduationSelectionIssue(context, {}, "B", id(12))!, /Choose a term for A first/);
+  assert.match(graduationSelectionIssue(context, { A: id(12) }, "B", id(11))!, /Cannot take B.*before finishing A/);
+  assert.match(graduationSelectionIssue(context, { A: id(12) }, "B", id(12))!, /Cannot take B/);
+  assert.equal(graduationSelectionIssue(context, { A: id(11) }, "B", id(12)), null);
+  context.terms.reverse();
+  assert.equal(graduationSelectionIssue(context, { A: id(11) }, "B", id(12)), null);
+  assert.equal(graduationSelectionIssue(context, {}, "A", id(11)), null, "Passed PRE requires no new placement");
+});
+
+test("prerequisite edits cannot invalidate a placed dependent, and failed or unknown prerequisites are not passed", () => {
+  const snapshot = fixture();
+  const context = graduationContext(snapshot, now);
+  const assignments = { A: id(11), B: id(12) };
+  assert.match(graduationSelectionIssue(context, assignments, "A", "")!, /Choose a term for A first/);
+  assert.match(graduationSelectionIssue(context, assignments, "A", id(13))!, /Cannot take B/);
+  assert.equal(graduationSelectionIssue(context, assignments, "B", ""), null);
+  snapshot.student!.academicRecord.completed[0].grade = "F";
+  assert.match(graduationSelectionIssue(graduationContext(snapshot, now), {}, "A", id(11))!, /PRE to be completed first/);
+  context.courses[0].prerequisites = ["UNKNOWN"];
+  assert.match(graduationSelectionIssue(context, {}, "A", id(11))!, /UNKNOWN to be completed first/);
+});
+
+test("credit selections honor the applicable approved limit and reject over-limit draft writes without changing the saved plan", async () => {
+  const { service, store } = setup();
+  const plan = await service.createPlan(advisor, validInput());
+  store.data.courses[0].creditHours = 30;
+  await assert.rejects(service.updatePlan(advisor, plan.id, { ...validInput(), version: 1 }), status(422));
+  assert.equal((await store.plan(plan.id))!.terms[0].termHours, 10);
+  assert.equal((await store.plan(plan.id))!.version, 1);
+  store.data.approvals.push({ term: id(11), requestedHours: 2, courses: ["A"] });
+  const context = graduationContext(store.data, now);
+  assert.equal(graduationSelectionIssue(context, {}, "A", id(11)), null);
+  const updated = await service.updatePlan(advisor, plan.id, { ...validInput(), version: 1 });
+  assert.equal(updated.terms[0].termHours, 30);
 });
 test("104–107: unfinished drafts save/update/delete only by their creator", async () => {
   const { service } = setup();

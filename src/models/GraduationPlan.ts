@@ -29,4 +29,5 @@ const GraduationPlanSchema = new Schema({
 GraduationPlanSchema.index({ advisorId: 1, status: 1, submittedAt: -1 });
 GraduationPlanSchema.index({ status: 1, submittedAt: -1, _id: -1 });
 GraduationPlanSchema.index({ studentId: 1, status: 1 });
+GraduationPlanSchema.index({ studentId: 1 }, { unique: true, name: "graduation_plan_student_unique" });
 export const GraduationPlanModel = mongoose.models.graduation_plans || mongoose.model("graduation_plans", GraduationPlanSchema, "graduation_plans");

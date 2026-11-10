@@ -54,7 +54,11 @@ export class GraduationService {
       }
     }
     if (input.exitExamRequestId && !context.exitExams.some(item => item.id === input.exitExamRequestId)) throw new GraduationError("Choose an exit-exam request for this student.", 422);
-    return plannedGraduationTerms(context, input.terms);
+    const terms = plannedGraduationTerms(context, input.terms);
+    const creditIssues = terms.filter(term => term.termHours > context.terms.find(item => item.id === term.term)!.creditLimit)
+      .map(term => `Max credit hours reached for ${term.season} ${term.academicYear}.`);
+    if (creditIssues.length) throw new GraduationError("The selected courses exceed the term's credit-hour limit.", 422, creditIssues);
+    return terms;
   }
   private finalize(snapshot: GraduationSnapshot, context: GraduationContext, plan: GraduationPlan) {
     const issues = graduationIssues(snapshot, context, plan);
@@ -63,9 +67,11 @@ export class GraduationService {
   }
 
   async context(actor: GraduationActor | null, studentId: string) {
-    await this.actor(actor, this.repository, ["advisor"]);
+    const live = await this.actor(actor, this.repository, ["advisor"]);
+    const existing = await this.repository.planForStudent(studentId);
     const snapshot = await this.snapshot(studentId, this.repository);
-    return graduationContext(snapshot, this.now());
+    return { ...graduationContext(snapshot, this.now()), hasExistingPlan: Boolean(existing),
+      existingPlanId: existing?.advisorId === live.userId ? existing.id : null };
   }
   async listPlans(actor: GraduationActor | null, query: GraduationQuery) {
     const live = await this.actor(actor, this.repository);
@@ -89,6 +95,8 @@ export class GraduationService {
   async createPlan(actor: GraduationActor | null, input: GraduationInput) {
     return this.repository.transaction(async store => {
       const live = await this.actor(actor, store, ["advisor"]);
+      const existing = await store.planForStudent(input.studentId);
+      if (existing) throw new GraduationError("A graduation plan already exists for this student. Open the existing plan to continue.", 409);
       const snapshot = await this.snapshot(input.studentId, store);
       const context = graduationContext(snapshot, this.now());
       if (!context.terms.length) throw new GraduationError(context.issues[0], 422);
