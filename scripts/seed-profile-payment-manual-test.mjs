@@ -7,7 +7,8 @@ if (process.env.PROFILE_PAYMENT_MANUAL_CONFIRM !== "profile-payment-manual") thr
 if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI is required.");
 const apply = process.argv.includes("--apply"), cleanup = process.argv.includes("--cleanup");
 if (apply === cleanup) throw new Error("Choose exactly one of --apply or --cleanup.");
-const fixtureTag = "omar-manual-88-90-91-20261110";
+const meeting = process.argv.includes("--meeting");
+const fixtureTag = meeting ? "omar-meeting-88-92-20261110" : "omar-manual-88-90-91-20261110";
 const client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 15000 });
 try {
   await client.connect(); const db = client.db(); const session = client.startSession();
@@ -33,16 +34,23 @@ try {
       const pending = await requests.findOne({ studentId: student.studentId, coordinatorDecision: "pending", "courses.code": "DMET 706" }, { session });
       if (!pending?.term) throw new Error("Expected original pending DMET 706 request is missing; refusing to guess term.");
       const term = await db.collection("terms").findOne({ _id: pending.term }, { session });
-      const course = await db.collection("courses").findOne({ code: "DMET 706" }, { session });
+      const courseCode = meeting ? "CSEN 704" : "DMET 706";
+      const course = await db.collection("courses").findOne({ code: courseCode }, { session });
       const advisor = await users.findOne({ email: "advisor@guc.edu.eg", role: "advisor", accountStatus: "active" }, { session });
       const coordinator = await users.findOne({ email: "coordinator@guc.edu.eg", role: "coordinator", accountStatus: "active" }, { session });
-      if (!term || !course || !advisor || !coordinator || course.creditHours !== 4) throw new Error("Expected test staff, term and four-hour canonical DMET 706 course are required.");
-      if (student.walletBalance !== 5000) throw new Error("Expected untouched EGP 5,000 test balance; refusing to change or invent a balance.");
+      if (!term || !course || !advisor || !coordinator || course.creditHours !== 4) throw new Error("Expected test staff, term and four-hour canonical course are required.");
+      if (!meeting && student.walletBalance !== 5000) throw new Error("Expected untouched EGP 5,000 test balance; refusing to change or invent a balance.");
+      if (meeting) {
+        const offering = await db.collection("course_offerings").findOne({ term: term._id, courseCode, isPublished: true }, { session });
+        const assigned = await db.collection("schedules").findOne({ studentId: student.studentId, term: term._id, "assignedSlots.courseCode": courseCode }, { session });
+        const related = await requests.findOne({ studentId: student.studentId, term: term._id, "courses.code": courseCode }, { session });
+        if (!offering || assigned || related) throw new Error("Meeting course must be published, unassigned and without another request; refusing to affect existing coursework.");
+      }
       const now = new Date();
       await requests.insertOne({ _id: id, fixtureTag, studentId: student.studentId, advisorId: advisor._id, academicYear: term.academicYear,
         term: term._id, season: term.season, requestedHours: 4,
         courses: [{ courseId: course._id, code: course.code, creditHours: 4, isRepeat: false, pricePerHour: 800, subtotal: 3200 }], totalCost: 3200,
-        coordinatorDecision: "approved", coordinatorNote: "MANUAL TEST 88/90/91 — synthetic approval for Omar's test account; no real university billing.",
+        coordinatorDecision: "approved", coordinatorNote: meeting ? "MEETING DEMO 88–92 — synthetic CSEN 704 approval; no real university billing." : "MANUAL TEST 88/90/91 — synthetic approval for Omar's test account; no real university billing.",
         settlementOption: null, settlementStatus: "awaitingPaymentChoice", financialRecordId: null,
         paymentChoice: null, paymentChoiceVersion: 0, gatewayAttemptId: null,
         submittedAt: now, resolvedAt: now, resolvedBy: coordinator._id,
