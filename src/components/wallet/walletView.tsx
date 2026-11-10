@@ -66,6 +66,7 @@ export default function WalletView() {
     <PageHeader kicker="My account" title="My wallet"
       description="Your balance, refunds and wallet payments."
       actions={<>
+        <Link href="/student/payments" className={secondaryButtonClasses({ size: "sm" })}>Payment history</Link>
         <Link href="/profile" className={secondaryButtonClasses({ size: "sm" })}>My profile</Link>
         <SecondaryButton size="sm" disabled={!current} onClick={refresh}>Refresh</SecondaryButton>
       </>} />

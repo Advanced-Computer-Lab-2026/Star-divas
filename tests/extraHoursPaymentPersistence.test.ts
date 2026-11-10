@@ -273,6 +273,44 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
     const checkout = await new PaymobClient().create({ attemptId: gatewayId, amount: 1600, fullName: "Fixture Student", email: "fixture@student.guc.edu.eg", phone: "+201000000000" });
     assert.equal(checkout.orderId, 9900); assert.equal(new URL(checkout.checkoutUrl).origin, "https://accept.paymob.com");
   } finally { globalThis.fetch = originalFetch; }
+  // Requirement 97: owner-only cross-request financial history, including tied dates and broken-link guards.
+  const { StudentPaymentsRepository } = await import("@/repositories/studentPayments.repository");
+  const { StudentPaymentsService } = await import("@/services/studentPayments.service");
+  const { studentPaymentsQuerySchema } = await import("@/validators/studentPayments.validator");
+  const payments = new StudentPaymentsService(new StudentPaymentsRepository());
+  const fixtureRequest = await newRequest(), tiedAt = new Date("2026-11-01T10:00:00.000Z");
+  await db.collection("financial_records").insertMany(Array.from({ length: 12 }, (_, index) => ({
+    _id: new ObjectId(), studentId, extraHoursRequestId: new ObjectId(fixtureRequest), term, recordType: "payment", amount: 1600,
+    currency: "EGP", settlementOption: "gateway", status: "failed", referenceNumber: `ISOLATED-HISTORY-${index}`, createdAt: tiedAt, updatedAt: tiedAt,
+  })));
+  const unrelatedId = new ObjectId(), foreignRequestId = new ObjectId(), foreignRecordId = new ObjectId();
+  await requests.insertOne({ ...base, _id: foreignRequestId, studentId: "98-90402" });
+  await db.collection("financial_records").insertMany([
+    { _id: unrelatedId, studentId, recordType: "walletCredit", amount: 1000, currency: "EGP", settlementOption: "wallet", status: "paid", referenceNumber: "ISOLATED-OPENING", createdAt: new Date() },
+    { _id: foreignRecordId, studentId: "98-90402", extraHoursRequestId: foreignRequestId, recordType: "payment", amount: 1600, currency: "EGP", settlementOption: "gateway", status: "paid", referenceNumber: "ISOLATED-FOREIGN", createdAt: new Date() },
+  ]);
+  const financialBefore = await db.collection("financial_records").find().toArray();
+  const expectedRecords = await db.collection("financial_records").find({ studentId, extraHoursRequestId: { $type: "objectId" } }).sort({ createdAt: -1, _id: -1 }).toArray();
+  const paymentIds: string[] = [];
+  let paymentsCursor: string | null = null;
+  do {
+    const result = await payments.list(actor, studentPaymentsQuerySchema.parse({ limit: "5", ...(paymentsCursor ? { cursor: paymentsCursor } : {}) }));
+    paymentIds.push(...result.items.map(record => record.id)); paymentsCursor = result.nextCursor;
+    assert.ok(!JSON.stringify(result).includes("linkedStudentId")); assert.ok(!JSON.stringify(result).includes("receiptUrl"));
+  } while (paymentsCursor);
+  assert.deepEqual(paymentIds, expectedRecords.map(row => String(row._id))); assert.equal(new Set(paymentIds).size, paymentIds.length);
+  assert.ok(!paymentIds.includes(String(unrelatedId))); assert.ok(!paymentIds.includes(String(foreignRecordId)));
+  const deferredPayments = await payments.list(actor, { limit: 50, method: "installment" });
+  assert.ok(deferredPayments.items.every(item => item.method === "installment"));
+  assert.ok(deferredPayments.items.some(item => item.status === "cancelled"));
+  assert.ok((await payments.list(actor, { limit: 50, status: "refunded" })).items.some(item => item.recordType === "payment"));
+  assert.ok((await payments.list(actor, { limit: 50, status: "paid" })).items.some(item => item.recordType === "refund"));
+  assert.deepEqual(await db.collection("financial_records").find().toArray(), financialBefore);
+  const brokenId = new ObjectId();
+  await db.collection("financial_records").insertOne({ _id: brokenId, studentId, extraHoursRequestId: foreignRequestId, recordType: "payment",
+    amount: 1600, currency: "EGP", settlementOption: "wallet", status: "paid", referenceNumber: "ISOLATED-BROKEN", createdAt: new Date(Date.now() + 1000) });
+  await assert.rejects(payments.list(actor, { limit: 10 }));
+  await db.collection("financial_records").deleteOne({ _id: brokenId });
   if (process.env.EXTRA_HOURS_PAYMENT_TEST_BROWSER === "1") {
     const { chromium } = await import("playwright");
     const { default: bcrypt } = await import("bcryptjs");
@@ -280,7 +318,12 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
     const email = "payment.fixture@student.guc.edu.eg";
     await db.collection("users").updateOne({ _id: owner }, { $set: { passwordHash: await bcrypt.hash(password, 4), walletBalance: 5000 } });
     const browserRequests = await Promise.all([newRequest(), newRequest(), newRequest()]);
-    const appPort = port + 1;
+    const appPort = await new Promise<number>((accept, reject) => {
+      const server = createServer(); server.on("error", reject); server.listen(0, "127.0.0.1", () => {
+        const address = server.address(); if (!address || typeof address === "string") return reject(new Error("No payment-browser port"));
+        server.close(() => accept(address.port));
+      });
+    });
     const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(appPort)], {
       windowsHide: true, stdio: "ignore", env: { ...process.env, MONGODB_URI: uri, SESSION_SECRET: "isolated-wallet-browser-session-secret",
         ADVISING_REMINDERS: "disabled", ADVISING_REMINDER_EMAILS: "disabled", PAYMOB_SECRET_KEY: "", PAYMOB_PUBLIC_KEY: "", PAYMOB_HMAC_SECRET: "", PAYMOB_INTEGRATION_ID: "", PAYMOB_APP_ORIGIN: "" },
@@ -348,6 +391,27 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
         await card.getByText("Paymob sandbox isn't configured.", { exact: false }).waitFor();
         assert.equal(await db.collection("extra_hours_payment_attempts").countDocuments({ requestId: new ObjectId(browserFailure.requestId) }), 1);
       }
+      for (const width of [1280, 900, 390]) {
+        await page.setViewportSize({ width, height: 900 }); await page.goto(origin + "/student/payments");
+        await page.locator("article").first().waitFor();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        await page.getByRole("button", { name: "Next", exact: true }).click();
+        await page.getByText("Page 2", { exact: true }).waitFor();
+        await page.getByRole("combobox", { name: "Settlement option", exact: true }).click();
+        await page.getByRole("option", { name: "Installment", exact: true }).click();
+        await page.locator("article").first().waitFor();
+        assert.equal(await page.getByText("Page 2", { exact: true }).count(), 0);
+        await page.getByText("Unpaid / outstanding; this is not a paid receipt.", { exact: false }).first().waitFor();
+        await page.getByRole("combobox", { name: "Record status", exact: true }).click();
+        await page.getByRole("option", { name: "Failed", exact: true }).click();
+        await page.getByText("No matching payment or charge records", { exact: true }).waitFor();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      }
+      await page.route("**/api/extra-hours/payments/me?**", route => route.fulfill({ status: 503, json: { error: "Fixture storage unavailable" } }));
+      await page.goto(origin + "/student/payments");
+      await page.getByText("Fixture storage unavailable", { exact: true }).waitFor();
+      await page.unroute("**/api/extra-hours/payments/me?**");
+      await page.getByRole("button", { name: "Retry", exact: true }).click(); await page.locator("article").first().waitFor();
       await context.close();
     } finally { await browser.close(); }
     assert.equal((await db.collection("users").findOne({ _id: owner }))?.walletBalance, 200);
