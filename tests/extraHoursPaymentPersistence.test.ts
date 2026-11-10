@@ -185,6 +185,54 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
   assert.equal((await db.collection("users").findOne({ _id: owner }))?.walletBalance, 2000);
   assert.equal((await db.collection("schedules").findOne({ studentId, term }))?.assignedSlots.length, 0);
   assert.equal((await requests.findOne({ _id: new ObjectId(deferredId) }))?.settlementStatus, "cancelled");
+  // Requirement 93: append retry attempts without clearing prior terminal evidence.
+  let retryTransaction = 9100;
+  async function failedPayment(cancelled = false) {
+    const requestId = await newRequest();
+    await service.checkout(actor, requestId, 1, "+201000000000");
+    const oldOrder = orderId, transactionId = ++retryTransaction;
+    await service.processVerifiedTransaction({ ...transaction, id: transactionId, order: { id: oldOrder }, success: false, is_voided: cancelled });
+    const stored = await requests.findOne({ _id: new ObjectId(requestId) });
+    return { requestId, oldOrder, transactionId, input: { expectedVersion: 1, attemptId: String(stored!.gatewayAttemptId), phone: "+201000000000" } };
+  }
+  const failed = await failedPayment();
+  const retried = await Promise.allSettled([service.retry(actor, failed.requestId, failed.input), service.retry(actor, failed.requestId, failed.input)]);
+  assert.equal(retried.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(await db.collection("extra_hours_payment_attempts").countDocuments({ requestId: new ObjectId(failed.requestId) }), 2);
+  const currentRetry = await requests.findOne({ _id: new ObjectId(failed.requestId) });
+  assert.equal(currentRetry?.paymentChoiceVersion, 2);
+  const oldAttempt = await db.collection("extra_hours_payment_attempts").findOne({ _id: new ObjectId(failed.input.attemptId) });
+  assert.equal(oldAttempt?.status, "failed"); assert.ok(oldAttempt?.terminalVerifiedAt instanceof Date);
+  assert.equal(String(oldAttempt?.supersededBy), String(currentRetry!.gatewayAttemptId));
+  const newAttempt = await db.collection("extra_hours_payment_attempts").findOne({ _id: currentRetry!.gatewayAttemptId });
+  assert.equal(String(newAttempt?.previousAttemptId), failed.input.attemptId);
+  await service.processVerifiedTransaction({ ...transaction, id: ++retryTransaction, order: { id: newAttempt!.orderId } });
+  assert.equal(await db.collection("financial_records").countDocuments({ extraHoursRequestId: new ObjectId(failed.requestId) }), 2);
+  assert.equal((await db.collection("users").findOne({ _id: owner }))?.walletBalance, 2000);
+  const cancelled = await failedPayment(true);
+  assert.equal((await requests.findOne({ _id: new ObjectId(cancelled.requestId) }))?.settlementStatus, "cancelled");
+  await service.retry(actor, cancelled.requestId, cancelled.input);
+  const late = await failedPayment();
+  await service.retry(actor, late.requestId, late.input);
+  const pendingRetry = await requests.findOne({ _id: new ObjectId(late.requestId) });
+  const lateResult = await service.processVerifiedTransaction({ ...transaction, id: late.transactionId, order: { id: late.oldOrder } });
+  assert.equal(lateResult.reconciliationRequired, true);
+  assert.equal((await requests.findOne({ _id: new ObjectId(late.requestId) }))?.paymentReconciliationRequired, true);
+  const evidence = await db.collection("extra_hours_payment_attempts").findOne({ _id: new ObjectId(late.input.attemptId) });
+  assert.deepEqual(evidence?.reconciliationTransactionIds, [late.transactionId]);
+  const pendingAttempt = await db.collection("extra_hours_payment_attempts").findOne({ _id: pendingRetry!.gatewayAttemptId });
+  await service.processVerifiedTransaction({ ...transaction, id: ++retryTransaction, order: { id: pendingAttempt!.orderId } });
+  assert.equal(await db.collection("financial_records").countDocuments({ extraHoursRequestId: new ObjectId(late.requestId), status: "paid" }), 0);
+  assert.equal((await requests.findOne({ _id: new ObjectId(late.requestId) }))?.financialRecordId, undefined);
+  const rollbackRetry = await failedPayment();
+  const failRetry: PaymentRepository = { bindOrder: (...args) => repository.bindOrder(...args), transaction: work => repository.transaction(store => {
+    const failing = Object.create(store) as PaymentStore;
+    failing.claimRetry = async (...args) => { await store.claimRetry(...args); throw new Error("Injected retry claim failure"); };
+    return work(failing);
+  }) };
+  await assert.rejects(new ExtraHoursPaymentService(failRetry, provider).retry(actor, rollbackRetry.requestId, rollbackRetry.input));
+  assert.equal(await db.collection("extra_hours_payment_attempts").countDocuments({ requestId: new ObjectId(rollbackRetry.requestId) }), 1);
+  assert.equal((await db.collection("extra_hours_payment_attempts").findOne({ _id: new ObjectId(rollbackRetry.input.attemptId) }))?.supersededBy, undefined);
   // Real adapter contract tested with a stubbed HTTP transport; no external payment is sent.
   const { PaymobClient } = await import("@/lib/paymobClient");
   Object.assign(process.env, { PAYMOB_SECRET_KEY: "sk_test_fixture", PAYMOB_PUBLIC_KEY: "pk_test_fixture", PAYMOB_INTEGRATION_ID: "42",
@@ -252,6 +300,17 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
         await page.reload();
         await card.getByText("Deferred to next installment. This is an outstanding charge", { exact: false }).waitFor();
         assert.equal(await card.getByRole("button", { name: "Confirm next installment" }).count(), 0);
+      }
+      for (const width of [1280, 900, 390]) {
+        const browserFailure = await failedPayment(width === 390);
+        await page.setViewportSize({ width, height: 900 }); await page.goto(origin + "/student/extra-hours");
+        const card = page.locator("article").filter({ hasText: browserFailure.requestId });
+        await card.getByRole("button", { name: "Retry Paymob payment", exact: true }).waitFor();
+        await card.getByLabel("Billing phone number").fill("+201000000000");
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        await card.getByRole("button", { name: "Retry Paymob payment", exact: true }).click();
+        await card.getByText("Paymob sandbox isn't configured.", { exact: false }).waitFor();
+        assert.equal(await db.collection("extra_hours_payment_attempts").countDocuments({ requestId: new ObjectId(browserFailure.requestId) }), 1);
       }
       await context.close();
     } finally { await browser.close(); }

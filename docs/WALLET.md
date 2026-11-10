@@ -1,5 +1,7 @@
 # Own wallet — requirement 89
 
+Requirement 93 (10 November): gateway retry does not debit/credit wallet; failed/cancelled gateway financial records are not effective wallet movements. Late conflicting success is retained for review, never automatically credited or applied twice. Local replica-set/browser checks verified nonmutation; labelled shared diagnostic examples preserve EGP 1,800. See PROFILE-MILESTONE-2 for actual sandbox limitations.
+
 Requirement 92 (10 November): confirming next installment creates a deferred charge/active request without changing wallet balance or effective wallet history; its cancellation never credits wallet. Replica-set and production-browser tests verified this. Meeting preparation preserved EGP 1,800; the user performs confirmation, not setup. See [Milestone 2](PROFILE-MILESTONE-2.md).
 
 10 November writer update: requirement 91 initiates wallet payment from `/student/extra-hours`, with an atomic sufficient-funds debit, one linked payment/resulting balance and request activation. The wallet screen remains read-only; Paymob never debits it. Paid-slot attribution survives assignment/replacement and was tested through refund-to-wallet on an isolated replica set. This supersedes the historical reader-only handoff below for wallet/gateway writers. Shared-index provisioning/real Paymob round trip remain unrun; deferred confirmation remains requirement 92. See [Milestone 2](PROFILE-MILESTONE-2.md).

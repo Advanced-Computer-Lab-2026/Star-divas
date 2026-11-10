@@ -12,7 +12,7 @@ export default function ExtraHoursPaymentActions({ request, onLockChange }: { re
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
-  if (request.gatewayPending) return <Alert tone="info">Awaiting Paymob confirmation. Refresh to check the result. Do not start a second payment; contact university administration if it remains pending.</Alert>;
+  if (request.gatewayPending || request.paymentReconciliationRequired) return <Alert tone="info">Awaiting Paymob confirmation. Refresh to check the result. Do not start a second payment; contact university administration if it remains pending.</Alert>;
   if (request.paymentChoice !== "payNow" || request.settlementStatus !== "awaitingPaymentChoice") return null;
   async function pay(event: React.FormEvent) {
     event.preventDefault();

@@ -27,7 +27,7 @@ async function readRequest(store: PaymentStore, id: string, studentId: string) {
 type PayRequest = Awaited<ReturnType<typeof readRequest>>;
 function payable(request: PayRequest, version: number) {
   if (request.coordinatorDecision !== "approved" || request.paymentChoice !== "payNow" || request.paymentChoiceVersion !== version ||
-      request.settlementStatus !== "awaitingPaymentChoice" || request.settlementOption !== null || request.financialRecordId || request.reversedAt != null || request.gatewayAttemptId) conflict();
+      request.settlementStatus !== "awaitingPaymentChoice" || request.settlementOption !== null || request.financialRecordId || request.reversedAt != null || request.gatewayAttemptId || request.paymentReconciliationRequired) conflict();
 }
 async function paid(store: PaymentStore, request: PayRequest): Promise<PaymentResult> {
   if (!request.financialRecordId || request.settlementStatus !== "paid") conflict();
@@ -38,7 +38,7 @@ async function paid(store: PaymentStore, request: PayRequest): Promise<PaymentRe
 }
 function deferrable(request: PayRequest) {
   if (request.coordinatorDecision !== "approved" || request.paymentChoice !== "nextInstallment" || request.settlementStatus !== "awaitingPaymentChoice" ||
-    request.financialRecordId || request.settlementOption !== null || request.gatewayAttemptId || request.reversedAt != null) conflict();
+    request.financialRecordId || request.settlementOption !== null || request.gatewayAttemptId || request.reversedAt != null || request.paymentReconciliationRequired) conflict();
 }
 async function deferred(store: PaymentStore, request: PayRequest): Promise<DeferredResult> {
   if (!request.financialRecordId || request.settlementOption !== "installment") conflict();
@@ -121,31 +121,69 @@ export class ExtraHoursPaymentService {
     await this.repository.bindOrder(claim.attemptId, checkout.orderId);
     return { checkoutUrl: checkout.checkoutUrl };
   }
+  async retry(actor: PaymentActor | null, id: string, input: { expectedVersion: number; attemptId: string; phone: string }) {
+    authorize(actor); this.paymob.assertConfigured();
+    const claim = await this.repository.transaction(async store => {
+      const account = await owner(store, actor), request = await readRequest(store, id, account.studentId);
+      if (request.coordinatorDecision !== "approved" || request.paymentChoice !== "payNow" || request.paymentChoiceVersion !== input.expectedVersion ||
+          !["failed", "cancelled"].includes(request.settlementStatus) || request.financialRecordId || request.reversedAt != null ||
+          request.settlementOption !== null || request.gatewayAttemptId !== input.attemptId || request.paymentReconciliationRequired) conflict();
+      const previous = await store.attemptById(input.attemptId);
+      if (!previous || previous.requestId !== request.id || previous.userId !== account.id || previous.studentId !== account.studentId || previous.amount !== request.totalCost ||
+          previous.status !== request.settlementStatus || !previous.orderId || !previous.transactionId || !previous.terminalVerifiedAt ||
+          !Number.isFinite(Date.parse(previous.terminalVerifiedAt)) || previous.supersededBy) conflict("A verified failed or cancelled gateway attempt is required before retrying.");
+      const attemptId = store.newId();
+      await store.claimRetry({ id: attemptId, requestId: id, userId: account.id, studentId: account.studentId, amount: request.totalCost,
+        status: "creating", orderId: null, transactionId: null }, previous.id, input.expectedVersion);
+      return { attemptId, amount: request.totalCost, fullName: account.fullName, email: account.email };
+    });
+    const checkout = await this.paymob.create({ ...claim, phone: input.phone });
+    await this.repository.bindOrder(claim.attemptId, checkout.orderId);
+    return this.repository.transaction(async store => {
+      const account = await owner(store, actor), request = await readRequest(store, id, account.studentId);
+      if (request.paymentReconciliationRequired) conflict("A late gateway confirmation needs university review. Do not make another payment.");
+      if (request.settlementStatus === "paid") return paid(store, request);
+      if (request.gatewayAttemptId !== claim.attemptId || request.settlementStatus !== "awaitingPaymentChoice") conflict();
+      return { checkoutUrl: checkout.checkoutUrl };
+    });
+  }
   /** Caller must authenticate the Paymob signature before invoking this method. */
   async processVerifiedTransaction(transaction: PaymobTransaction) {
     return this.repository.transaction(async store => {
       const attempt = await store.attemptByOrder(transaction.order.id);
       if (!attempt) throw new ExtraHoursPaymentError("unavailable", "Payment order is not ready for confirmation. Retry the callback.");
       if (transaction.currency !== "EGP" || transaction.amount_cents !== Math.round(attempt.amount * 100)) conflict("Payment amount or currency mismatch.");
-      if (transaction.pending || transaction.is_auth || transaction.is_refunded || transaction.is_voided || transaction.has_parent_transaction ||
+      if (transaction.pending || transaction.is_auth || transaction.is_refunded || (transaction.is_voided && transaction.success) || transaction.has_parent_transaction ||
           !transaction.is_standalone_payment) return { accepted: true, settled: false };
       const request = await readRequest(store, attempt.requestId, attempt.studentId);
+      const success = transaction.success && !transaction.error_occured;
       if (attempt.status === "paid") {
-        if (attempt.transactionId !== transaction.id) conflict("A different transaction already settled this order; reconciliation is required.");
+        if (attempt.transactionId !== transaction.id && success) {
+          await store.reconcileAttempt(request.id, attempt.id, transaction.id);
+          return { accepted: true, settled: false, reconciliationRequired: true };
+        }
         return { accepted: true, settled: request.settlementStatus === "paid" };
       }
+      if (attempt.supersededBy || request.gatewayAttemptId !== attempt.id || request.paymentReconciliationRequired || attempt.status === "reconciliation") {
+        if (success) await store.reconcileAttempt(request.id, attempt.id, transaction.id);
+        return { accepted: true, settled: false, reconciliationRequired: success || request.paymentReconciliationRequired === true };
+      }
       if (request.coordinatorDecision !== "approved" || request.gatewayAttemptId !== attempt.id || request.financialRecordId || request.reversedAt != null ||
-          !["awaitingPaymentChoice", "failed"].includes(request.settlementStatus) || request.totalCost !== attempt.amount) conflict();
-      const success = transaction.success && !transaction.error_occured;
-      if (!success && attempt.status === "failed") return { accepted: true, settled: false };
+          !["awaitingPaymentChoice", "failed", "cancelled"].includes(request.settlementStatus) || request.totalCost !== attempt.amount) conflict();
+      const failedStatus = transaction.is_voided ? "cancelled" as const : "failed" as const;
+      if (!success && attempt.status === failedStatus && attempt.transactionId === transaction.id) {
+        await store.finishAttempt(attempt.id, failedStatus, transaction.id);
+        return { accepted: true, settled: false };
+      }
       const now = new Date();
-      const reference = (success ? "PM-" : "PM-FAIL-") + transaction.id;
+      const reference = (success ? "PM-" : transaction.is_voided ? "PM-CANCEL-" : "PM-FAIL-") + transaction.id;
+      if (await store.hasRecordReference(reference)) return { accepted: true, settled: false };
       const recordId = store.newId();
       await store.record({ id: recordId, requestId: request.id, studentId: attempt.studentId, term: request.term, amount: attempt.amount,
-        method: "gateway", reference, status: success ? "paid" : "failed", resultingBalance: null, now });
+        method: "gateway", reference, status: success ? "paid" : failedStatus, resultingBalance: null, now });
       if (success) await store.settle(request.id, recordId, "gateway", now);
-      else await store.failRequest(request.id);
-      await store.finishAttempt(attempt.id, success ? "paid" : "failed", transaction.id);
+      else await store.failRequest(request.id, failedStatus);
+      await store.finishAttempt(attempt.id, success ? "paid" : failedStatus, transaction.id);
       return { accepted: true, settled: success };
     });
   }

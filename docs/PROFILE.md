@@ -1,5 +1,7 @@
 # Own profile and assigned advisor
 
+Requirement 93 adds failed/cancelled gateway retry controls with verified-terminal eligibility, fresh linked attempts, preserved history and late-success review guards. 467 tests pass/six skipped; local transaction and three-width browser checks pass; lint/build pass. Two labelled non-chargeable diagnostic examples are ready on port 3100; real sandbox retry needs Paymob configuration/genuine failed checkout. Exact manual steps: [Milestone 2](PROFILE-MILESTONE-2.md).
+
 Requirement 92: configured next-installment preview, explicit atomic deferred confirmation and persistent unpaid summary on Extra hours; wallet unchanged. 459 tests passed/six skipped, transaction/cancellation and three-width production-browser checks passed, lint/build pass. Synthetic meeting source/request are ready on port 3100 without confirmation. Exact manual steps/policy flags: [Milestone 2](PROFILE-MILESTONE-2.md).
 
 Requirement 91 now offers wallet payment and Paymob hosted sandbox checkout from Extra hours, with transactional ledger/activation and refund-safe slot attribution. Real Paymob verification needs test configuration/public callback and remains unrun; shared data was unchanged. Full contract/setup/tests: [Milestone 2](PROFILE-MILESTONE-2.md).

@@ -16,6 +16,8 @@ export interface ApprovedExtraHours {
   paymentChoice: ExtraHoursPaymentChoice | null;
   paymentChoiceVersion: number;
   gatewayPending?: boolean;
+  gatewayAttemptId?: string | null;
+  paymentReconciliationRequired?: boolean;
 }
 
 export interface ExtraHoursChoiceInput { choice: ExtraHoursPaymentChoice; expectedVersion: number }

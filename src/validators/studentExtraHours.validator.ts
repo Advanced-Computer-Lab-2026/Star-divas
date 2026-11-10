@@ -33,6 +33,8 @@ export const approvedExtraHoursSchema = z.object({
   paymentChoice: z.enum(EXTRA_HOURS_PAYMENT_CHOICES).nullable().default(null),
   paymentChoiceVersion: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - 1).default(0),
   gatewayPending: z.boolean().optional(),
+  gatewayAttemptId: id.nullable().optional(),
+  paymentReconciliationRequired: z.boolean().optional(),
 }).strict().superRefine((record, context) => {
   const codes = record.courses.map(course => course.code);
   const hours = record.courses.reduce((sum, course) => sum + course.creditHours, 0);

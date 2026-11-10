@@ -5,7 +5,7 @@ import { isSameOriginMutation } from "@/lib/sameOrigin";
 import { ExtraHoursPaymentError } from "@/services/extraHoursPayment.errors";
 import type { ExtraHoursPaymentService } from "@/services/extraHoursPayment.service";
 import type { PaymentActor, PaymobTransaction } from "@/types/extraHoursPayment.types";
-import { extraHoursPaymentParamsSchema, extraHoursPaySchema, installmentConfirmSchema } from "@/validators/extraHoursPayment.validator";
+import { extraHoursPaymentParamsSchema, extraHoursPaySchema, extraHoursRetrySchema, installmentConfirmSchema } from "@/validators/extraHoursPayment.validator";
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 const failure = (error: string, status: number) => NextResponse.json({ error }, { status, headers });
 function errorResponse(error: unknown) {
@@ -47,6 +47,21 @@ export function createPaymobCallbackHandler(service: ExtraHoursPaymentService, v
       try { body = JSON.parse(raw); } catch { return failure("Invalid JSON body.", 400); }
       const verified = verify(body, query.get("hmac")!);
       const data = await service.processVerifiedTransaction(verified);
+      return NextResponse.json({ success: true, data }, { headers });
+    } catch (error) { return errorResponse(error); }
+  };
+}
+export function createExtraHoursRetryHandler(getActor: (request: Request) => Promise<PaymentActor | null>, service: ExtraHoursPaymentService) {
+  return async (request: Request, context: { params: Promise<{ id: string }> }) => {
+    try {
+      const actor = await getActor(request);
+      if (!actor) throw new ExtraHoursPaymentError("authentication", "Sign in to retry your payment.");
+      if (!isSameOriginMutation(request)) return failure("Invalid request origin.", 403);
+      if (new URL(request.url).search) return failure("Query parameters are not supported.", 400);
+      const { id } = extraHoursPaymentParamsSchema.parse(await context.params);
+      let body: unknown;
+      try { body = await request.json(); } catch { return failure("Invalid JSON body.", 400); }
+      const data = await service.retry(actor, id, extraHoursRetrySchema.parse(body));
       return NextResponse.json({ success: true, data }, { headers });
     } catch (error) { return errorResponse(error); }
   };
