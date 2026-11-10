@@ -19,7 +19,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
     const [isSigningOut, setIsSigningOut] = useState(false);
     const dialogRef = useRef<HTMLDialogElement>(null);
     const isAuthPage = (AUTH_PATHS as readonly string[]).includes(pathname);
-    const menuOnly = viewer?.role === "coordinator";
+    const menuOnly = viewer?.role === "coordinator" || viewer?.role === "advisor" || viewer?.role === "advisingStudent";
     const navigation = viewer ? navigationForRole(viewer.role, pathname) : {
         homeHref: "/", portalLabel: "University Portal", links: [],
     };
