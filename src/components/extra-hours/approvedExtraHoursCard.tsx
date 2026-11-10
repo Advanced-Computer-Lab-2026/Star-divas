@@ -4,6 +4,7 @@ import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 import { formatWalletAmount } from "@/utils/wallet.utils";
 import ExtraHoursPaymentChoiceForm from "./extraHoursPaymentChoice";
 import Alert from "@/components/ui/alert";
+import ExtraHoursInstallment from "./extraHoursInstallment";
 
 export default function ApprovedExtraHoursCard({ request }: { request: ApprovedExtraHours }) {
   return <article className="min-w-0 space-y-4 rounded-md border border-hairline bg-canvas p-6">
@@ -30,5 +31,6 @@ export default function ApprovedExtraHoursCard({ request }: { request: ApprovedE
       <p>Total approved hours: {request.requestedHours}</p><p>Total cost: {formatWalletAmount(request.totalCost)}</p>
     </div>
     <ExtraHoursPaymentChoiceForm key={`${request.id}:${request.paymentChoiceVersion}`} request={request} />
+    {request.settlementStatus === "deferredToNextInstallment" && <ExtraHoursInstallment request={request} />}
   </article>;
 }

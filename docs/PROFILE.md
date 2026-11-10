@@ -1,5 +1,7 @@
 # Own profile and assigned advisor
 
+Requirement 92: configured next-installment preview, explicit atomic deferred confirmation and persistent unpaid summary on Extra hours; wallet unchanged. 459 tests passed/six skipped, transaction/cancellation and three-width production-browser checks passed, lint/build pass. Synthetic meeting source/request are ready on port 3100 without confirmation. Exact manual steps/policy flags: [Milestone 2](PROFILE-MILESTONE-2.md).
+
 Requirement 91 now offers wallet payment and Paymob hosted sandbox checkout from Extra hours, with transactional ledger/activation and refund-safe slot attribution. Real Paymob verification needs test configuration/public callback and remains unrun; shared data was unchanged. Full contract/setup/tests: [Milestone 2](PROFILE-MILESTONE-2.md).
 
 Milestone 2: [Omar Shereef's implementation record](PROFILE-MILESTONE-2.md) tracks requirements 88, 90–95, 97, 117, 119 and 120, exact commit subjects and the agreed Paymob/installment assumptions. Requirement 88 now has an advising-student approved-request reader; settlement actions remain separate pending steps.

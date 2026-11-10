@@ -126,6 +126,65 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
   await service.processVerifiedTransaction(transaction);
   assert.equal((await requests.findOne({ _id: new ObjectId(gatewayId) }))?.settlementStatus, "refunded");
   await assert.rejects(assignment.commitAssignSlots({ studentId, termId: String(term), academicYear: "2026/2027", season: "Winter", courseCode: slot.courseCode, courseCreditHours: 2, newSlots: [slot] }));
+  // Requirement 92: explicit configured installment, immutable snapshot and no wallet movement.
+  const deferredCourse = new ObjectId();
+  await db.collection("courses").insertOne({ _id: deferredCourse, code: "CSEN 902", title: "Deferred fixture course", creditHours: 2 });
+  async function newDeferredRequest() {
+    const _id = new ObjectId();
+    await requests.insertOne({ ...base, _id, paymentChoice: "nextInstallment",
+      courses: [{ ...base.courses[0], courseId: deferredCourse, code: "CSEN 902" }] });
+    return String(_id);
+  }
+  const deferredId = await newDeferredRequest();
+  assert.equal((await service.installmentPreview(actor, deferredId)).state, "unavailable");
+  const installmentId = new ObjectId(), dueAt = new Date(Date.now() + 30 * 86400000);
+  await db.collection("university_installments").createIndex({ studentIds: 1, active: 1, dueAt: 1, _id: 1 });
+  await db.collection("university_installments").insertMany([
+    { _id: installmentId, studentIds: [studentId], active: true, dueAt, label: "Fixture next installment", version: 0 },
+    { studentIds: ["98-99999"], active: true, dueAt: new Date(Date.now() + 86400000), label: "Other student", version: 0 },
+    { studentIds: [studentId], active: true, dueAt: new Date("2000-01-01"), label: "Expired", version: 0 },
+    { studentIds: [studentId], active: false, dueAt: new Date(Date.now() + 86400000), label: "Inactive", version: 0 },
+  ]);
+  const preview = await service.installmentPreview(actor, deferredId);
+  assert.ok(preview.state === "available"); assert.equal(preview.installment.id, String(installmentId));
+  const confirmationInput = { expectedVersion: 1, installmentId: String(installmentId), installmentVersion: 0 };
+  await db.collection("university_installments").updateOne({ _id: installmentId }, { $inc: { version: 1 } });
+  await assert.rejects(service.confirmInstallment(actor, deferredId, confirmationInput));
+  const confirmed = await Promise.all([
+    service.confirmInstallment(actor, deferredId, { ...confirmationInput, installmentVersion: 1 }),
+    service.confirmInstallment(actor, deferredId, { ...confirmationInput, installmentVersion: 1 }),
+  ]);
+  assert.equal(confirmed[0].reference, confirmed[1].reference);
+  assert.equal(await db.collection("financial_records").countDocuments({ extraHoursRequestId: new ObjectId(deferredId) }), 1);
+  assert.equal((await db.collection("users").findOne({ _id: owner }))?.walletBalance, 2000);
+  const deferredRequest = await requests.findOne({ _id: new ObjectId(deferredId) });
+  assert.equal(deferredRequest?.settlementStatus, "deferredToNextInstallment");
+  assert.ok(deferredRequest?.activatedAt instanceof Date);
+  const deferredRecord = await db.collection("financial_records").findOne({ extraHoursRequestId: new ObjectId(deferredId) });
+  assert.equal(deferredRecord?.status, "deferred"); assert.equal(deferredRecord?.recordType, "deferredCharge");
+  assert.equal(deferredRecord?.installmentDueAt.toISOString(), dueAt.toISOString()); assert.equal(deferredRecord?.resultingWalletBalance, null);
+  await db.collection("university_installments").updateOne({ _id: installmentId }, { $set: { label: "Updated fixture installment" }, $inc: { version: 1 } });
+  const historical = await service.installmentPreview(actor, deferredId);
+  assert.ok(historical.state === "confirmed"); assert.equal(historical.confirmation.installment.label, "Fixture next installment");
+  await assert.rejects(service.wallet(actor, deferredId, 1));
+  const rollbackId = await newDeferredRequest();
+  const currentInstallment = await service.installmentPreview(actor, rollbackId); assert.ok(currentInstallment.state === "available");
+  const failDeferred: PaymentRepository = { bindOrder: (...args) => repository.bindOrder(...args), transaction: work => repository.transaction(store => {
+    const failing = Object.create(store) as PaymentStore; failing.defer = async () => { throw new Error("Injected deferred failure after charge insert"); }; return work(failing);
+  }) };
+  await assert.rejects(new ExtraHoursPaymentService(failDeferred, provider).confirmInstallment(actor, rollbackId,
+    { expectedVersion: 1, installmentId: String(installmentId), installmentVersion: currentInstallment.installment.version }));
+  assert.equal(await db.collection("financial_records").countDocuments({ extraHoursRequestId: new ObjectId(rollbackId) }), 0);
+  assert.equal((await db.collection("university_installments").findOne({ _id: installmentId }))?.version, currentInstallment.installment.version);
+  const deferredSlot = { ...slot, courseCode: "CSEN 902", slotId: "INSTALLMENT-L-1" };
+  await db.collection("course_offerings").insertOne({ term, courseCode: deferredSlot.courseCode, isPublished: true,
+    slots: [{ ...deferredSlot, groupNumber: 1, maxCapacity: 5, assignedCount: 0, remainingCapacity: 5 }] });
+  await assignment.commitAssignSlots({ studentId, termId: String(term), academicYear: "2026/2027", season: "Winter", courseCode: deferredSlot.courseCode, courseCreditHours: 2, newSlots: [deferredSlot] });
+  await reversal.reverseRecord({ financialRecordId: String(deferredRequest!.financialRecordId), actorId: new ObjectId().toHexString(),
+    reason: "Isolated deferred cancellation", refundReference: "UNUSED-REFUND", now: new Date() });
+  assert.equal((await db.collection("users").findOne({ _id: owner }))?.walletBalance, 2000);
+  assert.equal((await db.collection("schedules").findOne({ studentId, term }))?.assignedSlots.length, 0);
+  assert.equal((await requests.findOne({ _id: new ObjectId(deferredId) }))?.settlementStatus, "cancelled");
   // Real adapter contract tested with a stubbed HTTP transport; no external payment is sent.
   const { PaymobClient } = await import("@/lib/paymobClient");
   Object.assign(process.env, { PAYMOB_SECRET_KEY: "sk_test_fixture", PAYMOB_PUBLIC_KEY: "pk_test_fixture", PAYMOB_INTEGRATION_ID: "42",
@@ -181,6 +240,18 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
         await card.getByRole("button", { name: "Confirm wallet payment", exact: true }).click();
         await card.getByText("Payment complete.", { exact: false }).waitFor();
         assert.equal(await card.getByRole("button", { name: "Confirm wallet payment" }).count(), 0);
+      }
+      for (const width of [1280, 900, 390]) {
+        const browserDeferredId = await newDeferredRequest();
+        await page.setViewportSize({ width, height: 900 }); await page.goto(origin + "/student/extra-hours");
+        const card = page.locator("article").filter({ hasText: browserDeferredId });
+        await card.getByRole("button", { name: "Confirm next installment", exact: true }).waitFor();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        await card.getByRole("button", { name: "Confirm next installment", exact: true }).click();
+        await card.getByText("Deferred to next installment. This is an outstanding charge", { exact: false }).waitFor();
+        await page.reload();
+        await card.getByText("Deferred to next installment. This is an outstanding charge", { exact: false }).waitFor();
+        assert.equal(await card.getByRole("button", { name: "Confirm next installment" }).count(), 0);
       }
       await context.close();
     } finally { await browser.close(); }

@@ -6,6 +6,7 @@ import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/seconda
 import type { ExtraHoursPaymentChoice } from "@/constants";
 import type { ApprovedExtraHours } from "@/types/studentExtraHours.types";
 import ExtraHoursPaymentActions from "./extraHoursPaymentActions";
+import ExtraHoursInstallment from "./extraHoursInstallment";
 
 export default function ExtraHoursPaymentChoiceForm({ request }: { request: ApprovedExtraHours }) {
   const group = useId();
@@ -53,5 +54,6 @@ export default function ExtraHoursPaymentChoiceForm({ request }: { request: Appr
     {feedback?.status === 401 && <Link href="/login" className={secondaryButtonClasses({ size: "sm" })}>Sign in</Link>}
   </form>
     <ExtraHoursPaymentActions key={saved.version} request={{ ...request, paymentChoice: saved.choice, paymentChoiceVersion: saved.version }} onLockChange={setPaymentLocked} />
+    <ExtraHoursInstallment key={`installment:${saved.version}`} request={{ ...request, paymentChoice: saved.choice, paymentChoiceVersion: saved.version }} onLockChange={setPaymentLocked} />
   </div>;
 }

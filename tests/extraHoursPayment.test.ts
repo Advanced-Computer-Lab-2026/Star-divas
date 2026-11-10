@@ -5,7 +5,7 @@ import { ExtraHoursPaymentService } from "@/services/extraHoursPayment.service";
 import { ExtraHoursPaymentError } from "@/services/extraHoursPayment.errors";
 import { extraHoursPaySchema } from "@/validators/extraHoursPayment.validator";
 import { verifyPaymobTransaction } from "@/utils/paymobHmac.utils";
-import { createExtraHoursPaymentHandler, createPaymobCallbackHandler } from "@/lib/extraHoursPaymentApi";
+import { createExtraHoursInstallmentHandler, createExtraHoursPaymentHandler, createPaymobCallbackHandler } from "@/lib/extraHoursPaymentApi";
 import type { PaymentAccount, PaymentActor, PaymentAttempt, PaymentRepository, PaymentStore, PaymobPort, PaymobTransaction } from "@/types/extraHoursPayment.types";
 
 const id = "000000000000000000000101", userId = "000000000000000000000001";
@@ -17,7 +17,9 @@ function request() { return { id, academicYear: "2026/2027", season: "Winter", s
 function fixture() {
   let state = { account: { id: userId, studentId: "64-12345", role: "advisingStudent", accountStatus: "active", walletBalance: 5000,
     fullName: "Example Student", email: "example@student.guc.edu.eg" } as PaymentAccount | null,
-    request: request() as ReturnType<typeof request> | null, records: [] as Parameters<PaymentStore["record"]>[0][], attempt: null as PaymentAttempt | null };
+    request: request() as ReturnType<typeof request> | null, records: [] as Parameters<PaymentStore["record"]>[0][], attempt: null as PaymentAttempt | null,
+    installment: { id: "000000000000000000000401", label: "Fixture next installment", dueAt: "2099-12-01T10:00:00.000Z", version: 0 } as { id: string; label: string; dueAt: string; version: number } | null,
+    deferred: [] as Parameters<PaymentStore["recordDeferred"]>[0][] };
   let failSettle = false, failProvider = false, calls = 0, config = true;
   const store: PaymentStore = {
     newId: () => "000000000000000000000301",
@@ -31,6 +33,20 @@ function fixture() {
     async attemptByOrder(orderId) { return state.attempt?.orderId === orderId ? state.attempt : null; },
     async finishAttempt(_id, status, transactionId) { Object.assign(state.attempt!, { status, transactionId }); },
     async failRequest() { state.request!.settlementStatus = "failed"; },
+    async nextInstallment() { return state.installment; },
+    async lockInstallment() { state.installment!.version++; },
+    async touchAccount() {},
+    async recordDeferred(row) { state.deferred.push(row); },
+    async defer(_id, recordId) {
+      if (failSettle) throw new Error("Injected deferred write failure");
+      Object.assign(state.request!, { financialRecordId: recordId, settlementStatus: "deferredToNextInstallment", settlementOption: "installment" });
+      state.request!.paymentChoiceVersion++;
+    },
+    async deferredRecord(id) {
+      const row = state.deferred.find(record => record.id === id);
+      return row ? { requestId: row.requestId, studentId: row.studentId, term: row.term, status: "deferred", method: "installment", recordType: "deferredCharge", currency: "EGP",
+        reference: row.reference, amount: row.amount, installment: row.installment, confirmedAt: row.now.toISOString() } : null;
+    },
   };
   const repository: PaymentRepository = { async transaction(work) { const before = structuredClone(state); try { return await work(store); } catch (error) { state = before; throw error; } },
     async bindOrder(_id, orderId) { state.attempt!.orderId = orderId; state.attempt!.status = "pending"; } };
@@ -130,4 +146,65 @@ test("payment HTTP enforces origin/session/strict body, safe errors and private 
   const response = await handler(req(), context); assert.equal(response.status, 200); assert.equal(response.headers.get("cache-control"), "private, no-store");
   const callback = createPaymobCallbackHandler(f.service, () => { throw new ExtraHoursPaymentError("signature", "Invalid callback"); });
   assert.equal((await callback(new Request("https://example.test/api/payments/paymob/callback?hmac=bad", { method: "POST", body: "{}" }))).status, 403);
+});
+
+const installmentInput = { expectedVersion: 1, installmentId: "000000000000000000000401", installmentVersion: 0 };
+test("installment preview is read-only and shows configured amount/date before confirmation", async () => {
+  const f = fixture(); f.state().request!.paymentChoice = "nextInstallment";
+  const quote = await f.service.installmentPreview(actor, id);
+  assert.equal(quote.state, "available");
+  assert.equal(f.state().deferred.length, 0); assert.equal(f.state().account!.walletBalance, 5000);
+  assert.equal(f.state().request!.settlementStatus, "awaitingPaymentChoice");
+});
+test("deferred confirmation snapshots installment, activates once and never debits wallet", async () => {
+  const f = fixture(); f.state().request!.paymentChoice = "nextInstallment";
+  const result = await f.service.confirmInstallment(actor, id, installmentInput);
+  assert.equal(result.status, "deferredToNextInstallment"); assert.equal(result.amount, 1600);
+  assert.equal(result.installment.label, "Fixture next installment"); assert.equal(result.installment.version, 0);
+  assert.equal(f.state().installment!.version, 1); assert.equal(f.state().account!.walletBalance, 5000);
+  assert.equal(f.state().records.length, 0); assert.equal(f.state().deferred.length, 1);
+  assert.deepEqual(await f.service.confirmInstallment(actor, id, installmentInput), result);
+  f.state().installment!.label = "Changed configuration";
+  const preview = await f.service.installmentPreview(actor, id);
+  assert.equal(preview.state, "confirmed");
+  if (preview.state === "confirmed") assert.equal(preview.confirmation.installment.label, "Fixture next installment");
+  await assert.rejects(f.service.wallet(actor, id, 1));
+});
+test("unconfigured installment leaves choice/request/wallet untouched", async () => {
+  const f = fixture(); f.state().request!.paymentChoice = "nextInstallment"; f.state().installment = null;
+  assert.equal((await f.service.installmentPreview(actor, id)).state, "unavailable");
+  await assert.rejects(f.service.confirmInstallment(actor, id, installmentInput));
+  assert.equal(f.state().deferred.length, 0); assert.equal(f.state().account!.walletBalance, 5000);
+});
+test("changed, expired, malformed or stale installment confirmation is rejected", async () => {
+  for (const patch of [{ id: "000000000000000000000402" }, { version: 1 }, { dueAt: "2000-01-01T10:00:00.000Z" }, { label: "" }]) {
+    const f = fixture(); f.state().request!.paymentChoice = "nextInstallment"; Object.assign(f.state().installment!, patch);
+    await assert.rejects(f.service.confirmInstallment(actor, id, installmentInput)); assert.equal(f.state().deferred.length, 0);
+  }
+  const stale = fixture(); stale.state().request!.paymentChoice = "nextInstallment";
+  await assert.rejects(stale.service.confirmInstallment(actor, id, { ...installmentInput, expectedVersion: 0 }));
+});
+test("deferred transaction rollback removes charge and restores config version", async () => {
+  const f = fixture(); f.state().request!.paymentChoice = "nextInstallment"; f.failSettle();
+  await assert.rejects(f.service.confirmInstallment(actor, id, installmentInput));
+  assert.equal(f.state().deferred.length, 0); assert.equal(f.state().installment!.version, 0);
+  assert.equal(f.state().account!.walletBalance, 5000); assert.equal(f.state().request!.settlementStatus, "awaitingPaymentChoice");
+});
+test("wrong role, wrong saved choice, gateway claim and paid/refunded requests cannot defer", async () => {
+  const denied = fixture(); await assert.rejects(denied.service.confirmInstallment({ ...actor, role: "coordinator" }, id, installmentInput));
+  for (const patch of [{ paymentChoice: "payNow" }, { gatewayAttemptId: id }, { settlementStatus: "paid" }, { settlementStatus: "refunded" }, { coordinatorDecision: "rejected" }]) {
+    const f = fixture(); f.state().request!.paymentChoice = "nextInstallment"; Object.assign(f.state().request!, patch);
+    await assert.rejects(f.service.confirmInstallment(actor, id, installmentInput)); assert.equal(f.state().deferred.length, 0);
+  }
+});
+test("installment HTTP preview is private and confirmation rejects foreign origin and client labels/amounts", async () => {
+  const f = fixture(); f.state().request!.paymentChoice = "nextInstallment";
+  const handler = createExtraHoursInstallmentHandler(async () => actor, f.service);
+  const url = "https://example.test/api/extra-hours/" + id + "/installment", context = { params: Promise.resolve({ id }) };
+  const preview = await handler(new Request(url), context);
+  assert.equal(preview.status, 200); assert.equal(preview.headers.get("cache-control"), "private, no-store");
+  const post = (body: unknown, origin = "https://example.test") => new Request(url, { method: "POST", headers: { Origin: origin }, body: JSON.stringify(body) });
+  assert.equal((await handler(post(installmentInput, "https://attacker.test"), context)).status, 403);
+  assert.equal((await handler(post({ ...installmentInput, amount: 1, label: "Fake period" }), context)).status, 400);
+  assert.equal((await handler(post(installmentInput), context)).status, 200);
 });

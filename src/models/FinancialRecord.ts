@@ -20,6 +20,10 @@ const financialRecordSchema = new Schema({
   status: { type: String, enum: FINANCIAL_RECORD_STATUSES, required: true },
   referenceNumber: { type: String, required: true, trim: true },
   installmentPeriod: { type: String, default: null },
+  installmentId: { type: Schema.Types.ObjectId, ref: "university_installments", default: null },
+  installmentDueAt: { type: Date, default: null },
+  installmentVersion: { type: Number, min: 0, default: null },
+  confirmedAt: { type: Date, default: null },
   resultingWalletBalance: {
     type: Number, default: null, min: 0,
     validate: { validator: (value: number | null) => value == null || normalizeWalletAmount(value) !== null, message: "Use a valid EGP balance with at most two decimal places." },

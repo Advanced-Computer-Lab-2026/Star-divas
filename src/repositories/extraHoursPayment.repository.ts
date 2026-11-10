@@ -3,9 +3,10 @@ import { Types, type ClientSession } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { User } from "@/models/User";
 import { FinancialRecord } from "@/models/FinancialRecord";
+import { UniversityInstallment } from "@/models/UniversityInstallment";
 import { extraHoursDetails } from "./studentExtraHours.repository";
 import { ExtraHoursPaymentError } from "@/services/extraHoursPayment.errors";
-import type { PaymentAttempt, PaymentRepository, PaymentStore } from "@/types/extraHoursPayment.types";
+import type { Installment, PaymentAttempt, PaymentRepository, PaymentStore } from "@/types/extraHoursPayment.types";
 
 const attemptsCollection = "extra_hours_payment_attempts";
 function conflict(): never { throw new ExtraHoursPaymentError("conflict", "The request or wallet changed. Refresh before continuing."); }
@@ -86,6 +87,43 @@ class MongoPaymentStore implements PaymentStore {
     const result = await (await this.database()).collection("extra_hours_requests").updateOne({ _id: new Types.ObjectId(id), settlementStatus: "awaitingPaymentChoice", financialRecordId: null },
       { $set: { settlementStatus: "failed", updatedAt: new Date() } }, { session: this.session });
     if (result.modifiedCount !== 1) conflict();
+  }
+  async nextInstallment(studentId: string, now: Date) {
+    const row = await UniversityInstallment.findOne({ active: true, studentIds: studentId, dueAt: { $gt: now } })
+      .select("label dueAt version").sort({ dueAt: 1, _id: 1 }).session(this.session).lean().exec();
+    return row ? { id: String(row._id), label: row.label, dueAt: row.dueAt instanceof Date ? row.dueAt.toISOString() : row.dueAt, version: row.version } : null;
+  }
+  async lockInstallment(installment: Installment, studentId: string) {
+    const result = await UniversityInstallment.updateOne({ _id: new Types.ObjectId(installment.id), active: true,
+      studentIds: studentId, dueAt: new Date(installment.dueAt), version: installment.version }, { $inc: { version: 1 } }, { session: this.session }).exec();
+    if (result.modifiedCount !== 1) conflict();
+  }
+  async touchAccount(userId: string, studentId: string) {
+    const result = await User.updateOne({ _id: userId, studentId, role: "advisingStudent", accountStatus: "active" },
+      { $inc: { __v: 1 } }, { session: this.session }).exec();
+    if (result.modifiedCount !== 1) conflict();
+  }
+  async recordDeferred(input: Parameters<PaymentStore["recordDeferred"]>[0]) {
+    await FinancialRecord.create([{ _id: new Types.ObjectId(input.id), studentId: input.studentId, extraHoursRequestId: new Types.ObjectId(input.requestId),
+      term: new Types.ObjectId(input.term), recordType: "deferredCharge", amount: input.amount, currency: "EGP", settlementOption: "installment", status: "deferred",
+      referenceNumber: input.reference, installmentPeriod: input.installment.label, installmentId: new Types.ObjectId(input.installment.id),
+      installmentDueAt: new Date(input.installment.dueAt), installmentVersion: input.installment.version, confirmedAt: input.now,
+      resultingWalletBalance: null, createdAt: input.now, updatedAt: input.now }], { session: this.session });
+  }
+  async defer(requestId: string, recordId: string, version: number, now: Date) {
+    const result = await (await this.database()).collection("extra_hours_requests").updateOne({ _id: new Types.ObjectId(requestId), coordinatorDecision: "approved",
+      paymentChoice: "nextInstallment", paymentChoiceVersion: version, settlementStatus: "awaitingPaymentChoice", settlementOption: null,
+      financialRecordId: null, gatewayAttemptId: null, reversedAt: null }, { $set: { settlementStatus: "deferredToNextInstallment", settlementOption: "installment",
+      financialRecordId: new Types.ObjectId(recordId), activatedAt: now, updatedAt: now }, $inc: { paymentChoiceVersion: 1 } }, { session: this.session });
+    if (result.modifiedCount !== 1) conflict();
+  }
+  async deferredRecord(id: string) {
+    const row = await FinancialRecord.findById(id).select("extraHoursRequestId studentId term recordType amount currency settlementOption status referenceNumber installmentId installmentPeriod installmentDueAt installmentVersion confirmedAt")
+      .session(this.session).lean().exec();
+    return row ? { requestId: String(row.extraHoursRequestId), studentId: row.studentId, term: String(row.term), status: row.status, method: row.settlementOption,
+      recordType: row.recordType, currency: row.currency, reference: row.referenceNumber, amount: row.amount,
+      installment: { id: String(row.installmentId), label: row.installmentPeriod, dueAt: row.installmentDueAt?.toISOString(), version: row.installmentVersion },
+      confirmedAt: row.confirmedAt?.toISOString() } : null;
   }
 }
 export class ExtraHoursPaymentRepository implements PaymentRepository {
