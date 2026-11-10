@@ -78,6 +78,24 @@ test("approved extra-hours reader and choices against disposable local MongoDB",
   assert.deepEqual(seen, expected.map(row => String(row._id)));
   assert.equal(new Set(seen).size, 12);
   assert.deepEqual(await database.collection("extra_hours_requests").find().toArray(), before);
+  const { ExtraHoursHistoryRepository } = await import("@/repositories/extraHoursHistory.repository");
+  const { ExtraHoursHistoryService } = await import("@/services/extraHoursHistory.service");
+  const { extraHoursHistoryQuerySchema } = await import("@/validators/extraHoursHistory.validator");
+  const history = new ExtraHoursHistoryService(new ExtraHoursHistoryRepository());
+  const historyIds: string[] = [];
+  let historyCursor: string | null = null;
+  do {
+    const result = await history.list(actor, extraHoursHistoryQuerySchema.parse({ limit: "5", ...(historyCursor ? { cursor: historyCursor } : {}) }));
+    historyIds.push(...result.items.map(item => item.id)); historyCursor = result.nextCursor;
+    assert.ok(!JSON.stringify(result).includes("privateField")); assert.ok(!JSON.stringify(result).includes("advisorId"));
+  } while (historyCursor);
+  const ownRows = before.filter(row => row.studentId === base.studentId).sort((a, b) => String(b._id).localeCompare(String(a._id)));
+  assert.deepEqual(historyIds, ownRows.map(row => String(row._id))); assert.equal(new Set(historyIds).size, 14);
+  assert.equal((await history.list(actor, { limit: 10, decision: "rejected" })).items.length, 1);
+  const foreign = before.find(row => row.studentId !== base.studentId)!;
+  await assert.rejects(history.detail(actor, String(foreign._id), { limit: 10 }));
+  assert.deepEqual((await history.detail(actor, seen[0], { limit: 10 })).records, []);
+  assert.deepEqual(await database.collection("extra_hours_requests").find().toArray(), before);
   const { ExtraHoursChoiceService } = await import("@/services/extraHoursChoice.service");
   const repository = new StudentExtraHoursRepository();
   const choices = new ExtraHoursChoiceService(repository);
@@ -115,12 +133,24 @@ test("approved extra-hours reader and choices against disposable local MongoDB",
     const password = "Local-fixture-only-123!";
     const email = "extra.hours.fixture@student.guc.edu.eg";
     await database.collection("users").updateOne({ _id: owner }, { $set: { email, fullName: "Extra Hours Fixture", passwordHash: await bcrypt.hash(password, 4) } });
+    for (const role of ["advisor", "coordinator", "administrator", "normalStudent"] as const) {
+      await database.collection("users").insertOne({ _id: new ObjectId(), role, accountStatus: "active", inAdvisingSystem: true,
+        email: `${role}.history.fixture@${role === "normalStudent" ? "student.guc.edu.eg" : "guc.edu.eg"}`.toLowerCase(), fullName: `${role} History Fixture`, passwordHash: await bcrypt.hash(password, 4) });
+    }
     await database.collection("extra_hours_requests").updateOne({ _id: new ObjectId(requestId) }, { $set: { settlementStatus: "awaitingPaymentChoice" } });
-    const appPort = port + 1;
+    const appPort = await new Promise<number>((accept, reject) => {
+      const server = createServer(); server.on("error", reject); server.listen(0, "127.0.0.1", () => {
+        const address = server.address(); if (!address || typeof address === "string") return reject(new Error("No browser-test port."));
+        server.close(() => accept(address.port));
+      });
+    });
     const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--port", String(appPort), "--hostname", "127.0.0.1"], {
-      windowsHide: true, stdio: "ignore", env: { ...process.env, MONGODB_URI: uri,
+      windowsHide: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, MONGODB_URI: uri,
         SESSION_SECRET: "isolated-extra-hours-browser-fixture-secret", ADVISING_REMINDERS: "disabled", ADVISING_REMINDER_EMAILS: "disabled" },
     });
+    let appLog = "";
+    app.stdout?.on("data", data => { appLog = (appLog + data.toString()).slice(-6000); });
+    app.stderr?.on("data", data => { appLog = (appLog + data.toString()).slice(-6000); });
     t.after(async () => {
       if (app.exitCode === null && app.signalCode === null) {
         const stopped = new Promise<void>(accept => app.once("exit", () => accept())); app.kill(); await stopped;
@@ -128,6 +158,7 @@ test("approved extra-hours reader and choices against disposable local MongoDB",
     });
     const origin = `http://127.0.0.1:${appPort}`;
     for (let attempt = 0; ; attempt++) {
+      assert.equal(app.exitCode, null, appLog);
       try { await fetch(origin + "/login"); break; }
       catch (error) { if (attempt >= 40) throw error; await new Promise(accept => setTimeout(accept, 250)); }
     }
@@ -154,6 +185,38 @@ test("approved extra-hours reader and choices against disposable local MongoDB",
         await refreshedForm.getByText("Your choice is saved.", { exact: false }).waitFor();
       }
       await context.close();
+      for (const role of ["advisingStudent", "advisor", "coordinator", "administrator", "normalStudent"] as const) {
+        const historyContext = await browser.newContext();
+        assert.equal((await historyContext.request.post(origin + "/api/auth/login", { data: {
+          email: role === "advisingStudent" ? email : `${role}.history.fixture@${role === "normalStudent" ? "student.guc.edu.eg" : "guc.edu.eg"}`.toLowerCase(), password } })).status(), 200, role);
+        if (role === "administrator" || role === "normalStudent") {
+          assert.equal((await historyContext.request.get(origin + "/api/extra-hours/history?studentId=" + base.studentId)).status(), 403);
+          assert.equal((await historyContext.request.get(origin + `/api/extra-hours/${requestId}/history`)).status(), 403);
+          await historyContext.close(); continue;
+        }
+        const historyPage = await historyContext.newPage();
+        for (const width of [1280, 900, 390]) {
+          await historyPage.setViewportSize({ width, height: 900 });
+          await historyPage.goto(origin + (role === "advisingStudent" ? "/student/extra-hours/history" : "/advising/extra-hours/history"));
+          if (role !== "advisingStudent") {
+            await historyPage.getByLabel("Student ID", { exact: true }).fill(base.studentId);
+            await historyPage.getByRole("button", { name: "Find request history", exact: true }).click();
+          }
+          await historyPage.locator("article").first().waitFor();
+          await historyPage.locator("article").first().getByRole("button", { name: "View settlement history", exact: true }).click();
+          await historyPage.getByText("No financial outcomes recorded", { exact: true }).waitFor();
+          assert.equal(await historyPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+          const next = historyPage.getByRole("button", { name: "Next", exact: true });
+          assert.equal(await next.isEnabled(), true); await next.click();
+          await historyPage.getByText("Page 2", { exact: true }).waitFor();
+          await historyPage.getByRole("combobox", { name: "Coordinator decision", exact: true }).click();
+          await historyPage.getByRole("option", { name: "Rejected", exact: true }).click();
+          await historyPage.locator("article").first().waitFor();
+          assert.equal(await historyPage.locator("article").count(), 1);
+          assert.equal(await historyPage.getByRole("button", { name: "Next", exact: true }).count(), 0);
+        }
+        await historyContext.close();
+      }
     } finally { await browser.close(); }
     assert.equal(await database.collection("financial_records").countDocuments(), 0);
     assert.equal(await database.collection("schedules").countDocuments(), 0);

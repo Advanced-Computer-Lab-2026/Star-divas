@@ -79,6 +79,11 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
   const paid = await requests.findOne({ _id: new ObjectId(id) });
   assert.ok(paid?.activatedAt instanceof Date); assert.equal(paid?.settlementStatus, "paid");
   const paidReceipt = await service.receipt(actor, id);
+  const { ExtraHoursHistoryRepository } = await import("@/repositories/extraHoursHistory.repository");
+  const { ExtraHoursHistoryService } = await import("@/services/extraHoursHistory.service");
+  const decisionHistory = new ExtraHoursHistoryService(new ExtraHoursHistoryRepository());
+  const paidHistory = await decisionHistory.detail(actor, id, { limit: 10 });
+  assert.equal(paidHistory.request.settlementStatus, "paid"); assert.equal(paidHistory.records[0].reference, replayed[0].reference);
   assert.equal(paidReceipt.kind, "paid"); assert.equal(paidReceipt.reference, replayed[0].reference);
   assert.equal(paidReceipt.method, "wallet"); assert.equal(paidReceipt.amount, 1600);
   const storedPayment = await db.collection("financial_records").findOne({ extraHoursRequestId: new ObjectId(id) });
@@ -128,6 +133,9 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
     reason: "Isolated fixture refund", refundReference: "TEST-REFUND-" + gatewayId, now: new Date() });
   assert.equal((await db.collection("users").findOne({ _id: owner }))?.walletBalance, 2000);
   assert.equal((await db.collection("schedules").findOne({ studentId, term }))?.assignedSlots.length, 0);
+  const refundedHistory = await decisionHistory.detail(actor, gatewayId, { limit: 10 });
+  assert.equal(refundedHistory.request.settlementStatus, "refunded");
+  assert.ok(refundedHistory.records.some(record => record.recordType === "refund"));
   await service.processVerifiedTransaction(transaction);
   assert.equal((await requests.findOne({ _id: new ObjectId(gatewayId) }))?.settlementStatus, "refunded");
   await assert.rejects(assignment.commitAssignSlots({ studentId, termId: String(term), academicYear: "2026/2027", season: "Winter", courseCode: slot.courseCode, courseCreditHours: 2, newSlots: [slot] }));
@@ -172,6 +180,9 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
   const historical = await service.installmentPreview(actor, deferredId);
   assert.ok(historical.state === "confirmed"); assert.equal(historical.confirmation.installment.label, "Fixture next installment");
   const deferredDocument = await service.receipt(actor, deferredId);
+  const deferredHistory = await decisionHistory.detail(actor, deferredId, { limit: 10 });
+  assert.equal(deferredHistory.request.settlementStatus, "deferredToNextInstallment");
+  assert.equal(deferredHistory.records[0].recordType, "deferredCharge"); assert.equal(deferredHistory.records[0].installment, "Fixture next installment");
   assert.equal(deferredDocument.kind, "deferred"); assert.equal(deferredDocument.installment!.label, "Fixture next installment");
   assert.equal(deferredDocument.confirmedAt, deferredRecord!.confirmedAt.toISOString());
   await assert.rejects(service.wallet(actor, deferredId, 1));
@@ -215,6 +226,11 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
   const newAttempt = await db.collection("extra_hours_payment_attempts").findOne({ _id: currentRetry!.gatewayAttemptId });
   assert.equal(String(newAttempt?.previousAttemptId), failed.input.attemptId);
   await service.processVerifiedTransaction({ ...transaction, id: ++retryTransaction, order: { id: newAttempt!.orderId } });
+  const retriedHistory = await decisionHistory.detail(actor, failed.requestId, { limit: 1 });
+  assert.equal(retriedHistory.request.settlementStatus, "paid"); assert.ok(retriedHistory.nextCursor);
+  const { extraHoursHistoryRecordsQuerySchema } = await import("@/validators/extraHoursHistory.validator");
+  const previousOutcome = await decisionHistory.detail(actor, failed.requestId, extraHoursHistoryRecordsQuerySchema.parse({ limit: "1", cursor: retriedHistory.nextCursor }));
+  assert.deepEqual([retriedHistory.records[0].status, previousOutcome.records[0].status], ["paid", "failed"]);
   assert.equal(await db.collection("financial_records").countDocuments({ extraHoursRequestId: new ObjectId(failed.requestId) }), 2);
   assert.equal((await db.collection("users").findOne({ _id: owner }))?.walletBalance, 2000);
   const cancelled = await failedPayment(true);

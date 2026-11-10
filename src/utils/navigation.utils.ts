@@ -13,10 +13,11 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
     { label: "Wallet", href: "/student/wallet" },
     { label: "Extra hours", href: "/student/extra-hours" },
   ],
-  advisor: [{ label: "Advising students", href: "/advisor/students" }, { label: "Slot-change requests", href: "/advising/slot-changes" }],
+  advisor: [{ label: "Advising students", href: "/advisor/students" }, { label: "Slot-change requests", href: "/advising/slot-changes" }, { label: "Extra-hours history", href: "/advising/extra-hours/history" }],
   coordinator: [
     { label: "Students", href: "/coordinator/students" },
     { label: "Pending work", href: "/coordinator/workflow" },
+    { label: "Extra-hours history", href: "/advising/extra-hours/history" },
     { label: "Slot-change requests", href: "/advising/slot-changes" },
     { label: "Advisors", href: "/coordinator/advisors" },
     { label: "Course offerings", href: "/coordinator/course-offerings" },
