@@ -11,8 +11,15 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
     { label: "Transcript", href: "/student/transcript" },
     { label: "Preferences", href: "/student/preferences" },
     { label: "Wallet", href: "/student/wallet" },
+    { label: "Graduation plan", href: "/student/graduation-plan" },
+    { label: "Exit-exam requests", href: "/student/exit-exams" },
   ],
-  advisor: [{ label: "Advising students", href: "/advisor/students" }, { label: "Slot-change requests", href: "/advising/slot-changes" }],
+  advisor: [
+    { label: "Advising students", href: "/advisor/students" },
+    { label: "Slot-change requests", href: "/advising/slot-changes" },
+    { label: "Graduation plans", href: "/advisor/graduation-plans" },
+    { label: "Exit-exam requests", href: "/advisor/exit-exams" },
+  ],
   coordinator: [
     { label: "Students", href: "/coordinator/students" },
     { label: "Pending work", href: "/coordinator/workflow" },
@@ -23,6 +30,8 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
     { label: "Schedule templates", href: "/coordinator/schedule-templates" },
     { label: "Financial records", href: "/coordinator/financial-records" },
     { label: "Activity history", href: "/coordinator/activity" },
+    { label: "Graduation plans", href: "/coordinator/graduation-plans" },
+    { label: "Exit-exam requests", href: "/coordinator/exit-exams" },
   ],
   administrator: [
     { label: "Course catalogue", href: "/admin/courses" },
