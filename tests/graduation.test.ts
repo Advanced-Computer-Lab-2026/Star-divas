@@ -43,7 +43,7 @@ class MemoryStore implements GraduationRepository {
     const eligible = student && failed.length === 1 && this.data.courses.some(course => course.code === failed[0]) &&
       !this.exitsData.some(request => request.studentId === student.studentId && request.courseCode === failed[0] && request.term === termId && ["pending", "approved"].includes(request.status)) &&
       (!query.search || student.studentId.includes(query.search));
-    return { entries: eligible ? [{ studentId: student.studentId, fullName: student.fullName, courseCode: failed[0] }] : [], total: eligible ? 1 : 0 };
+    return { entries: eligible ? [{ studentId: student.studentId, fullName: student.fullName, email: this.people.find(person => person.studentId === student.studentId)?.email ?? "", courseCode: failed[0] }] : [], total: eligible ? 1 : 0 };
   }
   data = fixture(); plansData: GraduationPlan[] = []; exitsData: ExitExamRequest[] = [];
   people = structuredClone([advisor, otherAdvisor, coordinator, student, otherStudent, admin]);

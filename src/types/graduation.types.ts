@@ -44,7 +44,7 @@ export interface GraduationQuery {
 }
 export interface GraduationScope { advisorId?: string; studentId?: string; submittedOnly?: boolean; acceptedOnly?: boolean }
 export interface GraduationPage<T> { entries: T[]; total: number; page: number; totalPages: number }
-export interface ExitExamCandidate { studentId: string; fullName: string; courseCode: string }
+export interface ExitExamCandidate { studentId: string; fullName: string; email: string; major?: string; courseCode: string }
 export interface GraduationInput { studentId: string; terms: { term: string; courses: string[] }[]; exitExamRequestId: string | null }
 export interface GraduationUpdate extends Omit<GraduationInput, "studentId"> { version: number }
 export interface GraduationContext {

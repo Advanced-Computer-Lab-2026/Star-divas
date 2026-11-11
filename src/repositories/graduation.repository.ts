@@ -48,7 +48,7 @@ export class MongoGraduationRepository implements GraduationRepository {
       { $match: { "existingExit.0": { $exists: false } } },
       { $facet: {
         entries: [{ $sort: { fullName: 1, studentId: 1 } }, { $skip: (query.page - 1) * GRADUATION_PAGE_SIZE }, { $limit: GRADUATION_PAGE_SIZE },
-          { $project: { _id: 0, studentId: 1, fullName: 1, courseCode: { $arrayElemAt: ["$failedCodes", 0] } } }],
+          { $project: { _id: 0, studentId: 1, fullName: 1, email: 1, major: 1, courseCode: { $arrayElemAt: ["$failedCodes", 0] } } }],
         total: [{ $count: "count" }],
       } },
     ]).session(this.session);
