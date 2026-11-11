@@ -178,8 +178,17 @@ export async function verifyGraduationBrowser(fixture: Fixture) {
     await inspect(student, "student-accepted-plan");
     assert.equal((await otherStudent.context().request.get(`/api/graduation-plans/${planId}`)).status(), 404);
 
-    await advisor.goto(`/advisor/exit-exams?studentId=${fixture.studentId}`);
-    await advisor.getByRole("button", { name: "Check eligibility", exact: true }).click();
+    await advisor.goto("/advisor/exit-exams");
+    const eligibleStudents = advisor.getByRole("region", { name: "Eligible students", exact: true });
+    await eligibleStudents.getByRole("button").first().waitFor();
+    await inspect(advisor, "eligible-exit-students");
+    const eligibleSearch = advisor.getByLabel("Search eligible students by ID", { exact: true });
+    await eligibleSearch.fill("no-match");
+    await advisor.getByText(/No eligible students match this ID/).waitFor();
+    await eligibleSearch.fill(fixture.studentId.slice(-3));
+    await eligibleStudents.getByRole("button", { name: new RegExp(fixture.studentId) }).click();
+    assert.equal(await advisor.getByRole("button", { name: "Check eligibility", exact: true }).count(), 0);
+    assert.equal(await advisor.getByRole("button", { name: "Apply filter", exact: true }).count(), 0);
     await advisor.getByLabel("Explain why this course cannot be repeated before graduation", { exact: true }).fill("Published summer placement cannot be used; Coordinator should assess the documented graduation restriction");
     await advisor.getByRole("button", { name: "Submit exit-exam request", exact: true }).click();
     await advisor.getByText("Exit-exam request submitted for Coordinator review.", { exact: true }).waitFor();

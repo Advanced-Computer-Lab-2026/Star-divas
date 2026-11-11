@@ -9,7 +9,7 @@ import { GraduationPlanModel } from "@/models/GraduationPlan";
 import { ExitExamRequestModel } from "@/models/ExitExamRequest";
 import { GRADUATION_PAGE_SIZE } from "@/constants/graduation";
 import { cairoDateRange } from "@/utils/extraHoursFinancialRecords.utils";
-import type { GraduationRepository, GraduationScope, GraduationQuery, GraduationPlan, ExitExamRequest, GraduationSnapshot, GraduationPerson } from "@/types/graduation.types";
+import type { ExitExamCandidate, GraduationRepository, GraduationScope, GraduationQuery, GraduationPlan, ExitExamRequest, GraduationSnapshot, GraduationPerson } from "@/types/graduation.types";
 
 // JSON serialization converts only selected feature documents; user credentials are never projected.
 function serialize<T>(value: unknown): T {
@@ -25,6 +25,35 @@ const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$
 
 export class MongoGraduationRepository implements GraduationRepository {
   constructor(private readonly session: ClientSession | null = null) {}
+
+  async planningTerms() {
+    await connectToDatabase();
+    const terms = await Term.find().select("academicYear season termStart termEnd advisingDeadline").session(this.session).lean();
+    return terms.map(term => ({ id: String(term._id), academicYear: term.academicYear, season: term.season,
+      termStart: term.termStart.toISOString().slice(0, 10), termEnd: term.termEnd.toISOString().slice(0, 10), advisingDeadline: term.advisingDeadline.toISOString().slice(0, 10) }));
+  }
+  async exitCandidates(query: Pick<GraduationQuery, "page" | "search">, termId: string) {
+    await connectToDatabase();
+    const [result] = await User.aggregate<{ entries: ExitExamCandidate[]; total: { count: number }[] }>([
+      { $match: { role: "advisingStudent", accountStatus: "active", currentSemester: { $type: "number", $gte: 1 }, gpa: { $type: "number" },
+        ...(query.search ? { studentId: new RegExp(escapeRegex(query.search), "i") } : {}) } },
+      { $set: { failedCodes: { $setUnion: [{ $ifNull: ["$academicRecord.failed", []] }, []] } } },
+      { $match: { $expr: { $and: [{ $eq: [{ $size: "$failedCodes" }, 1] }, { $eq: [{ $mod: ["$currentSemester", 1] }, 0] }] } } },
+      { $lookup: { from: "courses", localField: "failedCodes", foreignField: "code", as: "failedCourse" } },
+      { $match: { "failedCourse.0": { $exists: true } } },
+      { $lookup: { from: "exit_exam_requests", let: { student: "$studentId", course: { $arrayElemAt: ["$failedCodes", 0] } }, pipeline: [
+        { $match: { term: oid(termId), status: { $in: ["pending", "approved"] }, $expr: { $and: [{ $eq: ["$studentId", "$$student"] }, { $eq: ["$courseCode", "$$course"] }] } } },
+        { $limit: 1 }, { $project: { _id: 1 } },
+      ], as: "existingExit" } },
+      { $match: { "existingExit.0": { $exists: false } } },
+      { $facet: {
+        entries: [{ $sort: { fullName: 1, studentId: 1 } }, { $skip: (query.page - 1) * GRADUATION_PAGE_SIZE }, { $limit: GRADUATION_PAGE_SIZE },
+          { $project: { _id: 0, studentId: 1, fullName: 1, courseCode: { $arrayElemAt: ["$failedCodes", 0] } } }],
+        total: [{ $count: "count" }],
+      } },
+    ]).session(this.session);
+    return { entries: result?.entries ?? [], total: result?.total[0]?.count ?? 0 };
+  }
 
   async transaction<T>(work: (store: MongoGraduationRepository) => Promise<T>): Promise<T> {
     await connectToDatabase();

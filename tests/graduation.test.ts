@@ -36,6 +36,15 @@ function validInput(): GraduationInput {
   return { studentId: student.studentId!, terms: [{ term: id(11), courses: ["A"] }, { term: id(12), courses: ["B"] }, { term: id(13), courses: ["C"] }], exitExamRequestId: null };
 }
 class MemoryStore implements GraduationRepository {
+  async planningTerms() { return structuredClone(this.data.terms); }
+  async exitCandidates(query: Pick<GraduationQuery, "page" | "search">, termId: string) {
+    const student = this.data.student;
+    const failed = [...new Set(student?.academicRecord.failed ?? [])];
+    const eligible = student && failed.length === 1 && this.data.courses.some(course => course.code === failed[0]) &&
+      !this.exitsData.some(request => request.studentId === student.studentId && request.courseCode === failed[0] && request.term === termId && ["pending", "approved"].includes(request.status)) &&
+      (!query.search || student.studentId.includes(query.search));
+    return { entries: eligible ? [{ studentId: student.studentId, fullName: student.fullName, courseCode: failed[0] }] : [], total: eligible ? 1 : 0 };
+  }
   data = fixture(); plansData: GraduationPlan[] = []; exitsData: ExitExamRequest[] = [];
   people = structuredClone([advisor, otherAdvisor, coordinator, student, otherStudent, admin]);
   async transaction<T>(work: (store: GraduationStore) => Promise<T>) { return work(this); }
@@ -347,6 +356,36 @@ test("HTTP: authentication, same origin, JSON/schema errors and private no-store
   assert.equal((await handlers(coordinator).getPlan(new Request("http://localhost"), plan.id)).status, 404);
   assert.equal((await handlers(advisor).listPlans(new Request("http://localhost?status=submitted&status=accepted"))).status, 400);
 });
+test("exit candidates load automatically with Advisor authorization, duplicate exclusion and configured windows", async () => {
+  const { service, store } = setup();
+  assert.equal((await service.exitCandidates(advisor, { page: 1 })).total, 1);
+  assert.equal((await service.exitCandidates(advisor, { page: 1, search: "123" })).total, 1);
+  assert.equal((await service.exitCandidates(advisor, { page: 1, search: "777" })).total, 0);
+  for (const actor of [coordinator, student, admin]) await assert.rejects(service.exitCandidates(actor, { page: 1 }), status(403));
+  const request = await service.createExit(advisor, { studentId: student.studentId!, courseCode: "C", reason: "No valid repeat placement" });
+  assert.equal((await service.exitCandidates(advisor, { page: 1 })).total, 0);
+  store.exitsData = [request];
+  assert.equal((await service.exitCandidates(advisor, { page: 1 })).total, 0);
+  store.exitsData[0].status = "rejected";
+  assert.equal((await service.exitCandidates(advisor, { page: 1 })).total, 1);
+  store.data.student!.academicRecord.failed = ["B", "C"];
+  assert.equal((await service.exitCandidates(advisor, { page: 1 })).total, 0);
+  store.data.terms.pop();
+  await assert.rejects(service.exitCandidates(advisor, { page: 1 }), status(422));
+});
+
+test("exit-candidate HTTP validates queries and rejects unauthenticated/other-role reads", async () => {
+  const { service } = setup();
+  const handler = (actor: GraduationActor | null) => createGraduationHandlers(async () => actor, service);
+  assert.equal((await handler(null).exitCandidates(new Request("http://localhost/api/exit-exam-requests/eligible-students"))).status, 401);
+  assert.equal((await handler(coordinator).exitCandidates(new Request("http://localhost/api/exit-exam-requests/eligible-students"))).status, 403);
+  assert.equal((await handler(advisor).exitCandidates(new Request("http://localhost/api/exit-exam-requests/eligible-students?page=0"))).status, 400);
+  const response = await handler(advisor).exitCandidates(new Request("http://localhost/api/exit-exam-requests/eligible-students?search=123"));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+  assert.equal((await response.json()).data.entries[0].courseCode, "C");
+});
+
 test("navigation preserves existing features and adds only the permitted graduation workspaces", () => {
   for (const role of ["advisor", "coordinator", "advisingStudent"] as const) assert.ok(navigationForRole(role, "/").links.some(link => /graduation/.test(link.href)));
   for (const role of ["normalStudent", "administrator"] as const) assert.ok(!navigationForRole(role, "/").links.some(link => /graduation|exit-exams/.test(link.href)));
