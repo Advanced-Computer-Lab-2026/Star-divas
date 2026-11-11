@@ -120,11 +120,11 @@ export default function ExitExamWorkspace({ mode, initialStudent = "", requestsO
         {selectedStudent && candidates && !candidates.entries.some(student => student.studentId === selectedStudent) && <div className="space-y-4 rounded-md border border-hairline p-4">{requestDetails}</div>}
         {!context && feedback?.action === "request" && feedback.phase === "success" && <SecondaryButton disabled aria-live="polite">Submitted</SecondaryButton>}
       </section>}
-      {showRequests && <><section className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" aria-label="Filter exit-exam requests">
+      {showRequests && <>{mode !== "student" && <section className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" aria-label="Filter exit-exam requests">
         <DropDown label="Request status" value={status} onChange={event => { setStatus(event.target.value); setPage(1); setData(null); }} options={[{ value: "", label: "All statuses" }, ...Object.entries(EXIT_EXAM_LABELS).map(([value, label]) => ({ value, label }))]} />
-      </section>
+      </section>}
       {!data && !error && <Alert>Loading exit-exam requests…</Alert>}
-      {data && <section id="exit-exam-requests" className="scroll-mt-40 space-y-4" aria-label="Exit-exam results"><p className="text-sm text-muted" role="status">{data.total} requests</p>
+      {data && <section id="exit-exam-requests" className="scroll-mt-40 space-y-4" aria-label="Exit-exam results">{mode !== "student" && <p className="text-sm text-muted" role="status">{data.total} requests</p>}
         {!data.entries.length ? <EmptyState>No exit-exam requests match this view.</EmptyState> : <ul className="space-y-4">{data.entries.map(request => <li key={request.id}><ExitExamCard request={request} coordinator={mode === "coordinator"} onDecision={() => setRefresh(value => value + 1)} /></li>)}</ul>}
         {data.totalPages > 1 && <nav className="flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-4" aria-label="Exit-exam pages">
           <SecondaryButton size="sm" disabled={page <= 1} onClick={() => { setPage(page - 1); setData(null); }}>Previous</SecondaryButton>

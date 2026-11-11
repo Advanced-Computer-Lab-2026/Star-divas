@@ -4,6 +4,8 @@ Requirements 103–115, Mazen, implemented on `Advisors` (10 November 2026). Thi
 
 ## Pages and workflow
 
+Student exit-exam cleanup (11 November): the student page omits the Request status dropdown and request-count line. Each request still displays its status and Coordinator response; existing history, ownership and staff filter/count behavior are preserved. Targeted ESLint/diff checks only.
+
 Inline student expansion (11 November): clicking an eligible exit-exam student expands their existing card with the failed-course details, published placements, explanation input and request action. Only one card opens at a time; clicking it again collapses it, and paging closes the active card. Disclosure buttons expose `aria-expanded`/`aria-controls`; loading/errors appear inside the expanded card. Direct contextual links for students no longer eligible still show the existing eligibility explanation. Targeted ESLint/diff checks only; browser assertions now locate the request form inside the selected student's expanded region.
 
 Separate active-request page (11 November): the Advisor Active requests button now navigates to `/advisor/exit-exams/requests`. That page shows existing requests, automatic status filtering and Coordinator responses, with a Request an exit exam link back. The original `/advisor/exit-exams` now contains only eligible-student browsing/search and the new-request form. The shared workspace skips opposite-view reads; Coordinator/student history/decision pages remain unchanged. This supersedes the earlier bottom-anchor action. Targeted ESLint/diff checks only, per the user's minimal-testing preference; browser assertions were updated without rerunning the full sweep.
