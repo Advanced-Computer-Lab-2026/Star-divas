@@ -11,14 +11,14 @@ if (apply && process.env.GRADUATION_FIXTURE_CONFIRM !== "graduation-planning") {
 
 const offeringSeasons = ["Winter", "Spring", "SummerRound1"];
 const courseDefinitions = [
-  { code: "GPLN 701", title: "Graduation test: Systems Foundations", creditHours: 3, offeringSeasons, prerequisites: [] },
+  { code: "GPLN 701", title: "Graduation test: Systems Foundations", creditHours: 3, offeringSeasons: ["Winter"], prerequisites: [] },
   { code: "GPLN 702", title: "Graduation test: Research Foundations", creditHours: 3, offeringSeasons, prerequisites: [] },
   { code: "GPLN 703", title: "Graduation test: Design Foundations", creditHours: 3, offeringSeasons, prerequisites: [] },
-  { code: "GPLN 704", title: "Graduation test: Project Foundations", creditHours: 4, offeringSeasons, prerequisites: [] },
+  { code: "GPLN 704", title: "Graduation test: Project Foundations", creditHours: 4, offeringSeasons: ["Winter"], prerequisites: [] },
   { code: "GPLN 801", title: "Graduation test: Systems Development", creditHours: 3, offeringSeasons, prerequisites: ["GPLN 701"] },
-  { code: "GPLN 802", title: "Graduation test: Research Development", creditHours: 3, offeringSeasons, prerequisites: ["GPLN 702"] },
+  { code: "GPLN 802", title: "Graduation test: Research Development", creditHours: 3, offeringSeasons: ["Spring"], prerequisites: ["GPLN 702"] },
   { code: "GPLN 803", title: "Graduation test: Design Development", creditHours: 4, offeringSeasons, prerequisites: ["GPLN 703"] },
-  { code: "GPLN 804", title: "Graduation test: Project Development", creditHours: 4, offeringSeasons, prerequisites: ["GPLN 704"] },
+  { code: "GPLN 804", title: "Graduation test: Project Development", creditHours: 4, offeringSeasons: ["Spring"], prerequisites: ["GPLN 704"] },
 ];
 const baseSeasons = {
   "CSEN 704": offeringSeasons,

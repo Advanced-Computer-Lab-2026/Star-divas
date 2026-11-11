@@ -128,11 +128,15 @@ export function plannedGraduationTerms(context: GraduationContext, input: { term
   });
 }
 
-/** Check credit capacity and prerequisite dates before applying a course selection. */
+/** Check published term availability, credit capacity and prerequisite dates before applying a selection. */
 export function graduationSelectionIssue(context: GraduationContext, assignments: Record<string, string>, courseCode: string, termId: string): string | null {
   const term = context.terms.find(item => item.id === termId);
   const course = context.courses.find(item => item.code === courseCode);
   if (!course || (termId && !term)) return "Choose a valid course and term.";
+  if (term && !course.availableTerms.includes(term.id)) {
+    const available = context.terms.filter(item => course.availableTerms.includes(item.id)).map(item => `${item.season} ${item.academicYear}`);
+    return `${courseCode} cannot be taken in ${term.season} ${term.academicYear}. ${available.length ? `Available terms: ${available.join(", ")}.` : "No published offering is available in this planning window."}`;
+  }
   if (term && (!course.creditHours || !Number.isFinite(course.creditHours))) return "Credit hours are unavailable for this course.";
   const used = context.courses.filter(item => item.code !== courseCode && assignments[item.code] === termId)
     .reduce((sum, item) => sum + (item.creditHours ?? 0), 0);
