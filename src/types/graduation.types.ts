@@ -40,10 +40,11 @@ export interface ExitExamRequest {
 }
 export interface GraduationQuery {
   page: number; status?: GraduationPlanStatus | RequestDecisionStatus;
-  advisorId?: string; studentId?: string; search?: string; fromDate?: string; toDate?: string;
+  advisorId?: string; advisorName?: string; studentId?: string; search?: string; fromDate?: string; toDate?: string;
 }
 export interface GraduationScope { advisorId?: string; studentId?: string; submittedOnly?: boolean; acceptedOnly?: boolean }
 export interface GraduationPage<T> { entries: T[]; total: number; page: number; totalPages: number }
+export interface ExitExamCandidate { studentId: string; fullName: string; email: string; major?: string; courseCode: string }
 export interface GraduationInput { studentId: string; terms: { term: string; courses: string[] }[]; exitExamRequestId: string | null }
 export interface GraduationUpdate extends Omit<GraduationInput, "studentId"> { version: number }
 export interface GraduationContext {
@@ -77,5 +78,7 @@ export interface GraduationStore {
   updateExit(request: ExitExamRequest, version: number): Promise<ExitExamRequest | null>;
 }
 export interface GraduationRepository extends GraduationStore {
+  planningTerms(): Promise<GraduationTerm[]>;
+  exitCandidates(query: Pick<GraduationQuery, "page" | "search">, termId: string): Promise<{ entries: ExitExamCandidate[]; total: number }>;
   transaction<T>(work: (store: GraduationStore) => Promise<T>): Promise<T>;
 }

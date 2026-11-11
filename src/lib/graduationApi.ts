@@ -4,7 +4,7 @@ import { DatabaseConfigurationError, DatabaseConnectionError } from "@/lib/db";
 import { isSameOriginMutation } from "@/lib/sameOrigin";
 import { GraduationError, type GraduationService } from "@/services/graduation.service";
 import type { GraduationActor } from "@/types/graduation.types";
-import { exitExamCreateSchema, exitExamDecisionSchema, exitExamQuerySchema, graduationContextSchema, graduationCreateSchema, graduationDecisionSchema, graduationIdSchema, graduationQuerySchema, graduationUpdateSchema, graduationVersionSchema } from "@/validators/graduation.validator";
+import { exitExamCandidateQuerySchema, exitExamCreateSchema, exitExamDecisionSchema, exitExamQuerySchema, graduationContextSchema, graduationCreateSchema, graduationDecisionSchema, graduationIdSchema, graduationQuerySchema, graduationUpdateSchema, graduationVersionSchema } from "@/validators/graduation.validator";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 function failure(error: unknown) {
@@ -33,6 +33,7 @@ export function createGraduationHandlers(getActor: (request: Request) => Promise
     return Object.fromEntries(params);
   };
   return {
+    exitCandidates: (request: Request) => handle(request, actor => service.exitCandidates(actor, exitExamCandidateQuerySchema.parse(query(request)))),
     listPlans: (request: Request) => handle(request, actor => service.listPlans(actor, graduationQuerySchema.parse(query(request)))),
     context: (request: Request) => handle(request, actor => service.context(actor, graduationContextSchema.parse(query(request)).studentId)),
     getPlan: (request: Request, id: string) => handle(request, actor => service.getPlan(actor, graduationIdSchema.parse(id))),

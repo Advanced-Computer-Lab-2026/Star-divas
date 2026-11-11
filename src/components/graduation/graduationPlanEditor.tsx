@@ -157,11 +157,12 @@ export default function GraduationPlanEditor({ id, initialStudent = "", studentV
           {!context.courses.length ? <EmptyState>No remaining courses are recorded.</EmptyState> : <div className="space-y-4">{context.courses.map(course => <div key={course.code} className="grid gap-4 rounded-md border border-hairline p-4 md:grid-cols-2">
             <div><h3 className="text-sm font-medium">{course.code} · {course.title}</h3><p className="mt-1 text-sm text-muted">{course.creditHours ?? "Unknown"} credit hours</p>
               <p className="mt-1 text-sm text-muted">Prerequisites: {course.prerequisites.join(", ") || "None"}</p>
+              {course.availableTerms.length > 0 && <p className="mt-1 text-sm text-muted">Available terms: {dropdownTerms.filter(term => course.availableTerms.includes(term.id)).map(term => `${term.season} ${term.academicYear}`).join("; ")}</p>}
               {!course.availableTerms.length && <p className="mt-1 text-sm text-muted">No published offering in this planning window.</p>}</div>
             {editable ? <DropDown label={`Term for ${course.code}`} disabled={busy || selectedExit?.courseCode === course.code} value={assignments[course.code] || ""} onChange={event => selectTerm(course.code, event.target.value)}
               pinnedValues={["", ...dropdownTerms.map(term => term.id)]}
               error={selectionNotice?.code === course.code ? selectionNotice.message : undefined}
-              options={[{ value: "", label: selectedExit?.courseCode === course.code ? "Approved exit exam" : "Unassigned" }, ...dropdownTerms.map(term => ({ value: term.id, label: `${term.season} ${term.academicYear}`, disabled: !course.availableTerms.includes(term.id) }))]} /> :
+              options={[{ value: "", label: selectedExit?.courseCode === course.code ? "Approved exit exam" : "Unassigned" }, ...dropdownTerms.map(term => ({ value: term.id, label: `${term.season} ${term.academicYear}` }))]} /> :
               <p className="text-sm text-body">{selectedExit?.courseCode === course.code ? "Approved exit exam" : (() => { const term = context.terms.find(item => item.id === assignments[course.code]); return term ? `${term.season} ${term.academicYear}` : "Unassigned"; })()}</p>}
           </div>)}</div>}
         </section>
