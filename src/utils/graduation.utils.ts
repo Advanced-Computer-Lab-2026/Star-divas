@@ -13,7 +13,7 @@ export function standardGraduationHours(semester: number, probation: boolean): n
 }
 
 /** The next occurrence of each of the three seasons; configured gaps are never skipped. */
-export function graduationWindow(snapshot: GraduationSnapshot, now: Date, startId?: string) {
+export function graduationWindow(snapshot: Pick<GraduationSnapshot, "terms">, now: Date, startId?: string) {
   const today = cairoDateString(now);
   const sorted = [...snapshot.terms].sort((a, b) => a.termStart.localeCompare(b.termStart));
   const first = startId ? sorted.find(term => term.id === startId) : sorted.find(term => term.advisingDeadline >= today && term.termEnd >= today);
