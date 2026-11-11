@@ -182,9 +182,9 @@ export async function verifyGraduationBrowser(fixture: Fixture) {
     const eligibleStudents = advisor.getByRole("region", { name: "Eligible students", exact: true });
     await eligibleStudents.getByRole("button").first().waitFor();
     await inspect(advisor, "eligible-exit-students");
-    const eligibleSearch = advisor.getByLabel("Search eligible students by ID", { exact: true });
+    const eligibleSearch = advisor.getByLabel("Search eligible students", { exact: true });
     await eligibleSearch.fill("no-match");
-    await advisor.getByText(/No eligible students match this ID/).waitFor();
+    await advisor.getByText(/No eligible students match your search/).waitFor();
     await eligibleSearch.fill(fixture.studentId.slice(-3));
     await eligibleStudents.getByRole("button", { name: new RegExp(fixture.studentId) }).click();
     assert.equal(await eligibleStudents.getByRole("button", { name: new RegExp(fixture.studentId) }).getAttribute("aria-expanded"), "true");
