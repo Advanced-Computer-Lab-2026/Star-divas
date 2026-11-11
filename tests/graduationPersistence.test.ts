@@ -78,6 +78,8 @@ test("graduation: MongoDB persistence, races, filtered visibility and optional p
     const first = await service.exitCandidates(actor(0), { page: 1 });
     assert.equal(first.total, 2);
     assert.equal((await service.exitCandidates(actor(0), { page: 1, search: people[3].studentId!.slice(-3) })).total, 1);
+    assert.equal((await service.exitCandidates(actor(0), { page: 1, search: people[3].fullName.toUpperCase() })).total, 1);
+    assert.equal((await service.exitCandidates(actor(0), { page: 1, search: people[3].email.toUpperCase() })).total, 1);
     assert.equal((await service.exitCandidates(actor(0), { page: 1, search: ".*" })).total, 0);
     for (const index of [2, 3, 5, 6]) await assert.rejects(service.exitCandidates(actor(index), { page: 1 }));
     await User.updateOne({ _id: ids[4] }, { $set: { "academicRecord.failed": ["CSEN 702", "CSEN 703"] } });

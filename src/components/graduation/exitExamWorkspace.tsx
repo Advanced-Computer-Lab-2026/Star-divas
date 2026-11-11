@@ -30,7 +30,8 @@ export default function ExitExamWorkspace({ mode, initialStudent = "", requestsO
   const [context, setContext] = useState<GraduationContext | null>(null);
   const [reason, setReason] = useState("");
   const [status, setStatus] = useState("");
-  const query = new URLSearchParams({ ...(status ? { status } : {}), ...(mode === "advisor" && studentId.trim() ? { search: studentId.trim() } : {}) }).toString();
+  const [advisorName, setAdvisorName] = useState("");
+  const query = new URLSearchParams({ ...(status ? { status } : {}), ...(mode !== "student" && studentId.trim() ? { search: studentId.trim() } : {}), ...(mode === "coordinator" && advisorName.trim() ? { advisorName: advisorName.trim() } : {}) }).toString();
   const [data, setData] = useState<GraduationPage<ExitExamRequest> | null>(null);
   const [page, setPage] = useState(1);
   const [error, setError] = useState("");
@@ -63,7 +64,7 @@ export default function ExitExamWorkspace({ mode, initialStudent = "", requestsO
       .then(result => { if (!controller.signal.aborted) { setData(result); setError(""); } })
       .catch(reason => { if (!controller.signal.aborted) setError(reason.message); }), 250);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [showRequests, query, page, refresh, studentId, status]);
+  }, [showRequests, query, page, refresh, studentId, status, advisorName]);
   async function requestExit(event: FormEvent) {
     event.preventDefault(); if (!context || context.failedCourseCodes.length !== 1) return;
     setBusy(true); setError(""); setMessage(""); setFeedback({ action: "request", phase: "pending" });
@@ -96,14 +97,14 @@ export default function ExitExamWorkspace({ mode, initialStudent = "", requestsO
       {error && <Alert tone="error"><p>{error}</p><SecondaryButton size="sm" className="mt-3" onClick={() => setRefresh(value => value + 1)}>Retry</SecondaryButton></Alert>}
       {message && <Alert tone="success">{message}</Alert>}
       {showRequestForm && <section className="space-y-4" aria-labelledby="new-exit-heading"><SectionHeading id="new-exit-heading" title="Request an exit exam" />
-        <TextField label="Search eligible students by ID" placeholder="64-12345" maxLength={100} value={studentId} disabled={busy} onChange={event => {
+        <TextField label="Search eligible students" placeholder="Student ID, name or GUC email" maxLength={100} value={studentId} disabled={busy} onChange={event => {
           setStudentId(event.target.value); setContext(null); setSelectedStudent(""); setReason(""); setCandidatePage(1); setCandidates(null); setCandidateError(""); setEligibilityError(""); setPage(1); setData(null);
         }} />
         {candidateError && <Alert tone="error"><p>{candidateError}</p><SecondaryButton size="sm" className="mt-3" onClick={() => setRefresh(value => value + 1)}>Retry eligible students</SecondaryButton></Alert>}
         {!candidates && !candidateError && <p className="text-sm text-muted" role="status">Loading eligible students…</p>}
         {candidates && <section className="space-y-4" aria-label="Eligible students">
           <p className="text-sm text-muted" role="status">{candidates.total} eligible {candidates.total === 1 ? "student" : "students"}</p>
-          {!candidates.entries.length ? <EmptyState>No eligible students match this ID. Students need one remaining failed course and no pending or approved request for it in this planning window.</EmptyState> : <ul className="space-y-3">{candidates.entries.map(student => <li key={student.studentId} className="rounded-md border border-hairline bg-canvas">
+          {!candidates.entries.length ? <EmptyState>No eligible students match your search. Students need one remaining failed course and no pending or approved request for it in this planning window.</EmptyState> : <ul className="space-y-3">{candidates.entries.map(student => <li key={student.studentId} className="rounded-md border border-hairline bg-canvas">
             <button type="button" className="block w-full space-y-1 rounded-md p-4 text-left text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info-border disabled:cursor-not-allowed disabled:text-muted" disabled={busy} aria-expanded={selectedStudent === student.studentId} aria-controls={`exit-student-${student.studentId}`} onClick={() => { setSelectedStudent(selectedStudent === student.studentId ? "" : student.studentId); setContext(null); setReason(""); setError(""); setEligibilityError(""); }}>
               <span className="block text-title-md">{student.fullName} · {student.studentId}</span>
               <span className="block break-words text-sm text-muted">{student.email}{student.major ? ` · ${student.major}` : ""}</span>
@@ -121,6 +122,8 @@ export default function ExitExamWorkspace({ mode, initialStudent = "", requestsO
         {!context && feedback?.action === "request" && feedback.phase === "success" && <SecondaryButton disabled aria-live="polite">Submitted</SecondaryButton>}
       </section>}
       {showRequests && <>{mode !== "student" && <section className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" aria-label="Filter exit-exam requests">
+        <TextField label="Search students" placeholder="Student ID, name or GUC email" maxLength={100} value={studentId} onChange={event => { setStudentId(event.target.value); setPage(1); setData(null); setError(""); }} />
+        {mode === "coordinator" && <TextField label="Search Advisor name" placeholder="Advisor name" maxLength={100} value={advisorName} onChange={event => { setAdvisorName(event.target.value); setPage(1); setData(null); setError(""); }} />}
         <DropDown label="Request status" value={status} onChange={event => { setStatus(event.target.value); setPage(1); setData(null); }} options={[{ value: "", label: "All statuses" }, ...Object.entries(EXIT_EXAM_LABELS).map(([value, label]) => ({ value, label }))]} />
       </section>}
       {!data && !error && <Alert>Loading exit-exam requests…</Alert>}

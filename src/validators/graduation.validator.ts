@@ -35,5 +35,5 @@ export const exitExamCandidateQuerySchema = z.object({ page: queryShape.page, se
 const datesInOrder = (value: { fromDate?: string; toDate?: string }) => !value.fromDate || !value.toDate || value.fromDate <= value.toDate;
 export const graduationQuerySchema = z.object({ ...queryShape, status: z.enum(GRADUATION_PLAN_STATUSES).optional() }).strict()
   .refine(datesInOrder, "Start date must be on or before end date.");
-export const exitExamQuerySchema = z.object({ ...queryShape, status: z.enum(REQUEST_DECISION_STATUSES).optional() }).strict()
+export const exitExamQuerySchema = z.object({ ...queryShape, advisorName: z.string().trim().max(100).optional(), status: z.enum(REQUEST_DECISION_STATUSES).optional() }).strict()
   .refine(datesInOrder, "Start date must be on or before end date.");

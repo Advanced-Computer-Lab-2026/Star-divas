@@ -40,7 +40,7 @@ export interface ExitExamRequest {
 }
 export interface GraduationQuery {
   page: number; status?: GraduationPlanStatus | RequestDecisionStatus;
-  advisorId?: string; studentId?: string; search?: string; fromDate?: string; toDate?: string;
+  advisorId?: string; advisorName?: string; studentId?: string; search?: string; fromDate?: string; toDate?: string;
 }
 export interface GraduationScope { advisorId?: string; studentId?: string; submittedOnly?: boolean; acceptedOnly?: boolean }
 export interface GraduationPage<T> { entries: T[]; total: number; page: number; totalPages: number }

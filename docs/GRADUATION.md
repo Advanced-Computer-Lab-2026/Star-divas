@@ -4,6 +4,14 @@ Requirements 103–115, Mazen, implemented on `Advisors` (10 November 2026). Thi
 
 ## Pages and workflow
 
+Separate Advisor search (11 November): Coordinator exit requests now have two inputs: Search students (ID/name/email) and Search Advisor name. Both update automatically and combine with each other/status. Exit-list query validation accepts the dedicated `advisorName` parameter; only the server-created Coordinator scope applies it, as a separate literal name match. The shared student field no longer matches Advisor names. Targeted ESLint/diff checks only.
+
+Coordinator Advisor-name search (11 November): Coordinator exit-request searches now include partial, case-insensitive literal Advisor names in addition to student ID/name/email. This is enabled only for the Coordinator's existing server-created request scope; Advisors retain student-only matching and private ownership. The label/placeholder reflects the extra search option. Targeted ESLint/diff checks only.
+
+Active-request student search (11 November): Advisor Active requests and Coordinator exit-exam requests now search automatically by partial student ID, name or GUC email, combined with the existing status filter. The repository reuses literal student matching with unchanged Advisor ownership/Coordinator/student scopes; graduation-plan search is unaffected. Student self-view still has no search/status-filter controls. Targeted ESLint/diff checks only.
+
+Exit-candidate search expansion (11 November): Advisor eligible-student search now automatically matches student ID, name or GUC email using escaped, case-insensitive partial matching. The input label/placeholder and empty message reflect these options; all eligibility exclusions and pagination remain intact. Persistence assertions and browser locators updated. Targeted ESLint/diff checks only, per the user's minimal-testing preference.
+
 Student exit-exam cleanup (11 November): the student page omits the Request status dropdown and request-count line. Each request still displays its status and Coordinator response; existing history, ownership and staff filter/count behavior are preserved. Targeted ESLint/diff checks only.
 
 Inline student expansion (11 November): clicking an eligible exit-exam student expands their existing card with the failed-course details, published placements, explanation input and request action. Only one card opens at a time; clicking it again collapses it, and paging closes the active card. Disclosure buttons expose `aria-expanded`/`aria-controls`; loading/errors appear inside the expanded card. Direct contextual links for students no longer eligible still show the existing eligibility explanation. Targeted ESLint/diff checks only; browser assertions now locate the request form inside the selected student's expanded region.
