@@ -174,7 +174,7 @@ test("103: standard/approved limits are recomputed, termHours from the client is
 
 test("credit selections allow exact limits, avoid counting the current course twice and release hours when moved", () => {
   const context = graduationContext(fixture(), now);
-  context.courses.forEach(course => { course.prerequisites = []; });
+  context.courses.forEach(course => { course.prerequisites = []; course.availableTerms = context.terms.map(term => term.id); });
   context.courses[0].creditHours = 18;
   context.courses[1].creditHours = 10;
   const full = { A: id(11), B: id(11) };
@@ -199,6 +199,7 @@ test("prerequisite selections require an assigned earlier term, using dates rath
 test("prerequisite edits cannot invalidate a placed dependent, and failed or unknown prerequisites are not passed", () => {
   const snapshot = fixture();
   const context = graduationContext(snapshot, now);
+  context.courses.forEach(course => { course.availableTerms = context.terms.map(term => term.id); });
   const assignments = { A: id(11), B: id(12) };
   assert.match(graduationSelectionIssue(context, assignments, "A", "")!, /Choose a term for A first/);
   assert.match(graduationSelectionIssue(context, assignments, "A", id(13))!, /Cannot take B/);
@@ -207,6 +208,17 @@ test("prerequisite edits cannot invalidate a placed dependent, and failed or unk
   assert.match(graduationSelectionIssue(graduationContext(snapshot, now), {}, "A", id(11))!, /PRE to be completed first/);
   context.courses[0].prerequisites = ["UNKNOWN"];
   assert.match(graduationSelectionIssue(context, {}, "A", id(11))!, /UNKNOWN to be completed first/);
+});
+
+test("course selections reject unavailable terms and explain published alternatives", () => {
+  const snapshot = fixture();
+  snapshot.published = snapshot.published.filter(offering => !(offering.courseCode === "B" && offering.term === id(11)));
+  const context = graduationContext(snapshot, now);
+  assert.match(graduationSelectionIssue(context, { A: id(11) }, "B", id(11))!, /B cannot be taken in Winter 2026\/2027.*Available terms: Spring 2026\/2027/);
+  assert.equal(graduationSelectionIssue(context, { A: id(11) }, "B", id(12)), null);
+  context.courses[1].availableTerms = [];
+  assert.match(graduationSelectionIssue(context, {}, "B", id(12))!, /No published offering is available/);
+  assert.equal(graduationSelectionIssue(context, {}, "B", ""), null);
 });
 
 test("credit selections honor the applicable approved limit and reject over-limit draft writes without changing the saved plan", async () => {
