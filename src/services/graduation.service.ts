@@ -1,6 +1,6 @@
 import { GRADUATION_PAGE_SIZE } from "@/constants/graduation";
 import type { ExitExamRequest, GraduationActor, GraduationContext, GraduationInput, GraduationPlan, GraduationQuery, GraduationRepository, GraduationSnapshot, GraduationStore, GraduationUpdate } from "@/types/graduation.types";
-import { graduationContext, graduationIssues, plannedGraduationTerms, remainingGraduationCodes } from "@/utils/graduation.utils";
+import { graduationContext, graduationIssues, graduationWindow, plannedGraduationTerms, remainingGraduationCodes } from "@/utils/graduation.utils";
 
 export class GraduationError extends Error {
   constructor(message: string, public readonly status: number, public readonly issues: string[] = []) { super(message); this.name = "GraduationError"; }
@@ -163,6 +163,13 @@ export class GraduationService {
       if (!result) throw stale();
       return result;
     });
+  }
+  async exitCandidates(actor: GraduationActor | null, query: Pick<GraduationQuery, "page" | "search">) {
+    await this.actor(actor, this.repository, ["advisor"]);
+    const window = graduationWindow({ terms: await this.repository.planningTerms() }, this.now());
+    if (window.issues.length || window.terms.length !== 3) throw new GraduationError("Configure the next three terms before requesting an exit exam.", 422, window.issues);
+    const result = await this.repository.exitCandidates(query, window.terms[0].id);
+    return { ...result, page: query.page, totalPages: Math.max(1, Math.ceil(result.total / GRADUATION_PAGE_SIZE)) };
   }
   async listExits(actor: GraduationActor | null, query: GraduationQuery) {
     const live = await this.actor(actor, this.repository);

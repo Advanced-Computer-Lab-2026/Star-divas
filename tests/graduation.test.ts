@@ -36,6 +36,15 @@ function validInput(): GraduationInput {
   return { studentId: student.studentId!, terms: [{ term: id(11), courses: ["A"] }, { term: id(12), courses: ["B"] }, { term: id(13), courses: ["C"] }], exitExamRequestId: null };
 }
 class MemoryStore implements GraduationRepository {
+  async planningTerms() { return structuredClone(this.data.terms); }
+  async exitCandidates(query: Pick<GraduationQuery, "page" | "search">, termId: string) {
+    const student = this.data.student;
+    const failed = [...new Set(student?.academicRecord.failed ?? [])];
+    const eligible = student && failed.length === 1 && this.data.courses.some(course => course.code === failed[0]) &&
+      !this.exitsData.some(request => request.studentId === student.studentId && request.courseCode === failed[0] && request.term === termId && ["pending", "approved"].includes(request.status)) &&
+      (!query.search || student.studentId.includes(query.search));
+    return { entries: eligible ? [{ studentId: student.studentId, fullName: student.fullName, email: this.people.find(person => person.studentId === student.studentId)?.email ?? "", courseCode: failed[0] }] : [], total: eligible ? 1 : 0 };
+  }
   data = fixture(); plansData: GraduationPlan[] = []; exitsData: ExitExamRequest[] = [];
   people = structuredClone([advisor, otherAdvisor, coordinator, student, otherStudent, admin]);
   async transaction<T>(work: (store: GraduationStore) => Promise<T>) { return work(this); }
@@ -165,7 +174,7 @@ test("103: standard/approved limits are recomputed, termHours from the client is
 
 test("credit selections allow exact limits, avoid counting the current course twice and release hours when moved", () => {
   const context = graduationContext(fixture(), now);
-  context.courses.forEach(course => { course.prerequisites = []; });
+  context.courses.forEach(course => { course.prerequisites = []; course.availableTerms = context.terms.map(term => term.id); });
   context.courses[0].creditHours = 18;
   context.courses[1].creditHours = 10;
   const full = { A: id(11), B: id(11) };
@@ -190,6 +199,7 @@ test("prerequisite selections require an assigned earlier term, using dates rath
 test("prerequisite edits cannot invalidate a placed dependent, and failed or unknown prerequisites are not passed", () => {
   const snapshot = fixture();
   const context = graduationContext(snapshot, now);
+  context.courses.forEach(course => { course.availableTerms = context.terms.map(term => term.id); });
   const assignments = { A: id(11), B: id(12) };
   assert.match(graduationSelectionIssue(context, assignments, "A", "")!, /Choose a term for A first/);
   assert.match(graduationSelectionIssue(context, assignments, "A", id(13))!, /Cannot take B/);
@@ -198,6 +208,17 @@ test("prerequisite edits cannot invalidate a placed dependent, and failed or unk
   assert.match(graduationSelectionIssue(graduationContext(snapshot, now), {}, "A", id(11))!, /PRE to be completed first/);
   context.courses[0].prerequisites = ["UNKNOWN"];
   assert.match(graduationSelectionIssue(context, {}, "A", id(11))!, /UNKNOWN to be completed first/);
+});
+
+test("course selections reject unavailable terms and explain published alternatives", () => {
+  const snapshot = fixture();
+  snapshot.published = snapshot.published.filter(offering => !(offering.courseCode === "B" && offering.term === id(11)));
+  const context = graduationContext(snapshot, now);
+  assert.match(graduationSelectionIssue(context, { A: id(11) }, "B", id(11))!, /B cannot be taken in Winter 2026\/2027.*Available terms: Spring 2026\/2027/);
+  assert.equal(graduationSelectionIssue(context, { A: id(11) }, "B", id(12)), null);
+  context.courses[1].availableTerms = [];
+  assert.match(graduationSelectionIssue(context, {}, "B", id(12))!, /No published offering is available/);
+  assert.equal(graduationSelectionIssue(context, {}, "B", ""), null);
 });
 
 test("credit selections honor the applicable approved limit and reject over-limit draft writes without changing the saved plan", async () => {
@@ -347,6 +368,36 @@ test("HTTP: authentication, same origin, JSON/schema errors and private no-store
   assert.equal((await handlers(coordinator).getPlan(new Request("http://localhost"), plan.id)).status, 404);
   assert.equal((await handlers(advisor).listPlans(new Request("http://localhost?status=submitted&status=accepted"))).status, 400);
 });
+test("exit candidates load automatically with Advisor authorization, duplicate exclusion and configured windows", async () => {
+  const { service, store } = setup();
+  assert.equal((await service.exitCandidates(advisor, { page: 1 })).total, 1);
+  assert.equal((await service.exitCandidates(advisor, { page: 1, search: "123" })).total, 1);
+  assert.equal((await service.exitCandidates(advisor, { page: 1, search: "777" })).total, 0);
+  for (const actor of [coordinator, student, admin]) await assert.rejects(service.exitCandidates(actor, { page: 1 }), status(403));
+  const request = await service.createExit(advisor, { studentId: student.studentId!, courseCode: "C", reason: "No valid repeat placement" });
+  assert.equal((await service.exitCandidates(advisor, { page: 1 })).total, 0);
+  store.exitsData = [request];
+  assert.equal((await service.exitCandidates(advisor, { page: 1 })).total, 0);
+  store.exitsData[0].status = "rejected";
+  assert.equal((await service.exitCandidates(advisor, { page: 1 })).total, 1);
+  store.data.student!.academicRecord.failed = ["B", "C"];
+  assert.equal((await service.exitCandidates(advisor, { page: 1 })).total, 0);
+  store.data.terms.pop();
+  await assert.rejects(service.exitCandidates(advisor, { page: 1 }), status(422));
+});
+
+test("exit-candidate HTTP validates queries and rejects unauthenticated/other-role reads", async () => {
+  const { service } = setup();
+  const handler = (actor: GraduationActor | null) => createGraduationHandlers(async () => actor, service);
+  assert.equal((await handler(null).exitCandidates(new Request("http://localhost/api/exit-exam-requests/eligible-students"))).status, 401);
+  assert.equal((await handler(coordinator).exitCandidates(new Request("http://localhost/api/exit-exam-requests/eligible-students"))).status, 403);
+  assert.equal((await handler(advisor).exitCandidates(new Request("http://localhost/api/exit-exam-requests/eligible-students?page=0"))).status, 400);
+  const response = await handler(advisor).exitCandidates(new Request("http://localhost/api/exit-exam-requests/eligible-students?search=123"));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+  assert.equal((await response.json()).data.entries[0].courseCode, "C");
+});
+
 test("navigation preserves existing features and adds only the permitted graduation workspaces", () => {
   for (const role of ["advisor", "coordinator", "advisingStudent"] as const) assert.ok(navigationForRole(role, "/").links.some(link => /graduation/.test(link.href)));
   for (const role of ["normalStudent", "administrator"] as const) assert.ok(!navigationForRole(role, "/").links.some(link => /graduation|exit-exams/.test(link.href)));

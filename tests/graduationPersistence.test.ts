@@ -74,6 +74,32 @@ test("graduation: MongoDB persistence, races, filtered visibility and optional p
   const service = new GraduationService(new MongoGraduationRepository(), () => new Date("2026-11-10T12:00:00Z"));
   const input: GraduationInput = { studentId: people[3].studentId!, terms: codes.map((code, index) => ({ term: String(termIds[index]), courses: [code] })), exitExamRequestId: null };
 
+  await t.test("eligible exit students are filtered before pagination and update after request decisions", async () => {
+    const first = await service.exitCandidates(actor(0), { page: 1 });
+    assert.equal(first.total, 2);
+    assert.equal((await service.exitCandidates(actor(0), { page: 1, search: people[3].studentId!.slice(-3) })).total, 1);
+    assert.equal((await service.exitCandidates(actor(0), { page: 1, search: people[3].fullName.toUpperCase() })).total, 1);
+    assert.equal((await service.exitCandidates(actor(0), { page: 1, search: people[3].email.toUpperCase() })).total, 1);
+    assert.equal((await service.exitCandidates(actor(0), { page: 1, search: ".*" })).total, 0);
+    for (const index of [2, 3, 5, 6]) await assert.rejects(service.exitCandidates(actor(index), { page: 1 }));
+    await User.updateOne({ _id: ids[4] }, { $set: { "academicRecord.failed": ["CSEN 702", "CSEN 703"] } });
+    assert.equal((await service.exitCandidates(actor(0), { page: 1 })).total, 1);
+    await User.updateOne({ _id: ids[4] }, { $set: { "academicRecord.failed": ["CSEN 703", "CSEN 703"] } });
+    assert.equal((await service.exitCandidates(actor(0), { page: 1 })).total, 2);
+    await User.updateOne({ _id: ids[4] }, { $set: { accountStatus: "inactive" } });
+    assert.equal((await service.exitCandidates(actor(0), { page: 1 })).total, 1);
+    await User.updateOne({ _id: ids[4] }, { $set: { accountStatus: "active", "academicRecord.failed": ["UNKNOWN"] } });
+    assert.equal((await service.exitCandidates(actor(0), { page: 1 })).total, 1);
+    await User.updateOne({ _id: ids[4] }, { $set: { "academicRecord.failed": ["CSEN 703"] } });
+    const request = await service.createExit(actor(0), { studentId: input.studentId, courseCode: "CSEN 703", reason: "No valid repeat placement before graduation" });
+    assert.equal((await service.exitCandidates(actor(0), { page: 1 })).total, 1);
+    await service.decideExit(actor(2), request.id, { version: request.version, decision: "rejected", note: "Use a valid term" });
+    assert.equal((await service.exitCandidates(actor(0), { page: 1 })).total, 2);
+    const next = await service.createExit(actor(0), { studentId: input.studentId, courseCode: "CSEN 703", reason: "No valid repeat placement before graduation" });
+    await service.decideExit(actor(2), next.id, { version: next.version, decision: "approved", note: "Approval for this window" });
+    assert.equal((await service.exitCandidates(actor(0), { page: 1 })).total, 1);
+    await ExitExamRequestModel.deleteMany({});
+  });
   await t.test("one-plan unique index prevents simultaneous creation by two Advisors", async () => {
     const results = await Promise.allSettled([service.createPlan(actor(0), input), service.createPlan(actor(1), input)]);
     assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
@@ -161,6 +187,10 @@ test("graduation: MongoDB persistence, races, filtered visibility and optional p
     assert.equal((await service.listPlans(actor(2), { page: 1 })).entries.length, 20);
     const second = await service.listPlans(actor(2), { page: 2 });
     assert.equal(second.entries.length, 2); assert.equal(second.total, 22); assert.equal(second.totalPages, 2);
+    const eligibleFirst = await service.exitCandidates(actor(0), { page: 1, search: "98-91" });
+    const eligibleSecond = await service.exitCandidates(actor(0), { page: 2, search: "98-91" });
+    assert.equal(eligibleFirst.total, 22); assert.equal(eligibleFirst.entries.length, 20); assert.equal(eligibleSecond.entries.length, 2);
+    assert.equal(new Set([...eligibleFirst.entries, ...eligibleSecond.entries].map(student => student.studentId)).size, 22);
     await GraduationPlanModel.deleteMany({});
   });
   const creditStudentId = "98-90207";
