@@ -171,6 +171,8 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 11 Nov 2026: Removed the Request status filter and request-count text from the student exit-exam view in `exitExamWorkspace.tsx`, as requested. Individual request status badges, Coordinator responses, pagination/history and staff filters/counts remain unchanged. Updated `docs/GRADUATION.md`. Minimal verification: targeted ESLint/diff checks only; no full tests/build/browser sweep.
+
 - 11 Nov 2026: Exit-exam eligible-student cards now expand in place when clicked, revealing loading/error feedback, failed-course/placement details, explanation input and Submit inside the same bordered rectangle. Clicking again collapses it; opening another card or changing pages closes the previous one. `exitExamWorkspace.tsx` uses accessible disclosure buttons/controlled regions and retains direct-link eligibility feedback for unavailable candidates. Updated browser assertions and `docs/GRADUATION.md`. Minimal verification: targeted ESLint/diff checks; no full suite/build/browser rerun.
 
 - 11 Nov 2026: Corrected Active requests to open a separate Advisor page at `/advisor/exit-exams/requests`, rather than a bottom anchor. `exitExamWorkspace.tsx` now separates the Advisor's eligible-student/request form from request history/status filters, with links between the two pages and no unnecessary history/candidate reads on the opposite page. Coordinator/student request views remain on their existing pages. Updated browser navigation assertions and `docs/GRADUATION.md`. Minimal verification: targeted ESLint/diff checks; no full suite/build/browser rerun.
