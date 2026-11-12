@@ -1,4 +1,5 @@
 import "server-only";
+import { studentNotificationRepository } from "./studentNotification.repository";
 import { Types, type ClientSession } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { User } from "@/models/User";
@@ -54,6 +55,8 @@ class MongoPaymentStore implements PaymentStore {
     await FinancialRecord.create([{ _id: new Types.ObjectId(input.id), studentId: input.studentId, extraHoursRequestId: new Types.ObjectId(input.requestId),
       term: new Types.ObjectId(input.term), recordType: "payment", amount: input.amount, currency: "EGP", settlementOption: input.method,
       status: input.status, referenceNumber: input.reference, resultingWalletBalance: input.resultingBalance, createdAt: input.now, updatedAt: input.now }], { session: this.session });
+    await studentNotificationRepository.publish({ studentId: input.studentId, entityId: input.id,
+      event: input.status === "paid" ? "paymentPaid" : input.status === "cancelled" ? "paymentCancelled" : "paymentFailed" }, this.session);
   }
   async settle(id: string, recordId: string, method: "wallet" | "gateway", now: Date) {
     const result = await (await this.database()).collection("extra_hours_requests").updateOne({ _id: new Types.ObjectId(id), coordinatorDecision: "approved",
@@ -145,6 +148,7 @@ class MongoPaymentStore implements PaymentStore {
       referenceNumber: input.reference, installmentPeriod: input.installment.label, installmentId: new Types.ObjectId(input.installment.id),
       installmentDueAt: new Date(input.installment.dueAt), installmentVersion: input.installment.version, confirmedAt: input.now,
       resultingWalletBalance: null, createdAt: input.now, updatedAt: input.now }], { session: this.session });
+    await studentNotificationRepository.publish({ studentId: input.studentId, entityId: input.id, event: "chargeDeferred" }, this.session);
   }
   async defer(requestId: string, recordId: string, version: number, now: Date) {
     const result = await (await this.database()).collection("extra_hours_requests").updateOne({ _id: new Types.ObjectId(requestId), coordinatorDecision: "approved",
@@ -174,6 +178,7 @@ export class ExtraHoursPaymentRepository implements PaymentRepository {
       if (!indexes.some(index => index.unique && !index.partialFilterExpression && !index.sparse && index.key.referenceNumber === 1 && Object.keys(index.key).length === 1) ||
           !attemptIndexes.some(index => index.unique && index.key.orderId === 1 && index.partialFilterExpression)) throw new Error("Missing indexes.");
     } catch { throw new ExtraHoursPaymentError("unavailable", "Payment storage is not configured. Contact university administration."); }
+    await studentNotificationRepository.prepare();
     const session = await connection.startSession();
     try { return await session.withTransaction(() => work(new MongoPaymentStore(session))); }
     finally { await session.endSession(); }

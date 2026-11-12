@@ -460,6 +460,8 @@ export class ScheduleSlotAssignmentRepository {
     }
 
     const termObjectId = new Types.ObjectId(input.termId);
+    const { studentNotificationRepository } = await import("./studentNotification.repository");
+    await studentNotificationRepository.prepare();
     const session = await mongoose.startSession();
 
     try {
@@ -495,6 +497,8 @@ export class ScheduleSlotAssignmentRepository {
           { session }
         ).exec();
 
+        await studentNotificationRepository.publish({ studentId: input.studentId,
+          entityId: String(schedule._id), event: "scheduleReady", revision: schedule.version }, session);
         return schedule;
       });
 
@@ -572,6 +576,8 @@ export class ScheduleSlotAssignmentRepository {
     }
 
     const termObjectId = new Types.ObjectId(input.termId);
+    const { studentNotificationRepository } = await import("./studentNotification.repository");
+    await studentNotificationRepository.prepare();
     const session = await mongoose.startSession();
 
     try {
@@ -625,6 +631,8 @@ export class ScheduleSlotAssignmentRepository {
           occurredAt: new Date(),
         }, session);
 
+        await studentNotificationRepository.publish({ studentId: input.studentId,
+          entityId: String(schedule._id), event: "scheduleProcessed", revision: schedule.version }, session);
         return schedule;
       });
 
@@ -659,6 +667,8 @@ export class ScheduleSlotAssignmentRepository {
     }
 
     const termObjectId = new Types.ObjectId(input.termId);
+    const { studentNotificationRepository } = await import("./studentNotification.repository");
+    await studentNotificationRepository.prepare();
     const session = await mongoose.startSession();
 
     try {
@@ -709,6 +719,8 @@ export class ScheduleSlotAssignmentRepository {
           occurredAt: new Date(),
         }, session);
 
+        await studentNotificationRepository.publish({ studentId: input.studentId,
+          entityId: String(schedule._id), event: "scheduleReopened", revision: schedule.version }, session);
         return schedule;
       });
 

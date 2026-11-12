@@ -78,6 +78,12 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
   assert.equal(await db.collection("financial_records").countDocuments({ extraHoursRequestId: new ObjectId(id) }), 1);
   const paid = await requests.findOne({ _id: new ObjectId(id) });
   assert.ok(paid?.activatedAt instanceof Date); assert.equal(paid?.settlementStatus, "paid");
+  const notices = db.collection("notifications");
+  assert.equal(await notices.countDocuments({ recipientId: owner, title: "Payment confirmed" }), 1, "Concurrent replay publishes one notice");
+  const notice = await notices.findOne({ recipientId: owner, title: "Payment confirmed" });
+  await notices.updateOne({ _id: notice!._id }, { $set: { isRead: true, readAt: new Date() } });
+  await service.wallet(actor, id, 1);
+  assert.equal((await notices.findOne({ _id: notice!._id }))?.isRead, true);
   const paidReceipt = await service.receipt(actor, id);
   const { ExtraHoursHistoryRepository } = await import("@/repositories/extraHoursHistory.repository");
   const { ExtraHoursHistoryService } = await import("@/services/extraHoursHistory.service");
@@ -97,6 +103,7 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
   await assert.rejects(new ExtraHoursPaymentService(poisoned, provider).wallet(actor, failingId, 1));
   assert.equal((await db.collection("users").findOne({ _id: owner }))?.walletBalance, 3400);
   assert.equal(await db.collection("financial_records").countDocuments({ extraHoursRequestId: new ObjectId(failingId) }), 0);
+  assert.equal(await notices.countDocuments({ recipientId: owner }), 1, "Rolled-back payment leaves no notice");
   const first = await newRequest(), second = await newRequest();
   await db.collection("users").updateOne({ _id: owner }, { $set: { walletBalance: 2000 } }); // Explicit synthetic concurrency balance.
   const raced = await Promise.allSettled([service.wallet(actor, first, 1), service.wallet(actor, second, 1)]);
@@ -170,6 +177,7 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
   assert.equal(confirmed[0].reference, confirmed[1].reference);
   assert.equal(await db.collection("financial_records").countDocuments({ extraHoursRequestId: new ObjectId(deferredId) }), 1);
   assert.equal((await db.collection("users").findOne({ _id: owner }))?.walletBalance, 2000);
+  assert.equal(await notices.countDocuments({ recipientId: owner, title: "Charge deferred to next installment" }), 1);
   const deferredRequest = await requests.findOne({ _id: new ObjectId(deferredId) });
   assert.equal(deferredRequest?.settlementStatus, "deferredToNextInstallment");
   assert.ok(deferredRequest?.activatedAt instanceof Date);
@@ -195,6 +203,8 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
     { expectedVersion: 1, installmentId: String(installmentId), installmentVersion: currentInstallment.installment.version }));
   assert.equal(await db.collection("financial_records").countDocuments({ extraHoursRequestId: new ObjectId(rollbackId) }), 0);
   assert.equal((await db.collection("university_installments").findOne({ _id: installmentId }))?.version, currentInstallment.installment.version);
+  assert.equal(await notices.countDocuments({ recipientId: owner, title: "Charge deferred to next installment" }), 1, "Rollback leaves no deferred notice");
+  assert.equal(await notices.countDocuments({ recipientId: owner, title: "Payment refunded to wallet" }), 1);
   const deferredSlot = { ...slot, courseCode: "CSEN 902", slotId: "INSTALLMENT-L-1" };
   await db.collection("course_offerings").insertOne({ term, courseCode: deferredSlot.courseCode, isPublished: true,
     slots: [{ ...deferredSlot, groupNumber: 1, maxCapacity: 5, assignedCount: 0, remainingCapacity: 5 }] });
@@ -204,6 +214,7 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
   assert.equal((await db.collection("users").findOne({ _id: owner }))?.walletBalance, 2000);
   assert.equal((await db.collection("schedules").findOne({ studentId, term }))?.assignedSlots.length, 0);
   assert.equal((await requests.findOne({ _id: new ObjectId(deferredId) }))?.settlementStatus, "cancelled");
+  assert.equal(await notices.countDocuments({ recipientId: owner, title: "Deferred charge cancelled" }), 1);
   // Requirement 93: append retry attempts without clearing prior terminal evidence.
   let retryTransaction = 9100;
   async function failedPayment(cancelled = false) {
@@ -311,6 +322,60 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
     amount: 1600, currency: "EGP", settlementOption: "wallet", status: "paid", referenceNumber: "ISOLATED-BROKEN", createdAt: new Date(Date.now() + 1000) });
   await assert.rejects(payments.list(actor, { limit: 10 }));
   await db.collection("financial_records").deleteOne({ _id: brokenId });
+  // Requirement 117: transaction-level producers, isolation, repeated transitions and rollback.
+  const { studentNotificationRepository: studentNotices } = await import("@/repositories/studentNotification.repository");
+  const { notificationRepository } = await import("@/repositories/notification.repository");
+  const { ScheduleRequestRepository } = await import("@/repositories/scheduleRequest.repository");
+  const normalA = new ObjectId(), normalB = new ObjectId(), unrelated = new ObjectId();
+  await db.collection("users").insertMany([
+    { _id: normalA, studentId: "98-90501", email: "normal.a@student.guc.edu.eg", role: "normalStudent", accountStatus: "active" },
+    { _id: normalB, studentId: "98-90502", email: "normal.b@student.guc.edu.eg", role: "normalStudent", accountStatus: "active" },
+    { _id: unrelated, studentId: "98-90503", email: "unrelated@student.guc.edu.eg", role: "advisingStudent", accountStatus: "active" },
+  ]);
+  const requestStore = new ScheduleRequestRepository();
+  const swap = { id: new ObjectId().toHexString(), requesterStudentId: "98-90501", requesterScheduleId: new ObjectId().toHexString(),
+    academicYear: "2026/2027", term: String(term), season: "Winter" as const, currentGroup: 1, desiredGroups: [2], registeredCourseCodes: ["CSEN 901"],
+    status: "open" as const, matchedWithStudentId: null, matchedScheduleId: null, matchedGroup: null, completedAt: null, submittedAt: new Date().toISOString() };
+  await requestStore.transaction(store => store.insertSwap(swap));
+  await requestStore.transaction(store => store.updateSwap({ ...swap, status: "completed", matchedWithStudentId: "98-90502", matchedGroup: 2,
+    matchedScheduleId: new ObjectId().toHexString(), completedAt: new Date().toISOString() }, "open"));
+  assert.equal(await notices.countDocuments({ recipientId: normalA, title: "Group swap opened" }), 1);
+  assert.equal(await notices.countDocuments({ recipientId: { $in: [normalA, normalB] }, title: "Group swap completed" }), 2);
+  assert.equal(await notices.countDocuments({ recipientId: unrelated }), 0);
+  const slotRequest = { id: new ObjectId().toHexString(), studentId, advisorId: new ObjectId().toHexString(), academicYear: "2026/2027",
+    term: String(term), season: "Winter" as const, courseOfferingId: new ObjectId().toHexString(), courseId: String(course), courseCode: "CSEN 901",
+    componentType: "tutorial" as const, currentSlotId: "TEST", preferenceNote: "Test", status: "pending" as const, approvedSlotId: null,
+    responseNote: null, resolvedBy: null, submittedAt: new Date().toISOString(), resolvedAt: null };
+  await requestStore.transaction(store => store.insertSlotChange(slotRequest));
+  await requestStore.transaction(store => store.updateSlotChange({ ...slotRequest, status: "rejected", resolvedAt: new Date().toISOString(), resolvedBy: new ObjectId().toHexString() }));
+  assert.equal(await notices.countDocuments({ recipientId: owner, title: "Slot change rejected" }), 1);
+  await assignment.commitMarkReadyForReview({ studentId, termId: String(term), totalCreditHours: 0 });
+  await assignment.commitProcessSchedule({ studentId, termId: String(term), totalCreditHours: 0 });
+  await assignment.commitReopenSchedule({ studentId, termId: String(term), reason: "Isolated notification test" });
+  await assignment.commitMarkReadyForReview({ studentId, termId: String(term), totalCreditHours: 0 });
+  assert.equal(await notices.countDocuments({ recipientId: owner, title: "Schedule ready for review" }), 2);
+  assert.equal(await notices.countDocuments({ recipientId: owner, title: "Schedule processed" }), 1);
+  assert.equal(await notices.countDocuments({ recipientId: owner, title: "Schedule reopened" }), 1);
+  const originalPublish = notificationRepository.publishOnce.bind(notificationRepository);
+  const scheduleBeforeFailure = await db.collection("schedules").findOne({ studentId, term });
+  notificationRepository.publishOnce = async () => { throw new Error("Injected notification storage failure"); };
+  try { await assert.rejects(assignment.commitProcessSchedule({ studentId, termId: String(term), totalCreditHours: 0 })); }
+  finally { notificationRepository.publishOnce = originalPublish; }
+  assert.deepEqual(await db.collection("schedules").findOne({ studentId, term }), scheduleBeforeFailure);
+  const session = await mongoose.startSession();
+  try {
+    await assert.rejects(studentNotices.publish({ studentId, entityId: String(term), event: "extraHoursApproved" }, session));
+    await session.withTransaction(async () => {
+      for (const target of ["98-90501", "98-90503"]) {
+        await studentNotices.publish({ studentId: target, entityId: String(term), event: "extraHoursApproved" }, session);
+      }
+    });
+    assert.equal(await notices.countDocuments({ recipientId: normalA, title: "Extra hours approved" }), 0);
+    assert.equal(await notices.countDocuments({ recipientId: unrelated, title: "Extra hours approved" }), 1);
+    await db.collection("users").updateOne({ _id: unrelated }, { $set: { accountStatus: "inactive" } });
+    await session.withTransaction(() => studentNotices.publish({ studentId: "98-90503", entityId: String(term), event: "exitExamApproved" }, session));
+    assert.equal(await notices.countDocuments({ recipientId: unrelated }), 1);
+  } finally { await session.endSession(); }
   if (process.env.EXTRA_HOURS_PAYMENT_TEST_BROWSER === "1") {
     const { chromium } = await import("playwright");
     const { default: bcrypt } = await import("bcryptjs");
@@ -412,6 +477,12 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
       await page.getByText("Fixture storage unavailable", { exact: true }).waitFor();
       await page.unroute("**/api/extra-hours/payments/me?**");
       await page.getByRole("button", { name: "Retry", exact: true }).click(); await page.locator("article").first().waitFor();
+      for (const width of [1280, 900, 390]) {
+        await page.setViewportSize({ width, height: 900 }); await page.goto(origin + "/notifications");
+        await page.getByText("Payment confirmed", { exact: true }).first().waitFor();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        assert.equal(await page.getByText("Group swap completed", { exact: true }).count(), 0);
+      }
       await context.close();
     } finally { await browser.close(); }
     assert.equal((await db.collection("users").findOne({ _id: owner }))?.walletBalance, 200);

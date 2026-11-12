@@ -1,4 +1,5 @@
 import "server-only";
+import { studentNotificationRepository } from "./studentNotification.repository";
 import mongoose, { Types, type ClientSession } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { User } from "@/models/User";
@@ -40,6 +41,7 @@ export class ScheduleRequestRepository implements ScheduleRequestStore {
     // Index initialization must finish outside the transaction, including on an empty database.
     await ScheduleSwapRequest.init();
     await SlotChangeRequest.init();
+    await studentNotificationRepository.prepare();
     const session = await mongoose.startSession();
     try { return await session.withTransaction(() => work(new ScheduleRequestRepository(session))); }
     finally { await session.endSession(); }
@@ -92,12 +94,18 @@ export class ScheduleRequestRepository implements ScheduleRequestStore {
   }
   async insertSwap(record: SwapRecord) {
     await ScheduleSwapRequest.create([stored(record)], { session: this.writeSession() });
+    await studentNotificationRepository.publish({ studentId: record.requesterStudentId, event: "swapOpen", entityId: record.id }, this.writeSession());
   }
   async updateSwap(record: SwapRecord, expectedStatus: SwapRecord["status"]) {
     const { id, ...fields } = record;
     const result = await ScheduleSwapRequest.updateOne({ _id: id, status: expectedStatus },
       { $set: fields }, { session: this.writeSession() }).exec();
     if (result.matchedCount !== 1) throw conflict();
+    if (record.status === "completed") {
+      for (const studentId of new Set([record.requesterStudentId, record.matchedWithStudentId].filter((id): id is string => Boolean(id)))) {
+        await studentNotificationRepository.publish({ studentId, event: "swapCompleted", entityId: record.id }, this.writeSession());
+      }
+    }
   }
   async saveSchedule(record: ScheduleRecord, expectedVersion: number) {
     const result = await Schedule.updateOne({ _id: record.id, version: expectedVersion, status: record.status }, {
@@ -161,6 +169,10 @@ export class ScheduleRequestRepository implements ScheduleRequestStore {
     const result = await SlotChangeRequest.updateOne({ _id: id, status: "pending" },
       { $set: fields }, { session: this.writeSession() }).exec();
     if (result.modifiedCount !== 1) throw conflict();
+    if (record.status === "approved" || record.status === "rejected") {
+      await studentNotificationRepository.publish({ studentId: record.studentId,
+        event: record.status === "approved" ? "slotApproved" : "slotRejected", entityId: record.id }, this.writeSession());
+    }
   }
   async moveSeat(offeringId: string, oldSlotId: string, newSlotId: string) {
     const release = await CourseOffering.updateOne({ _id: offeringId, isPublished: true,
