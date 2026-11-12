@@ -1,5 +1,6 @@
 import "server-only";
 import { studentNotificationRepository } from "./studentNotification.repository";
+import { advisorSlotNotificationRepository } from "./advisorSlotNotification.repository";
 import mongoose, { Types, type ClientSession } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { User } from "@/models/User";
@@ -163,12 +164,16 @@ export class ScheduleRequestRepository implements ScheduleRequestStore {
   }
   async insertSlotChange(record: SlotChangeRecord) {
     await SlotChangeRequest.create([stored(record)], { session: this.writeSession() });
+    await advisorSlotNotificationRepository.publish(record, this.writeSession());
   }
   async updateSlotChange(record: SlotChangeRecord) {
     const { id, ...fields } = record;
     const result = await SlotChangeRequest.updateOne({ _id: id, status: "pending" },
       { $set: fields }, { session: this.writeSession() }).exec();
     if (result.modifiedCount !== 1) throw conflict();
+    if (record.status === "withdrawn") {
+      await advisorSlotNotificationRepository.publish(record, this.writeSession());
+    }
     if (record.status === "approved" || record.status === "rejected") {
       await studentNotificationRepository.publish({ studentId: record.studentId,
         event: record.status === "approved" ? "slotApproved" : "slotRejected", entityId: record.id }, this.writeSession());

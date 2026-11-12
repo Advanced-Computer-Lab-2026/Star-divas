@@ -13,4 +13,4 @@ const schema = new Schema({
 schema.index({ studentIds: 1, active: 1, dueAt: 1, _id: 1 });
 export type UniversityInstallmentDocument = InferSchemaType<typeof schema>;
 export const UniversityInstallment: Model<UniversityInstallmentDocument> =
-  (mongoose.models.university_installments as Model<UniversityInstallmentDocument> | undefined) ?? mongoose.model("university_installments", schema);
+  (mongoose.models.university_installments as Model<UniversityInstallmentDocument> | undefined) ?? mongoose.model<UniversityInstallmentDocument>("university_installments", schema);

@@ -22,7 +22,7 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
   const base = `http://localhost:${port}`;
   const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
     cwd: process.cwd(), windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, SESSION_SECRET: randomBytes(32).toString("hex"), SMTP_USER: "", SMTP_PASS: "" },
+    env: { ...process.env, SESSION_SECRET: randomBytes(32).toString("hex"), SMTP_USER: "", SMTP_PASS: "", ADVISING_REMINDERS: "disabled", ADVISING_REMINDER_EMAILS: "disabled" },
   });
   let diagnostic = "";
   server.stderr.on("data", chunk => { diagnostic = (diagnostic + String(chunk)).slice(-4000); });
@@ -150,12 +150,31 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     assert.equal((await student.context().request.get(`/api/schedules/weekly/pdf?term=${fixture.term}`)).status(), 404);
     await student.getByRole("option", { name: /CSEN 901 · lecture/ }).click();
     await student.getByLabel("Preference note (optional)", { exact: true }).fill("Browser request then withdrawal");
+    await advisor.goto("/notifications");
+    const submissionResponse = student.waitForResponse(response => response.url().includes("/api/slot-change-requests") && response.request().method() === "POST");
     await student.getByRole("button", { name: "Submit slot-change request", exact: true }).click();
     await visible(student, "Request submitted. Your timetable stays unchanged until staff approval.");
+    const newRequestId = (await (await submissionResponse).json()).data.id;
+    const submittedNotice = advisor.locator("li").filter({ has: advisor.getByRole("heading", { name: "Slot-change request submitted", exact: true }) }).filter({ hasText: newRequestId });
+    await submittedNotice.waitFor({ timeout: 20000 });
+    await submittedNotice.getByRole("button", { name: "Mark as read: Slot-change request submitted", exact: true }).click();
+    await submittedNotice.getByText("Read", { exact: true }).waitFor();
     await student.goto(`/student/slot-changes?term=${fixture.term}`);
     await student.getByRole("button", { name: "Withdraw request", exact: true }).click();
     await student.locator("article").getByText("Withdrawn", { exact: true }).first().waitFor();
     await visible(student, "Your pending slot-change request was withdrawn.");
+    const withdrawnNotice = advisor.locator("li").filter({ has: advisor.getByRole("heading", { name: "Slot-change request withdrawn", exact: true }) }).filter({ hasText: newRequestId });
+    await withdrawnNotice.waitFor({ timeout: 20000 });
+    await submittedNotice.getByText("Read", { exact: true }).waitFor();
+    await responsive(advisor, "advisor-slot-notifications");
+    await withdrawnNotice.getByRole("link", { name: "View details: Slot-change request withdrawn", exact: true }).click();
+    await advisor.getByRole("heading", { name: "Slot-change requests", exact: true }).waitFor();
+    assert.equal(new URL(advisor.url()).searchParams.get("term"), fixture.term);
+    const advisorFeed = await advisor.context().request.get("/api/notifications?limit=50");
+    const advisorItems = (await advisorFeed.json()).data.items;
+    assert.equal(advisorItems.filter((item: { title: string; message: string }) => item.title === "Slot-change request withdrawn" && item.message.includes(newRequestId)).length, 1);
+    const studentFeed = await student.context().request.get("/api/notifications?limit=50");
+    assert.ok(!(await studentFeed.json()).data.items.some((item: { message: string }) => item.message.includes(newRequestId)));
     await student.goto(`/student/schedule?term=${fixture.term}`);
     await student.getByRole("combobox", { name: "Assigned meeting", exact: true }).click();
     await student.getByRole("option", { name: /CSEN 901 · tutorial/ }).click();
