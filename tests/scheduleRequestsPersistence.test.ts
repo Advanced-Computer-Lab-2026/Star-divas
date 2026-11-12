@@ -207,6 +207,73 @@ test("schedule requests: real MongoDB atomicity, final-seat races, filters and p
     await changes.act(actor(4), afterMidnight.id, { action: "withdraw" });
   });
 
+  await t.test("119: submission and withdrawal notify the current assigned Advisor, once, including after reassignment", async () => {
+    const { Notification } = await import("@/models/Notification");
+    const { advisorRepository } = await import("@/repositories/advisor.repository");
+    const { notificationRepository } = await import("@/repositories/notification.repository");
+    const { NotificationService } = await import("@/services/notification.service");
+    const secondId = new mongoose.Types.ObjectId();
+    await User.create({ ...people[5], _id: secondId, email: "requests.second.advisor@guc.edu.eg", fullName: "Second notification advisor" });
+    const coordinatorActor = { _id: String(ids[6]), fullName: people[6].fullName, email: people[6].email, role: "coordinator" as const };
+    const input = { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-B1", preferenceNote: "Advisor notification test" };
+    const record = await changes.submit(actor(3), input);
+    const filter = { recipientId: advisorId, eventKey: "advisor-slot-change:" + record.id + ":submitted" };
+    assert.equal(await Notification.countDocuments(filter), 1);
+    const original = (await Notification.findOne(filter).lean())!;
+    const feed = new NotificationService(notificationRepository);
+    await feed.markOwnRead({ userId: String(advisorId), role: "advisor", accountStatus: "active" }, String(original._id));
+    await assert.rejects(changes.submit(actor(3), input), /pending request/);
+    assert.equal(await Notification.countDocuments(filter), 1);
+    assert.equal((await Notification.findOne(filter).lean())?.isRead, true);
+    await advisorRepository.assignAdvisor(people[3].studentId!, String(secondId), coordinatorActor);
+    assert.equal(await Notification.countDocuments({ recipientId: secondId, title: "New student assignment" }), 1);
+    await assert.rejects(advisorRepository.assignAdvisor(people[3].studentId!, String(secondId), coordinatorActor), /already assigned/);
+    assert.equal(await Notification.countDocuments({ recipientId: secondId, title: "New student assignment" }), 1);
+    await changes.act(actor(3), record.id, { action: "withdraw" });
+    await assert.rejects(changes.act(actor(3), record.id, { action: "withdraw" }), /pending request/);
+    const withdrawn = { eventKey: "advisor-slot-change:" + record.id + ":withdrawn" };
+    assert.equal(await Notification.countDocuments({ ...withdrawn, recipientId: secondId }), 1);
+    assert.equal(await Notification.countDocuments({ ...withdrawn, recipientId: advisorId }), 0);
+    const otherFeed = await feed.listOwn({ userId: String(ids[6]), role: "coordinator", accountStatus: "active" }, { limit: 50, status: "all" });
+    assert.ok(!otherFeed.items.some(item => item.message.includes(record.id)));
+    const oldAdvisorFeed = await feed.listOwn({ userId: String(advisorId), role: "advisor", accountStatus: "active" }, { limit: 50, status: "all" });
+    assert.ok(oldAdvisorFeed.items.some(item => item.id === String(original._id) && item.isRead));
+    await advisorRepository.assignAdvisor(people[3].studentId!, String(advisorId), coordinatorActor);
+    await User.deleteOne({ _id: secondId });
+  });
+  await t.test("119: publication failure rolls back both submission and withdrawal", async () => {
+    const { notificationRepository } = await import("@/repositories/notification.repository");
+    const { Notification } = await import("@/models/Notification");
+    const input = { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-B1", preferenceNote: "Rollback test" };
+    const before = await repository.schedule(people[3].studentId!, String(termId));
+    const count = await SlotChangeRequest.countDocuments();
+    const publish = notificationRepository.publishOnce.bind(notificationRepository);
+    notificationRepository.publishOnce = async () => { throw new Error("Injected Advisor publication failure"); };
+    try { await assert.rejects(changes.submit(actor(3), input), /Injected Advisor/); }
+    finally { notificationRepository.publishOnce = publish; }
+    assert.equal(await SlotChangeRequest.countDocuments(), count);
+    assert.deepEqual(await repository.schedule(people[3].studentId!, String(termId)), before);
+    const record = await changes.submit(actor(3), input);
+    notificationRepository.publishOnce = async () => { throw new Error("Injected Advisor publication failure"); };
+    try { await assert.rejects(changes.act(actor(3), record.id, { action: "withdraw" }), /Injected Advisor/); }
+    finally { notificationRepository.publishOnce = publish; }
+    assert.equal((await repository.slotChange(record.id))?.status, "pending");
+    assert.equal(await Notification.countDocuments({ eventKey: "advisor-slot-change:" + record.id + ":withdrawn" }), 0);
+    await changes.act(actor(3), record.id, { action: "withdraw" });
+  });
+  await t.test("119: missing, inactive, removed and wrong-role Advisors do not receive slot notices", async () => {
+    const { Notification } = await import("@/models/Notification");
+    for (const mode of ["unassigned", "inactive", "removed", "wrong-role"] as const) {
+      await User.updateOne({ _id: ids[3] }, { $set: { assignedAdvisorId: mode === "unassigned" ? null : mode === "wrong-role" ? ids[6] : advisorId } });
+      await User.updateOne({ _id: advisorId }, { $set: { accountStatus: mode === "inactive" ? "inactive" : "active", inAdvisingSystem: mode !== "removed" } });
+      const record = await changes.submit(actor(3), { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-B1", preferenceNote: "Recipient exclusion" });
+      await changes.act(actor(3), record.id, { action: "withdraw" });
+      assert.equal(await Notification.countDocuments({ eventKey: { $in: ["advisor-slot-change:" + record.id + ":submitted", "advisor-slot-change:" + record.id + ":withdrawn"] } }), 0);
+    }
+    await User.updateOne({ _id: ids[3] }, { $set: { assignedAdvisorId: advisorId } });
+    await User.updateOne({ _id: advisorId }, { $set: { accountStatus: "active", inAdvisingSystem: true } });
+  });
+
   if (process.env.SCHEDULE_REQUEST_BROWSER === "1") {
     if (process.env.UI_UPGRADE_QA === "1") {
       // Populate academic screens only inside this owned, disposable database.

@@ -1,9 +1,26 @@
 import type { NotificationPublishInput, NotificationRecipient } from "@/types/notification.types";
+import type { SlotChangeRecord } from "@/types/scheduleRequest.types";
 
 type Recipient = NotificationRecipient & { fullName: string };
 export interface AdvisingNotification {
   input: NotificationPublishInput;
   recipient: NotificationRecipient;
+}
+
+/** The recipient is resolved from the current assignment, not the request's historical advisorId. */
+export function advisorSlotChangeNotification(
+  request: Pick<SlotChangeRecord, "id" | "studentId" | "term" | "courseCode" | "status">,
+  advisor: NotificationRecipient,
+): AdvisingNotification | null {
+  if (advisor.role !== "advisor" || (request.status !== "pending" && request.status !== "withdrawn")) return null;
+  const submitted = request.status === "pending";
+  return { recipient: advisor, input: {
+    recipientId: advisor.id, eventKey: `advisor-slot-change:${request.id}:${submitted ? "submitted" : "withdrawn"}`,
+    category: "schedule", title: submitted ? "Slot-change request submitted" : "Slot-change request withdrawn",
+    message: `Your assigned student ${request.studentId} ${submitted ? "submitted" : "withdrew"} a slot-change request for ${request.courseCode}. Request: ${request.id}.`,
+    actionUrl: `/advising/slot-changes?term=${encodeURIComponent(request.term)}`,
+    relatedEntity: { entityType: "slot_change_request", entityId: request.id },
+  } };
 }
 
 /** Maps already-authorized domain events; persistence joins their existing transaction. */
