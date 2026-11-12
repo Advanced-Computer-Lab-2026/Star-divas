@@ -1,4 +1,5 @@
 import "server-only";
+import { studentNotificationRepository } from "./studentNotification.repository";
 import { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { Course } from "@/models/Course";
@@ -54,6 +55,7 @@ export class ExtraHoursFinancialReversalMongoRepository implements ExtraHoursFin
     const recordId = new Types.ObjectId(input.financialRecordId);
     const actorId = new Types.ObjectId(input.actorId);
     const requests = database.collection("extra_hours_requests");
+    await studentNotificationRepository.prepare();
     const session = await connection.startSession();
 
     try {
@@ -285,6 +287,8 @@ export class ExtraHoursFinancialReversalMongoRepository implements ExtraHoursFin
           );
         }
 
+        await studentNotificationRepository.publish({ studentId: record.studentId, entityId: String(record._id),
+          event: paid ? "paymentRefunded" : "chargeCancelled" }, session);
         if (paid && walletBalance !== null) {
           await FinancialRecord.create([{
             studentId: record.studentId,
