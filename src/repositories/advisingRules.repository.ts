@@ -1,3 +1,4 @@
+import { coordinatorNotificationRepository } from "./coordinatorNotification.repository";
 import "server-only";
 import { Types, type ClientSession } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
@@ -55,6 +56,7 @@ function escapeRegex(value: string): string {
 }
 
 export class AdvisingRulesRepository {
+  prepareRemovalNotifications() { return coordinatorNotificationRepository.prepare(); }
   async loadCatalogue(): Promise<RulesCourse[]> {
     await connectToDatabase();
     const courses = await Course.find()
@@ -282,6 +284,8 @@ export class AdvisingRulesRepository {
       }],
       { session }
     );
+    await coordinatorNotificationRepository.publish({ event: "mandatoryRemovalRequested", entityId: String(created[0]._id),
+      studentId: input.studentId, revision: 1 }, session);
     return created[0];
   }
 

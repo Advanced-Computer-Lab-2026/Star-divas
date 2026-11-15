@@ -139,6 +139,7 @@ export class AdvisingRulesService {
     const document = await this.rules.findCourseDocument(course.code);
     if (!document) throw new AdvisingRulesError("That course is not in the catalogue.", 422);
 
+    await this.rules.prepareRemovalNotifications();
     const session = await mongoose.startSession();
     try {
       let created = false;

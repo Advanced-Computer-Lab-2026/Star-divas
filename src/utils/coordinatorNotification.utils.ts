@@ -9,7 +9,10 @@ export function coordinatorNotification(input: CoordinatorNotificationInput, rec
     recipientId: recipient.id, eventKey: `coordinator:${input.event}:${input.entityId}:${input.revision}`,
     title: content.title, category: content.category,
     message: `A ${content.subject} for student ${input.studentId} requires Coordinator review. Request: ${input.entityId}.`,
-    actionUrl: `/coordinator/students/${encodeURIComponent(input.studentId)}`,
+    actionUrl: input.event === "graduationPlanSubmitted" ? `/advising/graduation-plans/${input.entityId}`
+      : input.event === "exitExamRequested" ? "/coordinator/exit-exams"
+      : input.event === "mandatoryRemovalRequested" ? "/coordinator/mandatory-removals"
+      : `/coordinator/students/${encodeURIComponent(input.studentId)}`,
     relatedEntity: { entityType: content.entityType, entityId: input.entityId },
   };
 }

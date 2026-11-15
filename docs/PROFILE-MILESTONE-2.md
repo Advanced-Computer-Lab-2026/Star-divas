@@ -26,9 +26,9 @@ Implement requirements 88, 90, 91, 92, 93, 94, 95, 97, 117, 119 and 120 in that 
 | 94 | `feat(receipts): add payment and deferred confirmation downloads` | Implemented and verified |
 | 95 | `feat(extra-hours): display decision and settlement history` | Implemented and verified |
 | 97 | `feat(payments): display student payment and charge history` | Implemented and verified |
-| 117 | `feat(notifications): connect student domain events` | Pending |
-| 119 | `feat(notifications): connect advisor assignment and slot-change events` | Pending |
-| 120 | `feat(notifications): connect coordinator action requests` | Pending |
+| 117 | `feat(notifications): connect student domain events` | Existing workflows connected; extra-hours approval/rejection deferred |
+| 119 | `feat(notifications): connect advisor assignment and slot-change events` | Implemented and verified |
+| 120 | `feat(notifications): connect coordinator action requests` | Graduation, exit-exam and mandatory-removal connected; two upstream workflows deferred |
 
 For each step: implement frontend/API/persistence integration, test appropriate business/permission rules, update relevant docs and AGENTS.md, then commit exact files. Do not create empty commits to meet a count.
 
@@ -280,3 +280,17 @@ Requirement 120 publisher supports graduationPlanSubmitted, exitExamRequested, m
 Three focused tests pass; full suite 495 passed/seven optional skips. Disposable replica-set tests verify five event kinds, two active recipients, wrong/inactive-role exclusion, replay/read preservation, new revision, absent student, zero recipients and second-recipient failure rolling back the domain write and every notification. Build/TypeScript/lint pass. Latest origin/main now supplies graduation, exit-exam and mandatory-removal writers; these will be merged into the feature branch and integrated next. Extra-hours submission/approval and a financial-reversal request queue remain absent.
 
 15 Nov 2026: imported origin/main de2089a into this feature branch to connect the newly available graduation/exit/mandatory writers. No merge into main/push. Preserved extra-hours and upstream navigation/context. Next commit verifies the combined notification integrations.
+
+## 15 November 2026: remaining available notification integrations
+
+Merged origin/main de2089a into feature/profile-settlement (merge 9f38a8a) to consume the actual team workflows. Graduation submissions and exit-exam requests now publish Coordinator notices in the domain transaction; graduation acceptance/rejection and exit-exam decisions publish student notices. Mandatory-course removal submission publishes Coordinator notices in its existing transaction. Revision-based keys preserve replay/read-state behavior; links open the relevant role-protected screens. Failed notification publication rolls back the source write. No email or historical backfill.
+
+User explicitly deferred missing extra-hours submission/approval and financial-reversal request queue integrations until returning from work. Requirements 117 and 120 therefore remain partially blocked; 119 is implemented. Paymob configuration is absent, so real sandbox payment/retry acceptance remains blocked. Do not simulate provider proof or claim those cases passed.
+
+Verification: 530 default tests passed, eight optional skips; production build including TypeScript and lint passed. Disposable MongoDB graduation persistence plus production Edge workflow/notification/browser checks: 12 passed. Coordinator fan-out/removal persistence and production browser passed; payment persistence/browser regression passed. Browser checks include 1280/900/390px. Mandatory-removal publication was tested through the real repository, not a complete manual eligibility workflow. Audit scans report 269 backend heuristic leads after the upstream merge and three native-input UI leads (two existing advising-rule controls and the existing payment radio); counts are not verified defects.
+
+Read-only shared-data preflight: existing five extra-hours records and EGP 1,800 balance preserved. No shared fixture writes, no main mutation, and no push. Small upstream verification fixes use Mongoose set for document arrays, preserve search narrowing, and clear UI errors on successful loads to satisfy lint. The live verification script was not executed.
+
+Manual acceptance: [PROFILE-MANUAL-TESTS.md](PROFILE-MANUAL-TESTS.md) covers all eleven requirements with accounts, prerequisites, actions, expected outcomes and explicit blocked cases. Manual acceptance remains the next gate before merge/submission.
+
+Final merged-branch regression: all 15 schedule-request persistence/production-browser checks passed, including Advisor submission/withdrawal notifications.

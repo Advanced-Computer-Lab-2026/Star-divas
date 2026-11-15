@@ -95,6 +95,25 @@ test("Coordinator notification hook: recipient scope, replay and atomic fan-out"
     assert.equal(await notices.countDocuments(), 12);
     await db.collection("users").updateMany({ _id: { $in: ids.slice(0, 2) } }, { $set: { accountStatus: "active" } });
   } finally { await session.endSession(); }
+  // Real mandatory-removal repository integration, separate from generic publisher examples.
+  const { advisingRulesRepository } = await import("@/repositories/advisingRules.repository");
+  const { MandatoryCourseRemovalRequest } = await import("@/models/MandatoryCourseRemovalRequest");
+  await MandatoryCourseRemovalRequest.init(); await advisingRulesRepository.prepareRemovalNotifications();
+  const removalSession = await mongoose.startSession();
+  const removal = { studentId: event.studentId, advisorId: String(ids[4]), term: { id: new ObjectId().toHexString(), academicYear: "2026/2027", season: "Winter" as const },
+    courseId: new ObjectId().toHexString(), courseCode: "CSEN 704", reason: "firstMakeup" as const, explanation: "Isolated removal notification test" };
+  try {
+    let requestId = "";
+    await removalSession.withTransaction(async () => { const row = await advisingRulesRepository.createRemoval(removal, removalSession); assert.ok(row); requestId = String(row._id); });
+    assert.equal(await notices.countDocuments({ title: "Mandatory-course removal needs review", "relatedEntity.entityId": new ObjectId(requestId) }), 2);
+    await removalSession.withTransaction(async () => assert.equal(await advisingRulesRepository.createRemoval(removal, removalSession), null));
+    assert.equal(await notices.countDocuments({ "relatedEntity.entityId": new ObjectId(requestId) }), 2);
+    const originalPublish = notificationRepository.publishOnce.bind(notificationRepository);
+    notificationRepository.publishOnce = async () => { throw new Error("Injected removal publication failure"); };
+    try { await assert.rejects(removalSession.withTransaction(() => advisingRulesRepository.createRemoval({ ...removal, courseCode: "CSEN 705" }, removalSession)), /Injected removal/); }
+    finally { notificationRepository.publishOnce = originalPublish; }
+    assert.equal(await MandatoryCourseRemovalRequest.countDocuments({ courseCode: "CSEN 705" }), 0);
+  } finally { await removalSession.endSession(); }
   if (process.env.COORDINATOR_NOTIFICATION_TEST_BROWSER === "1") {
     const { chromium } = await import("playwright");
     const server = createServer(); await new Promise<void>(r => server.listen(0, "127.0.0.1", r));
@@ -122,7 +141,7 @@ test("Coordinator notification hook: recipient scope, replay and atomic fan-out"
       await page.getByRole("button", { name: "Mark as read: Graduation plan submitted", exact: true }).click();
       const row = page.locator("li").filter({ has: page.getByRole("heading", { name: "Graduation plan submitted", exact: true }) });
       await row.getByText("Read", { exact: true }).waitFor(); await page.reload(); await row.getByText("Read", { exact: true }).waitFor();
-      assert.equal(await row.getByRole("link", { name: "View details: Graduation plan submitted", exact: true }).getAttribute("href"), "/coordinator/students/98-90601");
+      assert.equal(await row.getByRole("link", { name: "View details: Graduation plan submitted", exact: true }).getAttribute("href"), "/advising/graduation-plans/" + event.entityId);
       await context.close();
     } finally { await browser.close(); }
   }
