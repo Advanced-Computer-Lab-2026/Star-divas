@@ -20,6 +20,7 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/PROFILE-MILESTONE-2.md` | Omar Shereef's requirements 88, 90–95, 97, 117, 119, 120: implementation/commit sequence, assumption flags and verification |
 | `docs/NOTIFICATIONS.md` | Own notification feed and mark-read (requirement 5), persistence, publisher integration, and verification |
 | `docs/WALLET.md` | Advising-student wallet reader (requirement 89), financial-record interpretation, payment-writer handoff, and verification |
+| `docs/PROFILE-MANUAL-TESTS.md` | Omar's eleven Milestone 2 manual acceptance cases, exact accounts, prerequisites, expected outcomes and deferred blockers |
 | `docs/PROFILE-VERIFICATION.md` | Combined Profile/Notifications/Wallet final test results, guarded local persistence command, money fix, inherited test failures and teammate handoffs |
 | `docs/GRADUATION.md` | Mazen's requirements 103–115: graduation plans, private drafts, exit exams, approval rules, APIs, shared-file handoff and verification |
 | `.cursor/skills/ui-design-audit/` | UI consistency audit: `SKILL.md` workflow, `reference.md` rules and shared primitives, `scripts/audit.sh` drift scan. Use it before and after UI work |
@@ -171,6 +172,8 @@ Verification completed:
 External integration note: the Login requirement still owns credential verification and issuing the signed session cookie, while later draft-schedule requirements own the full course/slot editor. Academic History provides the secure session integration seam and reusable staff preference panel for those features.
 
 ## Recent context
+
+- 15 Nov 2026: connected actual merged graduation/exit-exam and mandatory-removal writers to transactional Coordinator notifications; graduation/exit decisions also notify students. Source rollback, replay and real role-protected links verified. 530 default passes/eight skips; build/TypeScript/lint pass; 12 graduation persistence/browser tests plus Coordinator/removal and payment persistence/browser checks pass. Added docs/PROFILE-MANUAL-TESTS.md with all eleven requirements and explicit fixture/config prerequisites; updated area, notification, graduation, architecture and database context. Fixed upstream lint/type-check issues without executing the live verification script. User explicitly deferred missing extra-hours submission/approval and financial-reversal request queue until returning from work; retain 117/120 partial status and Paymob configuration blocker. Shared five requests and EGP 1,800 unchanged; no push/main mutation.
 
 - 15 Nov 2026: merged origin/main de2089a into feature/profile-settlement for real graduation/exit-exam and mandatory-removal notification integration. Resolved context append conflicts by retaining both areas; navigation preserves both new upstream graduation/rules links and own extra-hours links. No push or main mutation; user .vscode untracked content untouched. Integration verification continues in the next feature commit.
 
@@ -739,3 +742,5 @@ Implementation details are documented in docs/ARCHITECTURE.md and docs/DATABASE.
   - **Preferences responses** include `termLabel`; a preferred group's course code is optional.
   - **The staff preferences panel** shows even when the student has no schedule.
   - **Profile** shows "Student type".
+
+Final merged-branch regression: all 15 schedule-request persistence/production-browser checks passed, including Advisor submission/withdrawal notifications.

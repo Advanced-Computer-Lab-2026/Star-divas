@@ -18,9 +18,9 @@ export const STUDENT_NOTIFICATION_EVENTS = {
   chargeDeferred: ["Charge deferred to next installment", "Your extra-hours charge was added to the confirmed installment. It remains unpaid; this is not a payment receipt.", "financial", "/student/payments", "financial_record"],
   paymentRefunded: ["Payment refunded to wallet", "Your extra-hours payment was refunded to your wallet. Review your payment history and wallet balance.", "financial", "/student/payments", "financial_record"],
   chargeCancelled: ["Deferred charge cancelled", "Your unpaid extra-hours charge was cancelled. No money was credited to your wallet.", "financial", "/student/payments", "financial_record"],
-  graduationPlanAccepted: ["Graduation plan accepted", "Your graduation plan was accepted. Contact your advisor to review the decision.", "academic", "/profile", "graduation_plan"],
+  graduationPlanAccepted: ["Graduation plan accepted", "Your graduation plan was accepted. Open your graduation plan to review it.", "academic", "/student/graduation-plan", "graduation_plan"],
   graduationPlanRejected: ["Graduation plan rejected", "Your graduation plan was rejected. Contact your advisor to review the decision.", "academic", "/profile", "graduation_plan"],
-  exitExamApproved: ["Exit-exam request approved", "Your exit-exam request was approved. Contact your advisor to review the decision.", "academic", "/profile", "exit_exam_request"],
+  exitExamApproved: ["Exit-exam request approved", "Your exit-exam request was approved. Contact your advisor to review the decision.", "academic", "/student/exit-exams", "exit_exam_request"],
   exitExamRejected: ["Exit-exam request rejected", "Your exit-exam request was rejected. Contact your advisor to review the decision.", "academic", "/profile", "exit_exam_request"],
 } as const satisfies Record<string, readonly [string, string, NotificationCategory, string, string]>;
 
@@ -41,5 +41,5 @@ export function studentNotification(input: StudentNotificationInput, recipient: 
   }
   const [title, message, category, actionUrl, entityType] = STUDENT_NOTIFICATION_EVENTS[input.event];
   return { recipientId: recipient.id, eventKey: `student:${input.event}:${input.entityId}:${input.revision ?? 1}`,
-    title, message, category, actionUrl, relatedEntity: { entityType, entityId: input.entityId } };
+    title, message, category, actionUrl: input.event === "graduationPlanRejected" ? "/profile" : actionUrl, relatedEntity: { entityType, entityId: input.entityId } };
 }

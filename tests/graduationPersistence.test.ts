@@ -29,6 +29,7 @@ test("graduation: MongoDB persistence, races, filtered visibility and optional p
   const { GraduationService } = await import("@/services/graduation.service");
   const connection = await connectToDatabase();
   const database = connection.connection.db!;
+  const notifications = database.collection("notifications");
   assert.equal(database.databaseName, databaseName);
   let ownsDatabase = false;
   t.after(async () => {
@@ -159,6 +160,10 @@ test("graduation: MongoDB persistence, races, filtered visibility and optional p
     plan = await service.submitPlan(actor(0), plan.id, plan.version);
     plan = await service.decidePlan(actor(2), plan.id, { version: plan.version, decision: "accepted", note: "Graduation within one year confirmed" });
     assert.equal(plan.reviews.length, 2);
+    assert.equal(await notifications.countDocuments({ recipientId: ids[2], "relatedEntity.entityId": new mongoose.Types.ObjectId(plan.id), title: "Graduation plan submitted" }), 2);
+    assert.equal(await notifications.countDocuments({ recipientId: ids[3], "relatedEntity.entityId": new mongoose.Types.ObjectId(plan.id), title: "Graduation plan rejected" }), 1);
+    assert.equal(await notifications.countDocuments({ recipientId: ids[3], "relatedEntity.entityId": new mongoose.Types.ObjectId(plan.id), title: "Graduation plan accepted" }), 1);
+    assert.equal(await notifications.countDocuments({ recipientId: ids[4], "relatedEntity.entityId": new mongoose.Types.ObjectId(plan.id) }), 0);
     assert.equal((await service.listPlans(actor(3), { page: 1 })).total, 1);
     assert.equal((await service.listPlans(actor(4), { page: 1 })).total, 0);
     await GraduationPlanModel.deleteMany({});
@@ -172,7 +177,20 @@ test("graduation: MongoDB persistence, races, filtered visibility and optional p
     const draft = await service.createPlan(actor(0), { ...input, terms: input.terms.slice(0, 2), exitExamRequestId: exit.id });
     assert.equal((await service.submitPlan(actor(0), draft.id, 1)).status, "submitted");
     assert.equal((await service.listExits(actor(3), { page: 1 })).entries[0].coordinatorNote, "Exit exam approved");
+    assert.equal(await notifications.countDocuments({ recipientId: ids[2], "relatedEntity.entityId": new mongoose.Types.ObjectId(exit.id), title: "Exit-exam request needs review" }), 1);
+    assert.equal(await notifications.countDocuments({ recipientId: ids[3], "relatedEntity.entityId": new mongoose.Types.ObjectId(exit.id), title: "Exit-exam request approved" }), 1);
     await GraduationPlanModel.deleteMany({}); await ExitExamRequestModel.deleteMany({});
+  });
+  await t.test("notification failure rolls back graduation submission", async () => {
+    const { notificationRepository } = await import("@/repositories/notification.repository");
+    const plan = await service.createPlan(actor(0), input);
+    const publish = notificationRepository.publishOnce.bind(notificationRepository);
+    notificationRepository.publishOnce = async () => { throw new Error("Injected graduation notification failure"); };
+    try { await assert.rejects(service.submitPlan(actor(0), plan.id, plan.version), /Injected graduation/); }
+    finally { notificationRepository.publishOnce = publish; }
+    assert.equal((await GraduationPlanModel.findById(plan.id).lean())?.status, "privateDraft");
+    assert.equal(await notifications.countDocuments({ "relatedEntity.entityId": new mongoose.Types.ObjectId(plan.id) }), 0);
+    await GraduationPlanModel.deleteMany({});
   });
   await t.test("server pagination traverses every result without exposing private drafts", async () => {
     const plan = await service.createPlan(actor(0), input);

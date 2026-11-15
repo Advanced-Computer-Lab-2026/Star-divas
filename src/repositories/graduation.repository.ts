@@ -1,4 +1,6 @@
 import "server-only";
+import { coordinatorNotificationRepository } from "./coordinatorNotification.repository";
+import { studentNotificationRepository } from "./studentNotification.repository";
 import mongoose, { Types, type ClientSession } from "mongoose";
 import { connectToDatabase, getDatabase } from "@/lib/db";
 import { User } from "@/models/User";
@@ -36,7 +38,7 @@ export class MongoGraduationRepository implements GraduationRepository {
     await connectToDatabase();
     const [result] = await User.aggregate<{ entries: ExitExamCandidate[]; total: { count: number }[] }>([
       { $match: { role: "advisingStudent", accountStatus: "active", currentSemester: { $type: "number", $gte: 1 }, gpa: { $type: "number" },
-        ...(query.search ? { $or: ["studentId", "fullName", "email"].map(field => ({ [field]: new RegExp(escapeRegex(query.search), "i") })) } : {}) } },
+        ...(query.search ? { $or: ["studentId", "fullName", "email"].map(field => ({ [field]: new RegExp(escapeRegex(query.search ?? ""), "i") })) } : {}) } },
       { $set: { failedCodes: { $setUnion: [{ $ifNull: ["$academicRecord.failed", []] }, []] } } },
       { $match: { $expr: { $and: [{ $eq: [{ $size: "$failedCodes" }, 1] }, { $eq: [{ $mod: ["$currentSemester", 1] }, 0] }] } } },
       { $lookup: { from: "courses", localField: "failedCodes", foreignField: "code", as: "failedCourse" } },
@@ -57,6 +59,7 @@ export class MongoGraduationRepository implements GraduationRepository {
 
   async transaction<T>(work: (store: MongoGraduationRepository) => Promise<T>): Promise<T> {
     await connectToDatabase();
+    await coordinatorNotificationRepository.prepare();
     return mongoose.connection.transaction(session => work(new MongoGraduationRepository(session)));
   }
 
@@ -130,7 +133,7 @@ export class MongoGraduationRepository implements GraduationRepository {
       conditions.push({ advisorId: { $in: advisors.map(advisor => advisor._id) } });
     }
     if (query.search) {
-      const literal = new RegExp(escapeRegex(query.search), "i");
+      const literal = new RegExp(escapeRegex(query.search ?? ""), "i");
       if (studentSearch) {
         const students = await User.find({ role: { $in: ["advisingStudent", "normalStudent"] }, $or: [{ fullName: literal }, { email: literal }] }).select("studentId").session(this.session).lean();
         const matches: Record<string, unknown>[] = [{ studentId: literal }, { studentId: { $in: students.map(student => student.studentId).filter(Boolean) } }];
@@ -166,6 +169,13 @@ export class MongoGraduationRepository implements GraduationRepository {
     const { id, studentName: _s, advisorName: _a, advisorEmail: _e, ...fields } = plan;
     void _s; void _a; void _e;
     const row = await GraduationPlanModel.findOneAndUpdate({ _id: id, status, version }, { $set: { ...fields, version: version + 1 } }, { returnDocument: "after", runValidators: true, session: this.session }).lean();
+    if (row && status !== row.status) {
+      if (!this.session) throw new Error("Graduation notification requires the domain transaction.");
+      if (row.status === "submitted") await coordinatorNotificationRepository.publish({ event: "graduationPlanSubmitted", studentId: row.studentId, entityId: String(row._id), revision: row.version }, this.session);
+      if (status === "submitted" && (row.status === "accepted" || row.status === "privateDraft")) {
+        await studentNotificationRepository.publish({ event: row.status === "accepted" ? "graduationPlanAccepted" : "graduationPlanRejected", studentId: row.studentId, entityId: String(row._id), revision: row.version }, this.session);
+      }
+    }
     return row ? record<GraduationPlan>(row) : null;
   }
   async deletePlan(id: string, advisorId: string, version: number) {
@@ -176,12 +186,18 @@ export class MongoGraduationRepository implements GraduationRepository {
   async insertExit(request: Omit<ExitExamRequest, "id">) {
     await connectToDatabase();
     const [row] = await ExitExamRequestModel.create([request], { session: this.session });
+    if (!this.session) throw new Error("Exit-exam notification requires the domain transaction.");
+    await coordinatorNotificationRepository.publish({ event: "exitExamRequested", studentId: row.studentId, entityId: String(row._id), revision: row.version }, this.session);
     return record<ExitExamRequest>(row.toObject());
   }
   async updateExit(request: ExitExamRequest, version: number) {
     await connectToDatabase();
     const row = await ExitExamRequestModel.findOneAndUpdate({ _id: request.id, status: "pending", version }, { $set: { status: request.status, coordinatorNote: request.coordinatorNote,
       resolvedBy: request.resolvedBy, resolvedAt: request.resolvedAt, version: version + 1 } }, { returnDocument: "after", runValidators: true, session: this.session }).lean();
+    if (row && (row.status === "approved" || row.status === "rejected")) {
+      if (!this.session) throw new Error("Exit-exam notification requires the domain transaction.");
+      await studentNotificationRepository.publish({ event: row.status === "approved" ? "exitExamApproved" : "exitExamRejected", studentId: row.studentId, entityId: String(row._id), revision: row.version }, this.session);
+    }
     return row ? record<ExitExamRequest>(row) : null;
   }
 }
