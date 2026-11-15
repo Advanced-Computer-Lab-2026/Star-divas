@@ -294,3 +294,7 @@ Read-only shared-data preflight: existing five extra-hours records and EGP 1,800
 Manual acceptance: [PROFILE-MANUAL-TESTS.md](PROFILE-MANUAL-TESTS.md) covers all eleven requirements with accounts, prerequisites, actions, expected outcomes and explicit blocked cases. Manual acceptance remains the next gate before merge/submission.
 
 Final merged-branch regression: all 15 schedule-request persistence/production-browser checks passed, including Advisor submission/withdrawal notifications.
+
+## Remote synchronization recheck
+
+15 Nov 2026 remote recheck: fetched origin with prune; origin/main remains de2089a and merging it reports already up to date. Inspected fetched branch file trees and main source: no extra-hours submission/approval writer found; origin/r102_refundandcancel has no commits ahead of main and provides direct reversal, not a pending reversal-request queue. Existing deferred 117/120 gaps therefore remain. User authorized pushing feature/profile-settlement; main merge remains gated on manual acceptance. No application/data changes; verification is Git ancestry and source inspection, so prior test results remain applicable. Untracked .vscode/ preserved.
