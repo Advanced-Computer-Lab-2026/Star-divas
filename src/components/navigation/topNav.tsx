@@ -19,7 +19,8 @@ export default function TopNav({ className = "" }: TopNavProps) {
     const [isSigningOut, setIsSigningOut] = useState(false);
     const dialogRef = useRef<HTMLDialogElement>(null);
     const isAuthPage = (AUTH_PATHS as readonly string[]).includes(pathname);
-    const menuOnly = viewer?.role === "coordinator";
+    const expandedTopLinks = viewer?.role === "advisingStudent" || viewer?.role === "coordinator";
+    const topBarWidth = viewer?.role === "coordinator" ? "max-w-[1536px]" : "max-w-[1280px]";
     const navigation = viewer ? navigationForRole(viewer.role, pathname) : {
         homeHref: "/", portalLabel: "University Portal", links: [],
     };
@@ -70,42 +71,47 @@ export default function TopNav({ className = "" }: TopNavProps) {
     }, [isMobileMenuOpen, isAuthPage]);
 
     useEffect(() => {
-        if (menuOnly) return;
         const desktop = window.matchMedia("(min-width: 1280px)");
         const onChange = () => { if (desktop.matches) setIsMobileMenuOpen(false); };
         desktop.addEventListener("change", onChange);
         return () => desktop.removeEventListener("change", onChange);
-    }, [menuOnly]);
+    }, []);
 
     if (isAuthPage) return null;
 
     const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+    const topLinks = navigation.links.map(link => <Link key={link.href} href={link.href}
+        aria-current={isCurrent(link.href) ? "page" : undefined}
+        className={`flex min-h-11 items-center whitespace-nowrap text-sm active:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border ${isCurrent(link.href) ? "font-medium text-ink" : "font-normal text-muted"}`}>
+        {link.label}
+    </Link>);
 
-    return <header className={`sticky top-0 z-40 h-16 w-full border-b border-hairline bg-canvas text-ink ${className}`}>
-        <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between px-4 md:px-6">
+    return <header className={`sticky top-0 z-40 h-16 w-full border-b border-hairline bg-canvas text-ink ${expandedTopLinks ? "xl:h-auto" : ""} ${className}`}>
+        <div className={`mx-auto flex h-full ${topBarWidth} items-center justify-between px-4 md:px-6 ${expandedTopLinks ? "xl:h-16" : ""}`}>
             <div className="flex items-center">
                 <Link href={navigation.homeHref} className="flex min-h-11 shrink-0 items-center gap-2 text-base font-medium active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border">
                     <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-primary text-sm font-medium text-on-primary">G</span>
                     <span>GUC Advising</span>
                 </Link>
-                <nav className={menuOnly ? "hidden" : "ml-6 hidden items-center gap-4 xl:flex"} aria-label="Main Navigation">
-                    {navigation.links.map(link => <Link key={link.href} href={link.href}
-                        aria-current={isCurrent(link.href) ? "page" : undefined}
-                        className={`flex min-h-11 items-center whitespace-nowrap text-sm active:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border ${isCurrent(link.href) ? "font-medium text-ink" : "font-normal text-muted"}`}>
-                        {link.label}
-                    </Link>)}
-                </nav>
+                {!expandedTopLinks && <nav className="ml-6 hidden items-center gap-4 xl:flex" aria-label="Main Navigation">
+                    {topLinks}
+                </nav>}
             </div>
-            <div className={menuOnly ? "hidden" : "hidden items-center gap-4 xl:flex"}>
+            <div className="hidden items-center gap-4 xl:flex">
                 {viewer ? <StatusBadge>{navigation.portalLabel}</StatusBadge> : null}
                 <SecondaryButton size="sm" onClick={signOut} disabled={isSigningOut}>{isSigningOut ? "Signing out…" : "Sign out"}</SecondaryButton>
             </div>
-            <div className={menuOnly ? undefined : "xl:hidden"}>
+            <div className="xl:hidden">
                 <IconButton label="Open navigation menu" aria-expanded={isMobileMenuOpen} aria-controls="mobile-navigation" onClick={() => setIsMobileMenuOpen(true)}>
                     <MenuIcon open={false} />
                 </IconButton>
             </div>
         </div>
+        {expandedTopLinks && <div className={`mx-auto hidden ${topBarWidth} px-4 pb-3 md:px-6 xl:block`}>
+            <nav className={`flex flex-wrap items-center gap-y-1 ${viewer?.role === "coordinator" ? "justify-between gap-x-2" : "gap-x-4"}`} aria-label="Main Navigation">
+                {topLinks}
+            </nav>
+        </div>}
         <dialog ref={dialogRef} id="mobile-navigation" aria-label="Navigation menu"
             onCancel={() => setIsMobileMenuOpen(false)} onClose={() => setIsMobileMenuOpen(false)}
             className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-canvas p-0 text-ink backdrop:bg-overlay">

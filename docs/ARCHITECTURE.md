@@ -1,6 +1,6 @@
 # Application architecture
 
-The Next.js application root is the repository root. This guide defines the intended layer boundaries. Implemented vertical slices include Course Offerings, Academic History, Academic Terms, Course Catalogue, Login, Student Schedule, the student/advisor directories, and Own Profile; folder README examples remain documentation only and do not define additional features.
+The Next.js application root is the repository root. This guide defines the intended layer boundaries. Implemented vertical slices include Course Offerings, Academic History, Advising Rules, Academic Terms, Course Catalogue, Login, Student Schedule, the student/advisor directories, and Own Profile; folder README examples remain documentation only and do not define additional features.
 
 Before significant application work, read [root instructions](../AGENTS.md), [requirements](REQUIREMENTS.md), [database specifications](DATABASE.md), and [team assignments](TODO.md). These remain the project specifications. Folder README examples do not authorize new features or change those specifications.
 
@@ -108,6 +108,10 @@ The client initiates an API request. The Route Handler receives and parses it, v
 
 Pages and layouts focus on routing and rendering. The diagram describes the intended client/API flow; it does not require pages to make HTTP requests to their own server during build-time rendering.
 
+## Advising rules
+
+Requirements 59, 60, 63–70, and 79 use `/advising/students/[studentId]/rules` for Advisors and Coordinators, and a read-only Administrator view at `/admin/students/[studentId]/rules`. `GET /api/advising-students/[studentId]/rules` returns the advising reason, calculated allowance, schedule status, bachelor eligibility, mandatory courses, eligible courses, and live draft validation. Saves go to `PUT .../rules/mandatory` and `PUT .../rules/bachelor-project`. Advisors submit removals with `POST .../rules/removal-requests`. Coordinators use `/coordinator/mandatory-removals` and `/api/mandatory-course-removals`. `AdvisingRulesService` owns the rules. `AdvisingRulesRepository` owns the schedule selection and removal queries. Approval of a removal deletes that course from open drafts in the same transaction.
+
 ## Dependency rules
 
 The advising workspace Advisor dropdown pins All advisors first and, for advisors, My assigned students second. Remaining advisor names retain alphabetical order. The shared `DropDown` supports this via optional `pinnedValues`; other lists retain their default sorting.
@@ -195,6 +199,8 @@ Sign-out is enforced on the server. `POST /api/auth/logout` and its `GET` fallba
 
 ## Verification
 
+Database DNS (10 November 2026): `src/lib/db.ts` uses Node's system-configured DNS resolution. Do not force public DNS servers globally: the previous Google DNS override caused Atlas SRV lookup `ECONNREFUSED` on this network while the configured system resolver succeeded. Connection caching, URI handling, errors and repository boundaries are unchanged.
+
 For local development, prefer the localhost URL printed by `npm run dev`. When opening the app through a LAN IP or another hostname, put that exact hostname in `DEV_ALLOWED_ORIGINS` in the ignored `.env.local` (comma-separated, no scheme or port) and restart the dev server. `next.config.ts` passes this explicit list to Next.js `allowedDevOrigins`; localhost remains allowed by default. Without this entry, Next.js 16.3.8 can serve the login HTML while blocking development resources, leaving the form non-interactive. Do not replace the list with a blanket wildcard. This setting applies only to development assets; it does not bypass login or change database permissions.
 
 From the repository root, run npm run lint. For a TypeScript check with generated App Router types, run node node_modules/next/dist/bin/next typegen, then node node_modules/typescript/bin/tsc --noEmit --incremental false. The production build command is npm run build; the existing layout uses next/font/google, which may require network access during a build.
@@ -256,3 +262,24 @@ Requirement 117 (12 Nov 2026): scheduleRequest, scheduleSlotAssignment, extraHou
 Requirement 119 (12 Nov 2026): ScheduleRequestRepository composes AdvisorSlotNotificationRepository for committed pending submissions and withdrawals. It resolves the current active advising student/assigned Advisor, checks active advising membership and touches the Advisor revision inside the same transaction. Pure message mapping remains in advisingNotification.utils. Existing assignment producer and feed unchanged; missing recipients skip delivery, storage errors roll back domain writes. See NOTIFICATIONS.md for verification/manual tests.
 
 15 Nov 2026: CoordinatorNotificationRepository provides a server-only transactional fan-out hook. Strict schema in validators, types in types, content constants and pure mapper separate; no API or background scan. See NOTIFICATIONS.md for integration scope and tests.
+
+# Graduation plans and exit exams (requirements 103–115, 10 November 2026)
+
+Exit-exam candidate flow (11 November): the static `/api/exit-exam-requests/eligible-students` GET route delegates query validation/authentication/error mapping to graduation handlers and role/window checks to `GraduationService.exitCandidates`. Repository `planningTerms` supplies dates; a bounded `User` aggregation filters single-failure/catalogue/duplicate-request candidates before count/pagination and projects only the candidate DTO. The client debounces ID search, aborts outdated reads and automatically loads context on selection; no client-side scan of all students or per-student eligibility request loop is used. Existing request creation remains authoritative for live state/duplicate checks. No collection, index, schema or mutation contract changed.
+
+Advisor plan searches use student ID/name/email only: `MongoGraduationRepository.plans` derives student-search mode from the server-created Advisor ownership scope. Matching student IDs are combined with the unchanged owner/privacy conditions. Coordinator plan searches keep student-ID/Advisor-name/email matching, and exit-exam filters retain their existing semantics. There is no client-controlled search-role override or schema change.
+
+Graduation filtering uses escaped literal partial student-ID/name/email matching in the existing repository; explicit `studentId` lookup remains exact and role/privacy scopes are unchanged. The Coordinator filter's `/api/advisors` integration uses `advisorRequest` for that endpoint's `{data}` contract rather than `graduationRequest`'s `{success,data}` contract. List failures provide retry feedback; no shared API contract or database schema was changed.
+
+Navigation correction (10 November): the student picker is now confined to the separate `/advisor/graduation-plans/new` page. The saved-plan landing page links there through Create graduation plan; it no longer embeds the picker. Automatic search and the existing student/plan resolution are preserved.
+
+`GraduationStudentPicker` is a client directory integration on the Advisor plan landing page and empty create page. It reuses protected, paginated `/api/advising-students` and `advisorRequest`, with debounced name/ID/email search, AbortController cleanup and loading/error/empty/page states. Student links use the existing editor's owner-scoped plan resolution and planning context; no new backend query, permission or collection was introduced. The manual student-ID/Load form is removed. Existing plan-list filters and Coordinator/student workspaces remain intact.
+
+Latest credit/submit interaction: `graduationSelectionIssue` performs the immediate per-course credit check in the editor, leaving rejected selections unchanged with an inline message. `GraduationService.draftTerms` independently rejects over-limit drafts using live context. The editor's Submit action awaits a protected create/update, then calls the existing submit endpoint with the saved version; a save failure stops the sequence, and a finalization failure preserves the saved private draft. This keeps optimistic concurrency and existing API/service/repository boundaries intact.
+
+The later user-requested single-plan rule uses a unique student-ID index plus a service precheck. Student loading opens the creating Advisor's existing plan instead of constructing another draft; private-plan content and IDs remain owner-only. `scripts/ensure-graduation-plan-index.mjs` provides guarded, non-destructive index provisioning. `src/hooks/useGraduationAction.ts` supplies three-second button feedback, and success notices survive create/delete navigation. The delete confirmation reuses the larger existing native-dialog pattern. See `docs/GRADUATION.md` for the complete behavior and verification.
+
+The new `/advisor/graduation-plans`, `/coordinator/graduation-plans`, `/student/graduation-plan` and role-specific `/exit-exams` pages use `src/components/graduation/` and the existing design primitives. Thin `/api/graduation-plans` and `/api/exit-exam-requests` Route Handlers delegate to `src/lib/graduationApi.ts`, strict validators, the injectable `GraduationService`, and the server-only `MongoGraduationRepository`/models. No existing feature layer was replaced. See [Graduation contracts and verification](GRADUATION.md).
+
+Private drafts are creator-only, submitted plans are locked, Coordinator rejection returns the same plan to a private draft, and acceptance makes its recorded roadmap visible to the owning Advising Student. Finalization uses live academic requirements, exact published offerings, earlier-term prerequisites, one-year dates, semester/probation allowances, separate term/course-specific extra-hours approvals and exact approved exit exams. Repository-provided transactions plus version/status predicates protect edits, submission, deletion and decisions; list scopes are applied before counting/pagination. Per the user's 10 November request, Advisors and Advising Students show their navigation links at the top on desktop again (the student's longer link set wraps in a row below the brand/actions); their original mobile/tablet menus and the Coordinator's existing all-width menu are preserved. Reminder/email/notification and payment writers are unchanged.
+

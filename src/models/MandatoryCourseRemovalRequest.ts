@@ -81,6 +81,7 @@ MandatoryCourseRemovalRequestSchema.index({
   courseCode: 1,
   status: 1,
 });
+MandatoryCourseRemovalRequestSchema.index({ advisorId: 1, status: 1, submittedAt: -1 });
 
 export const MandatoryCourseRemovalRequest: Model<IMandatoryCourseRemovalRequestDocument> =
   (mongoose.models
