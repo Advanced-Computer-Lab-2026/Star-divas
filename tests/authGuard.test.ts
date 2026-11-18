@@ -68,7 +68,7 @@ test("a tampered or missing session never reaches a page", () => {
 });
 
 test("logout clears the session cookie for POST and GET", async () => {
-  const posted = await logoutPost();
+  const posted = await logoutPost(new Request("http://localhost:3000/api/auth/logout", { method: "POST" }));
   assert.equal(posted.status, 200);
   assert.ok(clearsSession(posted));
 

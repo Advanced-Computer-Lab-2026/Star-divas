@@ -32,6 +32,7 @@ export const PROTECTED_PATH_ROLES: ReadonlyArray<{
   { prefix: "/advisor", roles: ["advisor"] },
   { prefix: "/advising", roles: ["advisor", "coordinator"] },
   { prefix: "/student/wallet", roles: ["advisingStudent"] },
+  { prefix: "/student/financial-reversals", roles: ["advisingStudent"] },
   { prefix: "/student/slot-changes", roles: ["advisingStudent"] },
   { prefix: "/student/graduation-plan", roles: ["advisingStudent"] },
   { prefix: "/student/exit-exams", roles: ["advisingStudent"] },

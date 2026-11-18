@@ -107,7 +107,7 @@ The import calculates catalogue credit hours from the contact-hour sum. Offering
 
 Course create/update requests calculate and validate `creditHours` as the sum of contact hours; users cannot submit an independent credit-hour value. Existing catalogue records are synchronized by the guarded curriculum import.
 
-An administrator may change a course code only if the new code is unique. The course's `_id` remains stable and the code change runs transactionally across every structured code reference: `courses.prerequisites`, `course_offerings.courseCode`, `schedule_templates.slots.courseCode`, `schedules.assignedSlots.courseCode`, `schedule_swap_requests.registeredCourseCodes`, `slot_change_requests.courseCode`, `users.academicRecord` course-code fields, `users.preferences.ranked.value.courseCode`, `mandatory_course_removal_requests.courseCode`, `extra_hours_requests.courses.code`, `graduation_plans.terms.courses`, and `exit_exam_requests.courseCode`. ObjectId references and slot identifiers remain unchanged. Delete is rejected while any course or historical workflow data references the course. Multi-collection rename and delete require MongoDB transaction support.
+An administrator may change a course code only if the new code is unique. The course's `_id` remains stable and the code change runs transactionally across every structured code reference: `courses.prerequisites`, `course_offerings.courseCode`, `schedule_templates.slots.courseCode`, `schedules.selectedCourses`, `schedules.assignedSlots.courseCode`, `schedule_swap_requests.registeredCourseCodes`, `slot_change_requests.courseCode`, `users.academicRecord` course-code fields, `users.preferences.ranked.value.courseCode`, `mandatory_course_removal_requests.courseCode`, `extra_hours_requests.courses.code`, `graduation_plans.terms.courses`, and `exit_exam_requests.courseCode`. ObjectId references and slot identifiers remain unchanged. Delete is rejected while any course or historical workflow data references the course. Multi-collection rename and delete require MongoDB transaction support.
 
 ## users
 
@@ -356,7 +356,7 @@ Compound unique lookup index is `{ term: 1, major: 1, semester: 1, studyGroup: 1
 
 ## schedules
 
-One document per student weekly schedule per academic term (requirements 30–33, 48, 60, 62, 74, 76–82). Normal students receive an automatically processed schedule from their group template. Advising students follow a managed workflow (`draft` → `readyForStudentReview` → `processed` → `reopened`). Reopening increments `version` and requires `reopenReason`.
+One document per student weekly schedule per academic term (requirements 30–33, 48, 60, 62, 71–74, 76–82). Normal students receive an automatically processed schedule from their group template. Advising students follow a managed workflow (`draft` → `readyForStudentReview` → `processed` → `reopened`). Reopening increments `version` and requires `reopenReason`.
 
 6 Nov permission correction, approved after the full-workbook review: only Coordinators write standard templates or assign normal-student groups (28–30); only Advisors/Coordinators perform the six advising slot/lifecycle mutations (76–82). Administrators retain read access under 31, including template/term lookup reads. `WeeklySchedule.canEditSchedule` is a server-derived DTO capability, not a stored permission or schema field. The specific Administrator/Coordinator extra-hours reversal transaction under 102 still performs its required related schedule cleanup. Historical schedule activity with an Administrator actor remains readable; no historical data, model field or index changed for this correction.
 
@@ -377,6 +377,7 @@ One document per student weekly schedule per academic term (requirements 30–33
     isValid: true,
     issues: []
   },
+  selectedCourses: ["CSEN 102"],
   assignedSlots: [
     {
       courseCode: "CSEN 102",
@@ -408,6 +409,7 @@ One document per student weekly schedule per academic term (requirements 30–33
 | `bachelorProjectSeason` | `Winter` or `Spring` when the project is included. `null` otherwise. |
 | `selectedCourses` | Draft course selections. Each entry has `courseCode` and `inclusion`: `mandatory`, `eligible`, or `bachelorCompanion`. |
 | `validationStatus` | System validation record (requirement 79). Contains `isValid` (boolean) and `issues` (list of strings or objects detailing timetable clashes, missing slots, prerequisite errors, or capacity limits). A draft cannot transition to `readyForStudentReview` while `isValid` is `false`. |
+| `selectedCourses` | Course codes intentionally selected in an advising draft, including courses whose meeting slots have not yet been assigned (requirements 62 and 71–74). New builder-created drafts store an empty array; this field deliberately has no schema default so older schedule records without it remain distinguishable. Selected codes are included in calculated course hours and updated during catalogue course-code renames. |
 | `assignedSlots` | Weekly timetable slots assigned to the student. |
 | `assignedSlots.courseCode` | Reference to `courses.code`. |
 | `assignedSlots.slotId` | Reference to the offering's `slotId` in `course_offerings.slots`. |
@@ -562,7 +564,7 @@ Implementation (10 Nov 2026): Advisors submit from the student rules page. Coord
 
 ## extra_hours_requests
 
-One document per extra credit hours request submitted by an Advisor (requirements 83–88, 90–96). Non-probation students may request extra hours up to 34 total hours. Hours cost EGP 1,000 for repeated courses and EGP 800 for new courses. Coordinators approve or reject; upon approval, students choose to pay now (wallet/gateway) or defer to the next installment.
+One document per extra credit hours request submitted by an Advisor (requirements 83–88, 90–96). Probation students are ineligible. For requirements 83 and 87, the service calculates the applicable maximum using the student's selected-course hours, outstanding requests, current-semester allowance, and the graduation exception. Repeated courses cost EGP 1,000 per hour and new courses cost EGP 800 per hour. Coordinators approve or reject with a note; approval sets `settlementStatus` to `awaitingPaymentChoice` but does not itself add hours or courses to the usable schedule.
 
 ```js
 {
@@ -591,6 +593,14 @@ One document per extra credit hours request submitted by an Advisor (requirement
     }
   ],
   totalCost: 3600,
+  eligibilityChecks: {
+    probation: false,
+    graduatingWithinOneYear: false,
+    standardAllowance: 24,
+    selectedHours: 18,
+    maximumTotalHours: 27,
+    requestedHoursWithinLimit: true
+  },
   coordinatorDecision: "pending",
   coordinatorNote: null,
   settlementOption: null,
@@ -599,6 +609,8 @@ One document per extra credit hours request submitted by an Advisor (requirement
   resolvedBy: null,
   submittedAt: "2026-09-15T10:00:00Z",
   resolvedAt: null,
+  withdrawnBy: null,
+  withdrawnAt: null,
   reversalReason: null,
   reversedBy: null,
   reversedAt: null
@@ -621,6 +633,7 @@ One document per extra credit hours request submitted by an Advisor (requirement
 | `courses.pricePerHour` | EGP 1,000 for repeated courses; EGP 800 for new courses (requirement 83). |
 | `courses.subtotal` | Calculated subtotal (`creditHours * pricePerHour`). |
 | `totalCost` | Total charge for the extra hours. |
+| `eligibilityChecks` | Server-calculated snapshot of probation, graduation estimate, standard allowance, already selected hours, maximum total and whether the request fit the limit at submission/approval. |
 | `coordinatorDecision` | `pending`, `approved`, `rejected`, or `withdrawn` (requirements 87 and 96). |
 | `coordinatorNote` | Response note provided by Coordinator. |
 | `settlementOption` | Chosen settlement: `wallet`, `gateway`, `installment`, or `null` until chosen (requirements 90–92). |
@@ -629,9 +642,12 @@ One document per extra credit hours request submitted by an Advisor (requirement
 | `resolvedBy` | Reference to `users._id` of the Coordinator who approved or rejected the request (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` while pending. |
 | `submittedAt` | Submission timestamp. |
 | `resolvedAt` | Coordinator approval or rejection timestamp. |
+| `withdrawnBy`, `withdrawnAt` | Submitting Advisor and timestamp for a pending request withdrawal (requirement 96). |
 | `reversalReason`, `reversedBy`, `reversedAt` | Audit details set when a paid charge is refunded or a deferred charge is cancelled (requirement 102). The approved decision remains as historical state; `settlementStatus` becomes `refunded` or `cancelled`. |
 
-Coordinator approval alone does not activate extra hours; hours and courses are applied to the usable schedule only after payment or installment confirmation (requirements 87, 91, and 92).
+The "graduating within one year" flag currently means current semester 9 or 10, as clarified by the user; review this assumption before relying on it as a final academic policy. Advisor withdrawal is permitted only while the request is pending and only by its submitting Advisor. Coordinator approval alone does not activate extra hours; hours and courses are applied to the usable schedule only after payment or installment confirmation (requirements 87, 91, and 92).
+
+Indexes declared by `src/models/ExtraHoursRequest.ts`: `{ studentId: 1, term: 1, submittedAt: -1 }`, `{ advisorId: 1, submittedAt: -1 }`, `{ coordinatorDecision: 1, submittedAt: -1 }`, and `{ settlementOption: 1, settlementStatus: 1, submittedAt: -1 }`. The model sets `autoIndex: false`; no index provisioning is performed by application startup.
 
 ## financial_records
 
@@ -992,3 +1008,21 @@ Sync reads, without writing: the selected (or single current) `terms` row for `t
 `npm run audit:db-integrity` is read-only. In addition to dangling references, duplicate business keys, required fields, and capacity arithmetic, it reconciles every `course_offerings.slots.assignedCount` with the number of `schedules.assignedSlots` references. It also reports schedule/template slots that do not resolve through the same term, course code, and slot ID, over-capacity assignments, numeric groups on Advising Students, and missing groups on Normal Student schedules.
 
 `npm run repair:db-integrity` is a guarded transactional repair. It requires `DB_INTEGRITY_REPAIR_CONFIRM=repair-schedule-integrity`. A dangling offering is relinked only when its term exists and its course code resolves unambiguously to a canonical catalogue course. Otherwise the invalid offering and dependent invalid templates/schedules are removed together, affected user assignment fields are recalculated or cleared, Advising Student groups are normalized, and all remaining capacity counters are rebuilt from schedule references. The transaction aborts if any remaining schedule slot is missing or actual assignments exceed capacity.
+
+
+### Selected-requirement QA compatibility - 15 November 2026
+
+schedules.selectedCourses supports strings and existing objects with a non-empty courseCode, preserving all other object metadata including inclusion. The user explicitly approved this dual representation. Calculations extract unique codes; writes preserve the remaining objects. Catalogue rename/delete references cover both formats. No migration is required.
+
+Older extra_hours_requests can lack eligibilityChecks. List DTOs represent absence as null and UI says Not recorded; historical values are never inferred. New requests still require the complete snapshot and approval revalidates current eligibility and pricing. Verification used shared read-only records and an isolated disposable database for writes; see STUDENT-SCHEDULE.md and EXTRA-HOURS-REQUESTS.md.
+
+
+## financial_reversal_requests
+
+Pending requests to refund paid extra-hours payments or cancel unpaid deferred charges. Status is pending, approved, rejected or fulfilled. Approved indicates successful execution in the same transaction. Fulfilled records completion via the retained Administrator direct reversal action.
+
+Fields: financialRecordId -> financial_records; extraHoursRequestId -> extra_hours_requests; studentId; term -> terms; action (refund/cancel); amount (EGP); referenceNumber; settlementOption; reason; requestedBy -> users; requestedByName; requestedByRole (advisor/advisingStudent); status; responseNote; resolvedBy -> users; resolvedByName; resolvedAt; createdAt; updatedAt. Requester/resolver display names are event snapshots.
+
+Indexes: unique financialRecordId with partial filter status=pending; studentId/createdAt/_id; status/createdAt/_id. Submission initializes the schema/indexes before its transaction and notification publication. A rejection permits another pending request on the same eligible charge. Approval, financial reversal, wallet/ledger/seat changes and schedule cleanup commit together. Direct reversal also fulfills a pending request transactionally. The user confirmed assigned-Advisor-only submission, self-only Student submission, any active Coordinator review, and all active Coordinator notification. No shared data backfill is required. See [workflow and verification](FINANCIAL-REVERSAL-REQUESTS.md).
+
+18 November permission clarification: only Administrators can execute direct refund/cancellation. Coordinators execute by approving pending requests. An Admin direct action still marks a matching pending request fulfilled. See FINANCIAL-REVERSAL-REQUESTS.md.

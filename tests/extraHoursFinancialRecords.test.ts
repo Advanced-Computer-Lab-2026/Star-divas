@@ -358,6 +358,7 @@ test("financial-record details dialog shows linked and financial fields with an 
     record,
     onClose() {},
     onReversed() {},
+    canReverseDirectly: true,
   }));
   assert.ok(markup.includes('aria-labelledby="financial-record-details-title"'));
   assert.ok(markup.includes('id="financial-record-details-title"'));
