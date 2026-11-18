@@ -9,6 +9,7 @@ import { Schedule } from "@/models/Schedule";
 import { Term } from "@/models/Term";
 import { User } from "@/models/User";
 import type { RulesCourse } from "@/utils/advisingRules.utils";
+import { selectedCourseCode } from "@/utils/selectedCourses";
 import { cairoDateRange } from "@/utils/extraHoursFinancialRecords.utils";
 
 export interface RulesTerm {
@@ -18,6 +19,7 @@ export interface RulesTerm {
 }
 
 export interface StoredSelection {
+  [key: string]: unknown;
   courseCode: string;
   inclusion: "mandatory" | "eligible" | "bachelorCompanion";
 }
@@ -118,9 +120,11 @@ export class AdvisingRulesRepository {
       status: schedule.status,
       hasBachelorProject: schedule.hasBachelorProject === true,
       bachelorProjectSeason: schedule.bachelorProjectSeason ?? null,
+      // Builder string entries are non-mandatory eligible courses; object entries retain their rule metadata.
       selectedCourses: (schedule.selectedCourses ?? []).map((course) => ({
-        courseCode: course.courseCode,
-        inclusion: course.inclusion,
+        ...(typeof course === "object" ? course : {}),
+        courseCode: selectedCourseCode(course),
+        inclusion: typeof course === "string" ? "eligible" : course.inclusion ?? "eligible",
       })),
       assignedSlots: (schedule.assignedSlots ?? []).map((slot) => ({
         courseCode: slot.courseCode,
@@ -183,10 +187,16 @@ export class AdvisingRulesRepository {
     },
     session: ClientSession
   ): Promise<void> {
+    const current = await Schedule.findById(scheduleId).session(session).lean().exec();
+    const existing = new Map((current?.selectedCourses ?? []).map(course => [selectedCourseCode(course), course]));
+    const selectedCourses = update.selectedCourses.map(course => {
+      const previous = existing.get(course.courseCode);
+      return { ...(previous && typeof previous === "object" ? previous : {}), ...course };
+    });
     await Schedule.updateOne(
       { _id: new Types.ObjectId(scheduleId) },
       {
-        $set: update,
+        $set: { ...update, selectedCourses },
         $inc: { version: 1 },
       },
       { session }

@@ -1,12 +1,13 @@
 import "server-only";
 import { studentNotificationRepository } from "./studentNotification.repository";
-import { Types } from "mongoose";
+import { Types, type ClientSession } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { Course } from "@/models/Course";
 import { CourseOffering } from "@/models/CourseOffering";
 import { FinancialRecord } from "@/models/FinancialRecord";
 import { Schedule } from "@/models/Schedule";
 import { User } from "@/models/User";
+import { FinancialReversalRequest } from "@/models/FinancialReversalRequest";
 import {
   ExtraHoursFinancialReversalConflictError,
   ExtraHoursFinancialReversalDataError,
@@ -16,6 +17,7 @@ import type { ExtraHoursFinancialReversalRepository } from "@/types/extraHoursFi
 import type { IScheduleSlot } from "@/types/slot.types";
 import { removeExtraHoursRequestSlots, UnattributedExtraHoursScheduleError } from "@/utils/extraHoursFinancialReversal.utils";
 import { normalizeWalletAmount } from "@/utils/wallet.utils";
+import { selectedCourseCode, selectedCourseCodes } from "@/utils/selectedCourses";
 
 function requestCourseCodes(request: Record<string, unknown>): string[] {
   if (!Array.isArray(request.courses) || request.courses.length === 0) {
@@ -48,18 +50,19 @@ export class ExtraHoursFinancialReversalMongoRepository implements ExtraHoursFin
     reason: string;
     refundReference: string;
     now: Date;
-  }) {
+  }, existingSession?: ClientSession) {
     const connection = await connectToDatabase();
     const database = connection.connection.db;
     if (!database) throw new Error("MongoDB database handle is unavailable.");
     const recordId = new Types.ObjectId(input.financialRecordId);
     const actorId = new Types.ObjectId(input.actorId);
     const requests = database.collection("extra_hours_requests");
-    await studentNotificationRepository.prepare();
-    const session = await connection.startSession();
+    if (!existingSession) await studentNotificationRepository.prepare();
+    if (!existingSession) await FinancialReversalRequest.init();
+    const session = existingSession ?? await connection.startSession();
 
     try {
-      const result = await session.withTransaction(async () => {
+      const reverse = async () => {
         const record = await FinancialRecord.findById(recordId).session(session).lean().exec();
         if (!record) throw new ExtraHoursFinancialReversalNotFoundError("Financial record not found.");
         if (!(record.extraHoursRequestId instanceof Types.ObjectId)) {
@@ -157,7 +160,19 @@ export class ExtraHoursFinancialReversalMongoRepository implements ExtraHoursFin
             throw error;
           }
 
-          if (plan.removed.length > 0) {
+          const removedCodes = new Set(plan.removed.map(slot => slot.courseCode));
+          const remainingSelections = (schedule.selectedCourses ?? []).filter(value => {
+            const code = selectedCourseCode(value);
+            const owner = value && typeof value === "object" ? value.extraHoursRequestId : null;
+            if (owner && String(owner) === String(request._id)) return false;
+            if (removedCodes.has(code)) return false;
+            if (codes.includes(code) && !owner) {
+              throw new ExtraHoursFinancialReversalConflictError("A selected extra-hours course has no request attribution. Resolve its ownership before reversal.");
+            }
+            return true;
+          });
+
+          if (plan.removed.length > 0 || remainingSelections.length !== (schedule.selectedCourses?.length ?? 0)) {
             for (const slot of plan.removed) {
               const released = await CourseOffering.updateOne({
                 term: termId,
@@ -197,7 +212,7 @@ export class ExtraHoursFinancialReversalMongoRepository implements ExtraHoursFin
               }
             }
 
-            const remainingCodes = [...new Set(plan.remaining.map(slot => slot.courseCode))];
+            const remainingCodes = [...new Set([...selectedCourseCodes(remainingSelections), ...plan.remaining.map(slot => slot.courseCode)])];
             const courses = remainingCodes.length
               ? await Course.find({ code: { $in: remainingCodes } }).select("code creditHours").session(session).lean().exec()
               : [];
@@ -213,7 +228,8 @@ export class ExtraHoursFinancialReversalMongoRepository implements ExtraHoursFin
               _id: schedule._id,
               version: schedule.version,
             }, {
-              $set: { assignedSlots: plan.remaining, totalCreditHours },
+              $set: { assignedSlots: plan.remaining, totalCreditHours,
+                ...(schedule.selectedCourses ? { selectedCourses: remainingSelections } : {}) },
               $inc: { version: 1 },
             }, { session }).exec();
             if (scheduleUpdate.modifiedCount !== 1) {
@@ -289,6 +305,12 @@ export class ExtraHoursFinancialReversalMongoRepository implements ExtraHoursFin
 
         await studentNotificationRepository.publish({ studentId: record.studentId, entityId: String(record._id),
           event: paid ? "paymentRefunded" : "chargeCancelled" }, session);
+        const resolver = await User.findById(actorId).select("fullName").session(session).lean().exec();
+        await FinancialReversalRequest.updateMany({ financialRecordId: record._id, status: "pending" }, {
+          $set: { status: "fulfilled", responseNote: input.reason, resolvedBy: actorId,
+            resolvedByName: resolver?.fullName ?? null, resolvedAt: input.now },
+        }, { session }).exec();
+
         if (paid && walletBalance !== null) {
           await FinancialRecord.create([{
             studentId: record.studentId,
@@ -325,11 +347,12 @@ export class ExtraHoursFinancialReversalMongoRepository implements ExtraHoursFin
           amount,
           walletBalance: null,
         };
-      });
+      };
+      const result = existingSession ? await reverse() : await session.withTransaction(reverse);
       if (!result) throw new Error("Financial reversal transaction did not commit.");
       return result;
     } finally {
-      await session.endSession();
+      if (!existingSession) await session.endSession();
     }
   }
 }

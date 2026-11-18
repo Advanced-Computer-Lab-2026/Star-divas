@@ -26,9 +26,9 @@ Implement requirements 88, 90, 91, 92, 93, 94, 95, 97, 117, 119 and 120 in that 
 | 94 | `feat(receipts): add payment and deferred confirmation downloads` | Implemented and verified |
 | 95 | `feat(extra-hours): display decision and settlement history` | Implemented and verified |
 | 97 | `feat(payments): display student payment and charge history` | Implemented and verified |
-| 117 | `feat(notifications): connect student domain events` | Existing workflows connected; extra-hours approval/rejection deferred |
+| 117 | `feat(notifications): connect student domain events` | All listed source workflows connected; manual acceptance pending |
 | 119 | `feat(notifications): connect advisor assignment and slot-change events` | Implemented and verified |
-| 120 | `feat(notifications): connect coordinator action requests` | Graduation, exit-exam and mandatory-removal connected; two upstream workflows deferred |
+| 120 | `feat(notifications): connect coordinator action requests` | All five request sources connected, including reviewed reversals; manual acceptance pending |
 
 For each step: implement frontend/API/persistence integration, test appropriate business/permission rules, update relevant docs and AGENTS.md, then commit exact files. Do not create empty commits to meet a count.
 
@@ -298,3 +298,17 @@ Final merged-branch regression: all 15 schedule-request persistence/production-b
 ## Remote synchronization recheck
 
 15 Nov 2026 remote recheck: fetched origin with prune; origin/main remains de2089a and merging it reports already up to date. Inspected fetched branch file trees and main source: no extra-hours submission/approval writer found; origin/r102_refundandcancel has no commits ahead of main and provides direct reversal, not a pending reversal-request queue. Existing deferred 117/120 gaps therefore remain. User authorized pushing feature/profile-settlement; main merge remains gated on manual acceptance. No application/data changes; verification is Git ancestry and source inspection, so prior test results remain applicable. Untracked .vscode/ preserved.
+
+## 18 November 2026: extra-hours and reversal workflows integrated
+
+Merged origin/main db5bbc0 (PR 47), preserving existing settlement, notification, attribution and navigation changes. ExtraHoursRequestRepository.create now saves the pending request and all-active-Coordinator notifications atomically. decide atomically saves the conditional pending decision and owning active student's notification, including courses, requested hours and Coordinator note. Stable request/event keys prevent duplicate decision notices; approval remains awaitingPaymentChoice and does not settle or assign courses. Repository composition preserves the service's existing authorization/eligibility rules and keeps database transactions out of the service. Dynamic publisher imports preserve upstream unit-test seams.
+
+The upstream financialReversalRequest repository now supplies the previously missing pending student/assigned-Advisor request and Coordinator review workflow. Its existing transactional Coordinator publisher is retained (no second notice). Review approval composes the reversal in the same session, including our existing student refund/cancellation notice; publisher preparation occurs before the outer transaction. Direct staff reversals still fulfill pending requests and notify the student atomically. Therefore the previously deferred 117/120 source integrations are now connected; historical missing-workflow statements below are superseded. All-active-Coordinator routing remains the explicit assumption.
+
+Verification: 551 default tests passed, nine opt-in skips; production build/TypeScript and lint passed. Isolated extra-hours repository tests cover two active Coordinators, excluded recipients, competing decisions, approval/rejection content and transaction rollback on publication failure. Production Edge notification checks at 1280/900/390px passed for Coordinator and student feeds. Seven real reversal persistence tests passed, including student refund notice after reviewed execution; payment persistence/production browser regression passed. Backend audit baseline 286 heuristic leads after merge; see final scan result. No shared database writes or fixture resets. Full new submission/review UI manual acceptance remains outstanding, as does genuine Paymob sandbox verification.
+
+Manual instructions: PROFILE-MANUAL-TESTS.md latest section supersedes earlier unavailable-workflow blockers. Main was merged into the feature branch, not modified remotely. Preserve user .vscode untracked files. No UI redesign in this integration.
+
+18 Nov final verification addendum: reviewed-reversal production browser flow also passed (eight tests total including persistence); backend audit stayed at 286 heuristic leads before/after integration, with no new scan leads. Notification integration preserves existing recipient/session validation; the scan count is not a defect count.
+
+18 Nov merged schedule regression: all 15 persistence/production-browser cases passed, including assigned-Advisor notification delivery and responsive role flows.

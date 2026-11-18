@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { getActorFromSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
 import StaffPreferencesPanel from "@/components/academic-history/staffPreferencesPanel";
 import StaffCourseSlotsPanel from "@/components/course-offerings/staffCourseSlotsPanel";
+import AdvisingScheduleBuilder from "@/components/student-schedule/advisingScheduleBuilder";
 import SectionHeading from "@/components/shared/sectionHeading";
 import StudentScheduleScreen from "@/components/student-schedule/studentScheduleScreen";
 
@@ -28,6 +29,7 @@ export default async function AdvisingScheduleWorkspacePage({
 
   return (
     <StudentScheduleScreen studentId={studentId} term={termId} termParam="termId" backHref={backHref}>
+      <AdvisingScheduleBuilder studentId={studentId} termId={termId} canSubmitExtraHours={actor?.role === "advisor"} />
       <section aria-labelledby="preferences-heading" className="space-y-4">
         <SectionHeading
           id="preferences-heading"

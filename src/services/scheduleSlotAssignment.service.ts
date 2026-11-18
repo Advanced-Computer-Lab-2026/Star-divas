@@ -1,3 +1,4 @@
+import { selectedCourseCodes } from "@/utils/selectedCourses";
 /**
  * File overview: Service for assigning an advising student's lecture, tutorial,
  * and lab slots for a selected course (Requirement 76).
@@ -210,6 +211,14 @@ export class ScheduleSlotAssignmentService {
     const existingSchedule = this.repo.findSchedule
       ? await this.repo.findSchedule(input.studentId, input.termId)
       : null;
+    if (
+      existingSchedule?.selectedCourses
+      && !selectedCourseCodes(existingSchedule.selectedCourses).includes(input.courseCode)
+    ) {
+      throw new SlotAssignmentConflictError(
+        `Add ${input.courseCode} to the eligible draft courses before assigning its meeting slots.`
+      );
+    }
     const existingCourseSlots = existingSchedule
       ? existingSchedule.assignedSlots.filter((s) => s.courseCode === input.courseCode)
       : [];
@@ -677,7 +686,10 @@ export class ScheduleSlotAssignmentService {
     }
 
     // 4. Validate component completeness for every course
-    const distinctCourseCodes = [...new Set(assignedSlots.map((s) => s.courseCode))].sort();
+    const distinctCourseCodes = [...new Set([
+      ...selectedCourseCodes(schedule.selectedCourses),
+      ...assignedSlots.map((s) => s.courseCode),
+    ])].sort();
 
     for (const courseCode of distinctCourseCodes) {
       const offering = await this.repo.findCourseOffering(input.termId, courseCode);
@@ -689,6 +701,11 @@ export class ScheduleSlotAssignmentService {
 
       const publishedSlotTypes = [...new Set(offering.slots.map((s) => s.type.toLowerCase()))];
       const courseAssignedSlots = assignedSlots.filter((s) => s.courseCode === courseCode);
+      if (courseAssignedSlots.length === 0) {
+        throw new SlotAssignmentValidationError(
+          `Cannot mark schedule as ready for review: ${courseCode} has no assigned meeting slots.`
+        );
+      }
       const assignedSlotTypes = courseAssignedSlots.map((s) => s.type.toLowerCase());
 
       for (const requiredType of publishedSlotTypes) {
@@ -813,7 +830,10 @@ export class ScheduleSlotAssignmentService {
     }
 
     // 5. Validate component completeness for every course
-    const distinctCourseCodes = [...new Set(assignedSlots.map((s) => s.courseCode))].sort();
+    const distinctCourseCodes = [...new Set([
+      ...selectedCourseCodes(schedule.selectedCourses),
+      ...assignedSlots.map((s) => s.courseCode),
+    ])].sort();
 
     for (const courseCode of distinctCourseCodes) {
       const offering = await this.repo.findCourseOffering(input.termId, courseCode);
@@ -825,6 +845,11 @@ export class ScheduleSlotAssignmentService {
 
       const publishedSlotTypes = [...new Set(offering.slots.map((s) => s.type.toLowerCase()))];
       const courseAssignedSlots = assignedSlots.filter((s) => s.courseCode === courseCode);
+      if (courseAssignedSlots.length === 0) {
+        throw new SlotAssignmentValidationError(
+          `Cannot process schedule: ${courseCode} has no assigned meeting slots.`
+        );
+      }
       const assignedSlotTypes = courseAssignedSlots.map((s) => s.type.toLowerCase());
 
       for (const requiredType of publishedSlotTypes) {

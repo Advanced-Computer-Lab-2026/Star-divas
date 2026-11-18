@@ -187,3 +187,5 @@ Credit guard and automatic submission verification (10 November): **446 default 
 
 ## Notification integration ? 15 November 2026
 Graduation repository transitions publish Coordinator submission/exit-request notifications and student plan/exit decisions atomically with source writes. Each event uses the resulting version; resubmission creates a new notice while retries preserve prior read state. Rejected private drafts link students to their profile; accepted plans and exit decisions link to their student screens. Coordinator links target plan detail or exit requests. Publication failure rolls back submission. Twelve isolated persistence/production-browser tests pass, including real workflow notification visibility. See PROFILE-MILESTONE-2.md and PROFILE-MANUAL-TESTS.md for acceptance and deferred integrations.
+
+18 November publication integration: exitCandidates captures query.search in a local constant before constructing the aggregation's per-field regex callbacks, preserving search behavior while satisfying TypeScript narrowing. The integration retains all graduation/exit-exam navigation and routes. See AGENTS.md for combined verification.

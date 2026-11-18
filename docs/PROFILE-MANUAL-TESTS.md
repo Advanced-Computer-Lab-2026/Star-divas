@@ -1,6 +1,6 @@
 # Omar Shereef — Milestone 2 manual acceptance tests
 
-Updated 15 November 2026. Branch: `feature/profile-settlement`. Record PASS, FAIL or BLOCKED for each case. Automated tests and seeded notices do not count as manual acceptance. Requirements 117/120 still have explicitly deferred teammate integrations; genuine Paymob testing still needs configuration.
+Updated 18 November 2026. Branch: `feature/profile-settlement`. Record PASS, FAIL or BLOCKED for each case. Automated tests and seeded notices do not count as manual acceptance. Requirements 117/120 now have all source workflows connected; use the latest 18 November section for extra-hours and reversal tests. Genuine Paymob testing still needs configuration.
 
 ## Accounts and setup
 
@@ -161,3 +161,25 @@ Do not mark these passed based on helper tests. No public API manufactures notif
 For each test record requirement/case, account, request ID, time, expected/observed output and PASS/FAIL/BLOCKED. Attach a screenshot or downloaded file where useful; never include credentials/cookies/provider secrets.
 
 Before release: runnable tests pass; deferred integrations and real gateway gaps are resolved or explicitly accepted by the team/product manager; user approves the manually tested result. Use a merge PR, no rebase/force push. This work has not pushed or merged into main.
+
+## Latest acceptance steps ? 18 November 2026 (supersedes deferred workflow sections)
+
+The extra-hours and financial-reversal workflows are now present. No shared fixture was created or reset during integration. Use separate browser profiles for Advisor, Coordinator and student; existing paid/deferred requests cannot be reused for a fresh approval. Do not change production deadlines just to bypass validation.
+
+### Extra-hours submission and decisions: 120 and 117
+1. Sign in as Advisor@guc.edu.eg. Open the advising student's schedule from Advising students ? View schedule. Select an open term with an editable draft/reopened schedule for a non-probation student. If unavailable, mark BLOCKED and arrange an agreed test fixture; the previously recorded term deadline may have passed.
+2. Find Extra-hours requests ? Courses to include in the request. Select an eligible remaining/previously attempted course not already selected in the draft, within the displayed hour limit. Click Submit extra-hours request. Expected: pending request with stored itemized cost; no charge, wallet debit or usable extra hours.
+3. In the Coordinator window open Notifications and refresh/wait for polling. Expected: one Extra-hours request needs review notice per active Coordinator; View details opens /coordinator/extra-hours. Admin, unrelated students and Advisors do not receive this Coordinator notice.
+4. On Extra-hours requests, search the student ID, locate the pending request, fill Decision note for that student with a distinctive test note, and click Approve. Expected: approved / Awaiting Payment Choice; no payment or activation yet.
+5. In the owning student's window open Notifications. Expected: one Extra hours approved notice containing course codes, requested hours and the exact note; View details opens /student/extra-hours. The new request is ready for tests 88/90/91/92. Refreshing must not duplicate notices.
+6. Create a separate eligible request and use Reject with a distinctive note. Expected: one Extra hours rejected notice linking to decision history, with courses/hours/note; no charge or activation. A resolved request cannot be decided again.
+
+### Reviewed refunds/cancellations: 120 and existing 117
+1. Use an agreed disposable paid/deferred request. Approval here changes financial history; preserve the existing meeting fixtures unless intentionally choosing them for this test.
+2. Sign in as the owning Advising Student ? Refund requests (/student/financial-reversals). On the intended charge click Request refund or cancellation, enter Request reason, then Submit request. An assigned Advisor can also submit from their Refund requests page.
+3. Expected: request Pending; wallet and original charge unchanged; duplicate submission blocked. Coordinator Notifications shows Refund or cancellation request awaiting review; its link opens /coordinator/financial-reversals.
+4. Coordinator opens the pending request's review controls, enters Coordinator response note, then chooses Reject request. Expected: request rejected, original charge/wallet unchanged. This is not a completed refund, so no refund-completed notice should appear.
+5. Submit another request for an eligible charge. Coordinator enters a response and chooses Approve and execute. For a paid charge, expect one wallet refund credit and one student Payment refunded to wallet notice. For an unpaid deferred charge, expect cancellation, no wallet credit and one Deferred charge cancelled notice. Check payment history and wallet, not only the success message.
+6. Repeat refresh/review attempts. Expected: no second reversal, no duplicate credit or completion notice; another student's account cannot access these requests.
+
+Record PASS/FAIL/BLOCKED with student ID, request ID, action, expected and actual result. Automated notification browser checks and real repository transactions passed; the complete new submission/review UI sequence above still requires manual acceptance. Real Paymob sandbox success/failure/retry remains separately pending configuration.

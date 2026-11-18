@@ -20,7 +20,7 @@ const staffId = "000000000000000000000001";
 const recordId = "000000000000000000000101";
 const requestId = "000000000000000000000301";
 const actor: ExtraHoursFinancialReversalActor = {
-  userId: staffId, role: "coordinator", accountStatus: "active",
+  userId: staffId, role: "administrator", accountStatus: "active",
 };
 
 function slot(changes: Partial<{
@@ -74,8 +74,8 @@ function fixture(role: UserRole = actor.role) {
   };
 }
 
-test("service authorizes active coordinators and administrators and binds the authenticated actor", async () => {
-  for (const role of ["coordinator", "administrator"] as const) {
+test("service authorizes active administrators and binds the authenticated actor", async () => {
+  for (const role of ["administrator"] as const) {
     const f = fixture(role);
     const result = await f.service.reverse(
       { ...actor, role },
@@ -101,12 +101,12 @@ test("service authorizes active coordinators and administrators and binds the au
 
 test("service rechecks current role and account status before mutation", async () => {
   const f = fixture();
-  f.setAccount({ id: staffId, role: "coordinator", accountStatus: "inactive" });
+  f.setAccount({ id: staffId, role: "administrator", accountStatus: "inactive" });
   await assert.rejects(
     f.service.reverse(actor, recordId, { reason: "Request cancelled." }),
     ExtraHoursFinancialReversalAuthenticationError,
   );
-  f.setAccount({ id: staffId, role: "administrator", accountStatus: "active" });
+  f.setAccount({ id: staffId, role: "coordinator", accountStatus: "active" });
   await assert.rejects(
     f.service.reverse(actor, recordId, { reason: "Request cancelled." }),
     ExtraHoursFinancialReversalAccessError,
@@ -188,7 +188,7 @@ test("mutation endpoint requires same origin, an authorized actor and a valid re
 
 test("mutation endpoint maps stale or ineligible records to conflict", async () => {
   const repository: ExtraHoursFinancialReversalRepository = {
-    async findAccount() { return { id: staffId, role: "coordinator", accountStatus: "active" }; },
+    async findAccount() { return { id: staffId, role: "administrator", accountStatus: "active" }; },
     async reverseRecord() { throw new ExtraHoursFinancialReversalConflictError("Already reversed."); },
   };
   const service = new ExtraHoursFinancialReversalService(repository);
@@ -207,7 +207,7 @@ test("mutation endpoint maps stale or ineligible records to conflict", async () 
 
 test("mutation endpoint maps missing wallet balance to an actionable unavailable response", async () => {
   const repository: ExtraHoursFinancialReversalRepository = {
-    async findAccount() { return { id: staffId, role: "coordinator", accountStatus: "active" }; },
+    async findAccount() { return { id: staffId, role: "administrator", accountStatus: "active" }; },
     async reverseRecord() {
       throw new ExtraHoursFinancialReversalDataError("The student's wallet balance is unavailable.");
     },
@@ -224,4 +224,16 @@ test("mutation endpoint maps missing wallet balance to an actionable unavailable
   ), { params: Promise.resolve({ id: recordId }) });
   assert.equal(response.status, 503);
   assert.equal((await response.json() as { error: string }).error, "The student's wallet balance is unavailable.");
+});
+
+
+test("Coordinators cannot bypass request review through the direct reversal service or API", async () => {
+  const f = fixture("coordinator");
+  const coordinator = { ...actor, role: "coordinator" as const };
+  await assert.rejects(f.service.reverse(coordinator, recordId, { reason: "Direct reversal" }), ExtraHoursFinancialReversalAccessError);
+  const response = await f.handler(coordinator)(new Request(`http://localhost/api/financial-records/extra-hours/${recordId}/reverse`, {
+    method: "POST", headers: { origin: "http://localhost", host: "localhost", "content-type": "application/json" }, body: JSON.stringify({ reason: "Direct reversal" }),
+  }), { params: Promise.resolve({ id: recordId }) });
+  assert.equal(response.status, 403);
+  assert.deepEqual(f.calls, []);
 });

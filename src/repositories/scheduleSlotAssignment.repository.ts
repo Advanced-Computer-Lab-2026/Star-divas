@@ -1,3 +1,4 @@
+import { selectedCourseCodes, mergeSelectedCourses } from "@/utils/selectedCourses";
 /**
  * File overview: Database repository for advising student schedule slot assignments.
  * Handles atomic capacity updates and schedule persistence using MongoDB transactions.
@@ -166,9 +167,12 @@ export class ScheduleSlotAssignmentRepository {
           ? [...existingSchedule.assignedSlots, ...attributedSlots]
           : attributedSlots;
 
-        // Compute canonical total credit hours across distinct courses
+        // Keep selected courses separate from their still-incomplete meeting slots.
         const distinctCourses = [
-          ...new Set(combinedSlots.map((s) => s.courseCode)),
+          ...new Set([
+            ...selectedCourseCodes(existingSchedule?.selectedCourses),
+            ...combinedSlots.map((s) => s.courseCode),
+          ]),
         ];
         const courseDocs = await Course.find(
           { code: { $in: distinctCourses } },
@@ -190,6 +194,7 @@ export class ScheduleSlotAssignmentRepository {
               studyGroup: null,
               status: "draft",
               totalCreditHours: totalHours,
+              selectedCourses: mergeSelectedCourses(existingSchedule?.selectedCourses, distinctCourses),
               hasBachelorProject: false,
               validationStatus: { isValid: false, issues: [] },
               assignedSlots: combinedSlots,
@@ -417,7 +422,10 @@ export class ScheduleSlotAssignmentRepository {
 
         // Recalculate total credit hours
         const distinctCourses = [
-          ...new Set(targetSchedule.assignedSlots.map((s) => s.courseCode)),
+          ...new Set([
+            ...selectedCourseCodes(targetSchedule.selectedCourses),
+            ...targetSchedule.assignedSlots.map((s) => s.courseCode),
+          ]),
         ];
         const courseDocs = await Course.find(
           { code: { $in: distinctCourses } },
@@ -540,19 +548,22 @@ export class ScheduleSlotAssignmentRepository {
       pendingSlotChangesCount = 0;
     }
 
-    let unresolvedExtraHoursCount = 0;
-    try {
-      unresolvedExtraHoursCount = await mongoose.connection
-        .collection("extra_hours_requests")
-        .countDocuments({
-          studentId,
-          term: termQuery,
-          status: { $in: ["pending", "awaitingPaymentChoice"] },
-        });
-    } catch {
-      // Collection may not exist yet in fresh database
-      unresolvedExtraHoursCount = 0;
-    }
+    const unresolvedExtraHoursCount = await mongoose.connection
+      .collection("extra_hours_requests")
+      .countDocuments({
+        studentId,
+        term: termQuery,
+        $or: [
+          { coordinatorDecision: "pending" },
+          {
+            coordinatorDecision: "approved",
+            $or: [
+              { settlementStatus: "awaitingPaymentChoice" },
+              { settlementStatus: null },
+            ],
+          },
+        ],
+      });
 
     return {
       pendingSlotChangesCount,
