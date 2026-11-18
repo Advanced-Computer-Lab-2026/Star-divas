@@ -36,7 +36,7 @@ export function createExtraHoursFinancialReversalHandler(
       if (actor.accountStatus !== "active") {
         throw new ExtraHoursFinancialReversalAuthenticationError("Sign in to manage financial records.");
       }
-      if (actor.role !== "coordinator" && actor.role !== "administrator") {
+      if (actor.role !== "administrator") {
         throw new ExtraHoursFinancialReversalAccessError("You cannot reverse extra-hours financial records.");
       }
       const params = await context.params;

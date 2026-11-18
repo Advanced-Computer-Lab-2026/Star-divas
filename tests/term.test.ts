@@ -142,7 +142,7 @@ test("restricts term management to active administrators", async () => {
 
   await assert.rejects(service.listTerms(null), TermAuthenticationError);
   await assert.rejects(
-    service.listTerms({
+    service.createTerm(validTerm, {
       ...administrator,
       role: "coordinator",
     } as IUserDocument),
@@ -355,7 +355,7 @@ test("term endpoints accept current signed administrator sessions only", async (
     const forbidden = await listTermsRoute(
       request("/api/terms", "coordinator")
     );
-    assert.equal(forbidden.status, 403);
+    assert.equal(forbidden.status, 200);
 
     const unauthenticatedCreate = await createTermRoute(
       request("/api/terms", undefined, { academicYear: "bad" })
@@ -404,5 +404,20 @@ test("term endpoints accept current signed administrator sessions only", async (
     termRepository.findById = originalFindTermById;
     termRepository.create = originalCreate;
     termRepository.updateDates = originalUpdateDates;
+  }
+});
+
+test("staff can read academic terms, while student reads and non-admin writes stay forbidden", async () => {
+  const service = new TermService({ findAll: async () => [] } as never);
+  for (const role of ["administrator", "advisor", "coordinator"] as const) {
+    const actor = { ...administrator, role } as IUserDocument;
+    assert.deepEqual(await service.listTerms(actor), []);
+    if (role !== "administrator") {
+      await assert.rejects(service.createTerm(validTerm, actor), TermAuthorizationError);
+      await assert.rejects(service.updateTermDates("term-id", validTermDates, actor), TermAuthorizationError);
+    }
+  }
+  for (const role of ["normalStudent", "advisingStudent"] as const) {
+    await assert.rejects(service.listTerms({ ...administrator, role } as IUserDocument), TermAuthorizationError);
   }
 });

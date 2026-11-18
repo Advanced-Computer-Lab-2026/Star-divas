@@ -12,6 +12,7 @@ import type {
   UserRole,
 } from "@/constants";
 import type { IScheduleSlot } from "@/types/slot.types";
+import type { SelectedCourse } from "@/utils/selectedCourses";
 
 /** Trusted, server-resolved identity. Never construct this from query parameters. */
 export interface ScheduleViewer {
@@ -73,6 +74,7 @@ export interface ScheduleRecord {
   version: number;
   totalCreditHours: number;
   validationStatus: { isValid: boolean; issues: unknown[] };
+  selectedCourses?: SelectedCourse[];
   assignedSlots: IScheduleSlot[];
 }
 

@@ -25,6 +25,18 @@ export const COURSE_CODE_ARRAY_REFERENCES: readonly CourseCodeArrayReference[] =
     arrayFilterPath: "item.courseCode",
   },
   {
+    collection: "schedules",
+    matchPath: "selectedCourses",
+    updatePath: "selectedCourses.$[item]",
+    arrayFilterPath: "item",
+  },
+  {
+    collection: "schedules",
+    matchPath: "selectedCourses.courseCode",
+    updatePath: "selectedCourses.$[item].courseCode",
+    arrayFilterPath: "item.courseCode",
+  },
+  {
     collection: "schedule_swap_requests",
     matchPath: "registeredCourseCodes",
     updatePath: "registeredCourseCodes.$[item]",
