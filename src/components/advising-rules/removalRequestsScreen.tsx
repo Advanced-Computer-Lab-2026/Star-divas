@@ -55,7 +55,10 @@ export default function RemovalRequestsScreen() {
     })
       .then((response) => readJson<RemovalList>(response))
       .then((data) => {
-        if (!controller.signal.aborted) { setError(""); setList(data); }
+        if (!controller.signal.aborted) {
+          setError("");
+          setList(data);
+        }
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Unable to load requests");

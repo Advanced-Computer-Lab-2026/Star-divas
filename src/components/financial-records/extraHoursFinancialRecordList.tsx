@@ -79,7 +79,7 @@ export function ExtraHoursFinancialRecordRow({
   </tr>;
 }
 
-export default function ExtraHoursFinancialRecordList() {
+export default function ExtraHoursFinancialRecordList({ canReverseDirectly = false }: { canReverseDirectly?: boolean }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -353,6 +353,7 @@ export default function ExtraHoursFinancialRecordList() {
     </>}
     {selectedRecord && <ExtraHoursFinancialRecordDetailsDialog
       record={selectedRecord}
+      canReverseDirectly={canReverseDirectly}
       onClose={() => setSelectedRecord(null)}
       onReversed={handleReversed}
     />}

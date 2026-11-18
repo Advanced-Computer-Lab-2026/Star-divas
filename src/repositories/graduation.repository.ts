@@ -36,9 +36,10 @@ export class MongoGraduationRepository implements GraduationRepository {
   }
   async exitCandidates(query: Pick<GraduationQuery, "page" | "search">, termId: string) {
     await connectToDatabase();
+    const search = query.search;
     const [result] = await User.aggregate<{ entries: ExitExamCandidate[]; total: { count: number }[] }>([
       { $match: { role: "advisingStudent", accountStatus: "active", currentSemester: { $type: "number", $gte: 1 }, gpa: { $type: "number" },
-        ...(query.search ? { $or: ["studentId", "fullName", "email"].map(field => ({ [field]: new RegExp(escapeRegex(query.search ?? ""), "i") })) } : {}) } },
+        ...(search ? { $or: ["studentId", "fullName", "email"].map(field => ({ [field]: new RegExp(escapeRegex(search), "i") })) } : {}) } },
       { $set: { failedCodes: { $setUnion: [{ $ifNull: ["$academicRecord.failed", []] }, []] } } },
       { $match: { $expr: { $and: [{ $eq: [{ $size: "$failedCodes" }, 1] }, { $eq: [{ $mod: ["$currentSemester", 1] }, 0] }] } } },
       { $lookup: { from: "courses", localField: "failedCodes", foreignField: "code", as: "failedCourse" } },

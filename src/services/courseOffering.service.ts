@@ -8,6 +8,9 @@ import type {
   ISlot,
   CourseSlotCapacityDetail,
   CourseSlotsCapacityResponse,
+  DuplicateOfferingsInput,
+  DuplicateOfferingsResult,
+  OfferingDuplicationConflict,
 } from "@/types/courseOffering.types";
 import type { SlotType } from "@/constants";
 import type { ICourseOfferingDocument } from "@/models/CourseOffering";
@@ -17,6 +20,7 @@ import {
   validateTimeFormat,
   timeToMinutes as parseTimeToMinutes,
   checkSlotCollisions,
+  isTimeOverlapping,
 } from "@/utils/slot.utils";
 
 export class OfferingConflictError extends Error {
@@ -155,6 +159,144 @@ export class CourseOfferingService {
     assertAdministrator(actor);
     const stored = await this.repository.getDistinctInstructors();
     return [...new Set([...stored, ...DEFAULT_INSTRUCTORS])].sort((left, right) => left.localeCompare(right));
+  }
+
+  async duplicateOfferings(
+    input: DuplicateOfferingsInput,
+    actor: IUserDocument | null,
+  ): Promise<DuplicateOfferingsResult> {
+    assertAdministrator(actor);
+    if (input.sourceTermId === input.targetTermId) {
+      throw new OfferingConflictError("Choose two different academic terms.");
+    }
+
+    const [sourceTerm, targetTerm] = await Promise.all([
+      this.repository.findTermById(input.sourceTermId),
+      this.repository.findTermById(input.targetTermId),
+    ]);
+    if (!sourceTerm || !targetTerm) {
+      throw new OfferingReferenceError("The source and target academic terms must exist.");
+    }
+
+    const [sourceOfferings, targetOfferings] = await Promise.all([
+      this.repository.findByTerm(input.sourceTermId),
+      this.repository.findByTerm(input.targetTermId),
+    ]);
+    const targetCodes = new Set(targetOfferings.map((offering) => offering.courseCode));
+    const createdCourseCodes: string[] = [];
+    const skippedCourseCodes: string[] = [];
+
+    for (const source of sourceOfferings) {
+      if (targetCodes.has(source.courseCode)) {
+        skippedCourseCodes.push(source.courseCode);
+        continue;
+      }
+
+      const slots = source.slots.map((slot) => ({
+        slotId: slot.slotId,
+        type: slot.type,
+        groupNumber: slot.groupNumber,
+        day: slot.day,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        room: slot.room,
+        maxCapacity: slot.maxCapacity,
+        assignedCount: 0,
+        remainingCapacity: slot.maxCapacity,
+      }));
+
+      try {
+        await this.repository.create({
+          academicYear: targetTerm.academicYear,
+          term: targetTerm._id,
+          season: targetTerm.season,
+          courseId: source.courseId,
+          courseCode: source.courseCode,
+          isPublished: false,
+          instructors: [...source.instructors],
+          eligibleCohorts: source.eligibleCohorts.map((cohort) => ({
+            major: cohort.major,
+            semester: cohort.semester,
+          })),
+          slots,
+        });
+        targetCodes.add(source.courseCode);
+        createdCourseCodes.push(source.courseCode);
+      } catch (error) {
+        if (await this.repository.exists(input.targetTermId, source.courseCode)) {
+          skippedCourseCodes.push(source.courseCode);
+          targetCodes.add(source.courseCode);
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    const copiedOfferings = await this.repository.findByTerm(input.targetTermId);
+    const copiedCodes = new Set(createdCourseCodes);
+    const conflicts: OfferingDuplicationConflict[] = [];
+    const conflictKeys = new Set<string>();
+
+    for (const offering of copiedOfferings) {
+      if (!copiedCodes.has(offering.courseCode)) continue;
+      for (const slot of offering.slots) {
+        for (const other of copiedOfferings) {
+          if (other.courseCode === offering.courseCode) continue;
+          for (const otherSlot of other.slots) {
+            if (
+              slot.day !== otherSlot.day ||
+              !isTimeOverlapping(slot.startTime, slot.endTime, otherSlot.startTime, otherSlot.endTime)
+            ) {
+              continue;
+            }
+
+            const overlap = `${slot.startTime}-${slot.endTime}`;
+            if (slot.room.trim().toUpperCase() === otherSlot.room.trim().toUpperCase()) {
+              const key = ["room", offering.courseCode, slot.slotId, other.courseCode, otherSlot.slotId].sort().join(":");
+              if (!conflictKeys.has(key)) {
+                conflictKeys.add(key);
+                conflicts.push({
+                  courseCode: offering.courseCode,
+                  otherCourseCode: other.courseCode,
+                  kind: "room",
+                  day: slot.day,
+                  startTime: slot.startTime,
+                  endTime: slot.endTime,
+                  message: `${offering.courseCode} and ${other.courseCode} both use room ${slot.room} on ${slot.day} (${overlap}).`,
+                });
+              }
+            }
+
+            const sharedInstructor = offering.instructors.find((instructor) =>
+              other.instructors.some((candidate) => candidate.trim().toLowerCase() === instructor.trim().toLowerCase())
+            );
+            if (sharedInstructor) {
+              const key = ["instructor", offering.courseCode, slot.slotId, other.courseCode, otherSlot.slotId].sort().join(":");
+              if (!conflictKeys.has(key)) {
+                conflictKeys.add(key);
+                conflicts.push({
+                  courseCode: offering.courseCode,
+                  otherCourseCode: other.courseCode,
+                  kind: "instructor",
+                  day: slot.day,
+                  startTime: slot.startTime,
+                  endTime: slot.endTime,
+                  message: `${sharedInstructor} is scheduled for ${offering.courseCode} and ${other.courseCode} on ${slot.day} (${overlap}).`,
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return {
+      sourceTermId: input.sourceTermId,
+      targetTermId: input.targetTermId,
+      createdCourseCodes,
+      skippedCourseCodes,
+      conflicts,
+    };
   }
 
   /**

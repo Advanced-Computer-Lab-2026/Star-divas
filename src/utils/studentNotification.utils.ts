@@ -31,6 +31,7 @@ export interface StudentNotificationInput {
   entityId: string;
   /** Required for repeatable schedule transitions; use the committed schedule version. */
   revision?: number;
+  extraHoursDetails?: { courses: string[]; requestedHours: number; note: string };
 }
 
 export function studentNotification(input: StudentNotificationInput, recipient: { id: string; role: UserRole }): NotificationPublishInput | null {
@@ -41,5 +42,7 @@ export function studentNotification(input: StudentNotificationInput, recipient: 
   }
   const [title, message, category, actionUrl, entityType] = STUDENT_NOTIFICATION_EVENTS[input.event];
   return { recipientId: recipient.id, eventKey: `student:${input.event}:${input.entityId}:${input.revision ?? 1}`,
-    title, message, category, actionUrl: input.event === "graduationPlanRejected" ? "/profile" : actionUrl, relatedEntity: { entityType, entityId: input.entityId } };
+    title, message: input.extraHoursDetails && (input.event === "extraHoursApproved" || input.event === "extraHoursRejected")
+      ? message + " Courses: " + input.extraHoursDetails.courses.join(", ") + ". Requested hours: " + input.extraHoursDetails.requestedHours + ". Coordinator note: " + input.extraHoursDetails.note
+      : message, category, actionUrl: input.event === "graduationPlanRejected" ? "/profile" : actionUrl, relatedEntity: { entityType, entityId: input.entityId } };
 }

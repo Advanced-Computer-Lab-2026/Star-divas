@@ -114,6 +114,40 @@ test("Coordinator notification hook: recipient scope, replay and atomic fan-out"
     finally { notificationRepository.publishOnce = originalPublish; }
     assert.equal(await MandatoryCourseRemovalRequest.countDocuments({ courseCode: "CSEN 705" }), 0);
   } finally { await removalSession.endSession(); }
+  await t.test("actual extra-hours submission/decisions publish atomically without duplicate decisions", async () => {
+    const { extraHoursRequestRepository: requests } = await import("@/repositories/extraHoursRequest.repository");
+    const { ExtraHoursRequest } = await import("@/models/ExtraHoursRequest");
+    const input = { studentId: event.studentId, advisorId: new mongoose.Types.ObjectId(String(ids[4])),
+      academicYear: "2026/2027", term: new mongoose.Types.ObjectId(), season: "Winter" as const,
+      requestedHours: 3, totalCost: 2400, courses: [{ courseId: new mongoose.Types.ObjectId(), code: "CSEN 999", creditHours: 3, isRepeat: false, pricePerHour: 800, subtotal: 2400 }],
+      eligibilityChecks: { probation: false, graduatingWithinOneYear: false, standardAllowance: 28, selectedHours: 25, maximumTotalHours: 31, requestedHoursWithinLimit: true },
+      coordinatorDecision: "pending" as const };
+    const row = await requests.create(input);
+    const related = { "relatedEntity.entityId": new ObjectId(String(row._id)) };
+    assert.equal(await notices.countDocuments({ ...related, actionUrl: "/coordinator/extra-hours" }), 2);
+    for (const id of ids.slice(2)) assert.equal(await notices.countDocuments({ ...related, recipientId: id }), 0);
+    const decision = { requestId: String(row._id), decision: "approved" as const, note: "Approved notification fixture", resolvedBy: new mongoose.Types.ObjectId(String(ids[0])), eligibilityChecks: input.eligibilityChecks };
+    const competing = await Promise.all([requests.decide(decision), requests.decide(decision)]);
+    assert.equal(competing.filter(Boolean).length, 1);
+    assert.equal((await ExtraHoursRequest.findById(row._id).lean())?.settlementStatus, "awaitingPaymentChoice");
+    const notice = await notices.findOne({ ...related, recipientId: ids[5] });
+    assert.ok(notice); assert.match(notice.message, /CSEN 999/); assert.match(notice.message, /Requested hours: 3/); assert.match(notice.message, /Approved notification fixture/);
+    assert.equal(await notices.countDocuments({ ...related, recipientId: ids[5] }), 1);
+    const rejected = await requests.create(input);
+    await requests.decide({ ...decision, requestId: String(rejected._id), decision: "rejected", note: "Not eligible" });
+    assert.equal(await notices.countDocuments({ "relatedEntity.entityId": new ObjectId(String(rejected._id)), title: "Extra hours rejected", recipientId: ids[5] }), 1);
+    const pending = await requests.create(input);
+    const originalPublish = notificationRepository.publishOnce;
+    const before = await ExtraHoursRequest.countDocuments();
+    notificationRepository.publishOnce = async () => { throw new Error("Injected extra-hours publication failure"); };
+    try {
+      await assert.rejects(requests.create(input), /Injected extra-hours/);
+      await assert.rejects(requests.decide({ ...decision, requestId: String(pending._id) }), /Injected extra-hours/);
+    } finally { notificationRepository.publishOnce = originalPublish; }
+    assert.equal(await ExtraHoursRequest.countDocuments(), before);
+    assert.equal((await ExtraHoursRequest.findById(pending._id).lean())?.coordinatorDecision, "pending");
+    assert.equal(await notices.countDocuments({ "relatedEntity.entityId": new ObjectId(String(pending._id)), recipientId: ids[5] }), 0);
+  });
   if (process.env.COORDINATOR_NOTIFICATION_TEST_BROWSER === "1") {
     const { chromium } = await import("playwright");
     const server = createServer(); await new Promise<void>(r => server.listen(0, "127.0.0.1", r));
@@ -143,6 +177,17 @@ test("Coordinator notification hook: recipient scope, replay and atomic fan-out"
       await row.getByText("Read", { exact: true }).waitFor(); await page.reload(); await row.getByText("Read", { exact: true }).waitFor();
       assert.equal(await row.getByRole("link", { name: "View details: Graduation plan submitted", exact: true }).getAttribute("href"), "/advising/graduation-plans/" + event.entityId);
       await context.close();
+      const studentContext = await browser.newContext({ baseURL: origin });
+      assert.equal((await studentContext.request.post("/api/auth/login", { data: { email: "coordinator.fixture.student@student.guc.edu.eg", password }, headers: { origin } })).status(), 200);
+      const studentPage = await studentContext.newPage();
+      for (const width of [1280, 900, 390]) {
+        await studentPage.setViewportSize({ width, height: 900 }); await studentPage.goto("/notifications");
+        await studentPage.getByRole("heading", { name: "Extra hours approved", exact: true }).waitFor();
+        await studentPage.getByRole("heading", { name: "Extra hours rejected", exact: true }).waitFor();
+        assert.equal(await studentPage.getByRole("link", { name: "View details: Extra hours approved", exact: true }).getAttribute("href"), "/student/extra-hours");
+        assert.equal(await studentPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      }
+      await studentContext.close();
     } finally { await browser.close(); }
   }
 });

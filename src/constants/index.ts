@@ -12,3 +12,4 @@ export * from "./auth";
 export * from "./calendar";
 export * from "./scheduleActivity";
 export * from "./advisingReminders";
+export * from "./extraHours";
