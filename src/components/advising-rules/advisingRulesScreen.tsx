@@ -11,7 +11,6 @@ import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
-import TextField from "@/components/ui/textField";
 import type { AdvisingRulesView } from "@/types/advisingRules.types";
 import { humanizeLabel } from "@/utils/format.utils";
 
@@ -51,7 +50,6 @@ export default function AdvisingRulesScreen({
 
   useEffect(() => {
     const controller = new AbortController();
-    setError("");
     fetch(`/api/advising-students/${encodeURIComponent(studentId)}/rules${query}`, {
       cache: "no-store",
       credentials: "same-origin",
@@ -60,6 +58,7 @@ export default function AdvisingRulesScreen({
       .then((response) => readJson<AdvisingRulesView>(response))
       .then((data) => {
         if (controller.signal.aborted) return;
+        setError("");
         setView(data);
         setMandatoryCodes(data.mandatoryCourses.filter((course) => course.selected).map((course) => course.code));
         setSeason(data.schedule.bachelorProjectSeason ?? "");

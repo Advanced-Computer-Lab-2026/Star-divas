@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import CreateOfferingCard from "@/components/course-offerings/createOfferingCard";
+import OfferingDuplicationCard from "@/components/course-offerings/offeringDuplicationCard";
 import Alert from "@/components/ui/alert";
 import CreateSomethingButton from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
@@ -43,6 +44,7 @@ function redirectIfUnauthenticated(status: number): boolean {
 export default function CourseOfferingsPage() {
     const [isCreating, setIsCreating] = useState(false);
     const [editingOffering, setEditingOffering] = useState<ICourseOffering | null>(null);
+    const [isDuplicatingOfferings, setIsDuplicatingOfferings] = useState(false);
     const [overridesById, setOverridesById] = useState<Record<string, ICourseOffering>>({});
 
     // Incremented by Retry so every loader below runs again.
@@ -441,6 +443,18 @@ export default function CourseOfferingsPage() {
                                 Student directory
                             </Link>
                             {canCreate ? (
+                                <SecondaryButton
+                                    size="md"
+                                    onClick={() => {
+                                        setIsCreating(false);
+                                        setEditingOffering(null);
+                                        setIsDuplicatingOfferings(true);
+                                    }}
+                                >
+                                    Duplicate offerings
+                                </SecondaryButton>
+                            ) : null}
+                            {canCreate ? (
                                 <div
                                     inert={isFormOpen}
                                     className={`
@@ -463,6 +477,18 @@ export default function CourseOfferingsPage() {
                         </>
                     }
                 />
+
+                {isDuplicatingOfferings ? (
+                    <OfferingDuplicationCard
+                        terms={availableTerms}
+                        initialTargetTermId={selectedTermId}
+                        onComplete={(targetTermId) => {
+                            setSelectedTermId(targetTermId);
+                            setReloadToken((token) => token + 1);
+                        }}
+                        onCancel={() => setIsDuplicatingOfferings(false)}
+                    />
+                ) : null}
 
                 {/* Animated create/edit form; collapses to zero height when closed */}
                 <div

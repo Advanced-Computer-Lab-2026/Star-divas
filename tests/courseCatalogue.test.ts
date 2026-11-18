@@ -412,6 +412,7 @@ test("course-code rename mapping includes every documented string reference", ()
     "course_offerings.courseCode",
     "schedule_templates.slots.courseCode",
     "schedules.assignedSlots.courseCode",
+    "schedules.selectedCourses",
     "schedule_swap_requests.registeredCourseCodes",
     "slot_change_requests.courseCode",
     "users.academicRecord.completed.code",

@@ -1,3 +1,4 @@
+import { selectedCourseCodes } from "@/utils/selectedCourses";
 /**
  * File overview: Applies Student Schedule access rules and combines repository
  * data into the weekly timetable, registered-course, and slot-detail response.
@@ -146,7 +147,10 @@ export class ScheduleService {
     }
 
     const orderedSlots = sortScheduleSlots(schedule.assignedSlots);
-    const courseCodes = [...new Set(orderedSlots.map((slot) => slot.courseCode))]
+    const courseCodes = [...new Set([
+      ...selectedCourseCodes(schedule.selectedCourses),
+      ...orderedSlots.map((slot) => slot.courseCode),
+    ])]
       .sort((left, right) => left.localeCompare(right));
     const loadsSwapGroups = isStudent && student.role === "normalStudent";
     if (loadsSwapGroups && (schedule.status !== "processed" || schedule.studyGroup === null)) {
@@ -179,7 +183,11 @@ export class ScheduleService {
       || schedule.status === "readyForStudentReview";
     const slotIntegrityIssue = courseCodes.length === 0 && requiresCompleteComponents
       ? "The completed schedule has no assigned course slots."
-      : getSlotIntegrityIssue(orderedSlots, offerings, requiresCompleteComponents);
+      : requiresCompleteComponents && courseCodes.some(
+          (code) => !orderedSlots.some((slot) => slot.courseCode === code),
+        )
+        ? "A selected course is missing its required meeting slots."
+        : getSlotIntegrityIssue(orderedSlots, offerings, requiresCompleteComponents);
     if (slotIntegrityIssue) {
       if (isStudent && schedule.status === "readyForStudentReview") {
         throw new ScheduleUnavailableError("Your schedule is not available for viewing yet.");

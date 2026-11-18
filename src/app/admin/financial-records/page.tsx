@@ -4,5 +4,5 @@ import ExtraHoursFinancialRecordsPage from "@/components/financial-records/extra
 export const metadata: Metadata = { title: "Extra-hours financial records" };
 
 export default function AdministratorFinancialRecordsPage() {
-  return <ExtraHoursFinancialRecordsPage />;
+  return <ExtraHoursFinancialRecordsPage canReverseDirectly />;
 }

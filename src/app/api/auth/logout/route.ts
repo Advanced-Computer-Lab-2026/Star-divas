@@ -23,7 +23,7 @@ export async function GET(request: Request) {
  * Signs the account out on every device. If the revocation cannot be stored the
  * cookie is kept, so the GET fallback can retry before clearing it.
  */
-export async function POST(request?: Request) {
+export async function POST(request: Request) {
   if (request) {
     try {
       await revokeSessionsFromRequest(request);
