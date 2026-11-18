@@ -316,3 +316,11 @@ test("requirement 49 PDF route is private and returns an attachment", async () =
   );
   assert.equal(signedOut.status, 401);
 });
+
+test("weekly reader accepts selected-course objects without losing inclusion metadata", async () => {
+  const selectedCourses = [{ courseCode: "CSEN 701", inclusion: "bachelorCompanion" }, "CSEN 704"];
+  const record = schedule({ selectedCourses });
+  const result = await new ScheduleService(new FakeRepository(normalStudent, record)).getWeeklySchedule(normalViewer, { term: term.id });
+  assert.equal(result.totalRegisteredCreditHours, 8);
+  assert.deepEqual(record.selectedCourses, selectedCourses);
+});

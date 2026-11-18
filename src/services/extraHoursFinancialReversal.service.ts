@@ -20,7 +20,7 @@ function requireActor(actor: ExtraHoursFinancialReversalActor | null): ExtraHour
   if (!actor || actor.accountStatus !== "active" || !/^[a-f0-9]{24}$/i.test(actor.userId)) {
     throw new ExtraHoursFinancialReversalAuthenticationError("Sign in to manage financial records.");
   }
-  if (actor.role !== "coordinator" && actor.role !== "administrator") {
+  if (actor.role !== "administrator") {
     throw new ExtraHoursFinancialReversalAccessError("You cannot reverse extra-hours financial records.");
   }
   return actor;
@@ -45,7 +45,7 @@ export class ExtraHoursFinancialReversalService {
       throw new ExtraHoursFinancialReversalAuthenticationError("Sign in to manage financial records.");
     }
     if (account.role !== viewer.role ||
-      (account.role !== "coordinator" && account.role !== "administrator")) {
+      account.role !== "administrator") {
       throw new ExtraHoursFinancialReversalAccessError("You cannot reverse extra-hours financial records.");
     }
 
