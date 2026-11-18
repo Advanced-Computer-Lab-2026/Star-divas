@@ -142,6 +142,48 @@ export default function CoordinatorStudentsPage({
     currentPage * PAGE_SIZE
   );
 
+  const summaryMetrics = useMemo(() => {
+    const ready = !loading && !error;
+    const advisingCount = students.filter(
+      (student) => student.studentType === "advisingStudent"
+    ).length;
+    const normalCount = students.filter(
+      (student) => student.studentType === "normalStudent"
+    ).length;
+    const pendingCount = students.filter(
+      (student) =>
+        Boolean(student.blockingStep) ||
+        (student.pendingRequestTypes?.length ?? 0) > 0
+    ).length;
+
+    return [
+      {
+        label: "Total matching",
+        value: ready ? String(students.length) : "—",
+        dotColor: "bg-[#007AFF]",
+        note: ready ? "Current filter scope" : "Loading directory",
+      },
+      {
+        label: "Advising students",
+        value: ready ? String(advisingCount) : "—",
+        dotColor: "bg-[#5856D6]",
+        note: "Advisor-guided plans",
+      },
+      {
+        label: "Normal students",
+        value: ready ? String(normalCount) : "—",
+        dotColor: "bg-[#34C759]",
+        note: "Group-assigned schedules",
+      },
+      {
+        label: "Action / requests pending",
+        value: ready ? String(pendingCount) : "—",
+        dotColor: "bg-[#FF9500]",
+        note: "Blocking step or open request",
+      },
+    ];
+  }, [error, loading, students]);
+
   function goToPage(page: number) {
     setPageState({ query: queryString, page });
   }
@@ -296,248 +338,284 @@ export default function CoordinatorStudentsPage({
       />
 
       <div className="space-y-section py-section">
-      {accountStatusMessage ? (
-        <Alert tone="success">{accountStatusMessage}</Alert>
-      ) : null}
+        {accountStatusMessage ? (
+          <Alert tone="success">{accountStatusMessage}</Alert>
+        ) : null}
 
-      <section
-        aria-labelledby="students-heading"
-        className="space-y-4"
-      >
-        <SectionHeading
-          id="students-heading"
-          title="All students"
-          count={loading || error ? undefined : students.length}
-          description="Workflow status is derived from schedule and request activity."
-        />
+        <section aria-label="Directory summary">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {summaryMetrics.map((metric) => (
+              <div
+                key={metric.label}
+                className="rounded-lg border border-hairline bg-canvas p-4 shadow-[var(--shadow-card)]"
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${metric.dotColor}`}
+                    aria-hidden="true"
+                  />
+                  <p className="text-caption font-medium text-muted">
+                    {metric.label}
+                  </p>
+                </div>
+                <p className="mt-2 text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink tabular-nums">
+                  {metric.value}
+                </p>
+                <p className="mt-1 text-caption text-muted">{metric.note}</p>
+              </div>
+            ))}
+          </div>
+        </section>
 
-        <form
-          className="rounded-md border border-hairline bg-surface-soft p-4"
-          onSubmit={(event) => event.preventDefault()}
+        <section
+          aria-labelledby="students-heading"
+          className="space-y-4"
         >
-          <TextField
-            label="Search students"
-            placeholder="Student ID, full name or GUC email"
-            value={filters.search}
-            onChange={(event) =>
-              setFilters((current) => ({
-                ...current,
-                search: event.target.value,
-              }))
-            }
+          <SectionHeading
+            id="students-heading"
+            title="All students"
+            count={loading || error ? undefined : students.length}
+            description="Workflow status is derived from schedule and request activity."
           />
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <DropDown searchable
-              label="Student type"
-              value={filters.studentType}
+          <form
+            className="rounded-lg border border-hairline bg-canvas p-5 shadow-[var(--shadow-card)]"
+            onSubmit={(event) => event.preventDefault()}
+          >
+            <TextField
+              label="Search students"
+              placeholder="Student ID, full name or GUC email"
+              value={filters.search}
               onChange={(event) =>
                 setFilters((current) => ({
                   ...current,
-                  studentType: event.target.value,
+                  search: event.target.value,
                 }))
               }
-            >
-              <option value="">All student types</option>
-              <option value="normalStudent">{STUDENT_TYPE_LABELS.normalStudent}</option>
-              <option value="advisingStudent">{STUDENT_TYPE_LABELS.advisingStudent}</option>
-            </DropDown>
+            />
 
-            <DropDown searchable
-              label="Advisor"
-              value={filters.assignedAdvisorId}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  assignedAdvisorId: event.target.value,
-                }))
-              }
-            >
-              <option value="">All advisors</option>
-              {advisors.map((advisor) => (
-                <option key={advisor.id} value={advisor.id}>
-                  {advisor.name}
-                </option>
-              ))}
-            </DropDown>
-
-            <DropDown searchable
-              label="Major"
-              value={filters.major}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  major: event.target.value,
-                }))
-              }
-            >
-              <option value="">All majors</option>
-              {MAJORS.map((major) => (
-                <option key={major} value={major}>
-                  {major}
-                </option>
-              ))}
-            </DropDown>
-
-            <DropDown searchable
-              label="Semester"
-              value={filters.semester}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  semester: event.target.value,
-                }))
-              }
-            >
-              <option value="">All semesters</option>
-              {SEMESTERS.map((semester) => (
-                <option key={semester} value={String(semester)}>
-                  {semester}
-                </option>
-              ))}
-            </DropDown>
-
-            <DropDown searchable
-              label="Academic standing"
-              value={filters.academicStanding}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  academicStanding: event.target.value,
-                }))
-              }
-            >
-              <option value="">All standings</option>
-              {ACADEMIC_STANDINGS.map((standing) => (
-                <option key={standing} value={standing}>
-                  {humanizeLabel(standing)}
-                </option>
-              ))}
-            </DropDown>
-
-            <DropDown searchable
-              label="Workflow status"
-              value={filters.workflowStatus}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  workflowStatus: event.target.value,
-                }))
-              }
-            >
-              <option value="">All workflow statuses</option>
-              {WORKFLOW_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {workflowStatusLabel(status)}
-                </option>
-              ))}
-            </DropDown>
-
-            <DropDown searchable
-              label="Account status"
-              value={filters.accountStatus}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  accountStatus: event.target.value,
-                }))
-              }
-            >
-              <option value="">All account statuses</option>
-              {ACCOUNT_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {humanizeLabel(status)}
-                </option>
-              ))}
-            </DropDown>
-
-            <DropDown searchable
-              label="Blocking step"
-              value={filters.blockingStep}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  blockingStep: event.target.value,
-                }))
-              }
-            >
-              <option value="">All blocking steps</option>
-              {BLOCKING_STEPS.map((step) => (
-                <option key={step} value={step}>
-                  {step}
-                </option>
-              ))}
-            </DropDown>
-          </div>
-
-          <div className="mt-4 flex justify-end">
-            <SecondaryButton
-              type="button"
-              onClick={clearFilters}
-              disabled={Object.values(filters).every(
-                (value) => value === ""
-              )}
-            >
-              Clear filters
-            </SecondaryButton>
-          </div>
-        </form>
-
-        {error ? (
-          <Alert tone="error">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <span>{error}</span>
-              <SecondaryButton
-                size="sm"
-                onClick={() => setReloadKey((value) => value + 1)}
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <DropDown
+                searchable
+                label="Student type"
+                value={filters.studentType}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    studentType: event.target.value,
+                  }))
+                }
               >
-                Retry
+                <option value="">All student types</option>
+                <option value="normalStudent">{STUDENT_TYPE_LABELS.normalStudent}</option>
+                <option value="advisingStudent">{STUDENT_TYPE_LABELS.advisingStudent}</option>
+              </DropDown>
+
+              <DropDown
+                searchable
+                label="Advisor"
+                value={filters.assignedAdvisorId}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    assignedAdvisorId: event.target.value,
+                  }))
+                }
+              >
+                <option value="">All advisors</option>
+                {advisors.map((advisor) => (
+                  <option key={advisor.id} value={advisor.id}>
+                    {advisor.name}
+                  </option>
+                ))}
+              </DropDown>
+
+              <DropDown
+                searchable
+                label="Major"
+                value={filters.major}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    major: event.target.value,
+                  }))
+                }
+              >
+                <option value="">All majors</option>
+                {MAJORS.map((major) => (
+                  <option key={major} value={major}>
+                    {major}
+                  </option>
+                ))}
+              </DropDown>
+
+              <DropDown
+                searchable
+                label="Semester"
+                value={filters.semester}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    semester: event.target.value,
+                  }))
+                }
+              >
+                <option value="">All semesters</option>
+                {SEMESTERS.map((semester) => (
+                  <option key={semester} value={String(semester)}>
+                    {semester}
+                  </option>
+                ))}
+              </DropDown>
+
+              <DropDown
+                searchable
+                label="Academic standing"
+                value={filters.academicStanding}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    academicStanding: event.target.value,
+                  }))
+                }
+              >
+                <option value="">All standings</option>
+                {ACADEMIC_STANDINGS.map((standing) => (
+                  <option key={standing} value={standing}>
+                    {humanizeLabel(standing)}
+                  </option>
+                ))}
+              </DropDown>
+
+              <DropDown
+                searchable
+                label="Workflow status"
+                value={filters.workflowStatus}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    workflowStatus: event.target.value,
+                  }))
+                }
+              >
+                <option value="">All workflow statuses</option>
+                {WORKFLOW_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {workflowStatusLabel(status)}
+                  </option>
+                ))}
+              </DropDown>
+
+              <DropDown
+                searchable
+                label="Account status"
+                value={filters.accountStatus}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    accountStatus: event.target.value,
+                  }))
+                }
+              >
+                <option value="">All account statuses</option>
+                {ACCOUNT_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {humanizeLabel(status)}
+                  </option>
+                ))}
+              </DropDown>
+
+              <DropDown
+                searchable
+                label="Blocking step"
+                value={filters.blockingStep}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    blockingStep: event.target.value,
+                  }))
+                }
+              >
+                <option value="">All blocking steps</option>
+                {BLOCKING_STEPS.map((step) => (
+                  <option key={step} value={step}>
+                    {step}
+                  </option>
+                ))}
+              </DropDown>
+            </div>
+
+            <div className="mt-4 flex justify-end border-t border-hairline pt-4">
+              <SecondaryButton
+                type="button"
+                size="sm"
+                onClick={clearFilters}
+                disabled={Object.values(filters).every(
+                  (value) => value === ""
+                )}
+              >
+                Clear filters
               </SecondaryButton>
             </div>
-          </Alert>
-        ) : loading ? (
-          <Alert>Loading students…</Alert>
-        ) : students.length === 0 ? (
-          <EmptyState>
-            No students match the current search and filters.
-          </EmptyState>
-        ) : (
-          <StudentDirectoryTable
-            students={visibleStudents}
-            directoryBasePath={directoryBasePath}
-            workspace={workspace}
-            canManageAccounts={canManageAccounts}
-            onAssignGroup={setAssignModalStudent}
-            onToggleAccountStatus={(student) => {
-              setAccountStatusError("");
-              setStudentToUpdate(student);
-            }}
-          />
-        )}
+          </form>
 
-        {!loading && !error && totalPages > 1 ? (
-          <nav
-            aria-label="Student pages"
-            className="flex items-center justify-between gap-4 border-t border-hairline pt-4"
-          >
-            <SecondaryButton
-              disabled={currentPage <= 1}
-              onClick={() => goToPage(currentPage - 1)}
+          {error ? (
+            <Alert tone="error">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <span>{error}</span>
+                <SecondaryButton
+                  size="sm"
+                  onClick={() => setReloadKey((value) => value + 1)}
+                >
+                  Retry
+                </SecondaryButton>
+              </div>
+            </Alert>
+          ) : loading ? (
+            <Alert>Loading students…</Alert>
+          ) : students.length === 0 ? (
+            <EmptyState title="No matching students">
+              No students match the current search and filters.
+            </EmptyState>
+          ) : (
+            <StudentDirectoryTable
+              students={visibleStudents}
+              directoryBasePath={directoryBasePath}
+              workspace={workspace}
+              canManageAccounts={canManageAccounts}
+              onAssignGroup={setAssignModalStudent}
+              onToggleAccountStatus={(student) => {
+                setAccountStatusError("");
+                setStudentToUpdate(student);
+              }}
+            />
+          )}
+
+          {!loading && !error && totalPages > 1 ? (
+            <nav
+              aria-label="Student pages"
+              className="flex items-center justify-between gap-4 rounded-lg border border-hairline bg-canvas px-4 py-3 shadow-[var(--shadow-card)]"
             >
-              Previous
-            </SecondaryButton>
-            <p className="text-sm text-muted">
-              Page {currentPage} of {totalPages}
-            </p>
-            <SecondaryButton
-              disabled={currentPage >= totalPages}
-              onClick={() => goToPage(currentPage + 1)}
-            >
-              Next
-            </SecondaryButton>
-          </nav>
-        ) : null}
-      </section>
+              <SecondaryButton
+                size="sm"
+                disabled={currentPage <= 1}
+                onClick={() => goToPage(currentPage - 1)}
+              >
+                Previous
+              </SecondaryButton>
+              <p className="text-sm font-medium text-muted tabular-nums">
+                Page {currentPage} of {totalPages}
+              </p>
+              <SecondaryButton
+                size="sm"
+                disabled={currentPage >= totalPages}
+                onClick={() => goToPage(currentPage + 1)}
+              >
+                Next
+              </SecondaryButton>
+            </nav>
+          ) : null}
+        </section>
       </div>
 
       <AssignScheduleModal

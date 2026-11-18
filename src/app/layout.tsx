@@ -28,7 +28,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col font-sans bg-canvas text-body">
+      <body className="min-h-full flex flex-col font-sans bg-page-canvas text-body">
         <a href="#main-content" className="skip-link">Skip to main content</a>
         <ScrollToTop />
         <TopNav />

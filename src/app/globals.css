@@ -1,73 +1,98 @@
 @import "tailwindcss";
 
 :root {
-  /* Canvas & Surfaces */
-  --canvas: #ffffff;
-  --surface-soft: #f8fafc;
-  --surface-strong: #e0e2e6;
-  --surface-dark: #181d26;
-  --surface-dark-elevated: #1d1f25;
-  --overlay: color-mix(in srgb, var(--surface-dark) 48%, transparent);
+  /* Apple HIG Light — Grouped Surface Ladder */
+  --page-canvas: #f2f2f7; /* systemGroupedBackground */
+  --canvas: #ffffff; /* secondarySystemGroupedBackground */
+  --surface-soft: #efeff4; /* tertiarySystemGroupedBackground */
+  --surface-hover: #f7f7fa;
+  --surface-strong: #e5e5ea;
+  --surface-dark: #1c1c1e;
+  --surface-dark-elevated: #2c2c2e;
+  --overlay: rgba(28, 28, 30, 0.42);
 
-  /* Typography Colors */
-  --ink: #181d26;
-  --body: #333840;
-  --muted: #41454d;
+  /* Apple HIG Light — Label Hierarchy (all >= 4.5:1 on #FFFFFF and #F2F2F7) */
+  --ink: #1c1c1e;
+  --body: #3a3a3c;
+  --muted: #636366;
 
-  /* Borders & Dividers */
-  --hairline: #dddddd;
-  --border-strong: #767d88;
+  /* Apple HIG Light — Separators & Field Boundaries */
+  --hairline: rgba(60, 60, 67, 0.14);
+  --border-strong: #8e8e93;
 
-  /* Brand Primary CTA */
-  --primary: #181d26;
-  --primary-active: #0d1218;
+  /* Apple System Blue — Primary Actions & Focus Indicators */
+  --primary: #007aff;
+  --primary-active: #0062cc;
   --on-primary: #ffffff;
   --on-dark: #ffffff;
+  --focus-ring: rgba(0, 122, 255, 0.35);
 
-  /* Signature Cards (Brand Voltage) */
-  --signature-coral: #aa2d00;
-  --signature-forest: #0a2e0e;
-  --signature-cream: #f5e9d4;
-  --signature-peach: #fcab79;
-  --signature-mint: #a8d8c4;
-  --signature-yellow: #f4d35e;
-  --signature-mustard: #d9a441;
+  /* Signature Card Surfaces (preserved for existing full-bleed info cards) */
+  --signature-coral: #c93424;
+  --signature-forest: #1d5c2e;
+  --signature-cream: #f5efe6;
+  --signature-peach: #ffd9c2;
+  --signature-mint: #d4f0df;
+  --signature-yellow: #fae69e;
+  --signature-mustard: #e5c158;
 
-  /* Semantic */
-  --link: #1b61c9;
-  --link-active: #1a3866;
-  --info: #254fad;
-  --info-border: #1b61c9;
-  --success: #006400;
-  --success-border: #39bf45;
-  --error: #b91c1c;
-  --error-border: #ef4444;
-  --error-surface: #fef2f2;
-  --pricing-ink: #1d1f25;
-  --motion-fast: 150ms;
+  /* Semantic & Tinted Pill Palette */
+  --link: #0066cc;
+  --link-active: #004999;
+  --info: #0055b3;
+  --info-border: #007aff;
+  --info-surface: #e5f1ff;
+  --info-pill-border: #b8d9ff;
+  --success: #1d7a34;
+  --success-border: #28a745;
+  --success-surface: #e8f8ec;
+  --success-pill-border: #bbe6c5;
+  --error: #d70015;
+  --error-border: #d70015;
+  --error-surface: #ffeceb;
+  --error-pill-border: #ffc5c1;
+  --neutral-pill-text: #48484a;
+  --neutral-pill-bg: #efeff4;
+  --neutral-pill-border: #d8d8df;
+  --pricing-ink: #1c1c1e;
+
+  /* Liquid Glass (Functional Layer ONLY: TopNav & floating DropDown menus) */
+  --glass-nav-bg: rgba(255, 255, 255, 0.74);
+  --glass-popover-bg: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(60, 60, 67, 0.14);
+  --glass-popover-border: rgba(60, 60, 67, 0.16);
+
+  /* Motion & Elevation */
+  --motion-fast: 100ms;
   --motion-standard: 200ms;
   --motion-slow: 300ms;
-  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
-  --shadow-popover: 0 8px 24px color-mix(in srgb, var(--ink) 12%, transparent);
+  --motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 1px rgba(0, 0, 0, 0.04);
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
 }
 
 @theme {
-  --font-sans: "Haas Groot Disp", "Haas", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
-  --font-display: "Haas Groot Disp", "Haas", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   --text-display-md: 32px;
-  --text-display-md--line-height: 1.2;
-  --text-title-lg: 24px;
-  --text-title-lg--line-height: 1.35;
-  --text-title-lg--letter-spacing: 0.12px;
-  --text-title-md: 20px;
-  --text-title-md--line-height: 1.5;
-  --text-caption: 14px;
+  --text-display-md--line-height: 1.15;
+  --text-display-md--letter-spacing: -0.022em;
+  --text-title-lg: 22px;
+  --text-title-lg--line-height: 1.25;
+  --text-title-lg--letter-spacing: -0.015em;
+  --text-title-md: 17px;
+  --text-title-md--line-height: 1.35;
+  --text-title-md--letter-spacing: -0.011em;
+  --text-caption: 12px;
   --text-caption--line-height: 1.35;
-  --text-caption--letter-spacing: 0.16px;
+  --text-caption--letter-spacing: 0.006em;
   --text-caption--font-weight: 500;
 
+  --color-page-canvas: var(--page-canvas);
   --color-canvas: var(--canvas);
   --color-surface-soft: var(--surface-soft);
+  --color-surface-hover: var(--surface-hover);
   --color-surface-strong: var(--surface-strong);
   --color-surface-dark: var(--surface-dark);
   --color-surface-dark-elevated: var(--surface-dark-elevated);
@@ -97,15 +122,23 @@
   --color-link-active: var(--link-active);
   --color-info: var(--info);
   --color-info-border: var(--info-border);
+  --color-info-surface: var(--info-surface);
+  --color-info-pill-border: var(--info-pill-border);
   --color-success: var(--success);
   --color-success-border: var(--success-border);
+  --color-success-surface: var(--success-surface);
+  --color-success-pill-border: var(--success-pill-border);
   --color-error: var(--error);
   --color-error-border: var(--error-border);
   --color-error-surface: var(--error-surface);
+  --color-error-pill-border: var(--error-pill-border);
+  --color-neutral-pill-text: var(--neutral-pill-text);
+  --color-neutral-pill-bg: var(--neutral-pill-bg);
+  --color-neutral-pill-border: var(--neutral-pill-border);
   --color-pricing-ink: var(--pricing-ink);
 
-  --radius-xs: 2px;
-  --radius-sm: 6px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 12px;
   --radius-pill: 9999px;
@@ -121,36 +154,94 @@
 }
 
 body {
-  font-family: var(--font-sans, "Haas", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif);
-  background-color: var(--canvas);
+  font-family: var(--font-sans);
+  background-color: var(--page-canvas);
   color: var(--body);
   margin: 0;
   padding: 0;
+  letter-spacing: -0.008em;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
-  line-height: 1.5;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Shared interaction tokens; information cards remain flat. */
+/* Functional Layer — Liquid Glass (strictly reserved for floating nav & dropdown menus) */
+.apple-glass-nav {
+  background-color: var(--glass-nav-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.apple-glass-popover {
+  background-color: var(--glass-popover-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid var(--glass-popover-border);
+  box-shadow: var(--shadow-popover);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .apple-glass-nav,
+  .apple-glass-popover {
+    background-color: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --hairline: rgba(28, 28, 30, 0.32);
+    --border-strong: #636366;
+    --muted: #3a3a3c;
+    --primary: #0055b3;
+    --primary-active: #003d80;
+  }
+
+  .apple-glass-nav,
+  .apple-glass-popover {
+    background-color: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--border-strong);
+  }
+}
+
+/* Shared interaction tokens; grouped cards remain solid Content Layer surfaces. */
 button, input, select, textarea, a {
   transition-duration: var(--motion-fast);
   transition-timing-function: var(--motion-ease);
 }
 button, input, textarea, [role="combobox"] { touch-action: manipulation; }
 button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible {
-  outline: 2px solid var(--info-border);
-  outline-offset: 3px;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 main { scroll-margin-block-start: 80px; }
 /* Contain absolutely positioned screen-reader labels within scrolling tables. */
 main .overflow-x-auto { position: relative; }
-.skip-link { position: fixed; inset-block-start: 8px; inset-inline-start: 16px; z-index: 100; transform: translateY(-200%); padding: 12px 16px; background: var(--primary); color: var(--on-primary); border-radius: var(--radius-sm); }
-.skip-link:focus { transform: translateY(0); }
-@media (hover: hover) {
-  button:enabled:hover { filter: brightness(0.97); }
-  a[aria-current="page"] { text-decoration: underline; text-underline-offset: 6px; }
+.skip-link {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 16px;
+  z-index: 100;
+  transform: translateY(-200%);
+  padding: 12px 16px;
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: var(--radius-md);
+  font-weight: 600;
 }
+.skip-link:focus { transform: translateY(0); }
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .course-catalogue-row {
@@ -165,7 +256,7 @@ main .overflow-x-auto { position: relative; }
 @media (width >= 64rem) {
   .student-directory-table th,
   .student-directory-table td {
-    @apply min-w-0 px-2 whitespace-normal;
+    @apply min-w-0 px-2.5 whitespace-normal;
     overflow-wrap: anywhere;
   }
 
@@ -182,7 +273,7 @@ main .overflow-x-auto { position: relative; }
 
 @media (hover: hover) {
   .course-catalogue-row:hover {
-    background-color: var(--surface-soft);
+    background-color: var(--surface-hover);
   }
 }
 

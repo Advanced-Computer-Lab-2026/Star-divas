@@ -6,7 +6,7 @@ export interface SectionHeadingProps {
     count?: number;
     description?: React.ReactNode;
     actions?: React.ReactNode;
-    /** `h2` for page sections (title-lg); `h3` for sections nested in another section (base / medium). */
+    /** `h2` for page sections (22px semibold); `h3` for nested subsections (17px semibold). */
     level?: "h2" | "h3";
 }
 
@@ -21,21 +21,31 @@ export default function SectionHeading({
     const Heading = level;
     return (
         <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-                <div className="flex items-baseline gap-2">
+            <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2.5">
                     <Heading
                         id={id}
-                        className={level === "h2" ? "text-title-lg font-normal text-ink" : "text-base font-medium text-ink"}
+                        className={
+                            level === "h2"
+                                ? "text-title-lg font-semibold tracking-[-0.015em] text-ink"
+                                : "text-title-md font-semibold tracking-[-0.011em] text-ink"
+                        }
                     >
                         {title}
                     </Heading>
                     {count !== undefined ? (
-                        <span className="text-sm font-medium text-muted">{count}</span>
+                        <span className="inline-flex items-center rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-caption font-semibold tabular-nums text-muted shadow-[0_1px_1px_rgba(0,0,0,0.03)]">
+                            {count}
+                        </span>
                     ) : null}
                 </div>
-                {description ? <p className="mt-1 text-sm text-body">{description}</p> : null}
+                {description ? (
+                    <p className="mt-1 text-sm leading-[1.45] tracking-[-0.008em] text-body">
+                        {description}
+                    </p>
+                ) : null}
             </div>
-            {actions ? <div className="flex flex-wrap items-end gap-2">{actions}</div> : null}
+            {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
         </div>
     );
 }
