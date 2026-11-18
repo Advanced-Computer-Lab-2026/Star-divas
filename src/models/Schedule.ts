@@ -28,6 +28,7 @@ const scheduleSchema = new Schema({
   reopenReason: { type: String, default: null },
   totalCreditHours: { type: Number, min: 0, default: 0 },
   hasBachelorProject: { type: Boolean, default: false },
+  bachelorProjectSeason: { type: String, enum: ["Winter", "Spring", null], default: null },
   validationStatus: {
     isValid: { type: Boolean, default: false },
     issues: { type: [Schema.Types.Mixed], default: [] },

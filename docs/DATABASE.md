@@ -1,5 +1,7 @@
 # Database
 
+Graduation test-season adjustment (11 November): within tagged `graduation-planning-v1` data, GPLN 701/704 now list only Winter and GPLN 802/804 only Spring. Eight unused fixture offerings outside those seasons were unpublished transactionally with `scripts/restrict-graduation-planning-seasons.mjs` (`GRADUATION_FIXTURE_CONFIRM=graduation-planning`, `--apply`; otherwise preview only). No records were deleted, and student/plan/history/seat assignments were preserved. The original seed definitions match the new availability. Script syntax/lint and follow-up preview passed; no unrelated offerings changed.
+
 ## Advising filter development fixtures (8 Oct 2026)
 
 `scripts/seed-advising-filter-fixtures.mjs` created nine schedules for `99-91001`–`99-91006`, using existing Winter 2026/2027 and Spring 2027/2028 terms. Winter contains all six: draft, readyForStudentReview, draft, processed, reopened, readyForStudentReview respectively. Spring contains students 3 (processed), 5 (draft), and 6 (readyForStudentReview). Pending Winter requests: mandatory removal for student 1, slot change for student 2, extra hours for student 3. A clearly fictional `DEMO 701` Development Advising Lab course and two published offerings provide linked slots and consistent capacity/credit totals. These are filter fixtures, not evaluation curriculum or eligibility proof. Existing passwords, assignments, and academic history were preserved; the fixture course was added to current courses and student 1's failed list. Inserted fixture documents carry `fixtureTag: advising-filter-fixtures-2026`.
@@ -404,6 +406,8 @@ One document per student weekly schedule per academic term (requirements 30–33
 | `reopenReason` | Mandatory explanation recorded when an Advisor or Coordinator reopens a processed schedule (requirement 82). |
 | `totalCreditHours` | Calculated sum of credit hours of all assigned courses. |
 | `hasBachelorProject` | `true` if the bachelor project is included (requirement 60). |
+| `bachelorProjectSeason` | `Winter` or `Spring` when the project is included. `null` otherwise. |
+| `selectedCourses` | Draft course selections. Each entry has `courseCode` and `inclusion`: `mandatory`, `eligible`, or `bachelorCompanion`. |
 | `validationStatus` | System validation record (requirement 79). Contains `isValid` (boolean) and `issues` (list of strings or objects detailing timetable clashes, missing slots, prerequisite errors, or capacity limits). A draft cannot transition to `readyForStudentReview` while `isValid` is `false`. |
 | `selectedCourses` | Course codes intentionally selected in an advising draft, including courses whose meeting slots have not yet been assigned (requirements 62 and 71–74). New builder-created drafts store an empty array; this field deliberately has no schema default so older schedule records without it remain distinguishable. Selected codes are included in calculated course hours and updated during catalogue course-code renames. |
 | `assignedSlots` | Weekly timetable slots assigned to the student. |
@@ -555,6 +559,8 @@ One document per mandatory course removal or deferral request submitted by an Ad
 | `resolvedBy` | Reference to `users._id` of the Coordinator who resolved the request (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` while pending. |
 | `submittedAt` | Submission timestamp. |
 | `resolvedAt` | Decision timestamp. |
+
+Implementation (10 Nov 2026): Advisors submit from the student rules page. Coordinators list, search, filter, open, and decide at `/coordinator/mandatory-removals`. Approval removes the course from `draft` and `reopened` schedules in the same transaction. Search matches a student ID, course code, or advisor name or email, and combines with advisor, status, and Cairo submission-date filters.
 
 ## extra_hours_requests
 
@@ -729,7 +735,7 @@ There must be **one effective wallet row per event**: a payment and a walletDebi
 
 ## graduation_plans
 
-One document per graduation plan created by an Advisor for a graduating advising student (requirements 103–107, 110–114). Maps every remaining course across future terms within credit hour limits. Private drafts are visible only to the creating Advisor; submitted plans are read-only while awaiting Coordinator review; accepted plans become visible to the student.
+At most one graduation-plan document per advising student, created by an Advisor (requirements 103–107, 110–114; single-plan rule requested 10 November 2026). Maps every remaining course across future terms within credit hour limits. Private drafts are visible only to the creating Advisor; submitted plans are read-only while awaiting Coordinator review; accepted plans become visible to the student.
 
 ```js
 {
@@ -781,6 +787,16 @@ One document per graduation plan created by an Advisor for a graduating advising
 
 `privateDraft` is visible only to the creating Advisor (requirement 106). Once submitted or accepted, the plan is locked against direct edits or deletion (requirements 104 and 105).
 
+The user-requested credit cap also applies when creating/updating a private draft: server-calculated term totals above the live limit return 422 without changing the allocation/version. Submit from the editor first persists the current selections, then submits that saved version. A failed save cannot submit; a final-validation failure leaves the new allocation persisted as a private draft. There are no new persisted fields for this interaction.
+
+The unique `{studentId:1}` index named `graduation_plan_student_unique` enforces one plan across every status, including concurrent creation attempts by different Advisors. The service also checks before inserting and returns 409 instead of overwriting an existing plan. Deleting a private draft frees the student's plan slot; rejected work is corrected under its existing ID. `scripts/ensure-graduation-plan-index.mjs` checks for duplicates without deleting any records; provisioning requires `--apply` and `GRADUATION_PLAN_INDEX_CONFIRM=one-plan-per-student`. Provisioned on the configured database on 10 November after a read-only audit found one plan and no duplicates; all plan records were preserved. Future environments with duplicates must review them before provisioning; the script refuses to choose or delete anyone's work.
+
+User-authorized manual test fixture (10 November): `scripts/seed-graduation-planning.mjs` adds eight `GPLN` course rows, 31 published offerings and the missing Summer 2026/2027 term, tagged `fixtureTag=graduation-planning-v1`. Only student `64-10001` gets the eight new remaining-course codes; the three original remaining/failed course rows have their previously empty `offeringSeasons` filled for Winter/Spring/SummerRound1. No graduation-plan document, prior grade/current/failed record, financial row, schedule assignment or existing offering slot/seat count was changed. The loader uses a transaction, previews by default, requires `GRADUATION_FIXTURE_CONFIRM=graduation-planning` plus `--apply`, and refuses incompatible existing settings rather than overwriting them. These are persisted manual-test records, not production mock fallbacks. The verified 11-course sample fills Winter 21 hours and Spring 18 hours; all three seasons are selectable, and academic validation remains enforced. See [manual fixture and course allocation](GRADUATION.md#ready-to-use-manual-test-data-10-november-2026).
+
+Implementation (10 Nov 2026): `src/models/GraduationPlan.ts` registers `graduation_plans`. Additional fields are `horizonStartTerm` (required ObjectId ref `terms`, fixes the start of the next three-season window), `version` (integer >= 1 for optimistic updates), `createdAt` (timestamp), and `reviews` (retained `{ decision: accepted|rejected, note, by: ObjectId ref users, at: Date }` records). `updatedAt` is managed by Mongoose timestamps. Each implemented `terms.term` is required and refers to a configured term; missing future terms block finalization, while partial drafts may retain only configured terms. Totals are always calculated from catalogue hours, never client input.
+
+Rejection persists **`status=privateDraft`**, retaining `coordinatorNote`, `reviewedBy`, `reviewedAt` and `reviews`; it is excluded from Coordinator/student detail, list and count queries until resubmitted. The legacy `rejected` enum remains compatible but is not a new writable state. Resubmission clears current decision fields but preserves review history. Accepted allocations and recorded hour totals are immutable historical data. Indexes: `{advisorId:1,status:1,submittedAt:-1}`, `{status:1,submittedAt:-1,_id:-1}`, `{studentId:1,status:1}`. See [Graduation](GRADUATION.md) for authoritative live-data rules and isolated verification.
+
 ## exit_exam_requests
 
 One document per exit-exam request submitted by an Advisor for an advising student who has exactly one remaining failed course preventing graduation (requirements 108–109, 115). Coordinators approve or reject with a response note. Approval allows the course to be represented by an exit exam in the student's graduation plan.
@@ -818,6 +834,8 @@ One document per exit-exam request submitted by an Advisor for an advising stude
 | `resolvedBy` | Reference to `users._id` of the Coordinator who resolved the request (`mongoose.Schema.Types.ObjectId`, ref: `users`); `null` while pending. |
 | `submittedAt` | Timestamp when submitted by Advisor. |
 | `resolvedAt` | Timestamp when decided by Coordinator. |
+
+Implementation (10 Nov 2026): `src/models/ExitExamRequest.ts` registers `exit_exam_requests`; all documented identity/term/course/reason/status fields are required. Additional fields: `version` (integer >= 1), Mongoose `createdAt`/`updatedAt`. A partial unique `{studentId:1,term:1,courseCode:1}` index with `status=pending` prevents concurrent duplicate submissions; service checks also disallow a new request covered by an approval for that window. Indexes `{status:1,submittedAt:-1,_id:-1}` and `{advisorId:1,submittedAt:-1}` support queues/history. Approval/rejection is a conditional pending/version update inside a transaction; approval rechecks single-failed-course eligibility. A rejected request stays historical, and the Advisor may submit a revised explanation. The reason is an Advisor attestation reviewed by the Coordinator; an offering's existence does not by itself establish a valid full-workload placement. Neither a request nor an approval marks a course passed. The original academic, scheduling and financial records are unchanged.
 
 ## notifications
 
