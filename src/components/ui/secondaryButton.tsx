@@ -11,20 +11,17 @@ interface SecondaryButtonStyleOptions {
 }
 
 const SIZE_STYLES: Record<SecondaryButtonSize, string> = {
-    md: "min-h-12 rounded-lg px-6 py-4 text-base leading-none",
-    sm: "min-h-11 rounded-sm px-4 py-2 text-sm",
+    md: "min-h-11 rounded-md px-5 py-2.5 text-[15px] leading-none tracking-[-0.008em]",
+    sm: "min-h-11 rounded-md px-3.5 py-2 text-sm tracking-[-0.006em]",
 };
 
 const TONE_STYLES: Record<SecondaryButtonTone, string> = {
-    default: "border-hairline bg-canvas text-ink active:bg-surface-soft",
-    danger: "border-error-border bg-canvas text-error active:bg-error-surface",
+    default: "border-hairline bg-canvas text-ink shadow-[var(--shadow-card)] hover:bg-surface-hover active:bg-surface-soft",
+    danger: "border-error-pill-border bg-error-surface text-error hover:bg-[#FFE0DE] active:bg-[#FFD4D1]",
 };
 
 /**
- * Class list for `button-secondary` from docs/DESIGN.md. Exposed so links can
- * share the exact button treatment.
- * - `md`: canvas, hairline outline, 16px / 500, 16px × 24px padding, 12px radius
- * - `sm`: small inline button (6px radius, 44px tall to sit beside text inputs)
+ * Class list for Apple HIG secondary push button. Exposed so links can share the exact button treatment.
  */
 export function secondaryButtonClasses({
     size = "md",
@@ -34,9 +31,10 @@ export function secondaryButtonClasses({
     return cx(
         "inline-flex min-w-11 max-w-full items-center justify-center gap-2 text-center",
         "border font-medium",
-        "cursor-pointer select-none transition-colors duration-[var(--motion-fast)]",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border focus-visible:ring-offset-2",
-        "disabled:cursor-not-allowed disabled:border-border-strong disabled:bg-canvas disabled:text-muted",
+        "cursor-pointer select-none transition-[transform,background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-out",
+        "active:scale-[0.985] motion-reduce:active:scale-100",
+        "focus-visible:outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-[rgba(0,122,255,0.35)]",
+        "disabled:cursor-not-allowed disabled:border-hairline disabled:bg-surface-soft disabled:text-muted disabled:opacity-60 disabled:shadow-none disabled:active:scale-100",
         SIZE_STYLES[size],
         TONE_STYLES[tone],
         className

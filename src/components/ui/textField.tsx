@@ -26,14 +26,7 @@ export interface TextFieldProps
 }
 
 /**
- * Standard Text Field Component strictly adhering to docs/DESIGN.md:
- * - Background: `bg-canvas` (#ffffff)
- * - Text color: `text-ink` (#181d26, 14px / text-sm)
- * - Placeholder: `placeholder:text-border-strong` (soft muted ink per mockup)
- * - Border: 1px hairline `border-hairline` (#dddddd)
- * - Corner radius: `rounded-sm` (6px)
- * - Height: 44px (`h-11`) with `px-4 py-3`
- * - Focus state: `focus:border-info-border focus:ring-1 focus:ring-info-border` (#458fff)
+ * Apple HIG inset TextField (`rounded-[10px]`, 44px height, soft gray input well transitioning to crisp white on focus).
  */
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
     (
@@ -59,45 +52,45 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                 {label ? (
                     <label
                         htmlFor={inputId}
-                        className="mb-2 text-sm font-medium text-ink select-none"
+                        className="mb-1.5 text-sm font-medium tracking-[-0.008em] text-ink select-none"
                     >
                         {label}
                     </label>
                 ) : null}
 
                 <div className="relative">
-                <input
-                    ref={ref}
-                    id={inputId}
-                    disabled={disabled}
-                    aria-invalid={error ? true : undefined}
-                    aria-describedby={message ? messageId : undefined}
-                    className={`
-            w-full h-11 px-4 py-3
-            bg-canvas text-ink text-sm
-            rounded-sm border
-            transition-all duration-[var(--motion-fast)] ease-[var(--motion-ease)]
+                    <input
+                        ref={ref}
+                        id={inputId}
+                        disabled={disabled}
+                        aria-invalid={error ? true : undefined}
+                        aria-describedby={message ? messageId : undefined}
+                        className={`
+            w-full h-11 px-3.5 py-2.5
+            bg-[#F7F7FA] text-ink text-sm tracking-[-0.008em]
+            rounded-md border
+            transition-[background-color,border-color,box-shadow] duration-[var(--motion-fast)] ease-[var(--motion-ease)]
             placeholder:text-muted
-            focus:outline-none
-            disabled:bg-surface-soft disabled:text-muted disabled:cursor-not-allowed
+            hover:bg-surface-soft/75 focus:bg-canvas focus:outline-none
+            disabled:bg-surface-soft disabled:text-muted disabled:opacity-70 disabled:cursor-not-allowed
             ${error
-                            ? "border-error-border focus:border-error-border focus:ring-1 focus:ring-error-border"
-                            : "border-border-strong focus:border-info-border focus:ring-1 focus:ring-info-border"
-                        }
+                                ? "border-error-border bg-error-surface/40 focus:border-error-border focus:ring-[3px] focus:ring-[rgba(215,0,21,0.22)]"
+                                : "border-[rgba(60,60,67,0.24)] focus:border-primary focus:ring-[3px] focus:ring-[rgba(0,122,255,0.35)]"
+                            }
             ${trailing ? "pr-16" : ""}
             ${className}
           `.trim().replace(/\s+/g, " ")}
-                    {...restProps}
-                />
-                {trailing ? (
-                    <div className="absolute inset-y-0 right-1 flex items-center">{trailing}</div>
-                ) : null}
+                        {...restProps}
+                    />
+                    {trailing ? (
+                        <div className="absolute inset-y-0 right-1 flex items-center">{trailing}</div>
+                    ) : null}
                 </div>
 
                 {error ? (
-                    <p id={messageId} className="mt-1 text-sm text-error">{error}</p>
+                    <p id={messageId} className="mt-1.5 text-caption font-medium text-error">{error}</p>
                 ) : helperText ? (
-                    <p id={messageId} className="mt-1 text-sm text-muted">{helperText}</p>
+                    <p id={messageId} className="mt-1.5 text-caption text-muted">{helperText}</p>
                 ) : null}
             </div>
         );

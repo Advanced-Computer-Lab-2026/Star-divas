@@ -72,13 +72,8 @@ function SpinnerIcon({ className = "w-4 h-4 animate-spin" }: { className?: strin
 }
 
 /**
- * Primary CTA (docs/DESIGN.md -> button-primary). Use at most one per viewport;
- * pair it with `SecondaryButton` for every other action.
- *
- * - Background: `bg-primary`, text: `text-on-primary`, 16px / 500
- * - Corners: `rounded-lg` (12px)
- * - Padding: 16px × 24px with a 16px line box, giving the documented 48px touch target
- * - Active state: `active:bg-primary-active`; no hover state
+ * Primary Apple System Blue CTA button (`#007AFF`, active `#0062CC`).
+ * Use at most one or two per view; pair with `SecondaryButton` for secondary actions.
  */
 export default function CreateSomethingButton({
     label = "Create",
@@ -99,12 +94,12 @@ export default function CreateSomethingButton({
             disabled={isButtonDisabled}
             aria-busy={isLoading || undefined}
             className={cx(
-                "inline-flex min-h-12 min-w-0 max-w-full items-center justify-center gap-2 rounded-lg px-6 py-4 text-center",
-                "bg-primary text-base font-medium leading-none text-on-primary",
-                "cursor-pointer select-none transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)]",
-                "active:bg-primary-active",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border focus-visible:ring-offset-2",
-                "disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-50",
+                "inline-flex min-h-12 min-w-0 max-w-full items-center justify-center gap-2 rounded-md px-5 py-3 text-center",
+                "bg-primary text-[15px] font-semibold leading-none tracking-[-0.008em] text-on-primary shadow-[0_1px_2px_rgba(0,122,255,0.22)]",
+                "cursor-pointer select-none transition-[transform,background-color,box-shadow] duration-[var(--motion-fast)] ease-out",
+                "hover:bg-[#006EE6] active:scale-[0.985] active:bg-primary-active motion-reduce:active:scale-100",
+                "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,122,255,0.35)] focus-visible:ring-offset-2",
+                "disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none",
                 className
             )}
             {...restProps}

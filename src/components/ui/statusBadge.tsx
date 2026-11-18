@@ -14,19 +14,34 @@ export interface StatusBadgeProps {
 }
 
 const SIZE_STYLES: Record<StatusBadgeSize, string> = {
-    sm: "px-2 py-1 text-sm font-medium",
-    md: "h-11 px-4 text-sm font-medium",
+    sm: "px-2.5 py-0.5 text-caption font-medium tracking-[0.006em]",
+    md: "min-h-9 px-3.5 py-1.5 text-sm font-medium tracking-[-0.006em]",
 };
 
 const TONE_STYLES: Record<StatusBadgeTone, { badge: string; dot: string }> = {
-    default: { badge: "border-hairline bg-surface-soft text-ink", dot: "bg-ink" },
-    neutral: { badge: "border-hairline bg-surface-soft text-muted", dot: "bg-muted" },
-    success: { badge: "border-success-border bg-canvas text-success", dot: "bg-success" },
-    error: { badge: "border-error-border bg-error-surface text-error", dot: "bg-error" },
-    info: { badge: "border-info-border bg-canvas text-info", dot: "bg-info" },
+    default: {
+        badge: "border-neutral-pill-border bg-neutral-pill-bg text-neutral-pill-text",
+        dot: "bg-neutral-pill-text",
+    },
+    neutral: {
+        badge: "border-neutral-pill-border bg-neutral-pill-bg text-neutral-pill-text",
+        dot: "bg-neutral-pill-text",
+    },
+    success: {
+        badge: "border-success-pill-border bg-success-surface text-success",
+        dot: "bg-success",
+    },
+    error: {
+        badge: "border-error-pill-border bg-error-surface text-error",
+        dot: "bg-error",
+    },
+    info: {
+        badge: "border-info-pill-border bg-info-surface text-info",
+        dot: "bg-info",
+    },
 };
 
-/** Small neutral or semantic label; signature colors are reserved for full cards. */
+/** Apple-style rounded-full tinted semantic pill badge with >= 4.5:1 contrast. */
 export default function StatusBadge({
     tone = "neutral",
     size = "sm",
@@ -38,13 +53,13 @@ export default function StatusBadge({
     return (
         <span
             className={cx(
-                "inline-flex shrink-0 items-center gap-2 rounded-sm border",
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full border leading-snug",
                 SIZE_STYLES[size],
                 styles.badge,
                 className
             )}
         >
-            {dot ? <span className={cx("h-2 w-2 rounded-full", styles.dot)} aria-hidden="true" /> : null}
+            {dot ? <span className={cx("h-1.5 w-1.5 rounded-full", styles.dot)} aria-hidden="true" /> : null}
             {children}
         </span>
     );

@@ -27,7 +27,7 @@ function formatPreference(preference: RankedPreference): string {
   }
 }
 
-/** Read-only, priority-ordered preference card. The caller owns the section heading. */
+/** Read-only, priority-ordered Apple grouped preference card. The caller owns the section heading. */
 export function ReadOnlyPreferences({
   preferences,
 }: {
@@ -38,7 +38,7 @@ export function ReadOnlyPreferences({
   }
 
   return (
-    <div className="rounded-md border border-hairline bg-canvas p-6">
+    <div className="rounded-lg border border-hairline bg-canvas p-5 shadow-[var(--shadow-card)]">
       {preferences.ranked.length === 0 ? (
         <p className="text-sm text-muted">No ranked preferences submitted.</p>
       ) : (
@@ -48,28 +48,28 @@ export function ReadOnlyPreferences({
             .map((preference) => (
               <li
                 key={`${preference.kind}-${preference.priority}`}
-                className="flex gap-4 py-3 first:pt-0 last:pb-0"
+                className="flex items-center gap-4 py-3 first:pt-0 last:pb-0"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-hairline text-sm font-medium text-ink">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-info-pill-border bg-info-surface text-sm font-semibold tabular-nums text-info">
                   {preference.priority}
                 </span>
-                <div>
-                  <p className="text-sm font-medium text-ink">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold tracking-[-0.008em] text-ink">
                     {PREFERENCE_KIND_LABELS[preference.kind]}
                   </p>
-                  <p className="mt-1 text-sm text-body">{formatPreference(preference)}</p>
+                  <p className="mt-0.5 text-sm text-body tabular-nums">{formatPreference(preference)}</p>
                 </div>
               </li>
             ))}
         </ol>
       )}
       {preferences.note ? (
-        <div className="mt-4 border-t border-hairline pt-4">
-          <p className="text-sm font-medium text-ink">Student note</p>
+        <div className="mt-4 rounded-md border border-hairline bg-surface-soft p-3.5">
+          <p className="text-caption font-semibold text-ink">Student note</p>
           <p className="mt-1 text-sm text-body">{preferences.note}</p>
         </div>
       ) : null}
-      <p className="mt-4 text-sm text-muted">
+      <p className="mt-4 border-t border-hairline pt-3 text-caption text-muted tabular-nums">
         {preferences.updatedAt
           ? `Last updated ${formatCairoDateTime(preferences.updatedAt)}`
           : "Not submitted yet"}

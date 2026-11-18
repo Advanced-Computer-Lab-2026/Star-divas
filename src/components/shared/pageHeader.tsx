@@ -9,7 +9,7 @@ export interface PageHeaderProps {
     actions?: React.ReactNode;
 }
 
-/** Hero stack from docs/DESIGN.md: kicker → title → lede → meta at 8px steps. */
+/** Apple HIG Display Large Title page header with optical tracking and subtle hairline divider. */
 export default function PageHeader({
     kicker,
     title,
@@ -20,14 +20,22 @@ export default function PageHeader({
     return (
         <header className="flex flex-col gap-4 border-b border-hairline pb-6 md:flex-row md:items-end md:justify-between">
             <div className="min-w-0">
-                {kicker ? <p className="mb-2 text-caption text-muted">{kicker}</p> : null}
-                <h1 className="text-display-md font-normal text-ink">{title}</h1>
-                {description ? (
-                    <p className="mt-2 max-w-3xl text-sm text-body">{description}</p>
+                {kicker ? (
+                    <p className="mb-1.5 text-caption font-semibold uppercase tracking-[0.04em] text-muted">
+                        {kicker}
+                    </p>
                 ) : null}
-                {meta ? <div className="mt-2 space-y-1 text-sm text-muted">{meta}</div> : null}
+                <h1 className="text-[32px] font-bold leading-[1.15] tracking-[-0.022em] text-ink md:text-[34px]">
+                    {title}
+                </h1>
+                {description ? (
+                    <p className="mt-2 max-w-3xl text-[15px] leading-[1.45] tracking-[-0.008em] text-body">
+                        {description}
+                    </p>
+                ) : null}
+                {meta ? <div className="mt-2.5 space-y-1 text-sm text-muted tabular-nums">{meta}</div> : null}
             </div>
-            {actions ? <div className="flex min-w-0 max-w-full flex-wrap gap-2 md:justify-end">{actions}</div> : null}
+            {actions ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5 md:justify-end">{actions}</div> : null}
         </header>
     );
 }
