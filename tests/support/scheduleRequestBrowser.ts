@@ -165,9 +165,11 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     const coordinator = await signIn(6);
     await coordinator.goto(`/advising/slot-changes?term=${fixture.term}`);
     await coordinator.getByRole("heading", { name: "Slot-change requests", exact: true }).waitFor();
+    await coordinator.setViewportSize({ width: 900, height: 900 });
     await coordinator.getByRole("button", { name: "Open navigation menu", exact: true }).click();
     await coordinator.getByRole("dialog", { name: "Navigation menu", exact: true }).getByRole("link", { name: "Pending work", exact: true }).waitFor();
     await coordinator.getByRole("button", { name: "Close navigation menu", exact: true }).click();
+    await coordinator.setViewportSize({ width: 1280, height: 900 });
     await coordinator.getByRole("button", { name: "View request details", exact: true }).first().waitFor();
     await responsive(coordinator, "coordinator-requests");
     await coordinator.getByRole("combobox", { name: "Request status", exact: true }).click();

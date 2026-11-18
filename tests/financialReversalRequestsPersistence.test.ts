@@ -129,6 +129,24 @@ test("financial reversal requests: real transactions, notifications, authorizati
       selectedCourses: [{ courseCode: "CSEN 901", extraHoursRequestId: String(record.extraHoursRequestId) }, retained],
       assignedSlots: [{ courseCode: "CSEN 901", slotId: slot.slotId, type: slot.type, day: slot.day, startTime: slot.startTime, endTime: slot.endTime, room: slot.room, extraHoursRequestId: record.extraHoursRequestId }],
     });
+    // The upstream advising-rules workspace must accept builder strings and preserve object attribution.
+    await Schedule.updateOne({ studentId: student.studentId }, { $push: { selectedCourses: "CSEN 903" } });
+    const { AdvisingRulesRepository } = await import("@/repositories/advisingRules.repository");
+    const rules = new AdvisingRulesRepository();
+    const ruleSnapshot = await rules.findSchedule(student.studentId!, String(termId));
+    assert.equal(ruleSnapshot?.selectedCourses.find(course => course.courseCode === "CSEN 903")?.inclusion, "eligible");
+    const ruleSession = await connection.startSession();
+    try {
+      await ruleSession.withTransaction(async () => {
+        await rules.writeSchedule(ruleSnapshot!.id, {
+          selectedCourses: ruleSnapshot!.selectedCourses.filter(course => course.courseCode !== "CSEN 903").map(course => ({ courseCode: course.courseCode, inclusion: course.inclusion })),
+          assignedSlots: ruleSnapshot!.assignedSlots, totalCreditHours: 5, validationStatus: { isValid: false, issues: [] },
+        }, ruleSession);
+      });
+    } finally { await ruleSession.endSession(); }
+    const attributed = await Schedule.findOne({ studentId: student.studentId }).lean();
+    assert.equal(attributed?.selectedCourses?.find(course => course.courseCode === "CSEN 901").extraHoursRequestId, String(record.extraHoursRequestId));
+    assert.equal(attributed?.selectedCourses?.find(course => course.courseCode === "CSEN 902").metadata, "preserve");
     const pending = await service.submit(student, { financialRecordId: String(record._id), reason: "QA remove extra course" });
     await service.decide(coordinators[0], pending!.id, { decision: "approved", note: "QA approved" });
     const schedule = await Schedule.findOne({ studentId: student.studentId }).lean();
