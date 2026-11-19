@@ -720,3 +720,4 @@ Implementation details are documented in docs/ARCHITECTURE.md and docs/DATABASE.
   - **Preferences responses** include `termLabel`; a preferred group's course code is optional.
   - **The staff preferences panel** shows even when the student has no schedule.
   - **Profile** shows "Student type".
+- 19 Nov 2026: Sprint 2 `README.md` completed on `main` with all required rubric sections, 6 live UI screenshots in `docs/screenshots/`, 5 real code snippets, API reference table, verified `npm test` (476 pass / 6 skipped) and `npm run lint` status, and third-party licenses.
