@@ -337,9 +337,23 @@ All API routes live under `src/app/api/` and validate inputs with Zod before del
 
 ## Tests
 
-Automated tests use the Node.js built-in test runner (`node:test`) with `tsx`.
+The repository includes both a **Jest** test suite (`tests-jest/core.test.ts`) and the full **Node.js (`node:test` + `tsx`)** integration/unit suite (`tests/**/*.test.ts`).
 
-### Running the Suite
+### 1. Jest Suite (`tests-jest/core.test.ts`)
+
+```bash
+npm run test:jest
+```
+
+Includes **5 passing Jest tests** (`5 passed, 0 failed`):
+
+1. `loginSchema accepts GUC student/staff emails and rejects external domains` — verifies `@student.guc.edu.eg` and `@guc.edu.eg` domain rules in `src/validators/auth.validator.ts`.
+2. `newPasswordSchema enforces minimum length, letter, and number rules` — verifies password strength validation.
+3. `normalizeWalletAmount accepts valid two-decimal EGP amounts and rejects invalid values` — verifies nonnegative 2-decimal EGP normalization in `src/utils/wallet.utils.ts`.
+4. `formatWalletAmount formats amounts in EGP with two decimal places` — verifies currency formatting (`EGP 1,800.00`).
+5. `session tokens sign, verify, and reject tampered payloads` — verifies HMAC-SHA256 signing and tamper rejection in `src/lib/session.ts`.
+
+### 2. Full `node:test` Suite (`tests/**/*.test.ts`)
 
 ```bash
 npm test
