@@ -16,7 +16,8 @@ export function standardGraduationHours(semester: number, probation: boolean): n
 export function graduationWindow(snapshot: Pick<GraduationSnapshot, "terms">, now: Date, startId?: string) {
   const today = cairoDateString(now);
   const sorted = [...snapshot.terms].sort((a, b) => a.termStart.localeCompare(b.termStart));
-  const first = startId ? sorted.find(term => term.id === startId) : sorted.find(term => term.advisingDeadline >= today && term.termEnd >= today);
+  // Graduation planning follows academic dates, independently of schedule-advising deadlines.
+  const first = startId ? sorted.find(term => term.id === startId) : sorted.find(term => term.termEnd >= today);
   if (!first) return { terms: [] as GraduationTerm[], issues: ["Configure the next advising term before creating a graduation plan."] };
   let year = Number(first.academicYear.slice(0, 4));
   let index = TERM_SEASONS.indexOf(first.season);
