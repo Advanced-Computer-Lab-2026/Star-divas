@@ -70,6 +70,8 @@ The Coordinator can combine status, Advisor and inclusive Cairo submission-date 
 
 ## Planning rules and data sources
 
+Current-term correction (20 November): new planning windows begin with the earliest configured term that has not ended, including the currently running term even after its schedule-advising deadline. Thus 20 November 2026 uses Winter → Spring → Summer 2026/2027. This supersedes the earlier advising-deadline-based window selection; explicit saved-plan anchors and academic date/prerequisite checks remain unchanged. A focused regression covers the closed advising deadline and rollover after Winter ends.
+
 ### Ready-to-use manual test data (10 November 2026)
 
 The user requested enough selectable courses to fill Winter and Spring. **Refresh/open the existing plan for Mariam Advising, student `64-10001`.** The database now has 11 remaining/failed courses with published offerings and catalogue season metadata for Winter, Spring and Summer, so all three term choices are available for each course. The source profile's existing probation standing is preserved; its current limits are Winter 21 hours, Spring 18 hours, Summer 18 hours.
@@ -133,6 +135,8 @@ Only additive graduation links in `src/utils/navigation.utils.ts`, two advising-
 Existing course-rename/delete support already covers `graduation_plans.terms.courses` and `exit_exam_requests.courseCode/courseId`; those paths are preserved. Requirements 117/119/120 notification production remains with its owner: plan/exit IDs, versions, submission timestamps, reviewer IDs and retained review decisions provide stable event keys. This feature does not send mail or alter wallet/schedule records.
 
 ## Verification
+
+Winter-window fix (20 November): all 32 focused graduation tests passed, covering the current Winter after its advising deadline and rollover after its academic end. Read-only inspection confirmed Mariam has no saved plan to migrate; refreshing her create page will use Winter/Spring/Summer 2026/2027. No database records were changed and no full test/build/browser sweep was run.
 
 Notification verification (20 November): targeted ESLint, application/graduation-test TypeScript and **11 isolated MongoDB checks** passed. The new scenario covers draft owner-only create/save/delete notices, Coordinator submission delivery, owner-only rejection, student acceptance, exit-request and approve/reject recipient sets, exclusion of another Advisor, and forced publication failure rolling back plan creation. Existing privacy/concurrency/pagination cases also pass. Event keys reuse the shared publisher's unique recipient/event-key protection. No source records changed; the disposable database was removed by the harness. No full default-suite/build/browser rerun.
 
