@@ -459,3 +459,8 @@ Final automated verification: 438 passed, 4 opt-in skips, zero failed; lint, Typ
 ## Publication integration - 18 November 2026
 
 Merged current main's advising-rules and graduation changes into the financial-reversal feature before publication. The Schedule schema retains bachelorProjectSeason and accepts both string and object selections through one validated mixed path. The advising-rules repository maps builder string entries to eligible-course views and retains object metadata, including request attribution, on rule writes. Both new and upstream navigation links are preserved. The isolated financial-reversal test now reads and writes a mixed schedule through AdvisingRulesRepository before reversal, checking that extra-hours ownership and unrelated metadata survive. Upstream fetch effects clear errors after successful asynchronous reads, and the graduation candidate query captures its search term for safe TypeScript narrowing.
+
+
+## Timetable orientation and calendar card (23 Nov 2026)
+
+`weeklySchedule.tsx` now puts the days (Saturday–Thursday, with "Day off") as rows down the left and the meeting start times as column headers across the top. Cells, slot cards, day-off shading and scrolling are unchanged. Because this is the one shared timetable, the change applies to the student, staff, swap-group and eligible-group views. The Calendar sync card was removed from `studentScheduleView.tsx` and now lives on `/profile` (see `docs/PROFILE.md`).

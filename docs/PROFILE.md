@@ -138,3 +138,8 @@ At the original profile-only stage, no live shared/Atlas database was modified o
 The existing 84 production HTTP profile assertions were rerun successfully, alongside 121 notification/wallet assertions. The default suite now has 187 passes and one intentional opt-in persistence skip; the explicit local database run has 6 passes. Full lint and production build/TypeScript passed. Browser navigation across the three screens, responsive layouts, read persistence, wallet states, role menus and sign-out were verified using fictional local accounts.
 
 The team's Atlas connection now works and active accounts exist for all five roles. Shared inspection was read-only; the earlier temporary preview login does not exist there. No shared accounts, balances or notifications were changed. See [PROFILE-VERIFICATION.md](PROFILE-VERIFICATION.md) for exact test boundaries, remaining event/payment owner handoffs and the unchanged legacy advisor test failures.
+
+
+## Calendar sync on the profile (23 Nov 2026)
+
+For Normal and Advising Students, `/profile` shows the requirement 116 Google Calendar sync card below the profile details (`src/components/profile/profileCalendarSync.tsx`, added in `profileView.tsx`). It reuses `useStudentSchedule({})`, which calls `GET /api/schedules/weekly`, for the current term ID, schedule status and version, and shows "Calendar sync becomes available once your schedule is ready" when no schedule is visible. The profile API and DTO are unchanged. Staff profiles do not show the card.

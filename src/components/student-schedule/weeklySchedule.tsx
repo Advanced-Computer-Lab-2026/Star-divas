@@ -21,8 +21,8 @@ interface WeeklyScheduleProps {
 export default function WeeklySchedule({
   slots,
   title = "Your week at a glance",
-  description = "Meetings grouped by start time. All times are local to Cairo.",
-  regionLabel = "Weekly schedule, scroll horizontally to see all days",
+  description = "Days down the side, start times across the top. All times are local to Cairo.",
+  regionLabel = "Weekly schedule, scroll horizontally to see all start times",
   headingId = "weekly-calendar-title",
   level = "h2",
 }: WeeklyScheduleProps) {
@@ -34,7 +34,7 @@ export default function WeeklySchedule({
     <section aria-labelledby={headingId} className="space-y-4">
       <div>
         <SectionHeading id={headingId} level={level} title={title} description={description} />
-        <p className="mt-2 text-caption text-muted md:hidden">Scroll across to see every day.</p>
+        <p className="mt-2 text-caption text-muted md:hidden">Scroll across to see every start time.</p>
       </div>
       {slots.length === 0 ? (
         <EmptyState title="No meetings assigned">
@@ -47,8 +47,8 @@ export default function WeeklySchedule({
         aria-label={regionLabel}
         tabIndex={0}
       >
-        <table className="w-full table-fixed border-collapse text-left" style={{ minWidth: `calc(${SPACING.xxl} * 22)` }}>
-          <caption className="sr-only">Weekly schedule from Saturday to Thursday, including days off.</caption>
+        <table className="w-full table-fixed border-collapse text-left" style={{ minWidth: `calc(${SPACING.xxl} * ${2 + Math.max(startTimes.length, 1) * 4})` }}>
+          <caption className="sr-only">Weekly schedule with days from Saturday to Thursday as rows and meeting start times as columns, including days off.</caption>
           <thead>
             <tr className="border-b border-hairline bg-surface-hover">
               <th
@@ -56,42 +56,43 @@ export default function WeeklySchedule({
                 className="px-4 py-3 text-caption font-semibold text-muted"
                 style={{ width: `calc(${SPACING.xxl} * 2)` }}
               >
-                Start time
+                Day
               </th>
-              {TIMETABLE_DAYS.map((day) => (
-                <th key={day} scope="col" className="border-l border-hairline px-4 py-3 align-top text-sm font-semibold text-ink">
-                  <span>{day}</span>
-                  {daysOff.includes(day) ? (
-                    <span className="mt-1 block text-caption font-medium text-muted">Day off</span>
-                  ) : null}
+              {(startTimes.length ? startTimes : [null]).map((time) => (
+                <th key={time ?? "empty"} scope="col" className="border-l border-hairline px-4 py-3 align-top text-sm font-semibold tabular-nums text-ink">
+                  {time ?? "—"}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {(startTimes.length ? startTimes : [null]).map((time) => (
-              <tr key={time ?? "empty"} className="border-b border-hairline last:border-b-0">
-                <th scope="row" className="bg-surface-hover/60 px-4 py-3 align-top text-sm font-semibold tabular-nums text-muted">
-                  {time ?? "—"}
-                </th>
-                {TIMETABLE_DAYS.map((day) => {
-                  const meetings = ordered.filter((slot) => slot.day === day && slot.startTime === time);
-                  return (
-                    <td
-                      key={day}
-                      className={`border-l border-hairline align-top ${daysOff.includes(day) ? "bg-surface-soft/75" : "bg-canvas"}`}
-                      style={{ padding: `calc(${SPACING.xxs} * 1.5)`, height: `calc(${SPACING.lg} * 3)` }}
-                    >
-                      <div className="space-y-2">
-                        {meetings.map((slot, index) => (
-                          <ScheduleSlotCard key={`${slot.courseCode}:${slot.slotId}:${index}`} slot={slot} />
-                        ))}
-                      </div>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+            {TIMETABLE_DAYS.map((day) => {
+              const isDayOff = daysOff.includes(day);
+              return (
+                <tr key={day} className="border-b border-hairline last:border-b-0">
+                  <th scope="row" className="bg-surface-hover/60 px-4 py-3 align-top text-sm font-semibold text-ink">
+                    <span>{day}</span>
+                    {isDayOff ? <span className="mt-1 block text-caption font-medium text-muted">Day off</span> : null}
+                  </th>
+                  {(startTimes.length ? startTimes : [null]).map((time) => {
+                    const meetings = ordered.filter((slot) => slot.day === day && slot.startTime === time);
+                    return (
+                      <td
+                        key={time ?? "empty"}
+                        className={`border-l border-hairline align-top ${isDayOff ? "bg-surface-soft/75" : "bg-canvas"}`}
+                        style={{ padding: `calc(${SPACING.xxs} * 1.5)`, height: `calc(${SPACING.lg} * 3)` }}
+                      >
+                        <div className="space-y-2">
+                          {meetings.map((slot, index) => (
+                            <ScheduleSlotCard key={`${slot.courseCode}:${slot.slotId}:${index}`} slot={slot} />
+                          ))}
+                        </div>
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

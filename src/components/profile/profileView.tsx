@@ -9,6 +9,7 @@ import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/seconda
 import { LOGIN_PATH, ROLE_HOME_PATHS } from "@/constants";
 import type { ProfileResponse } from "@/types/profile.types";
 import ProfileDetails from "./profileDetails";
+import ProfileCalendarSync from "./profileCalendarSync";
 
 type LoadState =
   | { status: "loading" }
@@ -52,6 +53,8 @@ export default function ProfileView() {
           : <SecondaryButton size="sm" onClick={() => { setState({ status: "loading" }); setAttempt(value => value + 1); }}>Retry</SecondaryButton>}
       </section>}
       {state.status === "ready" && <ProfileDetails profile={state.profile} />}
+      {state.status === "ready" && (state.profile.role === "normalStudent" || state.profile.role === "advisingStudent")
+        && <div className="pb-section"><ProfileCalendarSync /></div>}
     </div>
   </PageShell>;
 }
