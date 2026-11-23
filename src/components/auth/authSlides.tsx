@@ -1,144 +1,128 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { cx } from "@/utils/classNames";
-import SecondaryButton from "@/components/ui/secondaryButton";
 
 const SLIDES = [
-    { lead: "Your schedule,", accent: "sorted." },
-    { lead: "Your advisor,", accent: "close by." },
-    { lead: "Your progress,", accent: "in view." },
-    { lead: "Every request,", accent: "tracked." },
+    { title: "Your schedule, sorted", text: "See your week, courses and slots in one clear timetable." },
+    { title: "Your advisor, close by", text: "Plan the semester together and follow every decision." },
+    { title: "Your progress, in view", text: "Track credit hours, grades and your graduation plan." },
+    { title: "Every request, tracked", text: "Swaps, slot changes and extra hours, from submission to decision." },
 ] as const;
 
-const SLIDE_INTERVAL_MS = 4500;
-const DAYS = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"] as const;
+const SLIDE_INTERVAL_MS = 5000;
+const DAY_ROWS = 6;
+const TIME_COLUMNS = 5;
 
-// DESIGN.md demo-grid cards: full pastel meeting cards with uneven heights.
+// Wordless timetable illustration: the shape and colours of a week, no details.
 const TONES = {
-    peach: "border-tertiary-fixed-dim bg-tertiary-container",
-    mint: "border-secondary-fixed-dim bg-secondary-container",
-    yellow: "border-info-pill-border bg-primary-container",
-    mustard: "border-tertiary-fixed-dim bg-tertiary-fixed-dim",
-    coral: "border-primary bg-primary text-on-primary",
+    primary: "bg-primary",
+    primaryContainer: "bg-primary-container",
+    secondary: "bg-secondary-container",
+    tertiary: "bg-tertiary-container",
+    tertiaryDim: "bg-tertiary-fixed-dim",
 } as const;
 
-// [day column, first row, rows spanned, tone, course, kind]
-const MEETINGS = [
-    [1, 1, 2, "mint", "CSEN 703", "Lab"],
-    [2, 2, 3, "coral", "CSEN 701", "Lecture"],
-    [3, 1, 2, "yellow", "MATH 501", "Tutorial"],
-    [3, 4, 2, "mustard", "DMET 502", "Lecture"],
-    [4, 3, 2, "mint", "CSEN 702", "Lab"],
-    [5, 1, 3, "peach", "CSEN 704", "Lecture"],
-    [6, 3, 2, "yellow", "CSEN 703", "Tutorial"],
+// Days run down the left; time runs across. [day row, first time column, columns spanned, tone]
+const BLOCKS = [
+    [1, 1, 2, "secondary"],
+    [2, 2, 3, "primary"],
+    [3, 1, 2, "primaryContainer"],
+    [3, 4, 2, "tertiaryDim"],
+    [4, 3, 2, "secondary"],
+    [5, 1, 3, "tertiary"],
+    [6, 3, 2, "primaryContainer"],
 ] as const;
 
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+// Which block grows a little on each slide (index into BLOCKS).
+const HIGHLIGHT_FOR_SLIDE = [1, 5, 2, 3] as const;
 
-function subscribeToReducedMotion(onChange: () => void) {
-    const query = window.matchMedia(REDUCED_MOTION_QUERY);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-}
-
-function useReducedMotion() {
-    return useSyncExternalStore(
-        subscribeToReducedMotion,
-        () => window.matchMedia(REDUCED_MOTION_QUERY).matches,
-        () => true
-    );
-}
-
-/** Brand panel beside the auth forms: a colorful week preview with the next class highlighted in coral, and a rotating phrase. */
+/** Brand panel beside the auth forms: a wordless week illustration with rotating titles underneath. */
 export default function AuthSlides() {
     const [active, setActive] = useState(0);
-    const [paused, setPaused] = useState(false);
-    const reducedMotion = useReducedMotion();
 
+    // Always advances on its own; clicking a dot jumps there and restarts the timer (via `active`).
     useEffect(() => {
-        if (reducedMotion || paused) return;
-        const timer = setInterval(
-            () => setActive((current) => (current + 1) % SLIDES.length),
-            SLIDE_INTERVAL_MS
-        );
-        return () => clearInterval(timer);
-    }, [reducedMotion, paused]);
+        const timer = setTimeout(() => setActive((current) => (current + 1) % SLIDES.length), SLIDE_INTERVAL_MS);
+        return () => clearTimeout(timer);
+    }, [active]);
+
+    const highlighted = HIGHLIGHT_FOR_SLIDE[active];
 
     return (
         <aside
-            className="hidden min-w-0 border-l border-hairline bg-surface-hover lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:p-12"
+            className="relative hidden min-w-0 overflow-hidden border-l border-hairline bg-gradient-to-br from-page-canvas via-surface-hover to-primary-container lg:flex lg:flex-col lg:items-center lg:justify-center lg:px-12 lg:py-section"
             aria-label="About GUC Advising"
             aria-roledescription="carousel"
         >
-            <div className="w-full max-w-[640px]" aria-hidden="true">
-                <div className="rounded-md border border-hairline bg-canvas p-6">
-                    <div className="flex items-center justify-between">
-                        <p className="text-base font-medium text-ink">This week</p>
-                        <p className="text-sm text-muted">Winter 2026/2027</p>
-                    </div>
-                    <div className="mt-4 grid grid-cols-6 gap-2 text-sm text-muted">
-                        {DAYS.map((day) => (
-                            <span key={day}>{day}</span>
+            <div className="flex w-full max-w-[480px] flex-col items-center text-center">
+                <div
+                    className="w-full max-w-[420px] rounded-lg border border-hairline bg-canvas p-6 shadow-[var(--shadow-popover)]"
+                    aria-hidden="true"
+                >
+                    <div
+                        className="grid h-64 gap-2"
+                        style={{
+                            gridTemplateColumns: `32px repeat(${TIME_COLUMNS}, minmax(0, 1fr))`,
+                            gridTemplateRows: `repeat(${DAY_ROWS}, minmax(0, 1fr))`,
+                        }}
+                    >
+                        {Array.from({ length: DAY_ROWS }, (_, index) => (
+                            <span
+                                key={`day-${index}`}
+                                className="h-2 self-center rounded-full bg-surface-strong"
+                                style={{ gridColumn: 1, gridRow: index + 1 }}
+                            />
+                        ))}
+                        {BLOCKS.map(([row, column, span, tone], index) => (
+                            <span
+                                key={`${row}-${column}`}
+                                className={cx(
+                                    "rounded-sm motion-safe:transition-[transform,box-shadow] motion-safe:duration-[var(--motion-slow)] motion-safe:ease-out",
+                                    TONES[tone],
+                                    index === highlighted ? "relative z-10 scale-[1.12] shadow-[var(--shadow-popover)]" : "scale-100"
+                                )}
+                                style={{ gridRow: row, gridColumn: `${column + 1} / span ${span}` }}
+                            />
                         ))}
                     </div>
-                    <div className="mt-2 grid h-60 grid-cols-6 grid-rows-5 gap-2">
-                        {MEETINGS.map(([column, row, span, tone, course, kind]) => (
-                            <div
-                                key={`${column}-${row}`}
-                                className={cx("flex min-w-0 flex-col gap-1 overflow-hidden rounded-md border p-2", tone === "coral" ? "" : "text-ink", TONES[tone])}
-                                style={{ gridColumn: column, gridRow: `${row} / span ${span}` }}
-                            >
-                                <span className="text-sm font-medium leading-tight">{course}</span>
-                                <span className="hidden text-sm leading-tight xl:block">{kind}</span>
-                                {tone === "coral" ? <span className="mt-auto text-sm font-medium leading-tight">Up next</span> : null}
-                            </div>
-                        ))}
-                    </div>
+                </div>
+
+                <div className="relative mt-10 grid w-full" aria-live="off" aria-atomic="true">
+                    {SLIDES.map((slide, index) => (
+                        <div
+                            key={slide.title}
+                            aria-hidden={index !== active}
+                            className={cx(
+                                "col-start-1 row-start-1 motion-safe:transition-[opacity,transform] motion-safe:duration-[var(--motion-slow)] motion-safe:ease-out",
+                                index === active ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"
+                            )}
+                        >
+                            <h2 className="text-display-md font-semibold text-ink">{slide.title}</h2>
+                            <p className="mx-auto mt-3 max-w-[360px] text-base text-body">{slide.text}</p>
+                        </div>
+                    ))}
                 </div>
             </div>
 
-            <div>
-                <div className="relative h-32" aria-live={paused || reducedMotion ? "polite" : "off"} aria-atomic="true">
-                    {SLIDES.map((slide, index) => (
-                        <p
-                            key={slide.lead}
-                            aria-hidden={index !== active}
+            <div className="absolute inset-x-0 bottom-8 flex justify-center">
+                {SLIDES.map((slide, index) => (
+                    <button
+                        key={slide.title}
+                        type="button"
+                        aria-label={`Show slide ${index + 1}: ${slide.title}`}
+                        aria-current={index === active}
+                        onClick={() => setActive(index)}
+                        className="inline-flex h-11 min-w-6 cursor-pointer items-center justify-center rounded-full px-1.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
+                    >
+                        <span
                             className={cx(
-                                "absolute inset-x-0 bottom-0 text-display-md font-normal text-ink motion-safe:transition-opacity motion-safe:duration-[var(--motion-standard)]",
-                                index === active ? "opacity-100" : "opacity-0"
+                                "h-2 rounded-full motion-safe:transition-[width,background-color] motion-safe:duration-[var(--motion-standard)]",
+                                index === active ? "w-6 bg-primary" : "w-2 bg-info-pill-border"
                             )}
-                        >
-                            {slide.lead}
-                            <br />
-                            <span className="text-body">{slide.accent}</span>
-                        </p>
-                    ))}
-                </div>
-                <p className="mt-4 text-base text-body">GUC academic advising, in one place.</p>
-                <div className="mt-6 flex flex-wrap items-center gap-2">
-                    {SLIDES.map((slide, index) => (
-                        <button
-                            key={slide.lead}
-                            type="button"
-                            aria-label={`Show slide ${index + 1}: ${slide.lead} ${slide.accent}`}
-                            aria-current={index === active}
-                            onFocus={() => setPaused(true)}
-                            onClick={() => { setPaused(true); setActive(index); }}
-                            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border"
-                        >
-                            <span
-                                className={cx(
-                                    "h-2 rounded-full motion-safe:transition-[width] motion-safe:duration-[var(--motion-standard)]",
-                                    index === active ? "w-6 bg-ink" : "w-2 bg-border-strong"
-                                )}
-                            />
-                        </button>
-                    ))}
-                    {!reducedMotion && <SecondaryButton size="sm" onClick={() => setPaused(value => !value)}>
-                        {paused ? "Resume slides" : "Pause slides"}
-                    </SecondaryButton>}
-                </div>
+                        />
+                    </button>
+                ))}
             </div>
         </aside>
     );

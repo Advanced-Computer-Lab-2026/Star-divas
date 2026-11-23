@@ -9,7 +9,7 @@ export default function AuthCard({
     footer,
 }: {
     title: string;
-    description: React.ReactNode;
+    description?: React.ReactNode;
     children: React.ReactNode;
     footer?: React.ReactNode;
 }) {
@@ -23,8 +23,8 @@ export default function AuthCard({
                     <span>GUC Advising</span>
                 </div>
                 <section className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-section">
-                    <h1 className="text-display-md font-normal text-ink">{title}</h1>
-                    <p className="mt-3 text-base text-body">{description}</p>
+                    <h1 className="text-display-md font-semibold text-ink">{title}</h1>
+                    {description ? <p className="mt-3 text-base text-body">{description}</p> : null}
                     <div className="mt-8">{children}</div>
                     {footer ? <div className="mt-6 text-sm text-muted">{footer}</div> : null}
                 </section>

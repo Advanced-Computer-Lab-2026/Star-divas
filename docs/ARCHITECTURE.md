@@ -228,7 +228,7 @@ The coordinator advisor directory displays every matching advisor immediately; t
 
 # Calendar sync (requirement 116, 9 November 2026)
 
-Students connect Google Calendar from the Calendar sync card on `/student/schedule` and sync their own **processed** schedule as weekly recurring events.
+Students connect Google Calendar from the Calendar sync card on their own `/profile` page (moved from `/student/schedule` on 23 Nov 2026; `src/components/profile/profileCalendarSync.tsx` loads term/status/version through `useStudentSchedule` and renders `calendarSyncCard.tsx`) and sync their own **processed** schedule as weekly recurring events. The OAuth callback returns to `/profile?calendar=<outcome>`.
 
 - Routes: `GET /api/calendar/google` (status), `DELETE /api/calendar/google` (disconnect), `GET /api/calendar/google/connect` (redirect to Google consent), `GET /api/calendar/google/callback` (OAuth redirect target), `POST /api/calendar/google/sync` (body `{ termId? }`). All resolve the student from the signed session only; POST/DELETE also require `isSameOriginMutation`.
 - Layers: `src/lib/calendarApi.ts` (HTTP/error mapping) → `src/services/calendar.service.ts` (rules; injectable, unit-tested) → `src/repositories/calendar.repository.ts` and `src/lib/googleCalendarClient.ts` (Google OAuth/Calendar v3 over `fetch`, no `googleapis` dependency). Wiring is in `src/services/calendarRuntime.service.ts`. Pure event building is `src/utils/calendarEvents.utils.ts`.
