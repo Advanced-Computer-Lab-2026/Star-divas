@@ -29,18 +29,20 @@ const scheduleSchema = new Schema({
   totalCreditHours: { type: Number, min: 0, default: 0 },
   hasBachelorProject: { type: Boolean, default: false },
   bachelorProjectSeason: { type: String, enum: ["Winter", "Spring", null], default: null },
-  selectedCourses: {
-    type: [
-      new Schema({
-        courseCode: { type: String, required: true, trim: true },
-        inclusion: { type: String, enum: ["mandatory", "eligible", "bachelorCompanion"], required: true },
-      }, { _id: false }),
-    ],
-    default: [],
-  },
   validationStatus: {
     isValid: { type: Boolean, default: false },
     issues: { type: [Schema.Types.Mixed], default: [] },
+  },
+  selectedCourses: {
+    type: [Schema.Types.Mixed],
+    default: undefined,
+    validate: {
+      validator: (values: unknown[]) => values.every(value =>
+        typeof value === "string" ? Boolean(value.trim())
+          : value !== null && typeof value === "object" && "courseCode" in value
+            && typeof value.courseCode === "string" && Boolean(value.courseCode.trim())),
+      message: "Selected courses must contain a course code string or an object with courseCode",
+    },
   },
   assignedSlots: { type: [assignedSlotSchema], default: [] },
 }, { timestamps: true, collection: "schedules" });
@@ -48,7 +50,8 @@ const scheduleSchema = new Schema({
 scheduleSchema.index({ studentId: 1, term: 1 }, { unique: true });
 scheduleSchema.index({ studentId: 1, academicYear: 1, season: 1 });
 
-export type ScheduleDocument = mongoose.InferSchemaType<typeof scheduleSchema>;
-export const Schedule: mongoose.Model<ScheduleDocument> =
-  (mongoose.models.schedules as mongoose.Model<ScheduleDocument> | undefined)
-  ?? mongoose.model<ScheduleDocument>("schedules", scheduleSchema, "schedules");
+type ScheduleFields = mongoose.InferSchemaType<typeof scheduleSchema>;
+export type ScheduleDocument = mongoose.HydratedDocument<ScheduleFields>;
+export const Schedule: mongoose.Model<ScheduleFields> =
+  (mongoose.models.schedules as mongoose.Model<ScheduleFields> | undefined)
+  ?? mongoose.model<ScheduleFields>("schedules", scheduleSchema, "schedules");

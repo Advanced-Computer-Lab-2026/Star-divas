@@ -85,7 +85,12 @@ export class TermService {
   }
 
   async listTerms(actor: IUserDocument | null): Promise<AcademicTerm[]> {
-    assertAdministrator(actor);
+    if (!actor || actor.accountStatus !== "active") {
+      throw new TermAuthenticationError("Authentication required");
+    }
+    if (!["administrator", "advisor", "coordinator"].includes(actor.role)) {
+      throw new TermAuthorizationError("Staff access is required");
+    }
     const terms = await this.terms.findAll();
     return terms.map(toAcademicTerm);
   }

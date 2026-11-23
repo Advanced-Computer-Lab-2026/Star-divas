@@ -12,6 +12,7 @@ import { formatWalletAmount } from "@/utils/wallet.utils";
 
 interface ExtraHoursFinancialRecordDetailsDialogProps {
   record: ExtraHoursFinancialRecord;
+  canReverseDirectly?: boolean;
   onClose: () => void;
   onReversed: (action: "refund" | "cancel") => void;
 }
@@ -25,6 +26,7 @@ function statusTone(status: string): StatusBadgeTone {
 
 export default function ExtraHoursFinancialRecordDetailsDialog({
   record,
+  canReverseDirectly = false,
   onClose,
   onReversed,
 }: ExtraHoursFinancialRecordDetailsDialogProps) {
@@ -162,7 +164,7 @@ export default function ExtraHoursFinancialRecordDetailsDialog({
             <dd className="mt-1 text-sm font-medium text-ink">{formatCairoDateTime(record.reversedAt)}</dd>
           </div>}
         </dl>
-        {action && <form onSubmit={submitReversal} className="space-y-4 border-t border-hairline pt-4">
+        {action && canReverseDirectly && <form onSubmit={submitReversal} className="space-y-4 border-t border-hairline pt-4">
           <div className="space-y-2">
             <h3 className="text-title-md font-normal text-ink">
               {action === "refund" ? "Refund this payment" : "Cancel this deferred charge"}
@@ -174,6 +176,7 @@ export default function ExtraHoursFinancialRecordDetailsDialog({
             </p>
           </div>
           {error && <Alert tone="error">{error}</Alert>}
+          <p className="text-sm text-muted">A matching pending refund or cancellation request will also be marked fulfilled.</p>
           <TextField
             label="Reason for reversal"
             value={reason}

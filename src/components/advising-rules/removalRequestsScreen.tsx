@@ -48,7 +48,6 @@ export default function RemovalRequestsScreen() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setError("");
     fetch(`/api/mandatory-course-removals${queryString ? `?${queryString}` : ""}`, {
       cache: "no-store",
       credentials: "same-origin",
@@ -56,7 +55,10 @@ export default function RemovalRequestsScreen() {
     })
       .then((response) => readJson<RemovalList>(response))
       .then((data) => {
-        if (!controller.signal.aborted) setList(data);
+        if (!controller.signal.aborted) {
+          setError("");
+          setList(data);
+        }
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Unable to load requests");

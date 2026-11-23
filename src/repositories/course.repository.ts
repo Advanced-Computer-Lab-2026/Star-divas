@@ -131,7 +131,7 @@ function courseReferenceChecks(
     {
       label: "Student schedules",
       collection: "schedules",
-      filter: { "assignedSlots.courseCode": code },
+      filter: { $or: [{ "assignedSlots.courseCode": code }, { selectedCourses: code }, { "selectedCourses.courseCode": code }] },
     },
     {
       label: "Schedule swap requests",

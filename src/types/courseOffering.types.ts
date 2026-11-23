@@ -161,3 +161,26 @@ export interface CourseSlotsCapacityResponse {
   tutorials: CourseSlotCapacityDetail[];
   labs: CourseSlotCapacityDetail[];
 }
+
+export interface DuplicateOfferingsInput {
+  sourceTermId: string;
+  targetTermId: string;
+}
+
+export interface OfferingDuplicationConflict {
+  courseCode: string;
+  otherCourseCode: string;
+  kind: "room" | "instructor";
+  day: TimetableDay;
+  startTime: string;
+  endTime: string;
+  message: string;
+}
+
+export interface DuplicateOfferingsResult {
+  sourceTermId: string;
+  targetTermId: string;
+  createdCourseCodes: string[];
+  skippedCourseCodes: string[];
+  conflicts: OfferingDuplicationConflict[];
+}
