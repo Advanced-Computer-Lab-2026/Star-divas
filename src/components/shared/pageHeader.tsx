@@ -25,7 +25,7 @@ export default function PageHeader({
                         {kicker}
                     </p>
                 ) : null}
-                <h1 className="text-[32px] font-bold leading-[1.15] tracking-[-0.022em] text-ink md:text-[34px]">
+                <h1 className="text-display-md font-semibold text-ink">
                     {title}
                 </h1>
                 {description ? (

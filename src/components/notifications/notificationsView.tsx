@@ -202,7 +202,7 @@ export default function NotificationsView() {
         </nav>}
       </section>
       <aside aria-label="Notification summary" className="grid min-w-0 gap-6 sm:grid-cols-2 lg:grid-cols-1">
-        <section aria-labelledby="unread-heading" className="space-y-4 rounded-md border border-signature-coral bg-signature-coral p-6 text-on-primary">
+        <section aria-labelledby="unread-heading" className="space-y-4 rounded-md border border-primary bg-primary p-6 text-on-primary">
           <h2 id="unread-heading" className="text-title-md font-normal">Still to read</h2>
           <p className="text-display-md font-normal" aria-live="polite">{feed ? feed.unreadCount : "—"}</p>
           <p className="text-sm">Unread updates across all categories.</p>
@@ -210,7 +210,7 @@ export default function NotificationsView() {
             View unread
           </SecondaryButton>
         </section>
-        <section aria-labelledby="notification-account-heading" className="space-y-4 rounded-md border border-signature-cream bg-signature-cream p-6 text-ink">
+        <section aria-labelledby="notification-account-heading" className="space-y-4 rounded-md border border-info-pill-border bg-primary-container p-6 text-ink">
           <h2 id="notification-account-heading" className="text-title-md font-normal">Your university account</h2>
           <p className="text-sm text-body">Keep your account details and university updates close at hand.</p>
           <Link href="/profile" className={secondaryButtonClasses({ size: "sm" })}>My profile</Link>

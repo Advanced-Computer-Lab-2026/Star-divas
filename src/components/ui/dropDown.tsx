@@ -375,8 +375,8 @@ export default function DropDown({
               error
                   ? "border-error-border bg-error-surface/40 focus-visible:ring-[3px] focus-visible:ring-[rgba(215,0,21,0.22)]"
                   : isOpen
-                  ? "border-primary bg-canvas ring-[3px] ring-[rgba(0,122,255,0.35)]"
-                  : "border-[rgba(60,60,67,0.24)] bg-[#F7F7FA] focus-visible:bg-canvas focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-[rgba(0,122,255,0.35)]"
+                  ? "border-primary bg-canvas ring-[3px] ring-focus-ring"
+                  : "border-hairline bg-surface-soft focus-visible:bg-canvas focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-focus-ring"
           }
           ${className}
         `.trim().replace(/\s+/g, " ")}
@@ -476,10 +476,10 @@ export default function DropDown({
                         opt.disabled
                             ? "text-border-strong cursor-not-allowed bg-transparent"
                             : isSelected
-                            ? "bg-[#007AFF]/10 text-[#0055B3] font-medium"
+                            ? "bg-primary-container text-on-primary-container font-medium"
                             : isHighlighted
-                            ? "bg-[#767680]/12 text-ink"
-                            : "text-ink hover:bg-[#767680]/8 active:bg-[#767680]/14"
+                            ? "bg-surface-strong text-ink"
+                            : "text-ink hover:bg-surface-hover active:bg-surface-strong"
                     }
                   `}
                                     >

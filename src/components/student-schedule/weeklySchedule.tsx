@@ -42,7 +42,7 @@ export default function WeeklySchedule({
         </EmptyState>
       ) : null}
       <div
-        className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,122,255,0.35)]"
+        className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
         role="region"
         aria-label={regionLabel}
         tabIndex={0}

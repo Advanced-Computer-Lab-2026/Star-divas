@@ -160,25 +160,25 @@ export default function CoordinatorStudentsPage({
       {
         label: "Total matching",
         value: ready ? String(students.length) : "—",
-        dotColor: "bg-[#007AFF]",
+        dotColor: "bg-primary",
         note: ready ? "Current filter scope" : "Loading directory",
       },
       {
         label: "Advising students",
         value: ready ? String(advisingCount) : "—",
-        dotColor: "bg-[#5856D6]",
+        dotColor: "bg-secondary",
         note: "Advisor-guided plans",
       },
       {
         label: "Normal students",
         value: ready ? String(normalCount) : "—",
-        dotColor: "bg-[#34C759]",
+        dotColor: "bg-success-border",
         note: "Group-assigned schedules",
       },
       {
         label: "Action / requests pending",
         value: ready ? String(pendingCount) : "—",
-        dotColor: "bg-[#FF9500]",
+        dotColor: "bg-tertiary",
         note: "Blocking step or open request",
       },
     ];

@@ -99,10 +99,10 @@ export default function TopNav({ className = "" }: TopNavProps) {
                 className={cx(
                     "inline-flex min-h-11 items-center whitespace-nowrap rounded-sm px-1.5 text-xs tracking-[-0.004em]",
                     "transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)]",
-                    "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,122,255,0.35)]",
+                    "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring",
                     active
-                        ? "bg-[#007AFF]/10 font-semibold text-[#0062CC]"
-                        : "font-medium text-muted hover:bg-[#767680]/8 hover:text-ink active:bg-[#767680]/14"
+                        ? "bg-primary-container font-semibold text-on-primary-container"
+                        : "font-medium text-muted hover:bg-surface-hover hover:text-ink active:bg-surface-strong"
                 )}
             >
                 {link.label}
@@ -115,7 +115,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
             className={cx(
                 "apple-glass-nav sticky top-0 z-40 h-16 w-full text-ink transition-shadow duration-[var(--motion-standard)]",
                 expandedTopLinks && "xl:h-auto",
-                isScrolled && "shadow-[0_1px_0_rgba(60,60,67,0.12),0_4px_16px_rgba(0,0,0,0.04)]",
+                isScrolled && "shadow-[0_1px_0_var(--hairline),0_4px_16px_rgba(0,0,0,0.04)]",
                 className
             )}
         >
@@ -123,9 +123,9 @@ export default function TopNav({ className = "" }: TopNavProps) {
                 <div className="flex min-w-0 items-center">
                     <Link
                         href={navigation.homeHref}
-                        className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-sm pr-1 text-[15px] font-semibold tracking-[-0.014em] text-ink active:opacity-75 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,122,255,0.35)]"
+                        className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-sm pr-1 text-[15px] font-semibold tracking-[-0.014em] text-ink active:opacity-75 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
                     >
-                        <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-primary text-sm font-semibold text-on-primary shadow-[0_1px_2px_rgba(0,122,255,0.28)]">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-primary text-sm font-semibold text-on-primary shadow-[var(--shadow-card)]">
                             G
                         </span>
                         <span>GUC Advising</span>
@@ -176,7 +176,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
             >
                 <div className="apple-glass-nav sticky top-0 z-10 flex h-16 items-center justify-between px-4 md:px-6">
                     <div className="flex items-center gap-2.5">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-primary text-sm font-semibold text-on-primary shadow-[0_1px_2px_rgba(0,122,255,0.28)]">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-primary text-sm font-semibold text-on-primary shadow-[var(--shadow-card)]">
                             G
                         </span>
                         <span className="text-[15px] font-semibold tracking-[-0.014em] text-ink">GUC Advising</span>
@@ -202,7 +202,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
                                         "flex min-h-11 items-center justify-between px-4 py-3 text-[15px] tracking-[-0.008em]",
                                         "transition-colors duration-[var(--motion-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-info-border",
                                         active
-                                            ? "bg-[#007AFF]/10 font-semibold text-[#0062CC]"
+                                            ? "bg-primary-container font-semibold text-on-primary-container"
                                             : "font-normal text-ink active:bg-surface-soft"
                                     )}
                                 >

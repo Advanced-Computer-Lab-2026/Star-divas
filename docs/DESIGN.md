@@ -95,6 +95,8 @@ spacing:
 
 # Apple Design System (Light) — `ui/apple-hig-light`
 
+> A purple Material 3 replacement theme (colours, Plus Jakarta Sans/Inter fonts, spacing rules, workshop mistakes to avoid) is proposed in [DESIGN-TEMPLATE.md](DESIGN-TEMPLATE.md). On branch `template` its colour tokens and fonts are already applied (the values in `globals.css`/`design.ts` there are the purple ones); everywhere else, the tokens below remain the source of truth.
+
 ## Design Principles Applied
 
 1. **Two-Layer Architecture (`liquid-glass.md` & `materials.md`)**
