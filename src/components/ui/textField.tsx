@@ -67,7 +67,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                         aria-describedby={message ? messageId : undefined}
                         className={`
             w-full h-11 px-3.5 py-2.5
-            bg-[#F7F7FA] text-ink text-sm tracking-[-0.008em]
+            bg-surface-soft text-ink text-sm tracking-[-0.008em]
             rounded-md border
             transition-[background-color,border-color,box-shadow] duration-[var(--motion-fast)] ease-[var(--motion-ease)]
             placeholder:text-muted
@@ -75,7 +75,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
             disabled:bg-surface-soft disabled:text-muted disabled:opacity-70 disabled:cursor-not-allowed
             ${error
                                 ? "border-error-border bg-error-surface/40 focus:border-error-border focus:ring-[3px] focus:ring-[rgba(215,0,21,0.22)]"
-                                : "border-[rgba(60,60,67,0.24)] focus:border-primary focus:ring-[3px] focus:ring-[rgba(0,122,255,0.35)]"
+                                : "border-hairline focus:border-primary focus:ring-[3px] focus:ring-focus-ring"
                             }
             ${trailing ? "pr-16" : ""}
             ${className}

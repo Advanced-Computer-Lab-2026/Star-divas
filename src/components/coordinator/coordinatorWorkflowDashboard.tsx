@@ -91,25 +91,25 @@ export default function CoordinatorWorkflowDashboard() {
     {
       label: "Academic term",
       value: termLabel,
-      dotColor: "bg-[#007AFF]",
+      dotColor: "bg-primary",
       compact: true,
     },
     {
       label: "Students in scope",
       value: ready ? String(dashboard.studentCount) : "—",
-      dotColor: "bg-[#5856D6]",
+      dotColor: "bg-secondary",
       compact: false,
     },
     {
       label: "Pending items",
       value: ready ? String(dashboard.itemCount) : "—",
-      dotColor: "bg-[#FF9500]",
+      dotColor: "bg-tertiary",
       compact: false,
     },
     {
       label: "Triage groups",
       value: ready ? String(dashboard.groups.length) : "—",
-      dotColor: "bg-[#34C759]",
+      dotColor: "bg-success-border",
       compact: false,
     },
   ];
@@ -260,7 +260,7 @@ export default function CoordinatorWorkflowDashboard() {
                             role="region"
                             aria-label={`${STUDENT_TYPE_LABELS[studentType]}, ${group.requestLabel}, ${advisorLabel(group)}`}
                             tabIndex={0}
-                            className="overflow-x-auto focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,122,255,0.35)]"
+                            className="overflow-x-auto focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
                           >
                             <table className="w-full min-w-[760px] border-collapse text-left text-sm">
                               <caption className="sr-only">
@@ -279,11 +279,11 @@ export default function CoordinatorWorkflowDashboard() {
                                 {group.items.map((item) => (
                                   <tr
                                     key={item.id}
-                                    className="align-top transition-colors duration-[var(--motion-fast)] hover:bg-[#F7F7FA]"
+                                    className="align-top transition-colors duration-[var(--motion-fast)] hover:bg-surface-hover"
                                   >
                                     <td className="px-4 py-3.5">
                                       <Link
-                                        className="font-semibold text-link hover:underline active:text-link-active focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,122,255,0.35)] rounded-xs"
+                                        className="font-semibold text-link hover:underline active:text-link-active focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring rounded-xs"
                                         href={`/coordinator/students/${encodeURIComponent(item.studentId)}`}
                                       >
                                         {item.fullName}

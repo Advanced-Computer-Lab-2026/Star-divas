@@ -319,7 +319,7 @@ export default function AcademicHistoryView({
                   role="region"
                   aria-label="Completed course results"
                   tabIndex={0}
-                  className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,122,255,0.35)]"
+                  className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
                 >
                   <table className="w-full min-w-[640px] border-collapse text-left text-sm">
                     <thead className="border-b border-hairline bg-surface-hover text-caption font-semibold text-muted">
@@ -337,7 +337,7 @@ export default function AcademicHistoryView({
                       {history.completed.map((course, index) => (
                         <tr
                           key={`${course.code}-${course.academicYear}-${course.season}-${index}`}
-                          className="transition-colors duration-[var(--motion-fast)] hover:bg-[#F7F7FA]"
+                          className="transition-colors duration-[var(--motion-fast)] hover:bg-surface-hover"
                         >
                           <td className="px-4 py-3.5 font-semibold text-ink">
                             {course.code}

@@ -12,18 +12,18 @@ export interface SlotTypeBadgeProps {
 const TYPE_STYLES: Record<string, { label: string; pill: string; dot: string }> = {
     lecture: {
         label: "Lecture",
-        pill: "border-[#B8D9FF] bg-[#E5F1FF] text-[#0055B3]",
-        dot: "bg-[#007AFF]",
+        pill: "border-info-pill-border bg-primary-container text-on-primary-container",
+        dot: "bg-primary",
     },
     tutorial: {
         label: "Tutorial",
-        pill: "border-[#C9C8F5] bg-[#EEEEFB] text-[#3634A3]",
-        dot: "bg-[#5856D6]",
+        pill: "border-secondary-fixed-dim bg-secondary-container text-on-secondary-container",
+        dot: "bg-secondary",
     },
     lab: {
         label: "Lab",
-        pill: "border-[#BBE6C5] bg-[#E8F8EC] text-[#1D7A34]",
-        dot: "bg-[#34C759]",
+        pill: "border-tertiary-fixed-dim bg-tertiary-container text-on-tertiary-container",
+        dot: "bg-tertiary",
     },
 };
 

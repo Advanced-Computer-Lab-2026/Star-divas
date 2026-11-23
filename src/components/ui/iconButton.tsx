@@ -28,7 +28,7 @@ const SIZE_BORDER: Record<IconButtonSize, string> = {
 
 const TONE_STYLES: Record<IconButtonTone, string> = {
     default: "border-hairline bg-canvas text-ink hover:bg-surface-hover active:bg-surface-soft disabled:text-border-strong disabled:shadow-none",
-    danger: "border-error-pill-border bg-error-surface text-error hover:bg-[#FFE0DE] active:bg-[#FFD4D1] disabled:text-border-strong disabled:shadow-none",
+    danger: "border-error-pill-border bg-error-surface text-error hover:bg-error-pill-border/50 active:bg-error-pill-border disabled:text-border-strong disabled:shadow-none",
 };
 
 export default function IconButton({
@@ -49,7 +49,7 @@ export default function IconButton({
                 "inline-flex shrink-0 items-center justify-center rounded-full",
                 "cursor-pointer select-none transition-[transform,background-color,border-color] duration-[var(--motion-fast)] ease-out",
                 "active:scale-[0.96] motion-reduce:active:scale-100",
-                "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,122,255,0.35)]",
+                "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring",
                 "disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
                 SIZE_STYLES[size],
                 SIZE_BORDER[size],

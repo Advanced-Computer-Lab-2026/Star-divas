@@ -6,9 +6,9 @@ import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import type { WeeklyScheduleSlot } from "@/types/schedule.types";
 
 const ACCENT_BY_TYPE: Record<string, string> = {
-  lecture: "border-l-[#007AFF]",
-  tutorial: "border-l-[#5856D6]",
-  lab: "border-l-[#34C759]",
+  lecture: "border-l-primary",
+  tutorial: "border-l-secondary",
+  lab: "border-l-tertiary",
 };
 
 export default function ScheduleSlotCard({ slot }: { slot: WeeklyScheduleSlot }) {

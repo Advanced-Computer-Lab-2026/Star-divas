@@ -81,7 +81,7 @@ export default function StudentDirectoryTable({
       role="region"
       aria-label="Student directory results"
       tabIndex={0}
-      className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,122,255,0.35)]"
+      className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
     >
       <table className="w-full table-auto border-collapse text-left text-sm">
         <caption className="sr-only">Student directory results</caption>
@@ -103,7 +103,7 @@ export default function StudentDirectoryTable({
           {students.map((student) => (
             <tr
               key={student.studentId}
-              className="align-top transition-colors duration-[var(--motion-fast)] hover:bg-[#F7F7FA]"
+              className="align-top transition-colors duration-[var(--motion-fast)] hover:bg-surface-hover"
             >
               <td className={CELL}>
                 <p className="font-semibold text-ink">{student.fullName}</p>
@@ -260,7 +260,7 @@ export default function StudentDirectoryTable({
                         ? `?term=${encodeURIComponent(student.academicTerm.id)}`
                         : ""
                     }`}
-                    className="inline-flex min-h-11 items-center whitespace-nowrap rounded-sm px-1 text-sm font-semibold text-link hover:underline active:text-link-active focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,122,255,0.35)]"
+                    className="inline-flex min-h-11 items-center whitespace-nowrap rounded-sm px-1 text-sm font-semibold text-link hover:underline active:text-link-active focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
                   >
                     Open student
                     <span className="sr-only"> {student.fullName}</span>

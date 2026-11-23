@@ -1,7 +1,17 @@
 import type { Metadata } from "next";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import TopNav from "@/components/navigation/topNav";
 import ScrollToTop from "@/components/navigation/scrollToTop";
 import "./globals.css";
+
+// Body/UI font and title font from docs/DESIGN-TEMPLATE.md; self-hosted by next/font at build time.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: {
@@ -27,7 +37,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="en" className={`${inter.variable} ${jakarta.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans bg-page-canvas text-body">
         <a href="#main-content" className="skip-link">Skip to main content</a>
         <ScrollToTop />

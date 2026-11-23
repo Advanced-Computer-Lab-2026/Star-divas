@@ -22,7 +22,7 @@ export default function SelectableTile({
                 "flex min-h-11 w-full flex-col gap-1 rounded-lg border p-4 text-left text-sm tracking-[-0.008em]",
                 "cursor-pointer select-none transition-[transform,background-color,border-color,box-shadow] duration-[var(--motion-fast)] ease-out",
                 "active:scale-[0.985] motion-reduce:active:scale-100",
-                "focus-visible:outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-[rgba(0,122,255,0.35)]",
+                "focus-visible:outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-focus-ring",
                 "disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100",
                 selected
                     ? "border-primary bg-info-surface/65 ring-1 ring-primary/25 shadow-[var(--shadow-card)]"

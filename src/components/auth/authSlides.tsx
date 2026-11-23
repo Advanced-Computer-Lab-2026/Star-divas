@@ -16,11 +16,11 @@ const DAYS = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"] as const;
 
 // DESIGN.md demo-grid cards: full pastel meeting cards with uneven heights.
 const TONES = {
-    peach: "border-signature-peach bg-signature-peach",
-    mint: "border-signature-mint bg-signature-mint",
-    yellow: "border-signature-yellow bg-signature-yellow",
-    mustard: "border-signature-mustard bg-signature-mustard",
-    coral: "border-signature-coral bg-signature-coral text-on-primary",
+    peach: "border-tertiary-fixed-dim bg-tertiary-container",
+    mint: "border-secondary-fixed-dim bg-secondary-container",
+    yellow: "border-info-pill-border bg-primary-container",
+    mustard: "border-tertiary-fixed-dim bg-tertiary-fixed-dim",
+    coral: "border-primary bg-primary text-on-primary",
 } as const;
 
 // [day column, first row, rows spanned, tone, course, kind]
@@ -67,7 +67,7 @@ export default function AuthSlides() {
 
     return (
         <aside
-            className="hidden min-w-0 border-l border-signature-cream bg-signature-cream lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:p-12"
+            className="hidden min-w-0 border-l border-hairline bg-surface-hover lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:p-12"
             aria-label="About GUC Advising"
             aria-roledescription="carousel"
         >
