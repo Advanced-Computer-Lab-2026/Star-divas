@@ -55,6 +55,8 @@ The atomic update filters by recipient ID, notification ID and unread status. A 
 
 ## Layers and publisher handoff
 
+Graduation/exit-exam producers (20 November): `graduationNotification.repository.ts` validates notification input and role-safe links, selects active recipients and calls the existing repository's `publishOnce` with the domain MongoDB session. `graduation.repository.ts` prepares notification indexes before its transactions and publishes only after successful mutation predicates. Recipient/event/entity/version keys deduplicate retried deliveries without resetting read state. Draft events remain owner-only; submissions reach Coordinators; accepted plans and exit-request/decision events reach the relevant student/Advisor. Plan rejection remains owner-only. No mail, view/search/filter notices or historical backfill are produced. See `GRADUATION.md` for the complete recipient mapping.
+
 | Layer | Files |
 | --- | --- |
 | Page/UI | `src/app/notifications/page.tsx`, `src/components/notifications/{notificationsView,notificationList}.tsx` |
@@ -133,3 +135,10 @@ The coordinator's own action does not notify the coordinator. Role access and ex
 Reload the recipient's Notifications page once to load the new client code, then perform a new coordinator action. Keep All categories/All or Unread selected on the first page. Use separate browser profiles, or one normal and one incognito window, for simultaneous accounts; ordinary tabs share the login cookie. New updates appear within the next 10-second check, or when returning to the tab.
 
 Pre-fix actions remain in their original membership/assignment history. They are not silently backfilled into notifications by a GET request or by this patch. Retest with a new action; reconstructing historical notifications is a separate explicit data operation.
+
+
+## Financial-reversal pending-action producer - 18 November 2026
+
+Requirement 120 financial-reversal submissions now publish in-app notifications to every active Coordinator in the request-submission transaction. Event key: financial-reversal:<requestId>:submitted:v1. Category financial, related entity financial_reversal_request, action URL /coordinator/financial-reversals. The existing publishOnce method and recipient/event unique index provide deduplication; publication failure rolls back submission. Tests verify two active recipients, exclude an inactive Coordinator, and exercise the actual notifications feed in the production browser. For the colleague's student post-execution producer, both direct reversals and approved requests execute through ExtraHoursFinancialReversalMongoRepository.reverseRecord, whose optional session joins the review transaction. See [Financial reversal requests](FINANCIAL-REVERSAL-REQUESTS.md).
+
+18 November permission clarification: only Administrators can execute direct refund/cancellation. Coordinators execute by approving pending requests. An Admin direct action still marks a matching pending request fulfilled. See FINANCIAL-REVERSAL-REQUESTS.md.

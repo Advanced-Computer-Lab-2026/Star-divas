@@ -76,6 +76,14 @@ export const offeringIdParamSchema = z.object({
   id: z.string().regex(objectIdRegex, "id parameter must be a valid 24-character hexadecimal ObjectId"),
 });
 
+export const duplicateOfferingsSchema = z.object({
+  sourceTermId: z.string().regex(objectIdRegex, "sourceTermId must be a valid 24-character hexadecimal ObjectId"),
+  targetTermId: z.string().regex(objectIdRegex, "targetTermId must be a valid 24-character hexadecimal ObjectId"),
+}).refine((value) => value.sourceTermId !== value.targetTermId, {
+  message: "Choose two different academic terms.",
+  path: ["targetTermId"],
+});
+
 /**
  * Validator for updating an individual slot (Requirement 25).
  */
