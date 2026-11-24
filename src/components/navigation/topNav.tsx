@@ -16,13 +16,12 @@ export default function TopNav({ className = "" }: TopNavProps) {
     const pathname = usePathname();
     const [viewer, setViewer] = useState<SessionUser | null>(null);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const [openNavigationGroup, setOpenNavigationGroup] = useState<string | null>(null);
     const [isSigningOut, setIsSigningOut] = useState(false);
     const dialogRef = useRef<HTMLDialogElement>(null);
     const isAuthPage = (AUTH_PATHS as readonly string[]).includes(pathname);
-    const expandedTopLinks = viewer?.role === "advisingStudent" || viewer?.role === "coordinator";
-    const topBarWidth = viewer?.role === "coordinator" ? "max-w-[1536px]" : "max-w-[1280px]";
     const navigation = viewer ? navigationForRole(viewer.role, pathname) : {
-        homeHref: "/", portalLabel: "University Portal", links: [],
+        homeHref: "/", portalLabel: "University Portal", links: [], primaryLinks: [], groups: [],
     };
 
     const signOut = async () => {
@@ -80,38 +79,78 @@ export default function TopNav({ className = "" }: TopNavProps) {
     if (isAuthPage) return null;
 
     const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-    const topLinks = navigation.links.map(link => <Link key={link.href} href={link.href}
+    const topLinks = navigation.primaryLinks.map(link => <Link key={link.href} href={link.href}
+        onClick={() => setOpenNavigationGroup(null)}
         aria-current={isCurrent(link.href) ? "page" : undefined}
-        className={`flex min-h-11 items-center whitespace-nowrap text-sm active:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border ${isCurrent(link.href) ? "font-medium text-ink" : "font-normal text-muted"}`}>
+        className={`flex min-h-11 items-center whitespace-nowrap rounded-sm px-3 text-sm transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border motion-reduce:transition-none ${isCurrent(link.href) ? "bg-surface-soft font-medium text-ink" : "font-normal text-muted hover:bg-surface-soft hover:text-ink active:text-ink"}`}>
         {link.label}
     </Link>);
 
-    return <header className={`sticky top-0 z-40 h-16 w-full border-b border-hairline bg-canvas text-ink ${expandedTopLinks ? "xl:h-auto" : ""} ${className}`}>
-        <div className={`mx-auto flex h-full ${topBarWidth} items-center justify-between px-4 md:px-6 ${expandedTopLinks ? "xl:h-16" : ""}`}>
+    const renderNavigationChevron = (isOpen: boolean) => <svg aria-hidden="true" viewBox="0 0 16 16"
+        className={`h-4 w-4 transition-transform duration-[var(--motion-fast)] ease-[var(--motion-ease)] motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}>
+        <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+    </svg>;
+
+    const renderDesktopGroups = () => navigation.groups.map(group => {
+        const groupIsCurrent = group.links.some(link => isCurrent(link.href));
+        const isOpen = openNavigationGroup === group.label;
+        const groupId = group.label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        const panelId = `${viewer?.role ?? "guest"}-nav-${groupId}-desktop`;
+
+        return <div key={group.label} className="relative">
+            <button type="button" aria-expanded={isOpen} aria-controls={panelId}
+                onClick={() => setOpenNavigationGroup(current => current === group.label ? null : group.label)}
+                className={`flex min-h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-sm px-3 text-sm transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border motion-reduce:transition-none ${groupIsCurrent || isOpen ? "bg-surface-soft font-medium text-ink" : "font-normal text-muted hover:bg-surface-soft hover:text-ink active:text-ink"}`}>
+                {group.label}
+                {renderNavigationChevron(isOpen)}
+            </button>
+            <div id={panelId} aria-hidden={!isOpen} inert={!isOpen}
+                className={`absolute left-0 top-full z-50 mt-1 min-w-56 rounded-md border border-hairline bg-canvas p-2 transition-[opacity,transform] duration-[var(--motion-fast)] ease-[var(--motion-ease)] motion-reduce:transition-opacity ${isOpen ? "pointer-events-auto translate-y-0 opacity-100" : "pointer-events-none -translate-y-1 opacity-0"}`}>
+                {group.links.map(link => <Link key={link.href} href={link.href}
+                    onClick={() => setOpenNavigationGroup(null)}
+                    aria-current={isCurrent(link.href) ? "page" : undefined}
+                    className={`flex min-h-11 items-center rounded-sm px-3 py-2 text-sm transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border motion-reduce:transition-none ${isCurrent(link.href) ? "bg-surface-soft font-medium text-ink" : "text-muted hover:bg-surface-soft hover:text-ink active:bg-surface-soft active:text-ink"}`}>
+                    {link.label}
+                </Link>)}
+            </div>
+        </div>;
+    });
+
+    const renderMobileLink = (link: (typeof navigation.links)[number]) => <Link key={link.href} href={link.href}
+        onClick={() => {
+            setOpenNavigationGroup(null);
+            setIsMobileMenuOpen(false);
+        }}
+        aria-current={isCurrent(link.href) ? "page" : undefined}
+        className={`flex min-h-11 items-center rounded-sm px-4 py-3 text-sm transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] active:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border motion-reduce:transition-none ${isCurrent(link.href) ? "bg-surface-soft font-medium text-ink" : "font-normal text-muted hover:bg-surface-soft hover:text-ink"}`}>
+        {link.label}
+    </Link>;
+
+    return <header className={`sticky top-0 z-40 h-16 w-full border-b border-hairline bg-canvas text-ink ${className}`}>
+        <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between px-4 md:px-6">
             <div className="flex items-center">
                 <Link href={navigation.homeHref} className="flex min-h-11 shrink-0 items-center gap-2 text-base font-medium active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border">
                     <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-primary text-sm font-medium text-on-primary">G</span>
                     <span>GUC Advising</span>
                 </Link>
-                {!expandedTopLinks && <nav className="ml-6 hidden items-center gap-4 xl:flex" aria-label="Main Navigation">
+                <nav className="ml-4 hidden shrink-0 items-center gap-1 xl:flex" aria-label="Main Navigation">
                     {topLinks}
-                </nav>}
+                    {renderDesktopGroups()}
+                </nav>
             </div>
             <div className="hidden items-center gap-4 xl:flex">
                 {viewer ? <StatusBadge>{navigation.portalLabel}</StatusBadge> : null}
                 <SecondaryButton size="sm" onClick={signOut} disabled={isSigningOut}>{isSigningOut ? "Signing out…" : "Sign out"}</SecondaryButton>
             </div>
             <div className="xl:hidden">
-                <IconButton label="Open navigation menu" aria-expanded={isMobileMenuOpen} aria-controls="mobile-navigation" onClick={() => setIsMobileMenuOpen(true)}>
+                <IconButton label="Open navigation menu" aria-expanded={isMobileMenuOpen} aria-controls="mobile-navigation" onClick={() => {
+                    setOpenNavigationGroup(null);
+                    setIsMobileMenuOpen(true);
+                }}>
                     <MenuIcon open={false} />
                 </IconButton>
             </div>
         </div>
-        {expandedTopLinks && <div className={`mx-auto hidden ${topBarWidth} px-4 pb-3 md:px-6 xl:block`}>
-            <nav className={`flex flex-wrap items-center gap-y-1 ${viewer?.role === "coordinator" ? "justify-between gap-x-2" : "gap-x-4"}`} aria-label="Main Navigation">
-                {topLinks}
-            </nav>
-        </div>}
         <dialog ref={dialogRef} id="mobile-navigation" aria-label="Navigation menu"
             onCancel={() => setIsMobileMenuOpen(false)} onClose={() => setIsMobileMenuOpen(false)}
             className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-canvas p-0 text-ink backdrop:bg-overlay">
@@ -121,12 +160,29 @@ export default function TopNav({ className = "" }: TopNavProps) {
             </div>
             <div className="space-y-4 p-4 md:px-6">
                 <nav className="flex flex-col gap-2" aria-label="Mobile Navigation">
-                    {navigation.links.map(link => <Link key={link.href} href={link.href}
-                        onClick={() => setIsMobileMenuOpen(false)}
-                        aria-current={isCurrent(link.href) ? "page" : undefined}
-                        className={`flex min-h-11 items-center rounded-sm px-4 py-3 text-sm active:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border ${isCurrent(link.href) ? "bg-surface-soft font-medium text-ink" : "font-normal text-muted"}`}>
-                        {link.label}
-                    </Link>)}
+                    {navigation.primaryLinks.map(renderMobileLink)}
+                    {navigation.groups.map(group => {
+                        const isOpen = openNavigationGroup === group.label;
+                        const groupId = group.label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+                        const panelId = `${viewer?.role ?? "guest"}-nav-${groupId}-mobile`;
+
+                        return <div key={group.label} className="rounded-sm">
+                            <button type="button" aria-expanded={isOpen} aria-controls={panelId}
+                                onClick={() => setOpenNavigationGroup(current => current === group.label ? null : group.label)}
+                                className={`flex min-h-11 w-full cursor-pointer items-center justify-between rounded-sm px-4 py-3 text-left text-sm transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border motion-reduce:transition-none ${group.links.some(link => isCurrent(link.href)) || isOpen ? "bg-surface-soft font-medium text-ink" : "font-normal text-muted hover:bg-surface-soft hover:text-ink active:bg-surface-soft"}`}>
+                                {group.label}
+                                {renderNavigationChevron(isOpen)}
+                            </button>
+                            <div id={panelId} aria-hidden={!isOpen} inert={!isOpen}
+                                className={`grid transition-[grid-template-rows,opacity] duration-[var(--motion-fast)] ease-[var(--motion-ease)] motion-reduce:transition-opacity ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+                                <div className="min-h-0 overflow-hidden">
+                                    <div className="mt-1 flex flex-col gap-1 pl-4">
+                                        {group.links.map(renderMobileLink)}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>;
+                    })}
                 </nav>
                 <div className="flex items-center justify-between gap-4 border-t border-hairline pt-4">
                     <span className="text-sm text-muted">{viewer ? navigation.portalLabel : null}</span>

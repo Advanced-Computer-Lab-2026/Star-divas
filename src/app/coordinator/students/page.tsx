@@ -5,6 +5,7 @@ import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
+import StatusBadge from "@/components/ui/statusBadge";
 import { TextField } from "@/components/ui/textField";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
@@ -131,6 +132,12 @@ export default function CoordinatorStudentsPage({
   >([]);
 
   const queryString = useMemo(() => formatQueryString(filters), [filters]);
+  const advancedFilterCount = [
+    filters.academicStanding,
+    filters.workflowStatus,
+    filters.accountStatus,
+    filters.blockingStep,
+  ].filter(Boolean).length;
   const [pageState, setPageState] = useState({ query: queryString, page: 1 });
   const totalPages = Math.max(1, Math.ceil(students.length / PAGE_SIZE));
   const currentPage = Math.min(
@@ -396,7 +403,22 @@ export default function CoordinatorStudentsPage({
                 </option>
               ))}
             </DropDown>
+          </div>
 
+          <details className="mt-4 rounded-sm border border-hairline bg-canvas">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-sm px-4 py-2 text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border">
+              <span className="min-w-0">
+                More filters:
+                {" "}
+                <span className="font-normal text-muted">
+                  Standing, workflow, account and blocking step
+                </span>
+              </span>
+              {advancedFilterCount > 0 ? (
+                <StatusBadge>{`${advancedFilterCount} active`}</StatusBadge>
+              ) : null}
+            </summary>
+            <div className="grid gap-4 border-t border-hairline p-4 sm:grid-cols-2 lg:grid-cols-4">
             <DropDown searchable
               label="Academic standing"
               value={filters.academicStanding}
@@ -468,9 +490,13 @@ export default function CoordinatorStudentsPage({
                 </option>
               ))}
             </DropDown>
-          </div>
+            </div>
+          </details>
 
-          <div className="mt-4 flex justify-end">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+            <p className="text-sm text-muted" role="status" aria-live="polite">
+              {loading ? "Updating results…" : error ? "Results unavailable" : `${students.length} ${students.length === 1 ? "student" : "students"} found`}
+            </p>
             <SecondaryButton
               type="button"
               onClick={clearFilters}

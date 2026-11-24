@@ -44,7 +44,7 @@ Section names in brackets refer to `docs/DESIGN.md`.
 
 ## Interaction [Do's and Don'ts] [Responsive Behavior]
 
-- No `hover:` styles and no `onMouseEnter` highlighting. Use default, `active:`, and `focus-visible:` states.
+- Keep hover styling limited to role-navigation controls/links and administrator course-catalogue table rows. These scoped exceptions use token-based surface/text changes; all remaining components use default, `active:`, and `focus-visible:` states.
 - Touch targets are at least 44px: buttons are 48px, inputs and small buttons 44px. The one documented exception is the 40px `IconButton` circle (`button-icon-circular`). Its 32px `size="sm"` variant is only for remove controls nested inside a 44px chip.
 - One primary CTA (`CreateSomethingButton`) per viewport. Filters, pagination, Cancel, Add-to-list, and Retry use `SecondaryButton`.
 - Collapsed or animated-away regions get `inert` so they leave the tab order.

@@ -516,7 +516,7 @@ Product UI screenshots inside demo-card grids retain native aspect ratios (typic
 - Don't bold display-weight type. `{typography.display-xl}` and `{typography.display-lg}` are intentionally weight 400 / 500 — going to 700 reads as marketing-page-template.
 - Don't use `{rounded.pill}` outside the pricing surface. It's a sub-system signal, not a general radius option.
 - Don't repeat the same surface mode in two consecutive bands. The editorial pacing depends on rhythm: white → signature card → white → cream → dark → white. Two whites in a row read as a typography blog.
-- Don't add hover state styling except for explicitly interactive elements that need a pointer affordance, such as the administrator course-catalogue table rows. Keep these treatments scoped, token-based, and subtle; the general system documents Default and Active/Pressed only.
+- Keep hover styling scoped to explicitly interactive affordances: role-navigation controls/links and administrator course-catalogue table rows. Use subtle token-based surface/text changes; role navigation transitions over `--motion-fast` (150ms) and reduces to no transition when requested. Other components continue to use Default and Active/Pressed only.
 - Don't introduce additional accent colors beyond the documented signature card palette. The system's voltage already uses coral, forest, dark navy, cream, peach, mint, yellow, and mustard.
 
 ## Responsive Behavior
@@ -552,7 +552,7 @@ Product UI screenshots inside demo-card grids retain native aspect ratios (typic
 2. When adding a new component, decide first which sub-system it belongs to: the main editorial system (Haas, `{rounded.lg}`/`{rounded.md}`) or the pricing sub-system (Inter Display, `{rounded.pill}`).
 3. Variants of an existing component (`-active`, `-disabled`, `-focus`) live as separate entries in `components:` — never as nested state objects.
 4. Use `{token.refs}` everywhere prose mentions a color, a radius, a typography role, or a spacing value. Hex codes appear at most once next to the reference.
-5. Document hover only for a specific, justified interaction exception; the administrator course-catalogue table is the current scoped exception. The system otherwise documents Default and Active/Pressed states only.
+5. Document hover only for a specific, justified interaction exception; the role navigation and administrator course-catalogue table are the current scoped exceptions. The system otherwise documents Default and Active/Pressed states only.
 6. Run `npx @google/design.md lint DESIGN.md` after edits — `broken-ref`, `contrast-ratio`, and `orphaned-tokens` warnings flag issues automatically.
 7. When in doubt about emphasis: bigger type before bolder type, signature surface card before solid accent.
 
@@ -569,6 +569,10 @@ Graduation/exit-exam addition (10 Nov 2026): the new role workspaces reuse those
 Coordinator navigation restoration (10 November): Coordinators now display all desktop links in the existing wrapping top row beneath the brand/account controls, matching the Advising Student layout. Coordinator links use existing `gap-x-2` spacing so Notifications fits beside the others; a local Edge layout check with the same labels/font/spacing at 1280px verified all 12 links share a row without overflow. Other roles retain their existing spacing. The menu button is hidden at 1280px and above; below that width the existing accessible mobile/tablet sheet remains. This supersedes earlier references to the Coordinator's all-width menu. The shared role links, theme, sign-out and focus styles are preserved. Targeted ESLint, full TypeScript and diff checks passed; browser assertions now require Coordinator desktop links and test its sheet at tablet width.
 
 Coordinator spacing follow-up (10 November): only the Coordinator desktop header uses a wider 1536px maximum, including the brand/actions and link containers. Links distribute across the available row with `justify-between` and the existing minimum spacing; Notifications remains beside the others. Page-content widths and other role navigation are unchanged. Local Edge layout checks at 1280/1536/1920px confirm all 12 links stay on one row without overflow; targeted ESLint passed. Full TypeScript was blocked by existing malformed generated development route declarations.
+
+Coordinator UX refinement (24 November): the desktop and mobile Coordinator navigation keeps Students and Pending work visible, while Requests, Operations, Records, and Account links use keyboard-accessible, mutually exclusive disclosure groups. Their panels use a 150ms tokenized opacity/position transition on desktop and a grid reveal on mobile; reduced-motion preferences remove spatial movement. The student directory keeps search, student type, Advisor, major, and semester filters visible; less-frequent standing/workflow/account/blocking-step filters are collapsed under More filters with an active-filter count. Automatic filtering now reports the matching result count or loading/error state beside Clear filters. Other roles, route destinations, and filter behavior remain unchanged.
+
+Role navigation follow-up (24 November): applied the same compact, mutually exclusive animated disclosures to all five roles. Each role keeps its main task links visible and groups secondary links: Advising Students use Requests/Records/Planning/Account; Advisors use Requests/Planning/Account; Administrators use Operations/Records/Account; Coordinators retain their existing groups; Normal Students have Schedule and an Account group. All roles now use one compact 64px desktop header row with a 1280px content maximum; the existing full-screen menu handles tablet and mobile. Every panel uses the same 150ms motion token, focus treatment and reduced-motion behavior. No destinations or role permissions changed. Browser checks exercised every role at 1280px, 900px and 390px, including keyboard opening, exclusive groups and horizontal overflow.
 
 The graduation credit-cap warning reuses the shared `DropDown.error` presentation and a live status announcement; over-limit choices retain their previous value. Submit remains the existing primary button and now saves changes automatically. The final rerun, including the enlarged native delete dialog and inline credit warning, passed 48 axe/responsive checks at 1280/900/390px with zero violations or overflow; the mobile warning screenshot was visually checked. No new theme tokens or global styles were needed.
 
@@ -607,8 +611,8 @@ Final verification on 9 November: production build, ESLint, `tsc --noEmit --incr
 ## Known Gaps
 
 - The exact hex values of pastel demo-grid surfaces (`{colors.signature-peach}`, `{colors.signature-mint}`, `{colors.signature-yellow}`, `{colors.signature-mustard}`) are inferred from screenshot pixel sampling. Some product launches may swap these surfaces seasonally.
-- Hover behavior is intentionally limited to the administrator course-catalogue table's interactive rows; other components follow the global no-hover policy.
-- Animation and transition timings are not in scope.
+- Hover behavior is intentionally limited to role-navigation controls/links and the administrator course-catalogue table's interactive rows; other components follow the global no-hover policy.
+- Other animation timing is not broadly standardized beyond the role-navigation transitions.
 - Form validation states beyond `text-input-focus` are not extracted — error and success states for inputs would need a dedicated form page to confirm.
 - The pricing comparison table's checkmark glyph and column-divider widths are described structurally but not formalized as tokens.
 - The CSS variable `--theme_button-background-primary: #1b61c9` exists at `:root` but is not used as the primary CTA color anywhere on the marketing site. It maps to the link/info color role instead. Documented here so future extractions don't re-trip over the misleading variable name.
