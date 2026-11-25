@@ -74,7 +74,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
             hover:bg-surface-soft/75 focus:bg-canvas focus:outline-none
             disabled:bg-surface-soft disabled:text-muted disabled:opacity-70 disabled:cursor-not-allowed
             ${error
-                                ? "border-error-border bg-error-surface/40 focus:border-error-border focus:ring-[3px] focus:ring-[rgba(215,0,21,0.22)]"
+                                ? "border-error-border bg-error-surface/40 focus:border-error-border focus:ring-[3px] focus:ring-error/25"
                                 : "border-hairline focus:border-primary focus:ring-[3px] focus:ring-focus-ring"
                             }
             ${trailing ? "pr-16" : ""}

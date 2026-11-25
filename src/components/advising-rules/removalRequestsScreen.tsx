@@ -10,6 +10,7 @@ import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import TextField from "@/components/ui/textField";
+import SearchField from "@/components/ui/searchField";
 import type { RemovalRequestRow } from "@/types/advisingRules.types";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 
@@ -107,7 +108,7 @@ export default function RemovalRequestsScreen() {
             setSelected(null);
           }}
         >
-          <TextField label="Search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Student ID, course code, or advisor" />
+          <SearchField label="Search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Student ID, course code, or advisor" />
           <DropDown label="Advisor" value={advisorId} onChange={(event) => setAdvisorId(event.target.value)}>
             <option value="">All advisors</option>
             {list?.advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{`${advisor.fullName} · ${advisor.email}`}</option>)}

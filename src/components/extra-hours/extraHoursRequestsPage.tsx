@@ -7,7 +7,7 @@ import EmptyState from "@/components/ui/emptyState";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SecondaryButton from "@/components/ui/secondaryButton";
-import TextField from "@/components/ui/textField";
+import SearchField from "@/components/ui/searchField";
 import { EXTRA_HOURS_DECISIONS, SETTLEMENT_OPTIONS, SETTLEMENT_STATUSES } from "@/constants";
 import type { AcademicTerm } from "@/types/term.types";
 import type { ExtraHoursRequestListItem, ExtraHoursRequestListResponse } from "@/types/extraHours.types";
@@ -188,14 +188,14 @@ export default function ExtraHoursRequestsPage() {
       <div className="mt-8 space-y-6">
         <form onSubmit={applyFilters} className="space-y-4 rounded-md border border-hairline bg-canvas p-4">
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            <TextField
+            <SearchField
               label="Search by student ID"
               value={filters.studentId}
               onChange={(event) => setFilters({ ...filters, studentId: event.target.value })}
               placeholder="e.g. 64-12345"
               autoComplete="off"
             />
-            <TextField
+            <SearchField
               label="Advisor name or email"
               value={filters.advisorSearch}
               onChange={(event) => setFilters({ ...filters, advisorSearch: event.target.value })}

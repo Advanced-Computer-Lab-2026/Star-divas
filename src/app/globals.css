@@ -7,6 +7,7 @@
   --surface-soft: #f7f2fa; /* tertiarySystemGroupedBackground */
   --surface-hover: #f3edf7;
   --surface-strong: #e6e0e9;
+  --surface-container-high: #ece6f0; /* search bars */
   --surface-dark: #322f35;
   --surface-dark-elevated: #49454f;
   --overlay: rgba(0, 0, 0, 0.4);
@@ -106,6 +107,7 @@
   --color-surface-soft: var(--surface-soft);
   --color-surface-hover: var(--surface-hover);
   --color-surface-strong: var(--surface-strong);
+  --color-surface-container-high: var(--surface-container-high);
   --color-surface-dark: var(--surface-dark);
   --color-surface-dark-elevated: var(--surface-dark-elevated);
   --color-overlay: var(--overlay);
@@ -186,6 +188,13 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* SearchField draws its own clear button; hide the browser's built-in one. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 /* Browser autofill (Safari/Chrome paint saved logins yellow): keep the theme's input well and ink. */

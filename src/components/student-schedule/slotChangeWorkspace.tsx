@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import SearchField from "@/components/ui/searchField";
 import Link from "next/link";
 import { SLOT_CHANGE_REQUEST_STATUSES } from "@/constants";
 import type { RequestPage, SlotChangeSummary } from "@/types/scheduleRequest.types";
@@ -50,7 +51,7 @@ export default function SlotChangeWorkspace({ staff = false, initialTerm = "" }:
     <form className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" onSubmit={event => { event.preventDefault(); setApplied(filters); setPage(1); setSelected(null); }}>
       <fieldset disabled={busy} className="min-w-0 space-y-4">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {staff && <TextField label="Search by student ID, student name or course code" value={filters.search} maxLength={100} onChange={event => setFilters({ ...filters, search: event.target.value })} />}
+        {staff && <SearchField label="Search by student ID, student name or course code" value={filters.search} maxLength={100} onChange={event => setFilters({ ...filters, search: event.target.value })} />}
         <DropDown label="Request status" value={filters.status} onChange={event => setFilters({ ...filters, status: event.target.value })}
           options={[{ value: "", label: "All statuses" }, ...SLOT_CHANGE_REQUEST_STATUSES.map(value => ({ value, label: humanizeLabel(value) }))]} />
         {staff && <>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import SearchField from "@/components/ui/searchField";
 import { useEffect, useState } from "react";
 import PageShell from "@/components/shared/pageShell";
 import PageHeader from "@/components/shared/pageHeader";
@@ -54,7 +55,7 @@ export default function GraduationPlanList({ mode, initialStudent = "" }: { mode
       {notice && <Alert tone="success">{notice}</Alert>}
       {mode !== "student" && <section className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" aria-label="Filter graduation plans">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <TextField label={mode === "advisor" ? "Search student ID, name or GUC email" : "Search student ID, Advisor name or GUC email"} value={filters.search} maxLength={100} onChange={event => changeFilter("search", event.target.value)} />
+          <SearchField label={mode === "advisor" ? "Search student ID, name or GUC email" : "Search student ID, Advisor name or GUC email"} value={filters.search} maxLength={100} onChange={event => changeFilter("search", event.target.value)} />
           <DropDown label="Plan status" value={filters.status} onChange={event => changeFilter("status", event.target.value)} options={[
             { value: "", label: "All visible statuses" }, ...(mode === "advisor" ? [{ value: "privateDraft", label: "Private drafts" }] : []),
             { value: "submitted", label: "Awaiting decision" }, { value: "accepted", label: "Accepted" },

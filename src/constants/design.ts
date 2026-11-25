@@ -15,6 +15,7 @@ export const COLORS = {
   surfaceSoft: "#f7f2fa",
   surfaceHover: "#f3edf7",
   surfaceStrong: "#e6e0e9",
+  surfaceContainerHigh: "#ece6f0",
   surfaceDark: "#322f35",
   surfaceDarkElevated: "#49454f",
   overlay: "var(--overlay)",
