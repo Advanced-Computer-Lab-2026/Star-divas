@@ -9,6 +9,7 @@ import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/seconda
 import StatusBadge, { type StatusBadgeTone } from "@/components/ui/statusBadge";
 import TextField from "@/components/ui/textField";
 import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import ExtraHoursFinancialRecordDetailsDialog from "@/components/financial-records/extraHoursFinancialRecordDetailsDialog";
 import { FINANCIAL_RECORD_STATUSES, SETTLEMENT_OPTIONS, LOGIN_PATH } from "@/constants";
 import type { ExtraHoursFinancialRecordFilters } from "@/types/extraHoursFinancialRecord.types";
@@ -200,8 +201,8 @@ export default function ExtraHoursFinancialRecordList({ canReverseDirectly = fal
     setRevision(value => value + 1);
   }
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function applyFilters(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     setFilters({ ...filterInputs });
     setCursors([null]);
     setRevision(value => value + 1);
@@ -215,7 +216,6 @@ export default function ExtraHoursFinancialRecordList({ canReverseDirectly = fal
   }
 
   const hasFilters = Boolean(filters.fromDate || filters.toDate || filters.settlementOption || filters.status);
-  const hasFilterInputs = Boolean(filterInputs.fromDate || filterInputs.toDate || filterInputs.settlementOption || filterInputs.status);
 
   return <section aria-busy={!current} className="space-y-4 py-section">
     <form onSubmit={submitSearch}>
@@ -227,6 +227,56 @@ export default function ExtraHoursFinancialRecordList({ canReverseDirectly = fal
         helperText="Student IDs match exactly; request IDs match exactly; references match any part, ignoring case."
         maxLength={100}
         action={<>
+          <FilterMenu columns={2} activeCount={Object.values(filters).filter(Boolean).length} onClear={clearFilters} onApply={() => applyFilters()}>
+            <TextField
+              type="date"
+              label="From date"
+              value={filterInputs.fromDate ?? ""}
+              onChange={event => setFilterInputs(value => ({
+                ...value,
+                fromDate: event.target.value || undefined,
+              }))}
+              max={filterInputs.toDate}
+            />
+            <TextField
+              type="date"
+              label="To date"
+              value={filterInputs.toDate ?? ""}
+              onChange={event => setFilterInputs(value => ({
+                ...value,
+                toDate: event.target.value || undefined,
+              }))}
+              min={filterInputs.fromDate}
+            />
+            <DropDown
+              label="Settlement option"
+              value={filterInputs.settlementOption ?? ""}
+              onChange={event => {
+                const option = event.target.value;
+                setFilterInputs(value => ({
+                  ...value,
+                  settlementOption: includes(SETTLEMENT_OPTIONS, option) ? option : undefined,
+                }));
+              }}
+            >
+              <option value="">All settlement options</option>
+              {SETTLEMENT_OPTIONS.map(option => <option key={option} value={option}>{humanizeLabel(option)}</option>)}
+            </DropDown>
+            <DropDown
+              label="Status"
+              value={filterInputs.status ?? ""}
+              onChange={event => {
+                const status = event.target.value;
+                setFilterInputs(value => ({
+                  ...value,
+                  status: includes(FINANCIAL_RECORD_STATUSES, status) ? status : undefined,
+                }));
+              }}
+            >
+              <option value="">All statuses</option>
+              {FINANCIAL_RECORD_STATUSES.map(status => <option key={status} value={status}>{humanizeLabel(status)}</option>)}
+            </DropDown>
+          </FilterMenu>
           <SecondaryButton type="submit" size="sm" disabled={!current}>Search</SecondaryButton>
           {search && <SecondaryButton type="button" size="sm" onClick={clearSearch}>Clear</SecondaryButton>}
         </>}
@@ -234,63 +284,6 @@ export default function ExtraHoursFinancialRecordList({ canReverseDirectly = fal
     </form>
     {successMessage && <Alert tone="success">{successMessage}</Alert>}
     {exportError && <Alert tone="error">{exportError}</Alert>}
-    <form onSubmit={applyFilters} className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4">
-      <h2 className="text-title-md font-normal text-ink">Filter financial records</h2>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <TextField
-          type="date"
-          label="From date"
-          value={filterInputs.fromDate ?? ""}
-          onChange={event => setFilterInputs(value => ({
-            ...value,
-            fromDate: event.target.value || undefined,
-          }))}
-          max={filterInputs.toDate}
-        />
-        <TextField
-          type="date"
-          label="To date"
-          value={filterInputs.toDate ?? ""}
-          onChange={event => setFilterInputs(value => ({
-            ...value,
-            toDate: event.target.value || undefined,
-          }))}
-          min={filterInputs.fromDate}
-        />
-        <DropDown
-          label="Settlement option"
-          value={filterInputs.settlementOption ?? ""}
-          onChange={event => {
-            const option = event.target.value;
-            setFilterInputs(value => ({
-              ...value,
-              settlementOption: includes(SETTLEMENT_OPTIONS, option) ? option : undefined,
-            }));
-          }}
-        >
-          <option value="">All settlement options</option>
-          {SETTLEMENT_OPTIONS.map(option => <option key={option} value={option}>{humanizeLabel(option)}</option>)}
-        </DropDown>
-        <DropDown
-          label="Status"
-          value={filterInputs.status ?? ""}
-          onChange={event => {
-            const status = event.target.value;
-            setFilterInputs(value => ({
-              ...value,
-              status: includes(FINANCIAL_RECORD_STATUSES, status) ? status : undefined,
-            }));
-          }}
-        >
-          <option value="">All statuses</option>
-          {FINANCIAL_RECORD_STATUSES.map(status => <option key={status} value={status}>{humanizeLabel(status)}</option>)}
-        </DropDown>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <SecondaryButton type="submit" size="sm" disabled={!current}>Apply filters</SecondaryButton>
-        {(hasFilters || hasFilterInputs) && <SecondaryButton type="button" size="sm" onClick={clearFilters}>Clear filters</SecondaryButton>}
-      </div>
-    </form>
     <div role="group" aria-label="Export filtered financial records" className="flex flex-wrap gap-2">
         <SecondaryButton type="button" size="sm" disabled={!current || exportingFormat !== null}
           onClick={() => void exportRecords("csv")}>

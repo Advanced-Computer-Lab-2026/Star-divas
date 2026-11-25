@@ -11,6 +11,7 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import StatusBadge from "@/components/ui/statusBadge";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import { humanizeLabel } from "@/utils/format.utils";
 import CourseCatalogueDialog from "@/components/admin/courseCatalogueDialog";
 import CourseDetailsDialog from "@/components/admin/courseDetailsDialog";
@@ -213,25 +214,24 @@ export default function CourseCataloguePage() {
             description="Select a course to see its full details and available actions."
           />
 
-          <div className="grid gap-4 rounded-md border border-hairline bg-surface-soft p-4 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-end">
+          <div className="rounded-md border border-hairline bg-surface-soft p-4">
             <SearchField
               label="Search courses"
               name="courseSearch"
               placeholder="Search by code, name, type, faculty, or major"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-            />
-            <DropDown
-              label="Recommended semester"
-              value={semester}
-              options={SEMESTER_FILTER_OPTIONS}
-              onChange={(event) => setSemester(event.target.value)}
+              action={<FilterMenu columns={1} activeCount={semester !== "any" ? 1 : 0} onClear={() => setSemester("any")}>
+                <DropDown
+                  label="Recommended semester"
+                  value={semester}
+                  options={SEMESTER_FILTER_OPTIONS}
+                  onChange={(event) => setSemester(event.target.value)}
+                  helperText="Shows courses recommended for that semester. Recommendations do not restrict eligibility."
+                />
+              </FilterMenu>}
             />
           </div>
-
-          <p className="text-sm text-muted">
-            Choose one semester to show courses recommended for that semester. Recommendations do not restrict eligibility.
-          </p>
 
           {loadError ? (
             <Alert tone="error" title="Unable to load course catalogue">
