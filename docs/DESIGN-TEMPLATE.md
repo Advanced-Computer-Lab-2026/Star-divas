@@ -148,6 +148,7 @@ One radius per element type; never mix pill-shaped and square buttons in the sam
 
 - **Buttons** — Primary: filled `primary`, `on-primary` text, 44px tall, 8px radius. Secondary: `secondary-container` fill, `on-secondary-container` text. Text button: no fill, `primary` text. Destructive: Error colours. Order in a row: destructive on the far left, then Cancel, then the primary action on the right.
 - **Inputs** — same height (44px), border, radius and label placement on every page; label above the field (8px gap), helper/error text below. Placeholder shows an example (`e.g. 64-12345`), never repeats the label.
+- **Search** — every search box uses the shared `SearchField` (`src/components/ui/searchField.tsx`): Material 3 contained search bar. It is 48px tall and fully rounded (`rounded-full`), with a `surface-container-high` (#ECE6F0) tonal fill and no border, a leading search icon, and a trailing clear (✕) button that appears only when there is text. Focus deepens it to `surface-strong` with the purple focus ring. The label stays above for alignment with neighbouring filters and doubles as the placeholder when none is given. Buttons that belong to the search (Search / Clear) go in its `action` slot so they sit on the bar's row, with the hint text below both. Never build a search box from `TextField`.
 - **Navigation** — same `TopNav`, same active indicator (primary underline/tonal pill) on every page.
 
 ---

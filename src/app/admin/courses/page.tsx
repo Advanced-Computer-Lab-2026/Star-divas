@@ -10,7 +10,7 @@ import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
 import StatusBadge from "@/components/ui/statusBadge";
 import SecondaryButton from "@/components/ui/secondaryButton";
-import TextField from "@/components/ui/textField";
+import SearchField from "@/components/ui/searchField";
 import { humanizeLabel } from "@/utils/format.utils";
 import CourseCatalogueDialog from "@/components/admin/courseCatalogueDialog";
 import CourseDetailsDialog from "@/components/admin/courseDetailsDialog";
@@ -214,10 +214,9 @@ export default function CourseCataloguePage() {
           />
 
           <div className="grid gap-4 rounded-md border border-hairline bg-surface-soft p-4 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-end">
-            <TextField
+            <SearchField
               label="Search courses"
               name="courseSearch"
-              type="search"
               placeholder="Search by code, name, type, faculty, or major"
               value={search}
               onChange={(event) => setSearch(event.target.value)}

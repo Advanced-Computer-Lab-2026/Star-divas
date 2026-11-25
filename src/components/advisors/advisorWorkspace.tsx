@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import SearchField from "@/components/ui/searchField";
 import { useEffect, useState } from "react";
 import { ADVISING_REASONS, MAJORS, SCHEDULE_STATUSES } from "@/constants";
 import PageHeader from "@/components/shared/pageHeader";
@@ -12,7 +13,6 @@ import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
-import { TextField } from "@/components/ui/textField";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 import { getAdvisingScheduleHref } from "@/utils/schedule.utils";
 import { STUDENT_TYPE_LABELS } from "@/components/students/studentTypeLabels";
@@ -111,7 +111,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
         description="Search by any part of an advisor's name or GUC email, then add or remove them beside the matching result. Previous advising activity stays preserved." />
       <div className="rounded-md border border-hairline bg-surface-soft p-6">
         <form onSubmit={event => event.preventDefault()}>
-          <TextField label="Search advisors" placeholder="Advisor name or GUC email" value={email} disabled={busy}
+          <SearchField label="Search advisors" placeholder="Advisor name or GUC email" value={email} disabled={busy}
             helperText="Matches appear as you type. Clear the search to see all advisors."
             onChange={event => { setEmail(event.target.value); setActionError(""); setMessage(""); setMembershipFeedback(""); }} />
         </form>
@@ -152,7 +152,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
       <SectionHeading id="students-heading" title="All advising students" count={directory?.total}
         description="All advising students, including those assigned to other advisors." />
       <form onSubmit={event => event.preventDefault()} className="rounded-md border border-hairline bg-surface-soft p-4">
-        <TextField label="Search students" placeholder="Student ID, full name or GUC email" value={filters.search}
+        <SearchField label="Search students" placeholder="Student ID, full name or GUC email" value={filters.search}
           onChange={event => updateFilters({ ...filters, search: event.target.value })} />
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <DropDown searchable label="Advisor" pinnedValues={options?.actor.role === "advisor" ? ["", options.actor._id] : [""]} value={filters.advisorId} onChange={event => updateFilters({ ...filters, advisorId: event.target.value })}>

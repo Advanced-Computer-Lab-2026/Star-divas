@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import SearchField from "@/components/ui/searchField";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
-import { TextField } from "@/components/ui/textField";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
@@ -382,7 +382,7 @@ export default function CoordinatorStudentsPage({
             className="rounded-lg border border-hairline bg-canvas p-5 shadow-[var(--shadow-card)]"
             onSubmit={(event) => event.preventDefault()}
           >
-            <TextField
+            <SearchField
               label="Search students"
               placeholder="Student ID, full name or GUC email"
               value={filters.search}

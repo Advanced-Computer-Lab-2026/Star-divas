@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import SearchField from "@/components/ui/searchField";
 import { useEffect, useState } from "react";
 import { advisorRequest } from "@/components/advisors/advisorUi";
 import Alert from "@/components/ui/alert";
 import EmptyState from "@/components/ui/emptyState";
 import SectionHeading from "@/components/shared/sectionHeading";
 import SecondaryButton from "@/components/ui/secondaryButton";
-import { TextField } from "@/components/ui/textField";
 import type { AdvisingStudentPage } from "@/types/advisor.types";
 
 export default function GraduationStudentPicker({ initialSearch = "" }: { initialSearch?: string }) {
@@ -29,7 +29,7 @@ export default function GraduationStudentPicker({ initialSearch = "" }: { initia
   function changePage(next: number) { setPage(next); setLoading(true); setError(""); }
   return <section id="choose-student" className="space-y-4" aria-labelledby="graduation-students-heading" aria-busy={loading}>
     <SectionHeading id="graduation-students-heading" title="Choose a student" description="Select an advising student to open their plan or start a new one." />
-    <TextField label="Search students" placeholder="Student ID, name or GUC email" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setPage(1); setLoading(true); setError(""); }} />
+    <SearchField label="Search students" placeholder="Student ID, name or GUC email" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setPage(1); setLoading(true); setError(""); }} />
     {error && <Alert tone="error"><p>{error}</p><SecondaryButton size="sm" className="mt-3" onClick={() => { setLoading(true); setError(""); setRetry(value => value + 1); }}>Retry student search</SecondaryButton></Alert>}
     {loading && <p className="text-sm text-muted" role="status">Loading students…</p>}
     {!loading && !error && data && <>

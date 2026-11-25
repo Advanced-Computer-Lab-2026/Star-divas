@@ -6,6 +6,7 @@
  * global history pages and, with `studentId`, on a student's advising details.
  */
 import { useEffect, useState, type FormEvent } from "react";
+import SearchField from "@/components/ui/searchField";
 import { SCHEDULE_HISTORY_ACTIONS, SCHEDULE_HISTORY_ACTION_LABELS, type ScheduleHistoryAction } from "@/constants";
 import SectionHeading from "@/components/shared/sectionHeading";
 import Alert from "@/components/ui/alert";
@@ -173,8 +174,8 @@ export default function ScheduleActivityHistory({ studentId }: ScheduleActivityH
       count={data?.total}
       description="Processing and reopening actions on this student's advising schedule, recorded automatically, newest first."
     />}
-    <form onSubmit={submitSearch} className="flex flex-col items-end gap-3 sm:flex-row">
-      <TextField
+    <form onSubmit={submitSearch}>
+      <SearchField
         label="Search schedule activity"
         value={searchInput}
         onChange={(event) => setSearchInput(event.target.value)}
@@ -183,12 +184,11 @@ export default function ScheduleActivityHistory({ studentId }: ScheduleActivityH
           ? "Matches any part of the staff member's name or email, ignoring case."
           : "Student IDs match from the start; staff names and emails match any part, ignoring case."}
         maxLength={100}
-        className="w-full"
+        action={<>
+          <SecondaryButton type="submit" size="sm">Search</SecondaryButton>
+          {search && <SecondaryButton type="button" size="sm" onClick={clearSearch}>Clear</SecondaryButton>}
+        </>}
       />
-      <div className="flex w-full shrink-0 gap-2 sm:w-auto">
-        <SecondaryButton type="submit" size="sm">Search</SecondaryButton>
-        {search && <SecondaryButton type="button" size="sm" onClick={clearSearch}>Clear</SecondaryButton>}
-      </div>
     </form>
 
     <form onSubmit={applyFilters} className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4">

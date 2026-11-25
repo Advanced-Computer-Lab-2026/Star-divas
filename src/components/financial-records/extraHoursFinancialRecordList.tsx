@@ -8,6 +8,7 @@ import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import StatusBadge, { type StatusBadgeTone } from "@/components/ui/statusBadge";
 import TextField from "@/components/ui/textField";
+import SearchField from "@/components/ui/searchField";
 import ExtraHoursFinancialRecordDetailsDialog from "@/components/financial-records/extraHoursFinancialRecordDetailsDialog";
 import { FINANCIAL_RECORD_STATUSES, SETTLEMENT_OPTIONS, LOGIN_PATH } from "@/constants";
 import type { ExtraHoursFinancialRecordFilters } from "@/types/extraHoursFinancialRecord.types";
@@ -217,20 +218,19 @@ export default function ExtraHoursFinancialRecordList({ canReverseDirectly = fal
   const hasFilterInputs = Boolean(filterInputs.fromDate || filterInputs.toDate || filterInputs.settlementOption || filterInputs.status);
 
   return <section aria-busy={!current} className="space-y-4 py-section">
-    <form onSubmit={submitSearch} className="flex flex-col items-end gap-3 sm:flex-row">
-      <TextField
+    <form onSubmit={submitSearch}>
+      <SearchField
         label="Search financial records"
         value={searchInput}
         onChange={event => setSearchInput(event.target.value)}
         placeholder="Student ID, request ID or reference"
         helperText="Student IDs match exactly; request IDs match exactly; references match any part, ignoring case."
         maxLength={100}
-        className="w-full"
+        action={<>
+          <SecondaryButton type="submit" size="sm" disabled={!current}>Search</SecondaryButton>
+          {search && <SecondaryButton type="button" size="sm" onClick={clearSearch}>Clear</SecondaryButton>}
+        </>}
       />
-      <div className="flex w-full shrink-0 gap-2 sm:w-auto">
-        <SecondaryButton type="submit" size="sm" disabled={!current}>Search</SecondaryButton>
-        {search && <SecondaryButton type="button" size="sm" onClick={clearSearch}>Clear</SecondaryButton>}
-      </div>
     </form>
     {successMessage && <Alert tone="success">{successMessage}</Alert>}
     {exportError && <Alert tone="error">{exportError}</Alert>}
