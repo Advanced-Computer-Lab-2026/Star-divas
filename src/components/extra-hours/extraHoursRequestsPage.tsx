@@ -8,6 +8,8 @@ import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import SearchField from "@/components/ui/searchField";
+import TextField from "@/components/ui/textField";
+import FilterMenu from "@/components/ui/filterMenu";
 import { EXTRA_HOURS_DECISIONS, SETTLEMENT_OPTIONS, SETTLEMENT_STATUSES } from "@/constants";
 import type { AcademicTerm } from "@/types/term.types";
 import type { ExtraHoursRequestListItem, ExtraHoursRequestListResponse } from "@/types/extraHours.types";
@@ -187,58 +189,62 @@ export default function ExtraHoursRequestsPage() {
       />
       <div className="mt-8 space-y-6">
         <form onSubmit={applyFilters} className="space-y-4 rounded-md border border-hairline bg-canvas p-4">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            <SearchField
-              label="Search by student ID"
-              value={filters.studentId}
-              onChange={(event) => setFilters({ ...filters, studentId: event.target.value })}
-              placeholder="e.g. 64-12345"
-              autoComplete="off"
-            />
-            <SearchField
-              label="Advisor name or email"
-              value={filters.advisorSearch}
-              onChange={(event) => setFilters({ ...filters, advisorSearch: event.target.value })}
-              placeholder="Search Advisor name or GUC email"
-              autoComplete="off"
-            />
-            <DropDown
-              label="Academic term"
-              options={termOptions}
-              value={filters.termId}
-              onChange={(event) => setFilters({ ...filters, termId: event.target.value })}
-              disabled={Boolean(termsError)}
-            />
-            <DropDown
-              label="Coordinator decision"
-              options={[
-                { label: "All decisions", value: "" },
-                ...EXTRA_HOURS_DECISIONS.map((decision) => ({ label: humanizeLabel(decision), value: decision })),
-              ]}
-              value={filters.decision}
-              onChange={(event) => setFilters({ ...filters, decision: event.target.value })}
-            />
-            <DropDown
-              label="Settlement option"
-              options={[
-                { label: "All options", value: "" },
-                { label: "Not selected", value: "none" },
-                ...SETTLEMENT_OPTIONS.map((option) => ({ label: humanizeLabel(option), value: option })),
-              ]}
-              value={filters.settlementOption}
-              onChange={(event) => setFilters({ ...filters, settlementOption: event.target.value })}
-            />
-            <DropDown
-              label="Settlement status"
-              options={[
-                { label: "All statuses", value: "" },
-                { label: "Not selected", value: "none" },
-                ...SETTLEMENT_STATUSES.map((status) => ({ label: humanizeLabel(status), value: status })),
-              ]}
-              value={filters.settlementStatus}
-              onChange={(event) => setFilters({ ...filters, settlementStatus: event.target.value })}
-            />
-          </div>
+          <SearchField
+            label="Search by student ID"
+            value={filters.studentId}
+            onChange={(event) => setFilters({ ...filters, studentId: event.target.value })}
+            placeholder="e.g. 64-12345"
+            autoComplete="off"
+            action={<FilterMenu
+              submitOnDone
+              activeCount={[filters.advisorSearch, filters.termId !== EMPTY_FILTERS.termId ? filters.termId : "", filters.decision, filters.settlementOption, filters.settlementStatus].filter(Boolean).length}
+              onClear={() => setFilters({ ...EMPTY_FILTERS, studentId: filters.studentId })}
+            >
+                <TextField
+                  label="Advisor name or email"
+                  value={filters.advisorSearch}
+                  onChange={(event) => setFilters({ ...filters, advisorSearch: event.target.value })}
+                  placeholder="Search Advisor name or GUC email"
+                  autoComplete="off"
+                />
+                <DropDown
+                  label="Academic term"
+                  options={termOptions}
+                  value={filters.termId}
+                  onChange={(event) => setFilters({ ...filters, termId: event.target.value })}
+                  disabled={Boolean(termsError)}
+                />
+                <DropDown
+                  label="Coordinator decision"
+                  options={[
+                    { label: "All decisions", value: "" },
+                    ...EXTRA_HOURS_DECISIONS.map((decision) => ({ label: humanizeLabel(decision), value: decision })),
+                  ]}
+                  value={filters.decision}
+                  onChange={(event) => setFilters({ ...filters, decision: event.target.value })}
+                />
+                <DropDown
+                  label="Settlement option"
+                  options={[
+                    { label: "All options", value: "" },
+                    { label: "Not selected", value: "none" },
+                    ...SETTLEMENT_OPTIONS.map((option) => ({ label: humanizeLabel(option), value: option })),
+                  ]}
+                  value={filters.settlementOption}
+                  onChange={(event) => setFilters({ ...filters, settlementOption: event.target.value })}
+                />
+                <DropDown
+                  label="Settlement status"
+                  options={[
+                    { label: "All statuses", value: "" },
+                    { label: "Not selected", value: "none" },
+                    ...SETTLEMENT_STATUSES.map((status) => ({ label: humanizeLabel(status), value: status })),
+                  ]}
+                  value={filters.settlementStatus}
+                  onChange={(event) => setFilters({ ...filters, settlementStatus: event.target.value })}
+                />
+            </FilterMenu>}
+          />
           {termsError ? (
             <Alert tone="error" title="Academic terms unavailable">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -248,8 +254,8 @@ export default function ExtraHoursRequestsPage() {
             </Alert>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <SecondaryButton type="submit" size="sm" disabled={loading}>Apply filters</SecondaryButton>
-            <SecondaryButton size="sm" onClick={clearFilters} disabled={loading}>Clear filters</SecondaryButton>
+            <SecondaryButton type="submit" size="sm" disabled={loading}>Search</SecondaryButton>
+            <SecondaryButton size="sm" onClick={clearFilters} disabled={loading}>Clear search and filters</SecondaryButton>
           </div>
         </form>
 

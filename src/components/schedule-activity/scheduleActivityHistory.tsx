@@ -7,6 +7,7 @@
  */
 import { useEffect, useState, type FormEvent } from "react";
 import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import { SCHEDULE_HISTORY_ACTIONS, SCHEDULE_HISTORY_ACTION_LABELS, type ScheduleHistoryAction } from "@/constants";
 import SectionHeading from "@/components/shared/sectionHeading";
 import Alert from "@/components/ui/alert";
@@ -125,8 +126,8 @@ export default function ScheduleActivityHistory({ studentId }: ScheduleActivityH
     setPage(1);
   }
 
-  function applyFilters(event: FormEvent) {
-    event.preventDefault();
+  function applyFilters(event?: FormEvent) {
+    event?.preventDefault();
     setFilters(filterInputs);
     setPage(1);
   }
@@ -163,7 +164,6 @@ export default function ScheduleActivityHistory({ studentId }: ScheduleActivityH
   }
 
   const hasFilters = Boolean(filters.action || filters.fromDate || filters.toDate);
-  const hasFilterInputs = Boolean(filterInputs.action || filterInputs.fromDate || filterInputs.toDate);
   const data = shown?.status === "ready" ? shown.page : null;
   const idPrefix = studentId ? `student-activity-${studentId}` : "schedule-activity";
 
@@ -185,46 +185,39 @@ export default function ScheduleActivityHistory({ studentId }: ScheduleActivityH
           : "Student IDs match from the start; staff names and emails match any part, ignoring case."}
         maxLength={100}
         action={<>
+          <FilterMenu columns={1} activeCount={Object.values(filters).filter(Boolean).length} onClear={clearFilters} onApply={() => applyFilters()}>
+            <DropDown
+              label="Action type"
+              value={filterInputs.action ?? ""}
+              onChange={(event) => {
+                const action = event.target.value;
+                setFilterInputs((value) => ({ ...value, action: isHistoryAction(action) ? action : undefined }));
+              }}
+            >
+              <option value="">All actions</option>
+              {SCHEDULE_HISTORY_ACTIONS.map((action) => <option key={action} value={action}>{SCHEDULE_HISTORY_ACTION_LABELS[action]}</option>)}
+            </DropDown>
+            <TextField
+              type="date"
+              label="From date"
+              value={filterInputs.fromDate ?? ""}
+              onChange={(event) => setFilterInputs((value) => ({ ...value, fromDate: event.target.value || undefined }))}
+              max={filterInputs.toDate}
+            />
+            <TextField
+              type="date"
+              label="To date"
+              value={filterInputs.toDate ?? ""}
+              onChange={(event) => setFilterInputs((value) => ({ ...value, toDate: event.target.value || undefined }))}
+              min={filterInputs.fromDate}
+            />
+          </FilterMenu>
           <SecondaryButton type="submit" size="sm">Search</SecondaryButton>
           {search && <SecondaryButton type="button" size="sm" onClick={clearSearch}>Clear</SecondaryButton>}
         </>}
       />
     </form>
 
-    <form onSubmit={applyFilters} className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4">
-      <h3 className="text-title-md font-normal text-ink">Filter schedule activity</h3>
-      <div className="grid gap-4 md:grid-cols-3">
-        <DropDown
-          label="Action type"
-          value={filterInputs.action ?? ""}
-          onChange={(event) => {
-            const action = event.target.value;
-            setFilterInputs((value) => ({ ...value, action: isHistoryAction(action) ? action : undefined }));
-          }}
-        >
-          <option value="">All actions</option>
-          {SCHEDULE_HISTORY_ACTIONS.map((action) => <option key={action} value={action}>{SCHEDULE_HISTORY_ACTION_LABELS[action]}</option>)}
-        </DropDown>
-        <TextField
-          type="date"
-          label="From date"
-          value={filterInputs.fromDate ?? ""}
-          onChange={(event) => setFilterInputs((value) => ({ ...value, fromDate: event.target.value || undefined }))}
-          max={filterInputs.toDate}
-        />
-        <TextField
-          type="date"
-          label="To date"
-          value={filterInputs.toDate ?? ""}
-          onChange={(event) => setFilterInputs((value) => ({ ...value, toDate: event.target.value || undefined }))}
-          min={filterInputs.fromDate}
-        />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <SecondaryButton type="submit" size="sm">Apply filters</SecondaryButton>
-        {(hasFilters || hasFilterInputs) && <SecondaryButton type="button" size="sm" onClick={clearFilters}>Clear filters</SecondaryButton>}
-      </div>
-    </form>
 
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-muted" aria-live="polite">

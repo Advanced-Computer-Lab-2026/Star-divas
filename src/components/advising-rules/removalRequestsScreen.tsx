@@ -11,6 +11,7 @@ import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import TextField from "@/components/ui/textField";
 import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import type { RemovalRequestRow } from "@/types/advisingRules.types";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 
@@ -101,30 +102,35 @@ export default function RemovalRequestsScreen() {
         {error ? <Alert tone="error">{error}</Alert> : null}
         {message ? <Alert tone="success">{message}</Alert> : null}
         <form
-          className="grid gap-4 rounded-md border border-hairline bg-canvas p-6 md:grid-cols-2"
+          className="rounded-md border border-hairline bg-canvas p-6"
           onSubmit={(event) => {
             event.preventDefault();
             setAppliedSearch(search.trim());
             setSelected(null);
           }}
         >
-          <SearchField label="Search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Student ID, course code, or advisor" />
-          <DropDown label="Advisor" value={advisorId} onChange={(event) => setAdvisorId(event.target.value)}>
-            <option value="">All advisors</option>
-            {list?.advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{`${advisor.fullName} · ${advisor.email}`}</option>)}
-          </DropDown>
-          <DropDown label="Status" value={status} onChange={(event) => setStatus(event.target.value)}>
-            <option value="">All statuses</option>
-            <option value="pending">Pending</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-          </DropDown>
-          <TextField label="Submitted from" type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} />
-          <TextField label="Submitted to" type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} />
-          <div className="flex items-end justify-end gap-2">
-            <SecondaryButton type="button" onClick={() => { setSearch(""); setAppliedSearch(""); setAdvisorId(""); setStatus(""); setFromDate(""); setToDate(""); setSelected(null); }}>Clear</SecondaryButton>
-            <SecondaryButton type="submit">Search</SecondaryButton>
-          </div>
+          <SearchField label="Search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Student ID, course code, or advisor"
+            action={<>
+              <FilterMenu
+                activeCount={[advisorId, status, fromDate, toDate].filter(Boolean).length}
+                onClear={() => { setAdvisorId(""); setStatus(""); setFromDate(""); setToDate(""); setSelected(null); }}
+              >
+                <DropDown label="Advisor" value={advisorId} onChange={(event) => setAdvisorId(event.target.value)}>
+                  <option value="">All advisors</option>
+                  {list?.advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{`${advisor.fullName} · ${advisor.email}`}</option>)}
+                </DropDown>
+                <DropDown label="Status" value={status} onChange={(event) => setStatus(event.target.value)}>
+                  <option value="">All statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </DropDown>
+                <TextField label="Submitted from" type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} />
+                <TextField label="Submitted to" type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} />
+              </FilterMenu>
+              <SecondaryButton type="submit">Search</SecondaryButton>
+            </>}
+          />
         </form>
 
         {!list && !error ? <Alert>Loading removal requests…</Alert> : null}

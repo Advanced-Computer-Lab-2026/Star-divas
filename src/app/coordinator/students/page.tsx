@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
@@ -269,9 +270,11 @@ export default function CoordinatorStudentsPage({
     };
   }, [queryString, reloadKey]);
 
+  // Filters live in the Filters menu; clearing them keeps the search text.
   function clearFilters() {
-    setFilters(defaultFilters);
+    setFilters((current) => ({ ...defaultFilters, search: current.search }));
   }
+  const activeFilterCount = Object.entries(filters).filter(([key, value]) => key !== "search" && value !== "").length;
 
   async function updateAccountStatus() {
     if (!studentToUpdate) return;
@@ -330,7 +333,7 @@ export default function CoordinatorStudentsPage({
   }
 
   return (
-    <PageShell className="lg:max-w-none">
+    <PageShell>
       <PageHeader
         kicker={workspace === "administrator" ? "Administrator workspace" : "Coordinator workspace"}
         title="Students"
@@ -392,171 +395,161 @@ export default function CoordinatorStudentsPage({
                   search: event.target.value,
                 }))
               }
+              action={
+                <FilterMenu activeCount={activeFilterCount} onClear={clearFilters}>
+                  <DropDown
+                    searchable
+                    label="Student type"
+                    value={filters.studentType}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        studentType: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All student types</option>
+                    <option value="normalStudent">{STUDENT_TYPE_LABELS.normalStudent}</option>
+                    <option value="advisingStudent">{STUDENT_TYPE_LABELS.advisingStudent}</option>
+                  </DropDown>
+
+                  <DropDown
+                    searchable
+                    label="Advisor"
+                    value={filters.assignedAdvisorId}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        assignedAdvisorId: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All advisors</option>
+                    {advisors.map((advisor) => (
+                      <option key={advisor.id} value={advisor.id}>
+                        {advisor.name}
+                      </option>
+                    ))}
+                  </DropDown>
+
+                  <DropDown
+                    searchable
+                    label="Major"
+                    value={filters.major}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        major: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All majors</option>
+                    {MAJORS.map((major) => (
+                      <option key={major} value={major}>
+                        {major}
+                      </option>
+                    ))}
+                  </DropDown>
+
+                  <DropDown
+                    searchable
+                    label="Semester"
+                    value={filters.semester}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        semester: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All semesters</option>
+                    {SEMESTERS.map((semester) => (
+                      <option key={semester} value={String(semester)}>
+                        {semester}
+                      </option>
+                    ))}
+                  </DropDown>
+
+                  <DropDown
+                    searchable
+                    label="Academic standing"
+                    value={filters.academicStanding}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        academicStanding: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All standings</option>
+                    {ACADEMIC_STANDINGS.map((standing) => (
+                      <option key={standing} value={standing}>
+                        {humanizeLabel(standing)}
+                      </option>
+                    ))}
+                  </DropDown>
+
+                  <DropDown
+                    searchable
+                    label="Workflow status"
+                    value={filters.workflowStatus}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        workflowStatus: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All workflow statuses</option>
+                    {WORKFLOW_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {workflowStatusLabel(status)}
+                      </option>
+                    ))}
+                  </DropDown>
+
+                  <DropDown
+                    searchable
+                    label="Account status"
+                    value={filters.accountStatus}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        accountStatus: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All account statuses</option>
+                    {ACCOUNT_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {humanizeLabel(status)}
+                      </option>
+                    ))}
+                  </DropDown>
+
+                  <DropDown
+                    searchable
+                    label="Blocking step"
+                    value={filters.blockingStep}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        blockingStep: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All blocking steps</option>
+                    {BLOCKING_STEPS.map((step) => (
+                      <option key={step} value={step}>
+                        {step}
+                      </option>
+                    ))}
+                  </DropDown>
+                </FilterMenu>
+              }
             />
 
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <DropDown
-                searchable
-                label="Student type"
-                value={filters.studentType}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    studentType: event.target.value,
-                  }))
-                }
-              >
-                <option value="">All student types</option>
-                <option value="normalStudent">{STUDENT_TYPE_LABELS.normalStudent}</option>
-                <option value="advisingStudent">{STUDENT_TYPE_LABELS.advisingStudent}</option>
-              </DropDown>
 
-              <DropDown
-                searchable
-                label="Advisor"
-                value={filters.assignedAdvisorId}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    assignedAdvisorId: event.target.value,
-                  }))
-                }
-              >
-                <option value="">All advisors</option>
-                {advisors.map((advisor) => (
-                  <option key={advisor.id} value={advisor.id}>
-                    {advisor.name}
-                  </option>
-                ))}
-              </DropDown>
-
-              <DropDown
-                searchable
-                label="Major"
-                value={filters.major}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    major: event.target.value,
-                  }))
-                }
-              >
-                <option value="">All majors</option>
-                {MAJORS.map((major) => (
-                  <option key={major} value={major}>
-                    {major}
-                  </option>
-                ))}
-              </DropDown>
-
-              <DropDown
-                searchable
-                label="Semester"
-                value={filters.semester}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    semester: event.target.value,
-                  }))
-                }
-              >
-                <option value="">All semesters</option>
-                {SEMESTERS.map((semester) => (
-                  <option key={semester} value={String(semester)}>
-                    {semester}
-                  </option>
-                ))}
-              </DropDown>
-
-              <DropDown
-                searchable
-                label="Academic standing"
-                value={filters.academicStanding}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    academicStanding: event.target.value,
-                  }))
-                }
-              >
-                <option value="">All standings</option>
-                {ACADEMIC_STANDINGS.map((standing) => (
-                  <option key={standing} value={standing}>
-                    {humanizeLabel(standing)}
-                  </option>
-                ))}
-              </DropDown>
-
-              <DropDown
-                searchable
-                label="Workflow status"
-                value={filters.workflowStatus}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    workflowStatus: event.target.value,
-                  }))
-                }
-              >
-                <option value="">All workflow statuses</option>
-                {WORKFLOW_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {workflowStatusLabel(status)}
-                  </option>
-                ))}
-              </DropDown>
-
-              <DropDown
-                searchable
-                label="Account status"
-                value={filters.accountStatus}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    accountStatus: event.target.value,
-                  }))
-                }
-              >
-                <option value="">All account statuses</option>
-                {ACCOUNT_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {humanizeLabel(status)}
-                  </option>
-                ))}
-              </DropDown>
-
-              <DropDown
-                searchable
-                label="Blocking step"
-                value={filters.blockingStep}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    blockingStep: event.target.value,
-                  }))
-                }
-              >
-                <option value="">All blocking steps</option>
-                {BLOCKING_STEPS.map((step) => (
-                  <option key={step} value={step}>
-                    {step}
-                  </option>
-                ))}
-              </DropDown>
-            </div>
-
-            <div className="mt-4 flex justify-end border-t border-hairline pt-4">
-              <SecondaryButton
-                type="button"
-                size="sm"
-                onClick={clearFilters}
-                disabled={Object.values(filters).every(
-                  (value) => value === ""
-                )}
-              >
-                Clear filters
-              </SecondaryButton>
-            </div>
           </form>
 
           {error ? (

@@ -142,3 +142,8 @@ Pre-fix actions remain in their original membership/assignment history. They are
 Requirement 120 financial-reversal submissions now publish in-app notifications to every active Coordinator in the request-submission transaction. Event key: financial-reversal:<requestId>:submitted:v1. Category financial, related entity financial_reversal_request, action URL /coordinator/financial-reversals. The existing publishOnce method and recipient/event unique index provide deduplication; publication failure rolls back submission. Tests verify two active recipients, exclude an inactive Coordinator, and exercise the actual notifications feed in the production browser. For the colleague's student post-execution producer, both direct reversals and approved requests execute through ExtraHoursFinancialReversalMongoRepository.reverseRecord, whose optional session joins the review transaction. See [Financial reversal requests](FINANCIAL-REVERSAL-REQUESTS.md).
 
 18 November permission clarification: only Administrators can execute direct refund/cancellation. Coordinators execute by approving pending requests. An Admin direct action still marks a matching pending request fulfilled. See FINANCIAL-REVERSAL-REQUESTS.md.
+
+
+## App-bar bell (25 Nov 2026)
+
+`src/components/navigation/notificationsMenu.tsx` shows the unread count on every signed-in page and links directly to `/notifications` (an earlier dropdown version was replaced the same day at the user's request). It reads the count with `GET /api/notifications?limit=1` on each page change and every 60 seconds. No API or schema changes.

@@ -125,8 +125,8 @@ Base unit **4px**, built on an 8px rhythm (Atlassian). Only these values:
 **The proximity rule:** related things closer, unrelated things farther. Inside a group < between groups < between sections (8 → 16 → 24 → 40). If two gaps look the same, the grouping is unclear.
 
 Layout:
-- Content max width 1280px, centred (`PageShell`). Wide tables may use the full width.
-- Page gutter 16px under 768px, 32px at 768px and above.
+- Content max width 1280px, centred (`PageShell`), on every page; no page widens past it, so the app bar always lines up.
+- Page gutter 16px under 768px, 32px at 768px and above (`PageShell` `px-4 md:px-8`).
 - Touch targets ≥ 44×44px.
 
 ---
@@ -149,7 +149,10 @@ One radius per element type; never mix pill-shaped and square buttons in the sam
 - **Buttons** — Primary: filled `primary`, `on-primary` text, 44px tall, 8px radius. Secondary: `secondary-container` fill, `on-secondary-container` text. Text button: no fill, `primary` text. Destructive: Error colours. Order in a row: destructive on the far left, then Cancel, then the primary action on the right.
 - **Inputs** — same height (44px), border, radius and label placement on every page; label above the field (8px gap), helper/error text below. Placeholder shows an example (`e.g. 64-12345`), never repeats the label.
 - **Search** — every search box uses the shared `SearchField` (`src/components/ui/searchField.tsx`): Material 3 contained search bar. It is 48px tall and fully rounded (`rounded-full`), with a `surface-container-high` (#ECE6F0) tonal fill and no border, a leading search icon, and a trailing clear (✕) button that appears only when there is text. Focus deepens it to `surface-strong` with the purple focus ring. The label stays above for alignment with neighbouring filters and doubles as the placeholder when none is given. Buttons that belong to the search (Search / Clear) go in its `action` slot so they sit on the bar's row, with the hint text below both. Never build a search box from `TextField`.
-- **Navigation** — same `TopNav`, same active indicator (primary underline/tonal pill) on every page.
+- **App bar** (every signed-in page, `src/components/navigation/topNav.tsx`): Material 3 small top app bar, 64px tall. Its column is the page's 1280px column plus 12px each side (`max-w-[1344px]`, 4px phone / 20px padding). Because icons sit 12px inside their 48px targets, the visible icons and the Sign out edge line up with the page's 16px/32px gutter. On the left, a 48px menu button (☰) opens the drawer, then the 32px `G` logo with "GUC Advising" and the current page name (logo only on phones). On the right: Home (links to the role's home page, highlighted there), the notifications bell, the profile avatar (32px initials, links to `/profile`) and an outlined pill "Sign out". The background is `page-canvas`, turning `surface-soft` with a hairline border after scrolling. Page links never appear on the bar.
+- **Navigation drawer** (`navigationDrawer.tsx`): a modal drawer from the left, 320px wide with 16px right corners on `surface-soft`. It lists every page for the role (except Profile and Notifications, which are on the bar) as 56px full-pill items; the current page uses `secondary-container`.
+- **Notifications bell** (`notificationsMenu.tsx`): a 48px link straight to `/notifications` with an `error` unread-count badge, refreshed on each page change and every 60 seconds. It is highlighted (`secondary-container`) on the notifications page. There is no dropdown, at the user's request.
+- **Filters** (`src/components/ui/filterMenu.tsx`): a page's filters never sit loose on the page. They go in a "Filters" pill button in the search bar's `action` slot, which opens a panel (up to 640px, 2-column grid) with "Clear all" and "Done". Use `submitOnDone` when the page's form applies on submit, or `onApply` when the menu sits inside another form; either way the button reads "Apply". The button turns `secondary-container` and shows the number of active filters.
 
 ---
 
