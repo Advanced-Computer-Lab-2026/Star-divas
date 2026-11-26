@@ -10,6 +10,7 @@ import { ScheduleTemplate } from "@/models/ScheduleTemplate";
 import { ScheduleSwapRequest } from "@/models/ScheduleSwapRequest";
 import { SlotChangeRequest } from "@/models/SlotChangeRequest";
 import { ScheduleRequestError } from "@/services/scheduleRequest.errors";
+import { SLOT_TYPES, type SlotType } from "@/constants";
 import type { ScheduleCourse, ScheduleRecord, ScheduleTemplateRecord } from "@/types/schedule.types";
 import type { RequestOffering, RequestPerson, RequestTerm, ScheduleRequestStore, SlotChangeFilter, SlotChangeRecord, SwapRecord } from "@/types/scheduleRequest.types";
 
@@ -18,6 +19,21 @@ function plain<T>(value: unknown): T {
   const row = JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
   row.id = row._id; delete row._id; delete row.__v;
   return row as T;
+}
+/** Normalize detached reads only; legacy records and unrelated metadata stay untouched. */
+function slotType(value: string): SlotType {
+  const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (!(SLOT_TYPES as readonly string[]).includes(normalized)) {
+    throw new ScheduleRequestError("The stored meeting type is invalid.");
+  }
+  return normalized as SlotType;
+}
+function meeting<T extends { type: string }>(slot: T): T {
+  return { ...slot, type: slotType(slot.type) };
+}
+function slotChange(value: unknown): SlotChangeRecord {
+  const record = plain<SlotChangeRecord>(value);
+  return { ...record, componentType: slotType(record.componentType) };
 }
 function stored(record: { id: string }) {
   const { id, ...fields } = record;
@@ -60,17 +76,25 @@ export class ScheduleRequestRepository implements ScheduleRequestStore {
   async schedule(studentId: string, term: string): Promise<ScheduleRecord | null> {
     await connectToDatabase();
     const row = await Schedule.findOne({ studentId, term }).session(this.session).lean().exec();
-    return row ? plain<ScheduleRecord>(row) : null;
+    if (!row) return null;
+    const record = plain<ScheduleRecord>(row);
+    return { ...record, assignedSlots: record.assignedSlots.map(meeting) };
   }
   async templates(term: string): Promise<ScheduleTemplateRecord[]> {
     await connectToDatabase();
     return (await ScheduleTemplate.find({ term, isPublished: true }).session(this.session).lean().exec())
-      .map(row => plain<ScheduleTemplateRecord>(row));
+      .map(row => {
+        const record = plain<ScheduleTemplateRecord>(row);
+        return { ...record, slots: record.slots.map(meeting) };
+      });
   }
   async offerings(term: string, codes: string[]): Promise<RequestOffering[]> {
     await connectToDatabase();
     return (await CourseOffering.find({ term, courseCode: { $in: codes }, isPublished: true })
-      .session(this.session).lean().exec()).map(row => plain<RequestOffering>(row));
+      .session(this.session).lean().exec()).map(row => {
+        const record = plain<RequestOffering>(row);
+        return { ...record, slots: record.slots.map(meeting) };
+      });
   }
   async courses(codes: string[]): Promise<ScheduleCourse[]> {
     await connectToDatabase();
@@ -146,12 +170,12 @@ export class ScheduleRequestRepository implements ScheduleRequestStore {
       ] };
     }
     return (await SlotChangeRequest.find(filter).select(slotFields).sort({ submittedAt: -1, _id: -1 })
-      .skip((query.page - 1) * 20).limit(21).session(this.session).lean().exec()).map(row => plain<SlotChangeRecord>(row));
+      .skip((query.page - 1) * 20).limit(21).session(this.session).lean().exec()).map(slotChange);
   }
   async slotChange(id: string): Promise<SlotChangeRecord | null> {
     await connectToDatabase();
     const row = await SlotChangeRequest.findById(id).select(slotFields).session(this.session).lean().exec();
-    return row ? plain<SlotChangeRecord>(row) : null;
+    return row ? slotChange(row) : null;
   }
   async insertSlotChange(record: SlotChangeRecord) {
     await SlotChangeRequest.create([stored(record)], { session: this.writeSession() });

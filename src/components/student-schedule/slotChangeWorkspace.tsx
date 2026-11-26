@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import SearchField from "@/components/ui/searchField";
-import FilterMenu from "@/components/ui/filterMenu";
+import SlotChangeFilters from "./slotChangeFilters";
 import Link from "next/link";
 import { SLOT_CHANGE_REQUEST_STATUSES } from "@/constants";
 import type { RequestPage, SlotChangeSummary } from "@/types/scheduleRequest.types";
@@ -15,6 +15,8 @@ import DropDown from "@/components/ui/dropDown";
 import { TextField } from "@/components/ui/textField";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
+import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
+import SectionHeading from "@/components/shared/sectionHeading";
 import SlotChangeRequestDetails from "./slotChangeRequestDetails";
 
 function AdvisorFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -45,14 +47,27 @@ export default function SlotChangeWorkspace({ staff = false, initialTerm = "" }:
     } catch (error) { setActionError(error instanceof Error ? error.message : "Unable to withdraw the request."); }
     finally { setBusy(false); }
   }
+  function applyStudentStatus(status: string) {
+    const next = { search: "", status, advisorId: "", courseCode: "", startDate: "", endDate: "" };
+    setFilters(next); setApplied(next); setPage(1); setSelected(null);
+  }
   return <PageShell><div className="space-y-section">
     <PageHeader title={staff ? "Slot-change requests" : "My slot-change requests"}
-      description={staff ? "Review requests, compare available meetings and respond to students." : "Track your requests and staff responses, or withdraw a pending request."}
-      actions={<Link className={secondaryButtonClasses()} href={staff ? "/" : `/student/schedule${initialTerm ? `?term=${encodeURIComponent(initialTerm)}` : ""}`}>{staff ? "Back to students" : "Back to schedule"}</Link>} />
-    <form className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" onSubmit={event => { event.preventDefault(); setApplied(filters); setPage(1); setSelected(null); }}>
+      description={staff ? "Review the request queue, compare safe alternatives, and record a decision." : "Follow each request from submission to the final staff response."}
+      actions={<div className="flex flex-wrap gap-2">
+        {(!staff || !selected) ? <SecondaryButton disabled={loading || busy} onClick={refresh}>{loading ? "Refreshing…" : "Refresh requests"}</SecondaryButton> : null}
+        <Link className={secondaryButtonClasses()} href={staff ? "/" : `/student/schedule${initialTerm ? `?term=${encodeURIComponent(initialTerm)}` : ""}`}>{staff ? "Back to students" : "Back to schedule"}</Link>
+      </div>} />
+    {staff && !selected ? <section aria-labelledby="review-queue-title" className="space-y-4">
+      <SectionHeading
+        id="review-queue-title"
+        title="Review queue"
+        description="Search by student or course. Use Filters for status, Advisor, course, and submission dates."
+      />
+      <form onSubmit={event => { event.preventDefault(); setApplied(filters); setPage(1); setSelected(null); }}>
       <fieldset disabled={busy} className="min-w-0 space-y-4">
       {(() => {
-        const filterControls = <FilterMenu
+        const filterControls = <SlotChangeFilters
           submitOnDone
           columns={staff ? 2 : 1}
           activeCount={[filters.status, filters.advisorId, filters.courseCode, filters.startDate, filters.endDate].filter(Boolean).length}
@@ -66,18 +81,39 @@ export default function SlotChangeWorkspace({ staff = false, initialTerm = "" }:
             <TextField label="Submitted from (Cairo)" type="date" value={filters.startDate} onChange={event => setFilters({ ...filters, startDate: event.target.value })} />
             <TextField label="Submitted through (Cairo)" type="date" value={filters.endDate} onChange={event => setFilters({ ...filters, endDate: event.target.value })} />
           </>}
-        </FilterMenu>;
-        return staff
-          ? <SearchField label="Search by student ID, student name or course code" value={filters.search} maxLength={100} onChange={event => setFilters({ ...filters, search: event.target.value })} action={filterControls} />
-          : <div className="flex justify-end">{filterControls}</div>;
+        </SlotChangeFilters>;
+        return <SearchField
+          label="Search requests"
+          placeholder="Student ID, student name, or course code"
+          helperText="Press Enter or choose Search to apply the text and selected filters."
+          value={filters.search}
+          maxLength={100}
+          onChange={event => setFilters({ ...filters, search: event.target.value })}
+          action={<><SecondaryButton type="submit">Search</SecondaryButton>{filterControls}</>}
+        />;
       })()}
-      <div className="flex flex-wrap gap-2">
-        <SecondaryButton type="submit">Search</SecondaryButton>
-        <SecondaryButton type="button" onClick={() => { const cleared = { search: "", status: "", advisorId: "", courseCode: "", startDate: "", endDate: "" }; setFilters(cleared); setApplied(cleared); setPage(1); setSelected(null); }}>Clear filters</SecondaryButton>
-        <SecondaryButton type="button" disabled={loading} onClick={refresh}>Refresh requests</SecondaryButton>
-      </div>
       </fieldset>
-    </form>
+      </form>
+    </section> : !staff ? (
+      <section aria-labelledby="request-history-title" className="space-y-4">
+        <SectionHeading
+          id="request-history-title"
+          title="Request history"
+          description="Filter by status. Open a request to see the meeting, your note, and the staff decision."
+        />
+        <ChipGroup role="tablist" aria-label="Request status" className="w-full sm:w-auto">
+          <FilterChip role="tab" selected={!applied.status} aria-selected={!applied.status} disabled={busy || loading} onClick={() => applyStudentStatus("")}>All</FilterChip>
+          {SLOT_CHANGE_REQUEST_STATUSES.map(status => <FilterChip
+            key={status}
+            role="tab"
+            selected={applied.status === status}
+            aria-selected={applied.status === status}
+            disabled={busy || loading}
+            onClick={() => applyStudentStatus(status)}
+          >{humanizeLabel(status)}</FilterChip>)}
+        </ChipGroup>
+      </section>
+    ) : null}
     {actionError && <Alert tone="error">{actionError}</Alert>}
     {actionSuccess && <Alert tone="success">{actionSuccess}</Alert>}
     {error && <Alert tone="error">{error}</Alert>}
@@ -86,25 +122,31 @@ export default function SlotChangeWorkspace({ staff = false, initialTerm = "" }:
       const returnTo = document.getElementById(`request-details-${selected}`);
       setSelected(null); returnTo?.focus();
     }} onBusyChange={setBusy} onSaved={() => { refresh(); window.dispatchEvent(new Event("schedule-updated")); }} />}
-    {!loading && !error && !data?.items.length && <EmptyState title="No matching requests">Try clearing the filters. Requests appear here after a student submits one from a review-ready schedule.</EmptyState>}
-    <div className="space-y-4">
-      {data?.items.map(row => <article key={row.id} className="space-y-4 rounded-md border border-hairline p-4">
-        <div className="flex flex-wrap items-center justify-between gap-4"><h2 className="text-title-md font-normal text-ink">{row.courseCode} · {humanizeLabel(row.componentType)}</h2><StatusBadge tone={row.status === "approved" ? "success" : row.status === "rejected" ? "error" : "neutral"}>{humanizeLabel(row.status)}</StatusBadge></div>
-        <p className="text-sm text-body">{row.studentName} ({row.studentId}) · {row.academicYear} {row.season} · Advisor: {row.advisorName ?? "Unassigned"}</p>
-        <p className="text-sm text-muted">Submitted {formatCairoDateTime(row.submittedAt)} · Requested meeting: {row.currentSlotId}</p>
-        {row.preferenceNote && <p className="break-words text-sm text-body">Preference: {row.preferenceNote}</p>}
-        {row.responseNote && <p className="break-words text-sm text-body">Response: {row.responseNote}</p>}
-        {row.approvedSlotId && <p className="text-sm text-body">Approved replacement: {row.approvedSlotId}</p>}
+    {!selected && !loading && !error && !data?.items.length && <EmptyState
+      title={staff ? "No matching requests" : applied.status ? `No ${humanizeLabel(applied.status).toLowerCase()} requests` : "No slot-change requests yet"}
+      action={!staff ? <Link className={secondaryButtonClasses()} href={`/student/schedule${initialTerm ? `?term=${encodeURIComponent(initialTerm)}` : ""}`}>Return to my schedule</Link> : undefined}
+    >{staff ? "Try clearing the filters. Requests appear here after a student submits one from a review-ready schedule." : applied.status ? "Choose another status to see the rest of your request history." : "When your schedule is ready for review, you can request a different assigned meeting from your schedule page."}</EmptyState>}
+    {!selected && <div className="space-y-4" aria-label={staff ? "Slot-change request results" : "My request history"}>
+      {data?.items.map(row => <article key={row.id} className="space-y-4 rounded-md border border-hairline bg-canvas p-4 md:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-title-md font-normal text-ink">{staff ? `${row.studentName} · ${row.studentId}` : `${row.courseCode} · ${humanizeLabel(row.componentType)}`}</h2><p className="mt-1 text-sm text-muted">{staff ? `${row.courseCode} · ${humanizeLabel(row.componentType)} · ` : ""}{row.academicYear} · {humanizeLabel(row.season)}</p></div><StatusBadge tone={row.status === "approved" ? "success" : row.status === "rejected" ? "error" : row.status === "pending" ? "info" : "neutral"} dot>{humanizeLabel(row.status)}</StatusBadge></div>
+        <p className="text-sm text-body">Advisor: {row.advisorName ?? "Unassigned"}</p>
+        <dl className={`grid gap-4 border-y border-hairline py-4 ${staff ? "sm:grid-cols-2" : "rounded-md border border-hairline bg-surface-soft p-4 sm:grid-cols-2"}`}>
+          <div><dt className="text-caption text-muted">Submitted</dt><dd className="mt-1 text-sm font-medium text-ink">{formatCairoDateTime(row.submittedAt)}</dd></div>
+          <div><dt className="text-caption text-muted">Requested meeting</dt><dd className="mt-1 break-words text-sm font-medium text-ink">{row.currentSlotId}</dd></div>
+        </dl>
+        {row.preferenceNote && <div><p className="text-caption text-muted">{staff ? "Student preference" : "Your preference"}</p><p className="mt-1 break-words text-sm text-body">{row.preferenceNote}</p></div>}
+        {row.responseNote && <div className={staff ? "" : "rounded-md border border-hairline bg-surface-soft p-4"}><p className="text-caption text-muted">Staff response</p><p className="mt-1 break-words text-sm text-body">{row.responseNote}</p></div>}
+        {row.approvedSlotId && <p className="text-sm text-body">Approved replacement: <span className="font-medium text-ink">{row.approvedSlotId}</span></p>}
         <div className="flex flex-wrap gap-2">
           <SecondaryButton id={`request-details-${row.id}`} disabled={busy || loading} onClick={() => setSelected(row.id)}>View request details</SecondaryButton>
           {!staff && row.status === "pending" && <SecondaryButton tone="danger" disabled={busy || loading} onClick={() => void withdraw(row.id)}>Withdraw request</SecondaryButton>}
         </div>
       </article>)}
-    </div>
-    <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
+    </div>}
+    {!selected && (page > 1 || data?.hasMore) ? <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
       <SecondaryButton disabled={page === 1 || loading || busy} onClick={() => { setPage(value => value - 1); setSelected(null); }}>Previous</SecondaryButton>
       <span className="text-sm text-muted">Page {page}</span>
       <SecondaryButton disabled={!data?.hasMore || loading || busy} onClick={() => { setPage(value => value + 1); setSelected(null); }}>Next</SecondaryButton>
-    </div>
+    </div> : null}
   </div></PageShell>;
 }
