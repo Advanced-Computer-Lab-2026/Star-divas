@@ -264,7 +264,10 @@ export class AcademicHistoryService {
     requestedTermId?: string
   ): Promise<PreferencesResponse> {
     const { target } = await this.targetForRead(studentId, actor);
-    const { studentId: id } = requireStudentFields(target);
+    if (!target.studentId) {
+      throw new AcademicNotFoundError("Advising student not found");
+    }
+    const id = target.studentId;
     const preferences = target.preferences;
     const termId =
       requestedTermId ?? preferences?.term?.toString() ?? undefined;
