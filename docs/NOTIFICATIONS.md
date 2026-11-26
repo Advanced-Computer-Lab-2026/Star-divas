@@ -1,5 +1,7 @@
 # Own notifications — requirement 5
 
+26 November template integration: graduationNotification.repository is the single transactional publisher for template graduation/exit events. It delegates a generic student rejection event to the existing student publisher while keeping rejected drafts private. Do not restore the older parallel graduation publishers: that would duplicate accepted/submitted/exit notifications. The template feed shows an unread dot and removes it after marking read; there is no visible Read badge. All-active Coordinator routing remains provisional. See PROFILE-MILESTONE-2 for current verification.
+
 Implemented 9 October 2026 as stage 2 of the Profile plan. All five roles can open **Notifications** from their signed-in navigation. Final unit, real-MongoDB, production HTTP and browser verification passed on 9 October 2026. See [the combined verification record](PROFILE-VERIFICATION.md) for exact results and remaining producer handoffs.
 
 ## Behavior and UI
@@ -54,6 +56,8 @@ The atomic update filters by recipient ID, notification ID and unread status. A 
 | 500 | Unexpected failure; generic response, server diagnostics only |
 
 ## Layers and publisher handoff
+
+Graduation/exit-exam producers (20 November): `graduationNotification.repository.ts` validates notification input and role-safe links, selects active recipients and calls the existing repository's `publishOnce` with the domain MongoDB session. `graduation.repository.ts` prepares notification indexes before its transactions and publishes only after successful mutation predicates. Recipient/event/entity/version keys deduplicate retried deliveries without resetting read state. Draft events remain owner-only; submissions reach Coordinators; accepted plans and exit-request/decision events reach the relevant student/Advisor. Plan rejection remains owner-only. No mail, view/search/filter notices or historical backfill are produced. See `GRADUATION.md` for the complete recipient mapping.
 
 | Layer | Files |
 | --- | --- |
@@ -234,3 +238,13 @@ Verification: 551 default tests passed, nine opt-in skips; production build/Type
 Manual instructions: PROFILE-MANUAL-TESTS.md latest section supersedes earlier unavailable-workflow blockers. Main was merged into the feature branch, not modified remotely. Preserve user .vscode untracked files. No UI redesign in this integration.
 
 18 Nov final verification addendum: reviewed-reversal production browser flow also passed (eight tests total including persistence); backend audit stayed at 286 heuristic leads before/after integration, with no new scan leads. Notification integration preserves existing recipient/session validation; the scan count is not a defect count.
+
+## App-bar bell (25 Nov 2026)
+
+`src/components/navigation/notificationsMenu.tsx` shows the unread count on every signed-in page and links directly to `/notifications` (an earlier dropdown version was replaced the same day at the user's request). It reads the count with `GET /api/notifications?limit=1` on each page change and every 60 seconds. No API or schema changes.
+
+## Page cleanup (26 Nov 2026)
+
+At the user's request `/notifications` is a single column: the header Refresh button, the "Still to read" card and the "Your university account" card were removed (the feed still auto-refreshes every 10 seconds, on focus and on reconnect, and Retry remains on load errors). The app-bar bell badge is now the only unread counter: `notificationsView.tsx` dispatches the `notifications:unread` window event (`NOTIFICATIONS_UNREAD_EVENT` from `notificationsMenu.tsx`, detail = unread count) whenever the feed's `unreadCount` changes, so marking an item read updates the bell immediately instead of on the next page change or 60-second poll.
+
+Follow-up (26 Nov 2026): unread items show a small `primary` dot at the right end of the category row (`.unread-dot` in `globals.css`: a `primary-container` halo plus a soft primary glow that breathes every 2.4s, still under reduced motion) and a semibold title, with screen-reader text "Unread"; read items show no badge. The Read/Unread status badges were removed from `notificationList.tsx`. The page's status filter is now **All / Unread** only, because requirement 5 asks only to view notifications and mark them read. The API still accepts `status=read`, so no backend or test change was needed.

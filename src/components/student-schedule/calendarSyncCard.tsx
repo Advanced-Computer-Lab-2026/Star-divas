@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * File overview: Requirement 116 card on the student's own schedule. Connects
+ * File overview: Requirement 116 card, shown on the student's own profile page. Connects
  * Google Calendar through OAuth and syncs the processed schedule.
  */
 import { useEffect, useState } from "react";

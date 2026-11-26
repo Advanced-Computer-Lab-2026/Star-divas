@@ -23,12 +23,12 @@ export function workflowStatusLabel(status: string) {
     return WORKFLOW_STATUS_DISPLAY[status]?.label ?? humanizeLabel(status);
 }
 
-/** Workflow status shown the same way in every student table. */
+/** Workflow status shown as an Apple-style tinted pill across all student tables. */
 export default function WorkflowStatusBadge({ status }: { status?: string | null }) {
     if (!status) return <span className="text-muted">—</span>;
     const display = WORKFLOW_STATUS_DISPLAY[status] ?? { label: humanizeLabel(status), tone: "neutral" };
     return (
-        <StatusBadge tone={display.tone} className="whitespace-nowrap">
+        <StatusBadge tone={display.tone} dot className="whitespace-nowrap">
             {display.label}
         </StatusBadge>
     );

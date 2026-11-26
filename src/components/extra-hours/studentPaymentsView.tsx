@@ -6,6 +6,7 @@ import PageHeader from "@/components/shared/pageHeader";
 import Alert from "@/components/ui/alert";
 import EmptyState from "@/components/ui/emptyState";
 import { DropDown } from "@/components/ui/dropDown";
+import FilterMenu from "@/components/ui/filterMenu";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import { FINANCIAL_RECORD_STATUSES, SETTLEMENT_OPTIONS } from "@/constants";
 import type { StudentPaymentsPage } from "@/types/studentPayments.types";
@@ -33,11 +34,13 @@ export default function StudentPaymentsView() {
   return <PageShell>
     <PageHeader kicker="My account" title="Payment and charge history" description="Your extra-hours financial records, newest first. Each record retains its settlement option and status."
       actions={<><Link href="/student/wallet" className={secondaryButtonClasses({ size: "sm" })}>My wallet</Link><SecondaryButton size="sm" onClick={refresh} disabled={!current}>Refresh</SecondaryButton></>} />
-    <section aria-label="Payment history filters" className="grid gap-4 py-section sm:grid-cols-2">
+    <section aria-label="Payment history filters" className="flex justify-end py-section">
+      <FilterMenu activeCount={Number(Boolean(method)) + Number(Boolean(status))} onClear={() => { setMethod(""); setStatus(""); setCursors([null]); }}>
       <DropDown label="Settlement option" value={method} options={[{ label: "All settlement options", value: "" }, ...SETTLEMENT_OPTIONS.map(value => ({ value, label: humanizeLabel(value) }))]}
         onChange={event => { setMethod(event.target.value); setCursors([null]); }} />
       <DropDown label="Record status" value={status} options={[{ label: "All statuses", value: "" }, ...FINANCIAL_RECORD_STATUSES.map(value => ({ value, label: humanizeLabel(value) }))]}
         onChange={event => { setStatus(event.target.value); setCursors([null]); }} />
+      </FilterMenu>
     </section>
     <section aria-label="Extra-hours payment and charge records" aria-busy={!current} className="space-y-4 pb-section">
       <p className="text-sm text-muted">Records marked Deferred are unpaid. Failed or cancelled records are not successful payments. General wallet credits and debits are available in My wallet.</p>
@@ -47,7 +50,7 @@ export default function StudentPaymentsView() {
           <Link href="/" className={secondaryButtonClasses({ size: "sm" })}>Back to workspace</Link> : <SecondaryButton size="sm" onClick={refresh}>Retry</SecondaryButton>}</>}
       {current?.data && <>
         {current.data.items.length ? current.data.items.map(record => <article key={record.id} className="min-w-0 space-y-4 rounded-md border border-hairline bg-canvas p-6">
-          <h2 className="text-title-md font-normal text-ink">{humanizeLabel(record.recordType)} · {humanizeLabel(record.status)}</h2>
+          <h2 className="text-title-md font-semibold text-ink">{humanizeLabel(record.recordType)} · {humanizeLabel(record.status)}</h2>
           <dl className="grid gap-4 text-sm text-body sm:grid-cols-2">
             <div><dt className="text-muted">Amount</dt><dd>{formatWalletAmount(record.amount)}</dd></div>
             <div><dt className="text-muted">Settlement option</dt><dd>{humanizeLabel(record.method)}</dd></div>

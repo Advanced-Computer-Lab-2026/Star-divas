@@ -27,12 +27,30 @@ export default function ScheduleHeader({ schedule, title, action }: ScheduleHead
       <PageHeader
         kicker={`${formatSeason(schedule.term.season)} · ${schedule.term.academicYear}`}
         title={title ?? (schedule.isStaffView ? "Student schedule" : "Weekly schedule")}
-        description={<>{schedule.student.fullName} <span className="text-muted">· {schedule.student.studentId}</span></>}
+        description={
+          <>
+            {schedule.student.fullName}{" "}
+            <span className="text-muted tabular-nums">· {schedule.student.studentId}</span>
+          </>
+        }
         meta={(
-          <div className="flex flex-wrap gap-x-6 gap-y-2">
-            {schedule.studyGroup !== null ? <p>Study group <span className="font-medium text-ink">{schedule.studyGroup}</span></p> : null}
-            <p>Schedule version <span className="font-medium text-ink">{schedule.version}</span></p>
-            <p>Days off <span className="font-medium text-ink">{schedule.daysOff.length ? schedule.daysOff.join(", ") : "None"}</span></p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            {schedule.studyGroup !== null ? (
+              <p>
+                Study group{" "}
+                <span className="font-semibold text-ink tabular-nums">{schedule.studyGroup}</span>
+              </p>
+            ) : null}
+            <p>
+              Schedule version{" "}
+              <span className="font-semibold text-ink tabular-nums">{schedule.version}</span>
+            </p>
+            <p>
+              Days off{" "}
+              <span className="font-semibold text-ink">
+                {schedule.daysOff.length ? schedule.daysOff.join(", ") : "None"}
+              </span>
+            </p>
           </div>
         )}
         actions={(

@@ -118,7 +118,7 @@ test("103: semester allowances advance across normal terms and remain stable in 
   const data = fixture();
   data.terms.push({ ...data.terms[0], id: id(14), academicYear: "2027/2028", termStart: "2027-10-01", termEnd: "2028-01-31", advisingDeadline: "2027-10-01" });
   data.terms[0].advisingDeadline = "2026-11-01";
-  assert.deepEqual(graduationContext(data, now).terms.map(term => term.standardCreditLimit), [24, 24, 24]);
+  assert.deepEqual(graduationContext(data, now).terms.map(term => term.standardCreditLimit), [28, 24, 24]);
   data.student!.currentSemester = 8;
   assert.deepEqual(graduationContext(data, new Date("2027-03-01T12:00:00Z"), id(11)).terms.map(term => term.standardCreditLimit), [28, 24, 24]);
 });
@@ -132,6 +132,14 @@ test("103: approvals for a different term or unrelated courses cannot lift a ter
   const updated = await service.updatePlan(advisor, plan.id, { ...validInput(), version: 1 });
   await assert.rejects(service.submitPlan(advisor, plan.id, updated.version), error => status(422)(error) && (error as GraduationError).issues.some(issue => /covering/.test(issue)));
 });
+test("graduation planning retains the current Winter after its advising deadline", () => {
+  const data = fixture();
+  const window = graduationWindow(data, new Date("2026-11-20T12:00:00Z"));
+  assert.deepEqual(window.terms.map(term => `${term.season} ${term.academicYear}`), ["Winter 2026/2027", "Spring 2026/2027", "Summer 2026/2027"]);
+  assert.deepEqual(window.issues, []);
+  assert.equal(graduationWindow(data, new Date("2027-02-01T12:00:00Z")).terms[0].season, "Spring");
+});
+
 test("103: expired planning windows and missing credit hours cannot be finalized", async () => {
   const { service, store } = setup();
   const plan = await service.createPlan(advisor, validInput());

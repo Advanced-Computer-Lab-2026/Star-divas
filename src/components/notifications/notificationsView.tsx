@@ -15,6 +15,7 @@ import type {
   NotificationFeed, NotificationItem, NotificationReadResult, NotificationStatusFilter,
 } from "@/types/notification.types";
 import NotificationList from "./notificationList";
+import { NOTIFICATIONS_UNREAD_EVENT } from "@/components/navigation/notificationsMenu";
 
 type LoadState =
   | { status: "loading" }
@@ -24,7 +25,8 @@ type LoadState =
 type Filters = { status: NotificationStatusFilter; category: string; cursors: (string | null)[] };
 const defaultFilters: Filters = { status: "all", category: "", cursors: [null] };
 const statusOptions: { value: NotificationStatusFilter; label: string }[] = [
-  { value: "all", label: "All" }, { value: "unread", label: "Unread" }, { value: "read", label: "Read" },
+  // Requirement 5 is view + mark read; no Read-only filter is required, so the page offers All / Unread.
+  { value: "all", label: "All" }, { value: "unread", label: "Unread" },
 ];
 
 export default function NotificationsView() {
@@ -74,7 +76,7 @@ export default function NotificationsView() {
         } else failed(result.error ?? "Unable to load your notifications. Please try again.", response.status === 401);
       } catch {
         if (!request.signal.aborted && startedAtRevision === readRevision.current) {
-          failed("Unable to update your notifications. Check your connection or select Refresh to try again.");
+          failed("Unable to update your notifications. Check your connection and try again.");
         }
       } finally {
         controller = null;
@@ -97,6 +99,14 @@ export default function NotificationsView() {
   }, [query, key]);
 
   useEffect(() => () => mutation.current?.abort(), []);
+
+  // The app-bar bell is the only unread counter; keep it in step with this page.
+  const unreadCount = feed?.unreadCount;
+  useEffect(() => {
+    if (typeof unreadCount === "number") {
+      window.dispatchEvent(new CustomEvent(NOTIFICATIONS_UNREAD_EVENT, { detail: unreadCount }));
+    }
+  }, [unreadCount]);
 
   function changeFilters(next: Partial<Pick<Filters, "category" | "status">>) {
     setFilters(value => ({ ...value, ...next, cursors: [null] }));
@@ -153,9 +163,8 @@ export default function NotificationsView() {
 
   return <PageShell>
     <PageHeader kicker="My account" title="Notifications"
-      description="Your university updates, all in one place."
-      actions={<SecondaryButton size="sm" disabled={busy || !current} onClick={refresh}>Refresh</SecondaryButton>} />
-    <div className="grid items-start gap-6 py-section lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      description="Your university updates, all in one place." />
+    <div className="py-section">
       <section aria-labelledby="notification-feed-heading" className="min-w-0 space-y-4">
         <SectionHeading id="notification-feed-heading" title="Your updates" />
         <div className="grid gap-4 rounded-md border border-hairline bg-surface-soft p-4 sm:grid-cols-[max-content_minmax(0,1fr)] sm:items-end">
@@ -189,7 +198,7 @@ export default function NotificationsView() {
             : <EmptyState title="No notifications here">
               {filters.status === "all" && !filters.category && filters.cursors.length === 1
                 ? "Your university updates will appear here when they arrive."
-                : "There are no updates on this page for these filters. Try another filter or refresh."}
+                : "There are no updates on this page for these filters. Try another filter."}
             </EmptyState>)}
         </div>
         {feed && (filters.cursors.length > 1 || feed.nextCursor) && <nav
@@ -201,21 +210,6 @@ export default function NotificationsView() {
             onClick={() => setFilters(value => ({ ...value, cursors: [...value.cursors, feed.nextCursor] }))}>Next</SecondaryButton>
         </nav>}
       </section>
-      <aside aria-label="Notification summary" className="grid min-w-0 gap-6 sm:grid-cols-2 lg:grid-cols-1">
-        <section aria-labelledby="unread-heading" className="space-y-4 rounded-md border border-signature-coral bg-signature-coral p-6 text-on-primary">
-          <h2 id="unread-heading" className="text-title-md font-normal">Still to read</h2>
-          <p className="text-display-md font-normal" aria-live="polite">{feed ? feed.unreadCount : "—"}</p>
-          <p className="text-sm">Unread updates across all categories.</p>
-          <SecondaryButton size="sm" disabled={busy} onClick={() => changeFilters({ status: "unread", category: "" })}>
-            View unread
-          </SecondaryButton>
-        </section>
-        <section aria-labelledby="notification-account-heading" className="space-y-4 rounded-md border border-signature-cream bg-signature-cream p-6 text-ink">
-          <h2 id="notification-account-heading" className="text-title-md font-normal">Your university account</h2>
-          <p className="text-sm text-body">Keep your account details and university updates close at hand.</p>
-          <Link href="/profile" className={secondaryButtonClasses({ size: "sm" })}>My profile</Link>
-        </section>
-      </aside>
     </div>
   </PageShell>;
 }

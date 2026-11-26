@@ -45,8 +45,6 @@ export default function LoginForm({ passwordWasReset = false }: { passwordWasRes
     return (
         <AuthCard
             title="Welcome back"
-            description="Log in with your GUC email to see your schedule, courses and requests."
-            footer="There is no sign-up. Accounts are created by the university."
         >
             <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
                 {passwordWasReset && !error ? (
@@ -72,7 +70,9 @@ export default function LoginForm({ passwordWasReset = false }: { passwordWasRes
                     name="password"
                     autoComplete="current-password"
                     trailing={
-                        <PasswordToggle shown={showPassword} onToggle={() => setShowPassword((shown) => !shown)} />
+                        password ? (
+                            <PasswordToggle shown={showPassword} onToggle={() => setShowPassword((shown) => !shown)} />
+                        ) : undefined
                     }
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}

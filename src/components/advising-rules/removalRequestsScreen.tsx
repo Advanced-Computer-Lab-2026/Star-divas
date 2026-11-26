@@ -10,6 +10,8 @@ import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import TextField from "@/components/ui/textField";
+import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import type { RemovalRequestRow } from "@/types/advisingRules.types";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 
@@ -100,30 +102,35 @@ export default function RemovalRequestsScreen() {
         {error ? <Alert tone="error">{error}</Alert> : null}
         {message ? <Alert tone="success">{message}</Alert> : null}
         <form
-          className="grid gap-4 rounded-md border border-hairline bg-canvas p-6 md:grid-cols-2"
+          className="rounded-md border border-hairline bg-canvas p-6"
           onSubmit={(event) => {
             event.preventDefault();
             setAppliedSearch(search.trim());
             setSelected(null);
           }}
         >
-          <TextField label="Search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Student ID, course code, or advisor" />
-          <DropDown label="Advisor" value={advisorId} onChange={(event) => setAdvisorId(event.target.value)}>
-            <option value="">All advisors</option>
-            {list?.advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{`${advisor.fullName} · ${advisor.email}`}</option>)}
-          </DropDown>
-          <DropDown label="Status" value={status} onChange={(event) => setStatus(event.target.value)}>
-            <option value="">All statuses</option>
-            <option value="pending">Pending</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-          </DropDown>
-          <TextField label="Submitted from" type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} />
-          <TextField label="Submitted to" type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} />
-          <div className="flex items-end justify-end gap-2">
-            <SecondaryButton type="button" onClick={() => { setSearch(""); setAppliedSearch(""); setAdvisorId(""); setStatus(""); setFromDate(""); setToDate(""); setSelected(null); }}>Clear</SecondaryButton>
-            <SecondaryButton type="submit">Search</SecondaryButton>
-          </div>
+          <SearchField label="Search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Student ID, course code, or advisor"
+            action={<>
+              <FilterMenu
+                activeCount={[advisorId, status, fromDate, toDate].filter(Boolean).length}
+                onClear={() => { setAdvisorId(""); setStatus(""); setFromDate(""); setToDate(""); setSelected(null); }}
+              >
+                <DropDown label="Advisor" value={advisorId} onChange={(event) => setAdvisorId(event.target.value)}>
+                  <option value="">All advisors</option>
+                  {list?.advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{`${advisor.fullName} · ${advisor.email}`}</option>)}
+                </DropDown>
+                <DropDown label="Status" value={status} onChange={(event) => setStatus(event.target.value)}>
+                  <option value="">All statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </DropDown>
+                <TextField label="Submitted from" type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} />
+                <TextField label="Submitted to" type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} />
+              </FilterMenu>
+              <SecondaryButton type="submit">Search</SecondaryButton>
+            </>}
+          />
         </form>
 
         {!list && !error ? <Alert>Loading removal requests…</Alert> : null}
@@ -159,19 +166,21 @@ export default function RemovalRequestsScreen() {
               <div><dt className="text-caption text-muted">Status</dt><dd className="mt-1 text-sm text-ink">{humanizeLabel(selected.status)}</dd></div>
               <div className="sm:col-span-2"><dt className="text-caption text-muted">Advisor explanation</dt><dd className="mt-1 text-sm text-ink">{selected.explanation}</dd></div>
             </dl>
-            <label className="block text-sm text-ink">
-              Response note
-              <textarea
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                className="mt-2 min-h-24 w-full rounded-sm border border-hairline bg-canvas px-4 py-3 text-sm text-ink"
-              />
-            </label>
             {selected.status === "pending" ? (
-              <div className="flex flex-wrap justify-end gap-2">
-                <SecondaryButton disabled={busy || note.trim().length < 3} onClick={() => void decide("rejected")}>Reject</SecondaryButton>
-                <SecondaryButton disabled={busy || note.trim().length < 3} onClick={() => void decide("approved")}>Approve</SecondaryButton>
-              </div>
+              <>
+                <label className="block text-sm text-ink">
+                  Response note
+                  <textarea
+                    value={note}
+                    onChange={(event) => setNote(event.target.value)}
+                    className="mt-2 min-h-24 w-full rounded-sm border border-hairline bg-canvas px-4 py-3 text-sm text-ink"
+                  />
+                </label>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <SecondaryButton disabled={busy || note.trim().length < 3} onClick={() => void decide("rejected")}>Reject</SecondaryButton>
+                  <SecondaryButton disabled={busy || note.trim().length < 3} onClick={() => void decide("approved")}>Approve</SecondaryButton>
+                </div>
+              </>
             ) : selected.coordinatorNote ? <Alert tone="info">Response note: {selected.coordinatorNote}</Alert> : null}
           </section>
         ) : null}

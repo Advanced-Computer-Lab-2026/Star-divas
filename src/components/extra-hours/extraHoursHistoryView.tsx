@@ -9,6 +9,7 @@ import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import { TextField } from "@/components/ui/textField";
 import { DropDown } from "@/components/ui/dropDown";
+import FilterMenu from "@/components/ui/filterMenu";
 import { EXTRA_HOURS_DECISIONS, EXTRA_HOURS_DECISION_LABELS, EXTRA_HOURS_SETTLEMENT_LABELS } from "@/constants/extraHoursHistory";
 import type { HistoryDetail, HistoryPage, HistoryRequest } from "@/types/extraHoursHistory.types";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
@@ -112,8 +113,10 @@ export default function ExtraHoursHistoryView({ staff = false }: { staff?: boole
         <TextField label="Student ID" placeholder="64-10001" value={studentInput} onChange={event => setStudentInput(event.target.value)} required />
         <SecondaryButton type="submit" size="sm">Find request history</SecondaryButton>
       </form>}
+      <div className="flex justify-end"><FilterMenu columns={1} activeCount={Number(Boolean(decision))} onClear={() => { setDecision(""); setCursors([null]); }}>
       <DropDown label="Coordinator decision" value={decision} options={[{ label: "All decisions", value: "" }, ...EXTRA_HOURS_DECISIONS.map(value => ({ value, label: EXTRA_HOURS_DECISION_LABELS[value] }))]}
         onChange={event => { setDecision(event.target.value); setCursors([null]); }} />
+      </FilterMenu></div>
     </section>
     <section aria-label="Extra-hours decision history" aria-busy={ready && !current} className="space-y-4 pb-section">
       {!ready && <EmptyState title="Find an advising student">Enter the student&apos;s university ID to view their request history.</EmptyState>}
