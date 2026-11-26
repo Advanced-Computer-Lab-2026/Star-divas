@@ -3,32 +3,31 @@
 /**
  * The one app bar for every signed-in page (Material 3 small top app bar, 64px):
  * menu button (opens the navigation drawer with every page) · brand · notifications
- * bell · profile avatar · sign out. Page links live only in the drawer.
+ * bell · account avatar (menu with My profile and Sign out, which asks for confirmation). Page links live only in the drawer.
  */
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AUTH_PATHS, LOGIN_PATH, USER_ROLES } from "@/constants";
+import { AUTH_PATHS, USER_ROLES } from "@/constants";
 import type { SessionUser } from "@/types/auth.types";
 import { cx } from "@/utils/classNames";
 import { navigationForRole } from "@/utils/navigation.utils";
 import NavigationDrawer from "./navigationDrawer";
 import NotificationsMenu from "./notificationsMenu";
+import AccountMenu from "./accountMenu";
 
 export interface TopNavProps { className?: string }
 
 const BAR_ONLY_HREFS = new Set(["/profile", "/notifications"]);
-
-function initials(fullName: string) {
-    const parts = fullName.trim().split(/\s+/).filter(Boolean);
-    return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
-}
+/** Desktop width where the drawer pushes the page instead of covering it. */
+const PUSH_QUERY = "(min-width: 1024px)";
+const DRAWER_STORAGE_KEY = "guc-nav-drawer-open";
 
 export default function TopNav({ className = "" }: TopNavProps) {
     const pathname = usePathname();
     const [viewer, setViewer] = useState<SessionUser | null>(null);
     const [drawerOpen, setDrawerOpen] = useState(false);
-    const [isSigningOut, setIsSigningOut] = useState(false);
+    const [pushMode, setPushMode] = useState(false);
     const [isScrolled, setIsScrolled] = useState(false);
     const isAuthPage = (AUTH_PATHS as readonly string[]).includes(pathname);
     const navigation = viewer ? navigationForRole(viewer.role, pathname) : {
@@ -37,12 +36,31 @@ export default function TopNav({ className = "" }: TopNavProps) {
     // Profile and notifications have their own controls on the bar, so the drawer lists only pages.
     const drawerLinks = navigation.links.filter((link) => !BAR_ONLY_HREFS.has(link.href));
 
-    const signOut = async () => {
-        if (isSigningOut) return;
-        setIsSigningOut(true);
-        const response = await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
-        window.location.assign(response?.ok ? LOGIN_PATH : "/api/auth/logout");
+    // Desktop keeps the drawer open across pages (remembered); phones always start closed.
+    useEffect(() => {
+        const query = window.matchMedia(PUSH_QUERY);
+        const apply = () => {
+            setPushMode(query.matches);
+            setDrawerOpen(query.matches && window.localStorage.getItem(DRAWER_STORAGE_KEY) === "true");
+        };
+        apply();
+        query.addEventListener("change", apply);
+        return () => query.removeEventListener("change", apply);
+    }, []);
+
+    const setDrawer = (next: boolean) => {
+        setDrawerOpen(next);
+        if (pushMode) window.localStorage.setItem(DRAWER_STORAGE_KEY, String(next));
     };
+
+    // The body pads itself by the drawer's width while it is pushed open (see globals.css).
+    const pushed = pushMode && drawerOpen && !isAuthPage;
+    useEffect(() => {
+        const root = document.documentElement;
+        if (pushed) root.dataset.navOpen = "true";
+        else delete root.dataset.navOpen;
+        return () => { delete root.dataset.navOpen; };
+    }, [pushed]);
 
     useEffect(() => {
         const updateScroll = () => setIsScrolled(window.scrollY > 4);
@@ -98,11 +116,12 @@ export default function TopNav({ className = "" }: TopNavProps) {
             )}
         >
             {/* Icons sit 12px inside their 48px targets. The bar's column is the page's 1280px column plus 12px each side,
-                with 4px/20px padding, so visible icons and the Sign out edge line up with the page's 16px/32px gutter. */}
+                with 4px/20px padding, so visible icons and the avatar line up with the page's 16px/32px gutter. */}
             <div className="mx-auto flex h-16 max-w-[1344px] items-center gap-1 px-1 md:px-5">
                 <button
                     type="button"
-                    onClick={() => setDrawerOpen(true)}
+                    onClick={() => setDrawer(!drawerOpen)}
+                    hidden={pushed}
                     aria-label="Open navigation menu"
                     aria-expanded={drawerOpen}
                     aria-controls="navigation-drawer"
@@ -114,6 +133,7 @@ export default function TopNav({ className = "" }: TopNavProps) {
                 <Link
                     href={navigation.homeHref}
                     aria-label="GUC Advising home"
+                    hidden={pushed}
                     className="flex min-h-12 min-w-0 items-center gap-3 rounded-full pr-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
                 >
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-on-primary">G</span>
@@ -139,36 +159,14 @@ export default function TopNav({ className = "" }: TopNavProps) {
                         </Link>
                     ) : null}
                     {viewer ? <NotificationsMenu pathname={pathname} /> : null}
-                    {viewer ? (
-                        <Link
-                            href="/profile"
-                            aria-label={`My profile, ${viewer.fullName}`}
-                            title="My profile"
-                            aria-current={isCurrent("/profile") ? "page" : undefined}
-                            className={iconButton}
-                        >
-                            <span className={cx(
-                                "flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold",
-                                isCurrent("/profile") ? "bg-primary text-on-primary ring-[3px] ring-primary-container" : "bg-primary text-on-primary"
-                            )}>
-                                {initials(viewer.fullName)}
-                            </span>
-                        </Link>
-                    ) : null}
-                    <button
-                        type="button"
-                        onClick={signOut}
-                        disabled={isSigningOut}
-                        className="ml-1 mr-3 inline-flex h-10 shrink-0 cursor-pointer items-center rounded-full border border-border-strong px-4 text-sm font-medium text-ink active:bg-surface-strong disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
-                    >
-                        {isSigningOut ? "Signing out…" : "Sign out"}
-                    </button>
+                    {viewer ? <AccountMenu viewer={viewer} isProfileCurrent={isCurrent("/profile")} /> : null}
                 </div>
             </div>
 
             <NavigationDrawer
                 open={drawerOpen}
-                onClose={() => setDrawerOpen(false)}
+                pushMode={pushMode}
+                onClose={() => setDrawer(false)}
                 links={drawerLinks}
                 portalLabel={navigation.portalLabel}
                 homeHref={navigation.homeHref}
