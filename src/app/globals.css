@@ -84,6 +84,15 @@
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 1px rgba(0, 0, 0, 0.04);
   --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+
+  /* Named spacing tokens live in :root (not @theme) so --spacing-xs..-xl do not override Tailwind v4 max-w-xs..-xl container widths. */
+  --spacing-xxs: 4px;
+  --spacing-xs: 8px;
+  --spacing-sm: 12px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-xxl: 48px;
 }
 
 @theme {
@@ -169,13 +178,6 @@
   --radius-lg: 12px;
   --radius-pill: 9999px;
 
-  --spacing-xxs: 4px;
-  --spacing-xs: 8px;
-  --spacing-sm: 12px;
-  --spacing-md: 16px;
-  --spacing-lg: 24px;
-  --spacing-xl: 32px;
-  --spacing-xxl: 48px;
   --spacing-section: 40px;
 }
 

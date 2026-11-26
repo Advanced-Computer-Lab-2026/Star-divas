@@ -47,14 +47,14 @@ export default function WeeklySchedule({
         aria-label={regionLabel}
         tabIndex={0}
       >
-        <table className="w-full table-fixed border-collapse text-left" style={{ minWidth: `calc(${SPACING.xxl} * ${2 + Math.max(startTimes.length, 1) * 4})` }}>
+        <table className="w-full table-fixed border-collapse text-left" style={{ minWidth: `calc(${SPACING.xxl} * ${2.75 + Math.max(startTimes.length, 1) * 4})` }}>
           <caption className="sr-only">Weekly schedule with days from Saturday to Thursday as rows and meeting start times as columns, including days off.</caption>
           <thead>
             <tr className="border-b border-hairline bg-surface-hover">
               <th
                 scope="col"
                 className="px-4 py-3 text-caption font-semibold text-muted"
-                style={{ width: `calc(${SPACING.xxl} * 2)` }}
+                style={{ width: `calc(${SPACING.xxl} * 2.75)` }}
               >
                 Day
               </th>
