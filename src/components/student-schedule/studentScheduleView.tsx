@@ -15,6 +15,7 @@ import ScheduleHeader from "./scheduleHeader";
 import WeeklySchedule from "./weeklySchedule";
 import ScheduleSwapsPanel from "./scheduleSwapsPanel";
 import SlotChangeRequestForm from "./slotChangeRequestForm";
+import SectionHeading from "@/components/shared/sectionHeading";
 
 interface StudentScheduleViewProps {
   schedule: WeeklyScheduleData;
@@ -23,49 +24,72 @@ interface StudentScheduleViewProps {
 }
 
 export default function StudentScheduleView({ schedule, title, headerAction }: StudentScheduleViewProps) {
-  const [selectedCourseCode, setSelectedCourseCode] = useState<string | null>(null);
+  const [selectedCourseCode, setSelectedCourseCode] = useState<string | null>(
+    schedule.registeredCourses?.[0]?.courseCode ?? null,
+  );
   const selectedCourse = schedule.registeredCourses?.find(
     (course) => course.courseCode === selectedCourseCode,
-  );
+  ) ?? schedule.registeredCourses?.[0];
 
   return (
     <div className="space-y-section">
       <ScheduleHeader schedule={schedule} title={title} action={headerAction} />
-      <div className="space-y-4">
-        <ul aria-label="Meeting types" className="flex flex-wrap gap-2">
-          {SLOT_TYPES.map((type) => (
-            <li key={type}><SlotTypeBadge type={type} /></li>
-          ))}
-        </ul>
-        <WeeklySchedule
-          slots={schedule.slots}
-          title={schedule.isStaffView ? "Weekly timetable" : undefined}
-        />
-      </div>
+      <WeeklySchedule
+        slots={schedule.slots}
+        title={schedule.isStaffView ? "Weekly timetable" : undefined}
+        actions={(
+          <ul aria-label="Meeting types" className="flex flex-wrap gap-2">
+            {SLOT_TYPES.map((type) => (
+              <li key={type}><SlotTypeBadge type={type} /></li>
+            ))}
+          </ul>
+        )}
+      />
       {!schedule.isStaffView && schedule.registeredCourses && schedule.totalRegisteredCreditHours !== undefined ? (
-        <div className="grid items-start gap-6 lg:grid-cols-5">
-          <div className={schedule.registeredCourses.length > 0 ? "min-w-0 lg:col-span-2" : "min-w-0 lg:col-span-5"}>
-            <RegisteredCoursesCard
-              courses={schedule.registeredCourses}
-              totalCreditHours={schedule.totalRegisteredCreditHours}
-              selectedCourseCode={selectedCourse?.courseCode ?? null}
-              onSelectCourse={setSelectedCourseCode}
-            />
-          </div>
-          {schedule.registeredCourses.length > 0 ? (
-            <div className="min-w-0 lg:col-span-3">
-              <CourseSlotDetails course={selectedCourse} />
+        <section aria-labelledby="course-workspace-title" className="space-y-4">
+          <SectionHeading
+            id="course-workspace-title"
+            title="Courses and assigned meetings"
+            description="Choose a course to see exactly when and where each lecture, tutorial, and lab meets."
+          />
+          <div className="grid items-start gap-6 lg:grid-cols-5">
+            <div className={schedule.registeredCourses.length > 0 ? "min-w-0 lg:col-span-2" : "min-w-0 lg:col-span-5"}>
+              <RegisteredCoursesCard
+                courses={schedule.registeredCourses}
+                totalCreditHours={schedule.totalRegisteredCreditHours}
+                selectedCourseCode={selectedCourse?.courseCode ?? null}
+                onSelectCourse={setSelectedCourseCode}
+              />
             </div>
-          ) : null}
-        </div>
+            {schedule.registeredCourses.length > 0 ? (
+              <div className="min-w-0 lg:col-span-3">
+                <CourseSlotDetails course={selectedCourse} />
+              </div>
+            ) : null}
+          </div>
+        </section>
       ) : null}
       {!schedule.isStaffView && schedule.student.role === "normalStudent" && schedule.eligibleSwapGroups ? (
-        <>
+        <section aria-labelledby="schedule-changes-title" className="space-y-8 rounded-md border border-hairline bg-surface-soft p-4 md:p-6">
+          <SectionHeading
+            id="schedule-changes-title"
+            title="Change your schedule"
+            description="Compare compatible groups first, then request or complete a whole-schedule swap."
+          />
           <EligibleSwapGroupsCard groups={schedule.eligibleSwapGroups} />
           <ScheduleSwapsPanel key={schedule.term.id} schedule={schedule} />
-        </>
+        </section>
       ) : null}
-      {!schedule.isStaffView && schedule.student.role === "advisingStudent" ? <SlotChangeRequestForm key={schedule.term.id} schedule={schedule} /> : null}
+      {!schedule.isStaffView && schedule.student.role === "advisingStudent" ? (
+        <section aria-labelledby="schedule-changes-title" className="space-y-6 rounded-md border border-hairline bg-surface-soft p-4 md:p-6">
+          <SectionHeading
+            id="schedule-changes-title"
+            title="Change your schedule"
+            description="Ask staff to review one assigned meeting, then track the response."
+          />
+          <SlotChangeRequestForm key={schedule.term.id} schedule={schedule} />
+        </section>
+      ) : null}
     </div>
   );
 }

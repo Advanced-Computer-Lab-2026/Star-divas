@@ -1,5 +1,6 @@
 import { ScheduleRequestError } from "./scheduleRequest.errors";
 import { getUniversityDate, haveSameCourseCodeSet } from "@/utils/schedule.utils";
+import { selectedCourseCodes } from "@/utils/selectedCourses";
 import type { IScheduleSlot } from "@/types/slot.types";
 import type { ScheduleRecord } from "@/types/schedule.types";
 import type { RequestActor, RequestOffering, RequestPerson, RequestTerm, ScheduleRequestStore } from "@/types/scheduleRequest.types";
@@ -44,6 +45,9 @@ export async function completeSchedule(store: ScheduleRequestStore, student: Req
     throw new ScheduleRequestError("A complete, valid schedule in the required state is needed.");
   }
   const codes = courseCodes(schedule);
+  if (selectedCourseCodes(schedule.selectedCourses).some(code => !codes.includes(code))) {
+    throw new ScheduleRequestError("A selected course is missing its required meeting slots.");
+  }
   const offerings = await store.offerings(term.id, codes);
   const courses = await store.courses(codes);
   if (courses.length !== codes.length || courses.some(course => !course.creditHours || !Number.isFinite(course.creditHours))
