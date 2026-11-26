@@ -312,3 +312,7 @@ Manual instructions: PROFILE-MANUAL-TESTS.md latest section supersedes earlier u
 18 Nov final verification addendum: reviewed-reversal production browser flow also passed (eight tests total including persistence); backend audit stayed at 286 heuristic leads before/after integration, with no new scan leads. Notification integration preserves existing recipient/session validation; the scan count is not a defect count.
 
 18 Nov merged schedule regression: all 15 persistence/production-browser cases passed, including assigned-Advisor notification delivery and responsive role flows.
+
+## 26 November PM feedback checkpoint
+
+26 Nov 2026 PM feedback checkpoint: assigned-Advisor-only history list/detail checks; chronological timeline assembled from recorded request, financial, gateway and reversal timestamps; new extra_hours_choice_history entries commit atomically with saved payment choices. Old missing events remain explicitly unavailable; timeline has 20-item pages. Branded GUC receipt and unpaid confirmation use published logo in public/branding with source attribution. 552 default tests passed, build/TypeScript/lint passed; isolated history assignment/choice rollback and payment/retry timeline tests plus production browser regressions passed. Paid/deferred PDFs rendered and inspected. User redirected integration to origin/template before final completion; next merge must preserve template UI and these changes. No shared database writes.

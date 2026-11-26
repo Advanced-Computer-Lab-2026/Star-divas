@@ -19,10 +19,10 @@ test("approved extra-hours reader and choices against disposable local MongoDB",
       server.close(() => accept(address.port));
     });
   });
-  const processHandle = spawn(executable!, ["--dbpath", directory, "--bind_ip", "127.0.0.1", "--port", String(port), "--quiet"], { windowsHide: true, stdio: "ignore" });
+  const processHandle = spawn(executable!, ["--dbpath", directory, "--bind_ip", "127.0.0.1", "--port", String(port), "--replSet", "historyTest", "--quiet"], { windowsHide: true, stdio: "ignore" });
   let startError: Error | undefined;
   processHandle.on("error", error => { startError = error; });
-  const uri = `mongodb://127.0.0.1:${port}/acl_extra_hours_reader_test`;
+  const uri = `mongodb://127.0.0.1:${port}/acl_extra_hours_reader_test?directConnection=true`;
   process.env.MONGODB_URI = uri;
   const { MongoClient, ObjectId } = await import("mongodb");
   const { default: mongoose } = await import("mongoose");
@@ -44,6 +44,11 @@ test("approved extra-hours reader and choices against disposable local MongoDB",
     if (startError) throw startError;
     try { await client.connect(); break; }
     catch (error) { if (attempt >= 30) throw error; await new Promise(accept => setTimeout(accept, 250)); }
+  }
+  await client.db("admin").command({ replSetInitiate: { _id: "historyTest", members: [{ _id: 0, host: "127.0.0.1:" + port }] } });
+  for (let attempt = 0; ; attempt++) {
+    if ((await client.db("admin").command({ hello: 1 })).isWritablePrimary) break;
+    assert.ok(attempt < 80); await new Promise(accept => setTimeout(accept, 250));
   }
   const { StudentExtraHoursRepository } = await import("@/repositories/studentExtraHours.repository");
   const { StudentExtraHoursService } = await import("@/services/studentExtraHours.service");
@@ -110,6 +115,23 @@ test("approved extra-hours reader and choices against disposable local MongoDB",
   const saved = await database.collection("extra_hours_requests").findOne({ _id: new ObjectId(requestId) });
   assert.ok(saved);
   assert.equal(saved.paymentChoiceVersion, 1);
+  assert.equal(await database.collection("extra_hours_choice_history").countDocuments({ requestId: new ObjectId(requestId) }), 1);
+  await database.command({ collMod: "extra_hours_choice_history", validator: { choice: "reject-all-test-writes" } });
+  await assert.rejects(choices.choose(actor, requestId, { choice: saved.paymentChoice === "payNow" ? "nextInstallment" : "payNow", expectedVersion: 1 }));
+  assert.equal((await database.collection("extra_hours_requests").findOne({ _id: new ObjectId(requestId) }))?.paymentChoiceVersion, 1);
+  await database.command({ collMod: "extra_hours_choice_history", validator: {} });
+  const timeline = (await history.detail(actor, requestId, { limit: 10 })).timeline;
+  assert.deepEqual(timeline.map(event => event.title), ["Request submitted", "Approved ? awaiting payment choice", "Settlement choice saved"]);
+  const staffId = new ObjectId();
+  await database.collection("users").insertOne({ _id: staffId, email: "assignment.test@guc.edu.eg", role: "advisor", accountStatus: "active", inAdvisingSystem: true });
+  const staffActor = { userId: String(staffId), role: "advisor" as const, accountStatus: "active" as const };
+  await assert.rejects(history.detail(staffActor, requestId, { limit: 10 }));
+  await database.collection("users").updateOne({ _id: owner }, { $set: { assignedAdvisorId: staffId } });
+  assert.equal((await history.detail(staffActor, requestId, { limit: 10 })).request.id, requestId);
+  await database.collection("users").updateOne({ _id: owner }, { $unset: { assignedAdvisorId: "" } });
+  await assert.rejects(history.list(staffActor, { limit: 10, studentId: base.studentId }));
+  await database.collection("users").deleteOne({ _id: staffId });
+
   assert.equal(saved.settlementStatus, "awaitingPaymentChoice");
   assert.equal(saved.financialRecordId, undefined);
   assert.equal(saved.settlementOption, undefined);
@@ -137,6 +159,8 @@ test("approved extra-hours reader and choices against disposable local MongoDB",
       await database.collection("users").insertOne({ _id: new ObjectId(), role, accountStatus: "active", inAdvisingSystem: true,
         email: `${role}.history.fixture@${role === "normalStudent" ? "student.guc.edu.eg" : "guc.edu.eg"}`.toLowerCase(), fullName: `${role} History Fixture`, passwordHash: await bcrypt.hash(password, 4) });
     }
+    const assigned = await database.collection("users").findOne({ role: "advisor" });
+    await database.collection("users").updateOne({ _id: owner }, { $set: { assignedAdvisorId: assigned!._id } });
     await database.collection("extra_hours_requests").updateOne({ _id: new ObjectId(requestId) }, { $set: { settlementStatus: "awaitingPaymentChoice" } });
     const appPort = await new Promise<number>((accept, reject) => {
       const server = createServer(); server.on("error", reject); server.listen(0, "127.0.0.1", () => {

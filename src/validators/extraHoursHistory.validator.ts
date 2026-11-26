@@ -14,7 +14,7 @@ const cursor = z.string().min(1).max(1024).regex(/^[A-Za-z0-9_-]+$/).transform((
 }).pipe(cursorPayload);
 export const extraHoursHistoryQuerySchema = z.object({ studentId: studentId.optional(), decision: z.enum(EXTRA_HOURS_DECISIONS).optional(),
   limit, cursor: cursor.optional() }).strict();
-export const extraHoursHistoryRecordsQuerySchema = z.object({ limit, cursor: cursor.optional() }).strict();
+export const extraHoursHistoryRecordsQuerySchema = z.object({ limit, cursor: cursor.optional(), timelinePage: z.string().regex(/^\d{1,6}$/).transform(Number).refine(value => value >= 1 && value <= 100000).optional() }).strict();
 export const extraHoursHistoryParamsSchema = z.object({ id }).strict();
 export const extraHoursHistoryRequestSchema = z.object({ id, studentId, academicYear: z.string().regex(FORMAT_PATTERNS.ACADEMIC_YEAR),
   season: z.enum(TERM_SEASONS).nullable(), requestedHours: z.number().int().positive().max(34),
@@ -29,3 +29,5 @@ export const extraHoursHistoryRecordSchema = z.object({ id, requestId: id, stude
   reference: z.string().min(1).max(200), installment: z.string().nullable(), confirmedAt: date.nullable(),
   reversedAt: date.nullable(), reversalReason: z.string().nullable(),
 }).strict();
+
+export const historyEventSchema = z.object({ key: z.string(), at: date, title: z.string(), detail: z.string().nullable() }).strict();

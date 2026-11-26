@@ -58,14 +58,17 @@ export class StudentExtraHoursRepository implements StudentExtraHoursRepositoryP
     const connection = await connectToDatabase();
     const database = connection.connection.db;
     if (!database) throw new Error("Database handle is unavailable.");
+    return connection.connection.transaction(async session => {
     const result = await database.collection("extra_hours_requests").updateOne({
       _id: new Types.ObjectId(input.requestId), studentId: input.studentId, coordinatorDecision: "approved",
       settlementStatus: "awaitingPaymentChoice", financialRecordId: null, reversedAt: null, settlementOption: null, gatewayAttemptId: null,
       paymentReconciliationRequired: { $ne: true },
       ...(input.expectedVersion === 0 ? { $or: [{ paymentChoiceVersion: 0 }, { paymentChoiceVersion: { $exists: false } }] } :
         { paymentChoiceVersion: input.expectedVersion }),
-    }, { $set: { paymentChoice: input.choice, paymentChoiceUpdatedAt: input.now, updatedAt: input.now }, $inc: { paymentChoiceVersion: 1 } });
+    }, { $set: { paymentChoice: input.choice, paymentChoiceUpdatedAt: input.now, updatedAt: input.now }, $inc: { paymentChoiceVersion: 1 } }, { session });
+    if (result.modifiedCount === 1) await database.collection("extra_hours_choice_history").insertOne({ requestId: new Types.ObjectId(input.requestId), studentId: input.studentId, choice: input.choice, version: input.expectedVersion + 1, at: input.now }, { session });
     return result.modifiedCount === 1;
+    });
   }
 }
 export const studentExtraHoursRepository = new StudentExtraHoursRepository();
