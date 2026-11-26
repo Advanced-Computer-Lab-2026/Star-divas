@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import { useEffect, useState } from "react";
 import { ADVISING_REASONS, MAJORS, SCHEDULE_STATUSES } from "@/constants";
 import PageHeader from "@/components/shared/pageHeader";
@@ -12,7 +14,6 @@ import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
-import { TextField } from "@/components/ui/textField";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 import { getAdvisingScheduleHref } from "@/utils/schedule.utils";
 import { STUDENT_TYPE_LABELS } from "@/components/students/studentTypeLabels";
@@ -89,7 +90,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
   const matchingAdvisors = options?.advisors.filter(advisor =>
     !advisorSearch || advisor.email.toLowerCase().includes(advisorSearch) || advisor.fullName.toLowerCase().includes(advisorSearch)
   ) ?? [];
-  return <PageShell className="lg:max-w-none">
+  return <PageShell>
     <PageHeader
       kicker={coordinator ? "Coordinator workspace" : "Advisor workspace"}
       title={coordinator ? "Manage advisors" : "Advising students"}
@@ -111,7 +112,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
         description="Search by any part of an advisor's name or GUC email, then add or remove them beside the matching result. Previous advising activity stays preserved." />
       <div className="rounded-md border border-hairline bg-surface-soft p-6">
         <form onSubmit={event => event.preventDefault()}>
-          <TextField label="Search advisors" placeholder="Advisor name or GUC email" value={email} disabled={busy}
+          <SearchField label="Search advisors" placeholder="Advisor name or GUC email" value={email} disabled={busy}
             helperText="Matches appear as you type. Clear the search to see all advisors."
             onChange={event => { setEmail(event.target.value); setActionError(""); setMessage(""); setMembershipFeedback(""); }} />
         </form>
@@ -152,35 +153,33 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
       <SectionHeading id="students-heading" title="All advising students" count={directory?.total}
         description="All advising students, including those assigned to other advisors." />
       <form onSubmit={event => event.preventDefault()} className="rounded-md border border-hairline bg-surface-soft p-4">
-        <TextField label="Search students" placeholder="Student ID, full name or GUC email" value={filters.search}
-          onChange={event => updateFilters({ ...filters, search: event.target.value })} />
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <DropDown searchable label="Advisor" pinnedValues={options?.actor.role === "advisor" ? ["", options.actor._id] : [""]} value={filters.advisorId} onChange={event => updateFilters({ ...filters, advisorId: event.target.value })}>
-            <option value="">All advisors</option>
-            {options?.actor.role === "advisor" && <option value={options.actor._id}>My assigned students</option>}
-            {options?.advisors.filter(advisor => advisor._id !== (options.actor.role === "advisor" ? options.actor._id : "")).map(advisor => <option key={advisor._id} value={advisor._id}>{`${advisor.fullName}${advisor.inAdvisingSystem ? "" : " (removed)"}`}</option>)}
-          </DropDown>
-          <DropDown searchable label="Major" value={filters.major} onChange={event => updateFilters({ ...filters, major: event.target.value })}>
-            <option value="">All majors</option>{MAJORS.map(major => <option key={major} value={major}>{major}</option>)}
-          </DropDown>
-          <DropDown searchable label="Advising reason" value={filters.advisingReason} onChange={event => updateFilters({ ...filters, advisingReason: event.target.value })}>
-            <option value="">All reasons</option>{ADVISING_REASONS.map(reason => <option key={reason} value={reason}>{humanizeLabel(reason)}</option>)}
-          </DropDown>
-          <DropDown searchable label="Academic term" value={filters.term} onChange={event => updateFilters({ ...filters, term: event.target.value, scheduleStatus: "", pendingRequestType: "" })}>
-            <option value="">Current academic term</option>{options?.terms.map(term => <option key={term._id} value={term._id}>{`${term.season} ${term.academicYear}`}</option>)}
-          </DropDown>
-          <DropDown searchable label="Schedule status" value={filters.scheduleStatus} helperText={filters.term ? undefined : "Uses the current academic term"} onChange={event => updateFilters({ ...filters, scheduleStatus: event.target.value })}>
-            <option value="">All schedule statuses</option>{SCHEDULE_STATUSES.map(status => <option key={status} value={status}>{humanizeLabel(status)}</option>)}
-          </DropDown>
-          <DropDown searchable label="Pending request" value={filters.pendingRequestType} helperText={filters.term ? undefined : "Uses the current academic term"} onChange={event => updateFilters({ ...filters, pendingRequestType: event.target.value })}>
-            <option value="">All request types</option><option value="slotChange">Slot change</option><option value="mandatoryCourseRemoval">Mandatory course removal</option><option value="extraHours">Extra credit hours</option><option value="exitExam">Exit exam</option><option value="graduationPlan">Graduation plan review</option>
-          </DropDown>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <SecondaryButton onClick={() => {
-            setFilters(initialFilters); setQuery(""); setPage(1); setLoading(true); setRefresh(value => value + 1);
-          }} disabled={Object.values(filters).every(value => value === "")}>Clear filters</SecondaryButton>
-        </div>
+        <SearchField label="Search students" placeholder="Student ID, full name or GUC email" value={filters.search}
+          onChange={event => updateFilters({ ...filters, search: event.target.value })}
+          action={<FilterMenu
+            activeCount={Object.entries(filters).filter(([key, value]) => key !== "search" && value !== "").length}
+            onClear={() => updateFilters({ ...initialFilters, search: filters.search })}
+          >
+            <DropDown searchable label="Advisor" pinnedValues={options?.actor.role === "advisor" ? ["", options.actor._id] : [""]} value={filters.advisorId} onChange={event => updateFilters({ ...filters, advisorId: event.target.value })}>
+              <option value="">All advisors</option>
+              {options?.actor.role === "advisor" && <option value={options.actor._id}>My assigned students</option>}
+              {options?.advisors.filter(advisor => advisor._id !== (options.actor.role === "advisor" ? options.actor._id : "")).map(advisor => <option key={advisor._id} value={advisor._id}>{`${advisor.fullName}${advisor.inAdvisingSystem ? "" : " (removed)"}`}</option>)}
+            </DropDown>
+            <DropDown searchable label="Major" value={filters.major} onChange={event => updateFilters({ ...filters, major: event.target.value })}>
+              <option value="">All majors</option>{MAJORS.map(major => <option key={major} value={major}>{major}</option>)}
+            </DropDown>
+            <DropDown searchable label="Advising reason" value={filters.advisingReason} onChange={event => updateFilters({ ...filters, advisingReason: event.target.value })}>
+              <option value="">All reasons</option>{ADVISING_REASONS.map(reason => <option key={reason} value={reason}>{humanizeLabel(reason)}</option>)}
+            </DropDown>
+            <DropDown searchable label="Academic term" value={filters.term} onChange={event => updateFilters({ ...filters, term: event.target.value, scheduleStatus: "", pendingRequestType: "" })}>
+              <option value="">Current academic term</option>{options?.terms.map(term => <option key={term._id} value={term._id}>{`${term.season} ${term.academicYear}`}</option>)}
+            </DropDown>
+            <DropDown searchable label="Schedule status" value={filters.scheduleStatus} helperText={filters.term ? undefined : "Uses the current academic term"} onChange={event => updateFilters({ ...filters, scheduleStatus: event.target.value })}>
+              <option value="">All schedule statuses</option>{SCHEDULE_STATUSES.map(status => <option key={status} value={status}>{humanizeLabel(status)}</option>)}
+            </DropDown>
+            <DropDown searchable label="Pending request" value={filters.pendingRequestType} helperText={filters.term ? undefined : "Uses the current academic term"} onChange={event => updateFilters({ ...filters, pendingRequestType: event.target.value })}>
+              <option value="">All request types</option><option value="slotChange">Slot change</option><option value="mandatoryCourseRemoval">Mandatory course removal</option><option value="extraHours">Extra credit hours</option><option value="exitExam">Exit exam</option><option value="graduationPlan">Graduation plan review</option>
+            </DropDown>
+          </FilterMenu>} />
       </form>
       <div aria-live="polite" aria-busy={loading}>
         {loading && <Alert>Loading students…</Alert>}

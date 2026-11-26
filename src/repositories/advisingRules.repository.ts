@@ -1,6 +1,6 @@
 import { coordinatorNotificationRepository } from "./coordinatorNotification.repository";
 import "server-only";
-import { Types, type ClientSession } from "mongoose";
+import mongoose, { Types, type ClientSession } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { Course } from "@/models/Course";
 import { CourseOffering } from "@/models/CourseOffering";
@@ -8,6 +8,7 @@ import { MandatoryCourseRemovalRequest } from "@/models/MandatoryCourseRemovalRe
 import { Schedule } from "@/models/Schedule";
 import { Term } from "@/models/Term";
 import { User } from "@/models/User";
+import type { WorkflowEvent } from "@/services/student-workflow";
 import type { RulesCourse } from "@/utils/advisingRules.utils";
 import { selectedCourseCode } from "@/utils/selectedCourses";
 import { cairoDateRange } from "@/utils/extraHoursFinancialRecords.utils";
@@ -16,6 +17,13 @@ export interface RulesTerm {
   id: string;
   academicYear: string;
   season: "Winter" | "Spring" | "Summer";
+  advisingDeadline: Date | null;
+}
+
+export interface RulesWorkflowEvents {
+  slotChangeRequests: WorkflowEvent[];
+  approvalRequests: WorkflowEvent[];
+  extraHoursRequests: WorkflowEvent[];
 }
 
 export interface StoredSelection {
@@ -86,7 +94,105 @@ export class AdvisingRulesRepository {
       id: term._id.toString(),
       academicYear: term.academicYear,
       season: term.season,
+      advisingDeadline: term.advisingDeadline ?? null,
     }));
+  }
+
+  async findAppliedExtraHours(studentId: string, termId: string): Promise<number> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(termId)) return 0;
+    const term = new Types.ObjectId(termId);
+    const requests = await mongoose.connection
+      .collection<{ requestedHours?: number }>("extra_hours_requests")
+      .find(
+        {
+          studentId,
+          term: { $in: [term, termId] },
+          coordinatorDecision: "approved",
+          settlementStatus: { $in: ["paid", "deferredToNextInstallment"] },
+        },
+        { projection: { requestedHours: 1 } }
+      )
+      .toArray();
+    return requests.reduce((sum, request) => sum + (request.requestedHours ?? 0), 0);
+  }
+
+  async workflowEvents(studentId: string, termId: string): Promise<RulesWorkflowEvents> {
+    await connectToDatabase();
+    if (!Types.ObjectId.isValid(termId)) {
+      return { slotChangeRequests: [], approvalRequests: [], extraHoursRequests: [] };
+    }
+    const term = new Types.ObjectId(termId);
+    const termFilter = { $in: [term, termId] };
+    const [slotChangeRows, removalRows, extraHoursRows] = await Promise.all([
+      mongoose.connection
+        .collection<{ status?: string; submittedAt?: Date; resolvedAt?: Date; updatedAt?: Date }>("slot_change_requests")
+        .find({ studentId, term: termFilter }, { projection: { status: 1, submittedAt: 1, resolvedAt: 1, updatedAt: 1 } })
+        .toArray(),
+      MandatoryCourseRemovalRequest.find({ studentId, term })
+        .select("status submittedAt resolvedAt updatedAt")
+        .lean()
+        .exec(),
+      mongoose.connection
+        .collection<{
+          coordinatorDecision?: string;
+          settlementStatus?: string;
+          submittedAt?: Date;
+          resolvedAt?: Date;
+          updatedAt?: Date;
+        }>("extra_hours_requests")
+        .find(
+          { studentId, term: termFilter },
+          { projection: { coordinatorDecision: 1, settlementStatus: 1, submittedAt: 1, resolvedAt: 1, updatedAt: 1 } }
+        )
+        .toArray(),
+    ]);
+    return {
+      slotChangeRequests: slotChangeRows
+        .filter((row): row is typeof row & { status: string } => typeof row.status === "string")
+        .map((row) => ({
+          status: row.status,
+          submittedAt: row.submittedAt ?? null,
+          resolvedAt: row.resolvedAt ?? null,
+          updatedAt: row.updatedAt ?? null,
+        })),
+      approvalRequests: removalRows.map((row) => ({
+        status: row.status,
+        submittedAt: row.submittedAt ?? null,
+        resolvedAt: row.resolvedAt ?? null,
+      })),
+      extraHoursRequests: extraHoursRows.map((row) => ({
+        status:
+          row.coordinatorDecision === "pending"
+            ? "pending"
+            : row.coordinatorDecision === "approved" && row.settlementStatus
+              ? row.settlementStatus
+              : row.coordinatorDecision ?? "pending",
+        submittedAt: row.submittedAt ?? null,
+        resolvedAt: row.resolvedAt ?? null,
+        updatedAt: row.updatedAt ?? null,
+      })),
+    };
+  }
+
+  async releaseSlots(
+    termId: string,
+    slots: Array<{ courseCode: string; slotId: string }>,
+    session: ClientSession
+  ): Promise<void> {
+    if (slots.length === 0 || !Types.ObjectId.isValid(termId)) return;
+    const term = new Types.ObjectId(termId);
+    for (const slot of slots) {
+      await CourseOffering.updateOne(
+        {
+          term,
+          courseCode: slot.courseCode,
+          slots: { $elemMatch: { slotId: slot.slotId, assignedCount: { $gt: 0 } } },
+        },
+        { $inc: { "slots.$[slot].assignedCount": -1, "slots.$[slot].remainingCapacity": 1 } },
+        { session, arrayFilters: [{ "slot.slotId": slot.slotId }] }
+      ).exec();
+    }
   }
 
   async publishedOfferings(termId: string): Promise<OfferingSnapshot[]> {
@@ -205,20 +311,52 @@ export class AdvisingRulesRepository {
 
   async removeCourseFromDrafts(
     studentId: string,
+    termId: string,
     courseCode: string,
     session: ClientSession
   ): Promise<void> {
-    await Schedule.updateMany(
-      { studentId, status: { $in: ["draft", "reopened"] } },
-      {
-        $pull: {
-          selectedCourses: { courseCode },
-          assignedSlots: { courseCode },
+    const drafts = await Schedule.find({
+      studentId,
+      term: new Types.ObjectId(termId),
+      status: { $in: ["draft", "reopened"] },
+    })
+      .session(session)
+      .exec();
+
+    for (const draft of drafts) {
+      const slotsToRelease = (draft.assignedSlots ?? []).filter((slot) => slot.courseCode === courseCode);
+      if (slotsToRelease.length > 0) {
+        await this.releaseSlots(termId, slotsToRelease, session);
+      }
+      const nextSelected = (draft.selectedCourses ?? []).filter(
+        (entry) => selectedCourseCode(entry) !== courseCode
+      );
+      const nextSlots = (draft.assignedSlots ?? []).filter((slot) => slot.courseCode !== courseCode);
+      const remainingCodes = [...new Set(nextSelected.map((entry) => selectedCourseCode(entry)))];
+      const courses = remainingCodes.length
+        ? await Course.find({ code: { $in: remainingCodes } })
+            .select("creditHours")
+            .session(session)
+            .lean()
+            .exec()
+        : [];
+      const totalCreditHours = courses.reduce(
+        (sum, course) => sum + (typeof course.creditHours === "number" ? course.creditHours : 0),
+        0
+      );
+      await Schedule.updateOne(
+        { _id: draft._id },
+        {
+          $set: {
+            selectedCourses: nextSelected,
+            assignedSlots: nextSlots,
+            totalCreditHours,
+          },
+          $inc: { version: 1 },
         },
-        $inc: { version: 1 },
-      },
-      { session }
-    ).exec();
+        { session }
+      ).exec();
+    }
   }
 
   async listActiveAdvisors(): Promise<Array<{ id: string; fullName: string; email: string }>> {
@@ -366,7 +504,7 @@ export class AdvisingRulesRepository {
     current.resolvedAt = new Date();
     await current.save({ session });
     if (input.status === "approved") {
-      await this.removeCourseFromDrafts(current.studentId, current.courseCode, session);
+      await this.removeCourseFromDrafts(current.studentId, current.term.toString(), current.courseCode, session);
     }
     return current;
   }

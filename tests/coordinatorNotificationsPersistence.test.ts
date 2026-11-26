@@ -100,7 +100,7 @@ test("Coordinator notification hook: recipient scope, replay and atomic fan-out"
   const { MandatoryCourseRemovalRequest } = await import("@/models/MandatoryCourseRemovalRequest");
   await MandatoryCourseRemovalRequest.init(); await advisingRulesRepository.prepareRemovalNotifications();
   const removalSession = await mongoose.startSession();
-  const removal = { studentId: event.studentId, advisorId: String(ids[4]), term: { id: new ObjectId().toHexString(), academicYear: "2026/2027", season: "Winter" as const },
+  const removal = { studentId: event.studentId, advisorId: String(ids[4]), term: { id: new ObjectId().toHexString(), academicYear: "2026/2027", season: "Winter" as const, advisingDeadline: new Date("2099-12-31") },
     courseId: new ObjectId().toHexString(), courseCode: "CSEN 704", reason: "firstMakeup" as const, explanation: "Isolated removal notification test" };
   try {
     let requestId = "";
@@ -174,7 +174,11 @@ test("Coordinator notification hook: recipient scope, replay and atomic fan-out"
       }
       await page.getByRole("button", { name: "Mark as read: Graduation plan submitted", exact: true }).click();
       const row = page.locator("li").filter({ has: page.getByRole("heading", { name: "Graduation plan submitted", exact: true }) });
-      await row.getByText("Read", { exact: true }).waitFor(); await page.reload(); await row.getByText("Read", { exact: true }).waitFor();
+      await row.getByRole("button", { name: "Mark as read: Graduation plan submitted", exact: true }).waitFor({ state: "hidden" });
+      await page.reload(); await row.getByRole("heading").waitFor();
+      assert.equal(await row.getByText("Unread", { exact: true }).count(), 0);
+      assert.equal(await row.getByRole("button", { name: "Mark as read: Graduation plan submitted", exact: true }).count(), 0);
+      assert.ok((await notices.findOne({ recipientId: ids[0], title: "Graduation plan submitted" }))?.isRead);
       assert.equal(await row.getByRole("link", { name: "View details: Graduation plan submitted", exact: true }).getAttribute("href"), "/advising/graduation-plans/" + event.entityId);
       await context.close();
       const studentContext = await browser.newContext({ baseURL: origin });

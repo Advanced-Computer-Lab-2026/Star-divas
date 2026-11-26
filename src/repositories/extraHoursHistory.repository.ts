@@ -58,7 +58,7 @@ export class ExtraHoursHistoryRepository implements ExtraHoursHistoryRepositoryP
       { $project: { events: [
         event("submitted", "$submittedAt", "Request submitted", null),
         event("decision", { $cond: [{ $in: ["$coordinatorDecision", ["approved", "rejected"]] }, "$resolvedAt", null] },
-          { $cond: [{ $eq: ["$coordinatorDecision", "approved"] }, "Approved ? awaiting payment choice", "Request rejected"] }, { $ifNull: ["$coordinatorNote", null] }),
+          { $cond: [{ $eq: ["$coordinatorDecision", "approved"] }, "Approved; awaiting payment choice", "Request rejected"] }, { $ifNull: ["$coordinatorNote", null] }),
         event("withdrawn", "$withdrawnAt", "Request withdrawn"),
         event("review", "$paymentReconciliationAt", "Payment requires reconciliation"),
       ] } }, ...flatten,
@@ -75,8 +75,8 @@ export class ExtraHoursHistoryRepository implements ExtraHoursHistoryRepositoryP
         { $match: { extraHoursRequestId: requestId, studentId } }, { $project: { events: [
           event("recorded", "$createdAt", { $switch: { branches: [
             { case: { $eq: ["$recordType", "refund"] }, then: "Refund credited to wallet" },
-            { case: { $eq: ["$recordType", "deferredCharge"] }, then: "Charge deferred ? hours activated" },
-            { case: { $in: ["$status", ["paid", "refunded"]] }, then: "Payment confirmed ? hours activated" },
+            { case: { $eq: ["$recordType", "deferredCharge"] }, then: "Charge deferred; hours activated" },
+            { case: { $in: ["$status", ["paid", "refunded"]] }, then: "Payment confirmed; hours activated" },
           ], default: { $concat: ["Payment outcome: ", "$status"] } } }, "$referenceNumber"),
           event("reversed", { $cond: [{ $eq: ["$recordType", "refund"] }, null, "$reversedAt"] }, "Charge reversed", { $ifNull: ["$reversalReason", null] }),
         ] } }, ...flatten,

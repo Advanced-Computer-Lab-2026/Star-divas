@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import Link from "next/link";
 import { SLOT_CHANGE_REQUEST_STATUSES } from "@/constants";
 import type { RequestPage, SlotChangeSummary } from "@/types/scheduleRequest.types";
@@ -49,19 +51,28 @@ export default function SlotChangeWorkspace({ staff = false, initialTerm = "" }:
       actions={<Link className={secondaryButtonClasses()} href={staff ? "/" : `/student/schedule${initialTerm ? `?term=${encodeURIComponent(initialTerm)}` : ""}`}>{staff ? "Back to students" : "Back to schedule"}</Link>} />
     <form className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" onSubmit={event => { event.preventDefault(); setApplied(filters); setPage(1); setSelected(null); }}>
       <fieldset disabled={busy} className="min-w-0 space-y-4">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {staff && <TextField label="Search by student ID, student name or course code" value={filters.search} maxLength={100} onChange={event => setFilters({ ...filters, search: event.target.value })} />}
-        <DropDown label="Request status" value={filters.status} onChange={event => setFilters({ ...filters, status: event.target.value })}
-          options={[{ value: "", label: "All statuses" }, ...SLOT_CHANGE_REQUEST_STATUSES.map(value => ({ value, label: humanizeLabel(value) }))]} />
-        {staff && <>
-          <AdvisorFilter value={filters.advisorId} onChange={advisorId => setFilters({ ...filters, advisorId })} />
-          <TextField label="Course code" value={filters.courseCode} maxLength={30} onChange={event => setFilters({ ...filters, courseCode: event.target.value })} />
-          <TextField label="Submitted from (Cairo)" type="date" value={filters.startDate} onChange={event => setFilters({ ...filters, startDate: event.target.value })} />
-          <TextField label="Submitted through (Cairo)" type="date" value={filters.endDate} onChange={event => setFilters({ ...filters, endDate: event.target.value })} />
-        </>}
-      </div>
+      {(() => {
+        const filterControls = <FilterMenu
+          submitOnDone
+          columns={staff ? 2 : 1}
+          activeCount={[filters.status, filters.advisorId, filters.courseCode, filters.startDate, filters.endDate].filter(Boolean).length}
+          onClear={() => setFilters({ ...filters, status: "", advisorId: "", courseCode: "", startDate: "", endDate: "" })}
+        >
+          <DropDown label="Request status" value={filters.status} onChange={event => setFilters({ ...filters, status: event.target.value })}
+            options={[{ value: "", label: "All statuses" }, ...SLOT_CHANGE_REQUEST_STATUSES.map(value => ({ value, label: humanizeLabel(value) }))]} />
+          {staff && <>
+            <AdvisorFilter value={filters.advisorId} onChange={advisorId => setFilters({ ...filters, advisorId })} />
+            <TextField label="Course code" value={filters.courseCode} maxLength={30} onChange={event => setFilters({ ...filters, courseCode: event.target.value })} />
+            <TextField label="Submitted from (Cairo)" type="date" value={filters.startDate} onChange={event => setFilters({ ...filters, startDate: event.target.value })} />
+            <TextField label="Submitted through (Cairo)" type="date" value={filters.endDate} onChange={event => setFilters({ ...filters, endDate: event.target.value })} />
+          </>}
+        </FilterMenu>;
+        return staff
+          ? <SearchField label="Search by student ID, student name or course code" value={filters.search} maxLength={100} onChange={event => setFilters({ ...filters, search: event.target.value })} action={filterControls} />
+          : <div className="flex justify-end">{filterControls}</div>;
+      })()}
       <div className="flex flex-wrap gap-2">
-        <SecondaryButton type="submit">Apply filters</SecondaryButton>
+        <SecondaryButton type="submit">Search</SecondaryButton>
         <SecondaryButton type="button" onClick={() => { const cleared = { search: "", status: "", advisorId: "", courseCode: "", startDate: "", endDate: "" }; setFilters(cleared); setApplied(cleared); setPage(1); setSelected(null); }}>Clear filters</SecondaryButton>
         <SecondaryButton type="button" disabled={loading} onClick={refresh}>Refresh requests</SecondaryButton>
       </div>

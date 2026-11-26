@@ -467,3 +467,78 @@ test("paginates the requested course-history section on the server", async () =>
     totalPages: 2,
   });
 });
+
+test("allows a normal student to view their own academic history and transcript, but not preferences or other students", async () => {
+  const normalActor = {
+    ...advisingActor,
+    role: "normalStudent",
+    studentId: "64-33333",
+    major: "CS",
+    gpa: 2.5,
+    currentSemester: 7,
+    assignedAdvisorId: null,
+    academicRecord: {
+      completedHours: 110,
+      completed: [
+        { code: "CSEN 601", grade: "A", academicYear: "2025/2026", season: "Winter" },
+      ],
+      current: ["CSEN 704"],
+      remaining: ["CSEN 901"],
+      failed: [],
+      unattended: [],
+    },
+  } as unknown as IUserDocument;
+  const service = new AcademicHistoryService(
+    {
+      findByStudentId: async (id: string) =>
+        id === "64-33333" ? normalActor : otherStudent,
+    } as never,
+    { findByCodes: async () => [] } as never,
+    { findAdvisingTerm: async () => null } as never,
+    {} as never
+  );
+
+  const history = await service.getAcademicHistory("64-33333", normalActor);
+  assert.equal(history.student.studentId, "64-33333");
+  assert.equal(history.counts.completed, 1);
+
+  const transcript = await service.getTranscript("64-33333", "2025/2026", normalActor);
+  assert.equal(transcript.academicYear, "2025/2026");
+  assert.equal(transcript.seasons.Winter.length, 1);
+
+  await assert.rejects(
+    service.getAcademicHistory("64-22222", normalActor),
+    AcademicAuthorizationError
+  );
+  await assert.rejects(
+    service.getPreferences("64-33333", normalActor),
+    AcademicNotFoundError
+  );
+});
+
+test("allows staff to read an advising student's preferences even when academicRecord is incomplete", async () => {
+  const incompleteTarget = {
+    ...otherStudent,
+    major: undefined,
+    gpa: undefined,
+    currentSemester: undefined,
+    academicRecord: undefined,
+    preferences: { ranked: [], note: "", updatedAt: null },
+  } as unknown as IUserDocument;
+  const advisor = {
+    ...advisingActor,
+    role: "advisor",
+    studentId: undefined,
+    inAdvisingSystem: true,
+  } as unknown as IUserDocument;
+  const service = new AcademicHistoryService(
+    { findByStudentId: async () => incompleteTarget } as never,
+    {} as never,
+    { findAdvisingTerm: async () => null } as never,
+    {} as never
+  );
+
+  const prefs = await service.getPreferences("64-22222", advisor);
+  assert.equal(prefs.studentId, "64-22222");
+  assert.deepEqual(prefs.ranked, []);
+});

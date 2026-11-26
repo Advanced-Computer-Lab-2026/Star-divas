@@ -1072,4 +1072,20 @@ Indexes: unique financialRecordId with partial filter status=pending; studentId/
 Extra-hours pending creation and decision updates now commit with their notifications. Decision notices snapshot course codes, requested hours and note. No additional schema fields or migration needed. Upstream financial_reversal_requests now provides pending request/review state; direct/reviewed reversal and student notification share the same transaction. Isolated rollback/concurrency tests pass; shared data unchanged.
 
 ## extra_hours_choice_history
+Indexes (guarded payment-index provisioner, not applied to the shared DB in this integration): unique (requestId, version), plus (studentId, requestId, at, _id) for timeline reads.
+
 New immutable choice rows: requestId ObjectId, studentId string, choice payNow/nextInstallment, version positive integer, at Date. Insert and versioned request update share a transaction; failed/stale writes create no event. Read-only history timeline joins recorded request/financial/gateway/reversal events without fabricating missing old choices. No shared migration or backfill executed.
+## user_profiles
+
+Added 26 Nov 2026. Self-edited profile card, kept out of the shared `users` model on purpose. Model `src/models/UserProfile.ts`; limits in `src/constants/userProfile.ts`.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `userId` | ObjectId, ref `users` | Required, immutable, unique (one document per user) |
+| `bio` | String | Trimmed, max 300, default `""` |
+| `photo` | String or null | `data:image/(jpeg|png|webp);base64,…`, max 200,000 chars. The browser centre-crops and resizes to a 256px JPEG before upload |
+| `roomNumber` | String or null | Staff only (advisor/coordinator/administrator), max 20 |
+| `freeHours` | `[{ day, start, end }]` | Staff only. `day` from `TIMETABLE_DAYS`, `HH:MM` times, start < end, no overlaps on a day (Zod), max 12 |
+| `createdAt` / `updatedAt` | Date | Mongoose timestamps |
+
+Documents are created by upsert on the first save; a missing document reads as an empty card. The unique `userId` index is declared on the model and needs no seed.

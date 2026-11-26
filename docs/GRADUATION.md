@@ -1,8 +1,12 @@
 # Graduation plans and exit exams
 
+26 November integration: retained origin/template workflow and lifecycle notifications. Added only the required generic student rejection notice, linked to profile without exposing the private draft. Both publication and domain updates remain transactional. Graduation/reversal/schedule persistence suite passed 33 checks; no duplicate parallel graduation publisher retained.
+
 Requirements 103–115, Mazen, implemented on `Advisors` (10 November 2026). This is an additive feature: existing scheduling, academic history, payment, directory, calendar and notification behavior remains in place.
 
 ## Pages and workflow
+
+In-app event notifications (20 November): successful draft creation/save/deletion notify only the creating Advisor. Plan submission notifies that Advisor and all active Coordinators; rejection notifies only the creating Advisor, preserving private-draft visibility; acceptance notifies the Advisor and student. Exit-exam submission notifies its Advisor, student and active Coordinators; approval/rejection notifies the Advisor and student with the Coordinator response. Messages use the existing Academic category and role-safe list links. Views, searches and filters send no notifications. No emails or retrospective notices are sent. Publication uses the same MongoDB transaction as the domain write, with recipient/event/entity/version keys for idempotency; publication failure rolls back both changes. Existing shared notification feed/read controls are reused.
 
 Varied test offerings (11 November): GPLN 701 and GPLN 704 now have Winter-only catalogue seasons/published offerings; GPLN 802 and GPLN 804 are Spring-only. Other test courses retain their previous seasons. This supersedes the earlier “all 11 courses have three available terms” fixture description. The original 21-hour Winter/18-hour Spring roadmap still fits. Use these four courses to trigger unavailable-term errors. Applied the guarded `scripts/restrict-graduation-planning-seasons.mjs` transaction after checking fixture ownership and zero assigned seats; eight extra-season fixture offerings were unpublished, not deleted. The seed definitions now match. Syntax/lint and read-only follow-up preview passed; existing plans/student records were unchanged.
 
@@ -68,6 +72,8 @@ The Coordinator can combine status, Advisor and inclusive Cairo submission-date 
 
 ## Planning rules and data sources
 
+Current-term correction (20 November): new planning windows begin with the earliest configured term that has not ended, including the currently running term even after its schedule-advising deadline. Thus 20 November 2026 uses Winter → Spring → Summer 2026/2027. This supersedes the earlier advising-deadline-based window selection; explicit saved-plan anchors and academic date/prerequisite checks remain unchanged. A focused regression covers the closed advising deadline and rollover after Winter ends.
+
 ### Ready-to-use manual test data (10 November 2026)
 
 The user requested enough selectable courses to fill Winter and Spring. **Refresh/open the existing plan for Mariam Advising, student `64-10001`.** The database now has 11 remaining/failed courses with published offerings and catalogue season metadata for Winter, Spring and Summer, so all three term choices are available for each course. The source profile's existing probation standing is preserved; its current limits are Winter 21 hours, Spring 18 hours, Summer 18 hours.
@@ -131,6 +137,10 @@ Only additive graduation links in `src/utils/navigation.utils.ts`, two advising-
 Existing course-rename/delete support already covers `graduation_plans.terms.courses` and `exit_exam_requests.courseCode/courseId`; those paths are preserved. Requirements 117/119/120 notification production remains with its owner: plan/exit IDs, versions, submission timestamps, reviewer IDs and retained review decisions provide stable event keys. This feature does not send mail or alter wallet/schedule records.
 
 ## Verification
+
+Winter-window fix (20 November): all 32 focused graduation tests passed, covering the current Winter after its advising deadline and rollover after its academic end. Read-only inspection confirmed Mariam has no saved plan to migrate; refreshing her create page will use Winter/Spring/Summer 2026/2027. No database records were changed and no full test/build/browser sweep was run.
+
+Notification verification (20 November): targeted ESLint, application/graduation-test TypeScript and **11 isolated MongoDB checks** passed. The new scenario covers draft owner-only create/save/delete notices, Coordinator submission delivery, owner-only rejection, student acceptance, exit-request and approve/reject recipient sets, exclusion of another Advisor, and forced publication failure rolling back plan creation. Existing privacy/concurrency/pagination cases also pass. Event keys reuse the shared publisher's unique recipient/event-key protection. No source records changed; the disposable database was removed by the harness. No full default-suite/build/browser rerun.
 
 Automatic exit-candidate verification (11 November): **30 focused tests**, **454 default tests / 5 skips**, and **11 isolated MongoDB/browser checks** passed. Coverage includes Advisor-only authorization, literal partial-ID filtering, failed-code deduplication, multiple failures/inactive/missing-catalogue exclusions, duplicate request/rejection/approval lifecycle, eligibility-before-pagination with 22 matches across two pages, automatic list/search/student selection and removed buttons. **54 axe/responsive states** had zero violations or overflow; the mobile candidate list was visually reviewed. Targeted ESLint and application/graduation-test TypeScript passed. A compile-only production build supported successful browser QA; the normal full build is blocked by unrelated existing Mongoose subdocument typing errors in `scripts/verify-advising-rules-live.ts` lines 262/298. That file was not changed. A final independent eligibility-read error state prevents request-history responses from hiding context-loading failures. Source data was unchanged; both disposable databases were verified removed.
 

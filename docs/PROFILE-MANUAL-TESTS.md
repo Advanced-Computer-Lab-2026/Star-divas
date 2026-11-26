@@ -1,5 +1,32 @@
 # Omar Shereef — Milestone 2 manual acceptance tests
 
+## Current template acceptance checklist - 26 November 2026
+
+Use the feature/profile-settlement build that includes template 8698707. The top-left menu opens role navigation; the bell opens notifications; the avatar opens My profile. Filters are now behind **Filters**: open it, select values, then Done (or Apply where shown). Marking a notification read removes its dot/button; no Read badge is expected. Historical fixture counts/balances below are the last observed November data, not a new live-data assertion. Use the named accounts below; never reseed/reset a used request to force a result.
+
+Preparation through the app: Advisor opens Advising students, the assigned student's schedule and an open term. In Extra-hours requests select eligible courses and Submit extra-hours request. Coordinator opens Extra-hours requests, finds the new pending request, enters a note and Approves. Student now sees it in Extra hours. Create separate requests for wallet, installment and gateway tests; a settled request cannot be paid again. The Advisor must actually be assigned to this student. An open term, eligible course and funded wallet/configured installment are prerequisites, not reasons to bypass a rule. Detailed submission steps are in the 18 November section below.
+
+| Requirement | Manual action | Expected result |
+| --- | --- | --- |
+| 88 | Student: Extra hours, open freshly approved request; compare courses, hours and total with Coordinator decision | Same approved itemized prices; pending/rejected requests excluded; approval alone does not activate hours |
+| 90 | Save Pay now, reload; save Next university installment, reload | Choice persists; wallet/financial records unchanged; timeline records each successful save |
+| 91 wallet | On a fresh approved Pay now request, choose Wallet and confirm; reload twice | One debit and payment, Paid status, usable entitlement; repeat creates no extra charge; insufficient funds leaves it unpaid |
+| 91 gateway | With sandbox configured, choose Paymob, enter phone, complete genuine sandbox checkout | Verified matching callback produces one paid record/activation; browser return alone never settles; absent configuration gives clear unavailable message |
+| 92 | Select Next university installment, inspect label/date/amount, then confirm and reload | One deferred charge and usable entitlement; wallet unchanged; explicit unpaid wording; no eligible source prevents confirmation |
+| 93 | After provider-confirmed failure/cancellation, retry and complete new checkout | New attempt; old failure retained; one success; pending/uncertain attempts cannot retry. Synthetic failed fixtures only test the configuration guard |
+| 94 | Download paid receipt and deferred confirmation; compare screen/PDF | GUC logo, itemized total, original dates/reference; deferred PDF says unpaid; repeated download creates no charge |
+| 95 | Open Decision history, View settlement history; review timeline and Filters | Submission, decision, saved choices, payment/deferral and reversal evidence in chronological order; financial outcomes newest first; earlier failed attempt retained |
+| 95 permissions | Assigned Advisor searches same student; different Advisor repeats; Coordinator repeats | Assigned Advisor/Coordinator can read; unrelated Advisor cannot. Reassignment revokes previous Advisor access immediately |
+| 97 | Payment history: Filters, combine method/status, clear and page | Only own linked records; deferred/failed/cancelled/refund distinctions retained; no writes from viewing |
+| 117 | Perform an approved/rejected extra-hours decision, payment/deferral and eligible reversal in separate cases; check owning student's bell/feed | One relevant notice per successful event; correct note/link; no duplicate on refresh and none for unrelated students. Also run schedule/swap/graduation cases below |
+| 119 | Submit/withdraw slot request; assign or reassign student through Coordinator | Current assigned Advisor receives relevant notices; unrelated Advisor does not; previously read notices remain read |
+| 120 | Submit extra-hours, mandatory-removal, graduation, exit-exam and pending reversal requests | All active Coordinators receive each action-required notice under provisional routing; links open correct review page; Admin is not implicitly a Coordinator |
+
+Timeline follow-up: with more than 20 recorded events use Later events/Earlier events. Expect ordered nonoverlapping pages while data is unchanged. Older saved choices before this feature may be absent. Rejected graduation plans remain private; the generic student rejection notice does not expose the draft.
+
+Record case, account, request ID, time, observed outcome and PASS/FAIL/BLOCKED. Genuine Paymob round-trip remains BLOCKED until configured. Three PM policy answers remain pending (routing, installment owner/overdue behavior, direct versus reviewed reversals). Automated tests do not replace Omar's final manual acceptance before merging to main.
+
+
 Updated 18 November 2026. Branch: `feature/profile-settlement`. Record PASS, FAIL or BLOCKED for each case. Automated tests and seeded notices do not count as manual acceptance. Requirements 117/120 now have all source workflows connected; use the latest 18 November section for extra-hours and reversal tests. Genuine Paymob testing still needs configuration.
 
 ## Accounts and setup
@@ -144,7 +171,7 @@ Prerequisite: eligible Advising Student, configured Winter/Spring/Summer plannin
 2. Expect pending request and Coordinator **Mandatory-course removal needs review**. View details opens `/coordinator/mandatory-removals`.
 3. Repeat same pending course/term: no second request/notice. Coordinator can inspect/decide through existing screen. This notice concerns incoming review work, not a newly implemented student removal-decision alert.
 
-## Explicitly pending cases
+## Historical pending cases (superseded by 18 and 26 November updates)
 
 | Case | Dependency |
 | --- | --- |

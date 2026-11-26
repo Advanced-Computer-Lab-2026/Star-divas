@@ -3,7 +3,11 @@ import { ROLE_HOME_PATHS, type UserRole } from "@/constants";
 export interface NavigationLink { label: string; href: string }
 
 const linksByRole: Record<UserRole, NavigationLink[]> = {
-  normalStudent: [{ label: "Schedule", href: "/student/schedule" }],
+  normalStudent: [
+    { label: "Schedule", href: "/student/schedule" },
+    { label: "Academic history", href: "/student/academic-history" },
+    { label: "Transcript", href: "/student/transcript" },
+  ],
   advisingStudent: [
     { label: "Schedule", href: "/student/schedule" },
     { label: "Slot-change requests", href: "/student/slot-changes" },

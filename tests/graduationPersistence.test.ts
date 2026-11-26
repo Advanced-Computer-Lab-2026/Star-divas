@@ -101,6 +101,43 @@ test("graduation: MongoDB persistence, races, filtered visibility and optional p
     assert.equal((await service.exitCandidates(actor(0), { page: 1 })).total, 1);
     await ExitExamRequestModel.deleteMany({});
   });
+  await t.test("graduation notifications preserve draft privacy, route events and roll back failed publication", async () => {
+    const notifications = database.collection("notifications");
+    await notifications.deleteMany({});
+    let plan = await service.createPlan(actor(0), input);
+    assert.equal(await notifications.countDocuments({ recipientId: ids[0] }), 1);
+    assert.equal(await notifications.countDocuments({ recipientId: { $ne: ids[0] } }), 0);
+    plan = await service.updatePlan(actor(0), plan.id, { ...input, version: plan.version });
+    assert.equal(await notifications.countDocuments({ title: "Graduation draft saved" }), 1);
+    plan = await service.submitPlan(actor(0), plan.id, plan.version);
+    assert.equal(await notifications.countDocuments({ title: "Graduation plan submitted", recipientId: ids[2] }), 1);
+    assert.equal(await notifications.countDocuments({ recipientId: ids[3] }), 0);
+    plan = await service.decidePlan(actor(2), plan.id, { version: plan.version, decision: "rejected", note: "Correct this private draft" });
+    assert.equal(await notifications.countDocuments({ title: "Graduation plan returned for correction", recipientId: ids[0] }), 1);
+    assert.equal(await notifications.countDocuments({ recipientId: ids[3], title: "Graduation plan rejected" }), 1);
+    plan = await service.submitPlan(actor(0), plan.id, plan.version);
+    await service.decidePlan(actor(2), plan.id, { version: plan.version, decision: "accepted", note: "Graduation roadmap approved" });
+    assert.equal(await notifications.countDocuments({ title: "Graduation plan accepted", recipientId: ids[3] }), 1);
+    let request = await service.createExit(actor(0), { studentId: input.studentId, courseCode: "CSEN 703", reason: "No valid repeat placement" });
+    assert.equal(await notifications.countDocuments({ title: "Exit-exam request submitted" }), 3);
+    request = await service.decideExit(actor(2), request.id, { version: request.version, decision: "rejected", note: "Repeat the course" });
+    assert.equal(await notifications.countDocuments({ title: "Exit-exam request rejected" }), 2);
+    request = await service.createExit(actor(0), { studentId: input.studentId, courseCode: "CSEN 703", reason: "No valid repeat placement" });
+    await service.decideExit(actor(2), request.id, { version: request.version, decision: "approved", note: "Exam approved" });
+    assert.equal(await notifications.countDocuments({ title: "Exit-exam request approved" }), 2);
+    assert.equal(await notifications.countDocuments({ recipientId: ids[1] }), 0);
+    await GraduationPlanModel.deleteMany({}); await ExitExamRequestModel.deleteMany({});
+    const { notificationRepository } = await import("@/repositories/notification.repository");
+    const original = notificationRepository.publishOnce;
+    notificationRepository.publishOnce = async () => { throw new Error("Publication unavailable"); };
+    try { await assert.rejects(service.createPlan(actor(0), input), /Publication unavailable/); }
+    finally { notificationRepository.publishOnce = original; }
+    assert.equal(await GraduationPlanModel.countDocuments(), 0);
+    const draft = await service.createPlan(actor(0), input);
+    await service.deletePlan(actor(0), draft.id, draft.version);
+    assert.equal(await notifications.countDocuments({ title: "Graduation draft deleted", recipientId: ids[0] }), 1);
+    await notifications.deleteMany({});
+  });
   await t.test("one-plan unique index prevents simultaneous creation by two Advisors", async () => {
     const results = await Promise.allSettled([service.createPlan(actor(0), input), service.createPlan(actor(1), input)]);
     assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
@@ -177,7 +214,7 @@ test("graduation: MongoDB persistence, races, filtered visibility and optional p
     const draft = await service.createPlan(actor(0), { ...input, terms: input.terms.slice(0, 2), exitExamRequestId: exit.id });
     assert.equal((await service.submitPlan(actor(0), draft.id, 1)).status, "submitted");
     assert.equal((await service.listExits(actor(3), { page: 1 })).entries[0].coordinatorNote, "Exit exam approved");
-    assert.equal(await notifications.countDocuments({ recipientId: ids[2], "relatedEntity.entityId": new mongoose.Types.ObjectId(exit.id), title: "Exit-exam request needs review" }), 1);
+    assert.equal(await notifications.countDocuments({ recipientId: ids[2], "relatedEntity.entityId": new mongoose.Types.ObjectId(exit.id), title: "Exit-exam request submitted" }), 1);
     assert.equal(await notifications.countDocuments({ recipientId: ids[3], "relatedEntity.entityId": new mongoose.Types.ObjectId(exit.id), title: "Exit-exam request approved" }), 1);
     await GraduationPlanModel.deleteMany({}); await ExitExamRequestModel.deleteMany({});
   });
@@ -189,7 +226,8 @@ test("graduation: MongoDB persistence, races, filtered visibility and optional p
     try { await assert.rejects(service.submitPlan(actor(0), plan.id, plan.version), /Injected graduation/); }
     finally { notificationRepository.publishOnce = publish; }
     assert.equal((await GraduationPlanModel.findById(plan.id).lean())?.status, "privateDraft");
-    assert.equal(await notifications.countDocuments({ "relatedEntity.entityId": new mongoose.Types.ObjectId(plan.id) }), 0);
+    assert.equal(await notifications.countDocuments({ "relatedEntity.entityId": new mongoose.Types.ObjectId(plan.id), title: "Graduation plan submitted" }), 0);
+    assert.equal(await notifications.countDocuments({ "relatedEntity.entityId": new mongoose.Types.ObjectId(plan.id), title: "Graduation draft created" }), 1);
     await GraduationPlanModel.deleteMany({});
   });
   await t.test("server pagination traverses every result without exposing private drafts", async () => {

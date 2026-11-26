@@ -1,5 +1,39 @@
 # Omar Shereef — Profile Milestone 2
 
+## 26 November 2026: template integration and PM feedback (current state)
+
+Integrated origin/template at 8698707 into feature/profile-settlement, retaining its purple Material theme, fonts, navigation drawer, profile editing, notification bell and newer academic/graduation rules. Main is not the integration source for this task. No main/template push, shared database writes, fixture resets or credential changes were made.
+
+PM-confirmed changes: assigned-Advisor-only request history (Coordinator retains broader access); chronological request timeline from stored events; atomic immutable payment-choice events; whole-request settlement/reversal; GUC-branded receipts. The history and payment pages now use template FilterMenu controls. Each timeline page contains at most 20 events, oldest first; older choices without recorded events cannot be reconstructed. Financial outcomes remain newest first and independently paged. Template graduation publishing is the single source for its events; a generic student rejection notice is retained without exposing a private draft.
+
+Verification: 557 default tests pass with nine opt-in skips; five Jest tests pass. Lint and production build/TypeScript pass. Disposable replica-set graduation/reversal/schedule integration: 33 passes. Additional production Edge suites for history/choices, payments/receipts and Coordinator/student notices pass (four test cases across three suites), at 1280/900/390px. Choice concurrency, insert-failure rollback, two-page tied-date timeline, foreign-student exclusion and reassignment revocation are covered. UI screenshots inspected; template title weight and accessible native payment radios explain the two scoped legacy audit leads. Backend audit leads remain heuristic, not evidence that every upstream slice has been audited. No shared data was used for these writes.
+
+Remaining acceptance dependencies: real Paymob sandbox checkout/callback/retry needs credentials and reachable callback; PM policy answers below; Omar's guided manual acceptance before any main release. Production dependency audit currently reports four advisories (mongoose, next, nodemailer, zod); this is inherited dependency work, not a claim of a security-clean release. Do not run audit fix --force across the team stack without review.
+
+### Provisional policies and change points
+- Coordinator routing: all active Coordinators. Review coordinatorNotification.repository.ts, graduationNotification.repository.ts and financialReversalRequest.repository.ts together if designated routing is chosen.
+- Installments: earliest active future installment that includes the student; confirmation snapshots ID, label, due date and version. No student-created installment or automatic overdue collection. University record provisioning remains external to the app; policy owner and overdue rules are undecided.
+- Reversals: owning student/assigned Advisor submits a pending request; Coordinator decides; direct Coordinator/Admin execution remains available and fulfills an existing pending request. A gateway charge refunds to the app wallet, not back through Paymob. Whole request only.
+- Paymob was Omar's provider selection; the PM allowed Paymob or Stripe. The requirement asks for a third-party gateway, not specifically Paymob. Do not substitute simulated callback evidence for an actual sandbox run.
+
+### Email draft for the Product Owner
+Subject: Confirmation of Sprint 2 notification, installment and reversal policies
+
+Dear [Product Owner's name],
+
+Following our feedback session, could you please confirm the following policies so that our implementation matches your expectations?
+
+1. Should action-required notifications be sent to all active Coordinators or to a designated Coordinator? If designated, how should that Coordinator be assigned? We currently notify all active Coordinators because requests have no assigned Coordinator.
+2. Who is responsible for configuring each student's next university installment, and how should overdue installments be handled? We currently use the earliest active future installment assigned to the student, and prevent deferral when no eligible installment exists.
+3. Is the intended refund/cancellation process a student or assigned-Advisor request followed by Coordinator approval, while still allowing Coordinators and Administrators to execute eligible reversals directly? We currently support both paths, with paid charges refunded to the application wallet and unpaid deferred charges cancelled without a wallet credit.
+
+We have kept these policies provisional and can adjust them once confirmed. Thank you for your guidance.
+
+Best regards,
+Omar Shereef
+Star Divas
+
+
 ## Ready-to-run manual fixture — 10 November 2026
 
 Meeting follow-up: original DMET 706 fixture is now Paid by the user's test, leaving EGP 1,800; do not reset it. User requested another meeting test. Ran helper with `--meeting`: new idempotent tagged request `5f68d1ac967c3ad5c17a43bd`, CSEN 704, four hours × EGP 800 = EGP 3,200, Awaiting Payment Choice, note MEETING DEMO 88–92. The helper verifies a published offering, no existing assignment and no other request for this course. Existing pending/paid records, wallet/history and schedules were unchanged. Use `--apply --meeting` (or conservative `--cleanup --meeting` if unused) with the same confirmation variable; no balance reset. This request is reserved for the upcoming requirement-92 demonstration.

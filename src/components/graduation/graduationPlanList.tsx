@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import { useEffect, useState } from "react";
 import PageShell from "@/components/shared/pageShell";
 import PageHeader from "@/components/shared/pageHeader";
@@ -52,22 +54,22 @@ export default function GraduationPlanList({ mode, initialStudent = "" }: { mode
       actions={mode === "advisor" ? <Link className={secondaryButtonClasses({ size: "sm" })} href="/advisor/graduation-plans/new">Create graduation plan</Link> : undefined} />
     <div className="space-y-section py-section">
       {notice && <Alert tone="success">{notice}</Alert>}
-      {mode !== "student" && <section className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" aria-label="Filter graduation plans">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <TextField label={mode === "advisor" ? "Search student ID, name or GUC email" : "Search student ID, Advisor name or GUC email"} value={filters.search} maxLength={100} onChange={event => changeFilter("search", event.target.value)} />
-          <DropDown label="Plan status" value={filters.status} onChange={event => changeFilter("status", event.target.value)} options={[
-            { value: "", label: "All visible statuses" }, ...(mode === "advisor" ? [{ value: "privateDraft", label: "Private drafts" }] : []),
-            { value: "submitted", label: "Awaiting decision" }, { value: "accepted", label: "Accepted" },
-          ]} />
-          {mode === "coordinator" && <DropDown label="Advisor" searchable value={filters.advisorId} onChange={event => changeFilter("advisorId", event.target.value)}
-            options={[{ value: "", label: "All advisors" }, ...advisors.map(advisor => ({ value: advisor._id, label: `${advisor.fullName} · ${advisor.email}` }))]} />}
-          <TextField type="date" label="Submitted from" value={filters.fromDate} onChange={event => changeFilter("fromDate", event.target.value)} />
-          <TextField type="date" label="Submitted through" value={filters.toDate} onChange={event => changeFilter("toDate", event.target.value)} />
-        </div>
+      {mode !== "student" && <section className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" aria-label="Search and filter graduation plans">
+        <SearchField label={mode === "advisor" ? "Search student ID, name or GUC email" : "Search student ID, Advisor name or GUC email"} value={filters.search} maxLength={100} onChange={event => changeFilter("search", event.target.value)}
+          action={<FilterMenu
+            activeCount={[filters.status, filters.advisorId, filters.fromDate, filters.toDate].filter(Boolean).length}
+            onClear={() => { setFilters(current => ({ ...current, status: "", advisorId: "", fromDate: "", toDate: "" })); setPage(1); setData(null); setError(""); setRefresh(value => value + 1); }}
+          >
+            <DropDown label="Plan status" value={filters.status} onChange={event => changeFilter("status", event.target.value)} options={[
+              { value: "", label: "All visible statuses" }, ...(mode === "advisor" ? [{ value: "privateDraft", label: "Private drafts" }] : []),
+              { value: "submitted", label: "Awaiting decision" }, { value: "accepted", label: "Accepted" },
+            ]} />
+            {mode === "coordinator" && <DropDown label="Advisor" searchable value={filters.advisorId} onChange={event => changeFilter("advisorId", event.target.value)}
+              options={[{ value: "", label: "All advisors" }, ...advisors.map(advisor => ({ value: advisor._id, label: `${advisor.fullName} · ${advisor.email}` }))]} />}
+            <TextField type="date" label="Submitted from" value={filters.fromDate} onChange={event => changeFilter("fromDate", event.target.value)} />
+            <TextField type="date" label="Submitted through" value={filters.toDate} onChange={event => changeFilter("toDate", event.target.value)} />
+          </FilterMenu>} />
         {advisorError && <Alert tone="error"><p>{advisorError}</p><SecondaryButton size="sm" className="mt-3" onClick={() => setAdvisorRefresh(value => value + 1)}>Retry advisors</SecondaryButton></Alert>}
-        <div className="flex flex-wrap gap-2"><SecondaryButton size="sm" onClick={() => {
-          setFilters({ search: "", status: "", advisorId: "", fromDate: "", toDate: "" }); setPage(1); setData(null); setError(""); setRefresh(value => value + 1);
-        }}>Clear filters</SecondaryButton></div>
       </section>}
       {error && <Alert tone="error"><p>{error}</p><SecondaryButton size="sm" className="mt-3" onClick={() => setRefresh(value => value + 1)}>Retry</SecondaryButton></Alert>}
       {!data && !error && <Alert>Loading graduation plans…</Alert>}

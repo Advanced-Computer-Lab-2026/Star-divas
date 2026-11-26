@@ -238,7 +238,7 @@ The coordinator advisor directory displays every matching advisor immediately; t
 
 # Calendar sync (requirement 116, 9 November 2026)
 
-Students connect Google Calendar from the Calendar sync card on `/student/schedule` and sync their own **processed** schedule as weekly recurring events.
+Students connect Google Calendar from the Calendar sync card on their own `/profile` page (moved from `/student/schedule` on 23 Nov 2026; `src/components/profile/profileCalendarSync.tsx` loads term/status/version through `useStudentSchedule` and renders `calendarSyncCard.tsx`) and sync their own **processed** schedule as weekly recurring events. The OAuth callback returns to `/profile?calendar=<outcome>`.
 
 - Routes: `GET /api/calendar/google` (status), `DELETE /api/calendar/google` (disconnect), `GET /api/calendar/google/connect` (redirect to Google consent), `GET /api/calendar/google/callback` (OAuth redirect target), `POST /api/calendar/google/sync` (body `{ termId? }`). All resolve the student from the signed session only; POST/DELETE also require `isSameOriginMutation`.
 - Layers: `src/lib/calendarApi.ts` (HTTP/error mapping) → `src/services/calendar.service.ts` (rules; injectable, unit-tested) → `src/repositories/calendar.repository.ts` and `src/lib/googleCalendarClient.ts` (Google OAuth/Calendar v3 over `fetch`, no `googleapis` dependency). Wiring is in `src/services/calendarRuntime.service.ts`. Pure event building is `src/utils/calendarEvents.utils.ts`.
@@ -286,6 +286,8 @@ See [Financial reversal requests](FINANCIAL-REVERSAL-REQUESTS.md). Three role wo
 18 November permission clarification: direct refund/cancellation is Administrator-only at both HTTP and service boundaries. Coordinator financial-record dialogs expose read controls, and Coordinator reversals run only through approved pending requests. The Admin route supplies the direct-action UI capability. See FINANCIAL-REVERSAL-REQUESTS.md for verification.
 
 # Graduation plans and exit exams (requirements 103–115, 10 November 2026)
+
+In-app publication (20 November): graduation repository mutations publish through `graduationNotification.repository.ts` using the existing notification schema/repository and the same MongoDB session. Notification indexes are prepared before starting transactions. Failed/stale writes do not publish; failed publication rolls back domain writes. Private draft events are owner-only, while submitted/accepted/exit-request decisions target their documented active recipients with role-safe links. Stable entity/event/version keys provide idempotency; no email transport is involved.
 
 Exit-exam candidate flow (11 November): the static `/api/exit-exam-requests/eligible-students` GET route delegates query validation/authentication/error mapping to graduation handlers and role/window checks to `GraduationService.exitCandidates`. Repository `planningTerms` supplies dates; a bounded `User` aggregation filters single-failure/catalogue/duplicate-request candidates before count/pagination and projects only the candidate DTO. The client debounces ID search, aborts outdated reads and automatically loads context on selection; no client-side scan of all students or per-student eligibility request loop is used. Existing request creation remains authoritative for live state/duplicate checks. No collection, index, schema or mutation contract changed.
 

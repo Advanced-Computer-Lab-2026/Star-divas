@@ -59,7 +59,7 @@ const COLUMNS = [
   "Actions",
 ];
 
-const CELL = "px-3 py-3";
+const CELL = "px-4 py-3.5";
 
 export default function StudentDirectoryTable({
   students,
@@ -77,16 +77,21 @@ export default function StudentDirectoryTable({
   onToggleAccountStatus: (student: StudentDirectoryRow) => void;
 }) {
   return (
-    <div className="overflow-x-auto rounded-md border border-hairline">
+    <div
+      role="region"
+      aria-label="Student directory results"
+      tabIndex={0}
+      className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
+    >
       <table className="w-full table-auto border-collapse text-left text-sm">
         <caption className="sr-only">Student directory results</caption>
-        <thead className="bg-surface-soft text-muted">
+        <thead className="border-b border-hairline bg-surface-hover text-caption font-semibold text-muted">
           <tr>
             {COLUMNS.map((heading) => (
               <th
                 key={heading}
                 scope="col"
-                className={`whitespace-nowrap font-medium ${CELL}`}
+                className={`whitespace-nowrap ${CELL}`}
               >
                 {heading}
               </th>
@@ -96,12 +101,17 @@ export default function StudentDirectoryTable({
 
         <tbody className="divide-y divide-hairline">
           {students.map((student) => (
-            <tr key={student.studentId} className="align-top">
+            <tr
+              key={student.studentId}
+              className="align-top transition-colors duration-[var(--motion-fast)] hover:bg-surface-hover"
+            >
               <td className={CELL}>
-                <p className="font-medium text-ink">{student.fullName}</p>
-                <p className="mt-1 whitespace-nowrap text-muted">{student.studentId}</p>
+                <p className="font-semibold text-ink">{student.fullName}</p>
+                <p className="mt-0.5 whitespace-nowrap text-caption font-medium text-muted tabular-nums">
+                  {student.studentId}
+                </p>
                 <p
-                  className="mt-1 block max-w-[11rem] truncate text-muted"
+                  className="mt-1 block max-w-[12rem] truncate text-caption text-muted"
                   title={student.email}
                 >
                   {student.email}
@@ -118,20 +128,20 @@ export default function StudentDirectoryTable({
               </td>
 
               <td className={CELL}>
-                <p className="whitespace-nowrap text-body">
+                <p className="whitespace-nowrap font-medium text-ink">
                   {STUDENT_TYPE_LABELS[student.studentType]}
                 </p>
-                <p className="mt-1 text-muted">{student.major ?? "Undeclared"}</p>
-                <p className="mt-1 whitespace-nowrap text-muted">
+                <p className="mt-1 text-body">{student.major ?? "Undeclared"}</p>
+                <p className="mt-1 whitespace-nowrap text-caption text-muted tabular-nums">
                   Semester {student.currentSemester ?? "—"}
                 </p>
                 {student.studentType === "normalStudent" ? (
                   student.studyGroup ? (
-                    <p className="mt-1 whitespace-nowrap font-medium text-ink">
+                    <p className="mt-1 whitespace-nowrap text-caption font-semibold text-ink tabular-nums">
                       Group {student.studyGroup}
                     </p>
                   ) : (
-                    <p className="mt-1 whitespace-nowrap text-muted">No group</p>
+                    <p className="mt-1 whitespace-nowrap text-caption text-muted">No group</p>
                   )
                 ) : null}
               </td>
@@ -141,14 +151,16 @@ export default function StudentDirectoryTable({
                   <>
                     <p
                       className={
-                        student.assignedAdvisorRemoved ? "text-error" : "text-body"
+                        student.assignedAdvisorRemoved
+                          ? "font-medium text-error"
+                          : "font-medium text-ink"
                       }
                     >
                       {student.assignedAdvisorName}
                     </p>
                     {student.assignedAdvisorEmail ? (
                       <p
-                        className={`mt-1 block max-w-[10rem] truncate ${
+                        className={`mt-1 block max-w-[11rem] truncate text-caption ${
                           student.assignedAdvisorRemoved ? "text-error" : "text-muted"
                         }`}
                         title={student.assignedAdvisorEmail}
@@ -172,7 +184,7 @@ export default function StudentDirectoryTable({
               </td>
 
               <td className={CELL}>
-                <p className="whitespace-nowrap text-body">
+                <p className="whitespace-nowrap font-medium text-ink tabular-nums">
                   {student.academicTerm
                     ? `${student.academicTerm.season} ${student.academicTerm.academicYear}`
                     : "No current term"}
@@ -181,7 +193,7 @@ export default function StudentDirectoryTable({
                   {student.scheduleStatus ? (
                     <WorkflowStatusBadge status={student.scheduleStatus} />
                   ) : (
-                    <span className="whitespace-nowrap text-muted">No schedule</span>
+                    <span className="whitespace-nowrap text-caption text-muted">No schedule</span>
                   )}
                 </div>
               </td>
@@ -189,9 +201,9 @@ export default function StudentDirectoryTable({
               <td className={CELL}>
                 <WorkflowStatusBadge status={student.workflowStatus} />
                 {student.blockingStep ? (
-                  <p className="mt-2 text-body">{student.blockingStep}</p>
+                  <p className="mt-2 max-w-[16rem] text-sm text-body">{student.blockingStep}</p>
                 ) : null}
-                <p className="mt-1 text-muted">
+                <p className="mt-1.5 text-caption text-muted tabular-nums">
                   Updated{" "}
                   {student.lastUpdatedAt
                     ? formatCairoDateTime(student.lastUpdatedAt)
@@ -202,7 +214,7 @@ export default function StudentDirectoryTable({
               <td className={`${CELL} text-body`}>
                 {student.pendingRequestTypes?.length
                   ? student.pendingRequestTypes.map(humanizeLabel).join(", ")
-                  : "None"}
+                  : <span className="text-muted">None</span>}
               </td>
 
               <td className={CELL}>
@@ -248,7 +260,7 @@ export default function StudentDirectoryTable({
                         ? `?term=${encodeURIComponent(student.academicTerm.id)}`
                         : ""
                     }`}
-                    className="inline-flex min-h-11 items-center whitespace-nowrap rounded-sm text-sm font-medium text-link active:text-link-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border"
+                    className="inline-flex min-h-11 items-center whitespace-nowrap rounded-sm px-1 text-sm font-semibold text-link hover:underline active:text-link-active focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
                   >
                     Open student
                     <span className="sr-only"> {student.fullName}</span>

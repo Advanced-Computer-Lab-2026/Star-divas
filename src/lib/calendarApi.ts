@@ -26,11 +26,12 @@ import { calendarCallbackSchema, calendarSyncSchema } from "@/validators/calenda
 type GetActor = (request: Request) => Promise<CalendarActor | null>;
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
-const SCHEDULE_PATH = "/student/schedule";
+// The Calendar sync card lives on the student's own profile page.
+const RETURN_PATH = "/profile";
 const CALLBACK_PATH = "/api/calendar/google/callback";
 const STATE_COOKIE_PATH = "/api/calendar/google";
 
-/** Result codes shown by the schedule page after the OAuth round trip. */
+/** Result codes shown by the profile page after the OAuth round trip. */
 export type CalendarConnectOutcome =
   | "connected" | "denied" | "invalid_state" | "not_configured" | "forbidden" | "failed";
 
@@ -39,7 +40,7 @@ function redirectUri(request: Request): string {
 }
 
 function backToSchedule(request: Request, outcome: CalendarConnectOutcome) {
-  const url = new URL(SCHEDULE_PATH, request.url);
+  const url = new URL(RETURN_PATH, request.url);
   url.searchParams.set("calendar", outcome);
   const response = NextResponse.redirect(url, { headers });
   response.cookies.set(CALENDAR_OAUTH_STATE_COOKIE, "", { path: STATE_COOKIE_PATH, maxAge: 0 });

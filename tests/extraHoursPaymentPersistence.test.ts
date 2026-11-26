@@ -239,7 +239,7 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
   await service.processVerifiedTransaction({ ...transaction, id: ++retryTransaction, order: { id: newAttempt!.orderId } });
   const retriedHistory = await decisionHistory.detail(actor, failed.requestId, { limit: 1 });
   assert.ok(retriedHistory.timeline.some(event => event.title === "Gateway retry started"));
-  assert.ok(retriedHistory.timeline.some(event => event.title === "Payment confirmed ? hours activated"));
+  assert.ok(retriedHistory.timeline.some(event => event.title === "Payment confirmed; hours activated"));
   assert.deepEqual(retriedHistory.timeline.map(event => event.at), retriedHistory.timeline.map(event => event.at).sort());
   assert.equal(retriedHistory.request.settlementStatus, "paid"); assert.ok(retriedHistory.nextCursor);
   const { extraHoursHistoryRecordsQuerySchema } = await import("@/validators/extraHoursHistory.validator");
@@ -465,6 +465,8 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         await page.getByRole("button", { name: "Next", exact: true }).click();
         await page.getByText("Page 2", { exact: true }).waitFor();
+        await page.screenshot({ path: join(tmpdir(), `profile-template-payments-${width}.png`), fullPage: true });
+        await page.getByRole("button", { name: /^Filters/ }).click();
         await page.getByRole("combobox", { name: "Settlement option", exact: true }).click();
         await page.getByRole("option", { name: "Installment", exact: true }).click();
         await page.locator("article").first().waitFor();
