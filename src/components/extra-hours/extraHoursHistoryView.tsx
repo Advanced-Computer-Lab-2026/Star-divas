@@ -15,9 +15,10 @@ import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 import { formatWalletAmount } from "@/utils/wallet.utils";
 
 function RecordHistory({ id }: { id: string }) {
+  const [timelinePage, setTimelinePage] = useState(1);
   const [cursors, setCursors] = useState<(string | null)[]>([null]), [revision, setRevision] = useState(0);
   const [state, setState] = useState<{ key: string; data?: HistoryDetail; error?: string } | null>(null);
-  const cursor = cursors.at(-1), query = new URLSearchParams({ limit: "10", ...(cursor ? { cursor } : {}) }).toString();
+  const cursor = cursors.at(-1), query = new URLSearchParams({ limit: "10", timelinePage: String(timelinePage), ...(cursor ? { cursor } : {}) }).toString();
   const key = id + query + revision, current = state?.key === key ? state : null;
   useEffect(() => {
     const controller = new AbortController();
@@ -35,6 +36,10 @@ function RecordHistory({ id }: { id: string }) {
     {!current && <Alert>Loading settlement history…</Alert>}
     {current?.error && <><Alert tone="error">{current.error}</Alert><SecondaryButton size="sm" onClick={() => setRevision(value => value + 1)}>Retry history</SecondaryButton></>}
     {current?.data && <>
+      <h4 className="font-medium text-ink">Request timeline</h4>
+      <p className="text-sm text-muted">Oldest first. Only recorded events are shown; older choice changes or missing dates may be unavailable. New events can change page boundaries; refresh to review the latest history.</p>
+      <ol className="space-y-4 border-l border-hairline pl-4">{current.data.timeline.map(event => <li key={event.key} className="space-y-1 text-sm"><p className="font-medium text-ink">{event.title}</p><time dateTime={event.at} className="text-muted">{formatCairoDateTime(event.at)}</time>{event.detail && <p className="whitespace-pre-wrap break-words text-body">{event.detail}</p>}</li>)}</ol>
+      {(timelinePage > 1 || current.data.timelineHasMore) && <nav aria-label="Request timeline pages" className="flex flex-wrap gap-4"><SecondaryButton size="sm" disabled={timelinePage === 1} onClick={() => setTimelinePage(value => value - 1)}>Earlier events</SecondaryButton><span className="text-sm text-muted">Timeline page {timelinePage}</span><SecondaryButton size="sm" disabled={!current.data.timelineHasMore} onClick={() => setTimelinePage(value => value + 1)}>Later events</SecondaryButton></nav>}
       {current.data.records.length ? <ol className="divide-y divide-hairline">
         {current.data.records.map(record => <li key={record.id} className="space-y-2 py-4 text-sm text-body">
           <p className="font-medium text-ink">{humanizeLabel(record.recordType)} · {humanizeLabel(record.status)}</p>

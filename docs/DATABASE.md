@@ -1070,3 +1070,6 @@ Indexes: unique financialRecordId with partial filter status=pending; studentId/
 
 ## 18 November notification integration
 Extra-hours pending creation and decision updates now commit with their notifications. Decision notices snapshot course codes, requested hours and note. No additional schema fields or migration needed. Upstream financial_reversal_requests now provides pending request/review state; direct/reviewed reversal and student notification share the same transaction. Isolated rollback/concurrency tests pass; shared data unchanged.
+
+## extra_hours_choice_history
+New immutable choice rows: requestId ObjectId, studentId string, choice payNow/nextInstallment, version positive integer, at Date. Insert and versioned request update share a transaction; failed/stale writes create no event. Read-only history timeline joins recorded request/financial/gateway/reversal events without fabricating missing old choices. No shared migration or backfill executed.

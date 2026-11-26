@@ -238,6 +238,9 @@ test("wallet/Paymob settlement, attribution and refund on a disposable local rep
   assert.equal(String(newAttempt?.previousAttemptId), failed.input.attemptId);
   await service.processVerifiedTransaction({ ...transaction, id: ++retryTransaction, order: { id: newAttempt!.orderId } });
   const retriedHistory = await decisionHistory.detail(actor, failed.requestId, { limit: 1 });
+  assert.ok(retriedHistory.timeline.some(event => event.title === "Gateway retry started"));
+  assert.ok(retriedHistory.timeline.some(event => event.title === "Payment confirmed ? hours activated"));
+  assert.deepEqual(retriedHistory.timeline.map(event => event.at), retriedHistory.timeline.map(event => event.at).sort());
   assert.equal(retriedHistory.request.settlementStatus, "paid"); assert.ok(retriedHistory.nextCursor);
   const { extraHoursHistoryRecordsQuerySchema } = await import("@/validators/extraHoursHistory.validator");
   const previousOutcome = await decisionHistory.detail(actor, failed.requestId, extraHoursHistoryRecordsQuerySchema.parse({ limit: "1", cursor: retriedHistory.nextCursor }));

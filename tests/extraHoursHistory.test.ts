@@ -17,10 +17,11 @@ const record: HistoryRecord = { id: "000000000000000000000201", requestId: id, s
   installment: null, confirmedAt: null, reversedAt: null, reversalReason: null };
 function fixture() {
   const state = { account: { id: userId, role: actor.role, accountStatus: "active", studentId: request.studentId, inAdvisingSystem: true } as HistoryAccount | null,
-    targetRole: "advisingStudent", requests: [structuredClone(request)] as unknown[], records: [structuredClone(record)] as unknown[], scopes: [] as (string | undefined)[] };
-  const repo: ExtraHoursHistoryRepositoryPort = { async account() { return state.account; }, async student() { return { role: state.targetRole }; },
+    targetRole: "advisingStudent", assignedAdvisorId: userId, requests: [structuredClone(request)] as unknown[], records: [structuredClone(record)] as unknown[], scopes: [] as (string | undefined)[] };
+  const repo: ExtraHoursHistoryRepositoryPort = { async account() { return state.account; }, async student() { return { role: state.targetRole, assignedAdvisorId: state.assignedAdvisorId }; },
     async list(studentId) { state.scopes.push(studentId); return state.requests; },
     async request(studentId, id) { state.scopes.push(studentId); return studentId && studentId !== request.studentId ? null : state.requests.find(row => (row as HistoryRequest).id === id) ?? null; },
+    async timeline() { return []; },
     async records(studentId) { state.scopes.push(studentId); return state.records; } };
   return { state, service: new ExtraHoursHistoryService(repo) };
 }
@@ -116,4 +117,15 @@ test("history HTTP validates strict queries, signed actor, private responses and
 test("staff navigation exposes history only to requirement-95 staff roles", () => {
   for (const role of ["advisor", "coordinator"] as const) assert.ok(navigationForRole(role, "/").links.some(link => link.href === "/advising/extra-hours/history"));
   for (const role of ["normalStudent", "administrator"] as const) assert.ok(!navigationForRole(role, "/").links.some(link => link.href.includes("extra-hours/history")));
+});
+
+test("history rechecks assignment on list, detail and subsequent pages", async () => {
+  const f = fixture(); f.state.account!.role = "advisor";
+  const advisor = { ...actor, role: "advisor" as const };
+  assert.equal((await f.service.detail(advisor, id, { limit: 10 })).request.id, id);
+  f.state.assignedAdvisorId = "000000000000000000000999";
+  await assert.rejects(f.service.list(advisor, { limit: 10, studentId: request.studentId }), rejects("notFound"));
+  await assert.rejects(f.service.detail(advisor, id, { limit: 10 }), rejects("notFound"));
+  f.state.account!.role = "coordinator";
+  assert.equal((await f.service.detail({ ...actor, role: "coordinator" }, id, { limit: 10 })).request.id, id);
 });

@@ -1,6 +1,6 @@
 import { FORMAT_PATTERNS } from "@/constants";
 import { REMOVED_ADVISOR_MESSAGE } from "@/services/advisor.errors";
-import { extraHoursHistoryRecordSchema, extraHoursHistoryRequestSchema } from "@/validators/extraHoursHistory.validator";
+import { historyEventSchema, extraHoursHistoryRecordSchema, extraHoursHistoryRequestSchema } from "@/validators/extraHoursHistory.validator";
 import type { ExtraHoursHistoryRepositoryPort, HistoryActor, HistoryDetail, HistoryPage, HistoryQuery, HistoryRecordsQuery, HistoryRequest } from "@/types/extraHoursHistory.types";
 export class ExtraHoursHistoryError extends Error {
   constructor(public readonly code: "authentication" | "access" | "input" | "notFound" | "unavailable", message: string) { super(message); }
@@ -17,8 +17,9 @@ export class ExtraHoursHistoryService {
     if (account.role === "advisor" && account.inAdvisingSystem !== true) fail("access", REMOVED_ADVISOR_MESSAGE);
     return account;
   }
-  private async student(studentId: string) {
-    if ((await this.repository.student(studentId))?.role !== "advisingStudent") fail("notFound", "Advising student not found.");
+  private async student(studentId: string, account: { id: string; role: string }) {
+    const student = await this.repository.student(studentId);
+    if (student?.role !== "advisingStudent" || (account.role === "advisor" && student.assignedAdvisorId !== account.id)) fail("notFound", "Advising student not found or not assigned to you.");
   }
   private parse(row: unknown): HistoryRequest {
     const result = extraHoursHistoryRequestSchema.safeParse(row);
@@ -37,7 +38,7 @@ export class ExtraHoursHistoryService {
     if (account.role === "advisingStudent" && query.studentId !== undefined) fail("access", "Students may view only their own history.");
     const studentId = account.role === "advisingStudent" ? account.studentId : query.studentId;
     if (!studentId || !FORMAT_PATTERNS.STUDENT_ID.test(studentId)) fail("input", "Enter an advising student's university ID.");
-    if (account.role !== "advisingStudent") await this.student(studentId);
+    if (account.role !== "advisingStudent") await this.student(studentId, account);
     this.checkCursor(query, account.id, studentId, null, query.decision);
     const rows = await this.repository.list(studentId, query);
     const items = rows.slice(0, query.limit).map(row => this.parse(row));
@@ -56,7 +57,7 @@ export class ExtraHoursHistoryService {
     const request = this.parse(row);
     if (request.id !== id) fail("unavailable", "Request history is unavailable.");
     if (studentId && request.studentId !== studentId) fail("notFound", "Extra-hours request not found.");
-    if (!studentId) await this.student(request.studentId);
+    if (!studentId) await this.student(request.studentId, account);
     this.checkCursor(query, account.id, request.studentId, request.id);
     const rows = await this.repository.records(request.studentId, id, query);
     const records = rows.slice(0, query.limit).map(row => {
@@ -65,6 +66,8 @@ export class ExtraHoursHistoryService {
       return parsed.data;
     });
     const last = records.at(-1);
-    return { request, records, nextCursor: rows.length > query.limit && last ? this.cursor(account.id, request.studentId, id, undefined, last.createdAt, last.id) : null };
+    const events = await this.repository.timeline(request.studentId, id, query.timelinePage ?? 1);
+    const timeline = events.slice(0, 20).map(event => { const parsed = historyEventSchema.safeParse(event); if (!parsed.success) fail("unavailable", "Request timeline is unavailable."); return parsed.data; });
+    return { request, records, timeline, timelineHasMore: events.length > 20, nextCursor: rows.length > query.limit && last ? this.cursor(account.id, request.studentId, id, undefined, last.createdAt, last.id) : null };
   }
 }
