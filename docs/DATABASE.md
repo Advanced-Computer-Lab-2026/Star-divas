@@ -1026,3 +1026,18 @@ Fields: financialRecordId -> financial_records; extraHoursRequestId -> extra_hou
 Indexes: unique financialRecordId with partial filter status=pending; studentId/createdAt/_id; status/createdAt/_id. Submission initializes the schema/indexes before its transaction and notification publication. A rejection permits another pending request on the same eligible charge. Approval, financial reversal, wallet/ledger/seat changes and schedule cleanup commit together. Direct reversal also fulfills a pending request transactionally. The user confirmed assigned-Advisor-only submission, self-only Student submission, any active Coordinator review, and all active Coordinator notification. No shared data backfill is required. See [workflow and verification](FINANCIAL-REVERSAL-REQUESTS.md).
 
 18 November permission clarification: only Administrators can execute direct refund/cancellation. Coordinators execute by approving pending requests. An Admin direct action still marks a matching pending request fulfilled. See FINANCIAL-REVERSAL-REQUESTS.md.
+
+## user_profiles
+
+Added 26 Nov 2026. Self-edited profile card, kept out of the shared `users` model on purpose. Model `src/models/UserProfile.ts`; limits in `src/constants/userProfile.ts`.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `userId` | ObjectId, ref `users` | Required, immutable, unique (one document per user) |
+| `bio` | String | Trimmed, max 300, default `""` |
+| `photo` | String or null | `data:image/(jpeg|png|webp);base64,…`, max 200,000 chars. The browser centre-crops and resizes to a 256px JPEG before upload |
+| `roomNumber` | String or null | Staff only (advisor/coordinator/administrator), max 20 |
+| `freeHours` | `[{ day, start, end }]` | Staff only. `day` from `TIMETABLE_DAYS`, `HH:MM` times, start < end, no overlaps on a day (Zod), max 12 |
+| `createdAt` / `updatedAt` | Date | Mongoose timestamps |
+
+Documents are created by upsert on the first save; a missing document reads as an empty card. The unique `userId` index is declared on the model and needs no seed.

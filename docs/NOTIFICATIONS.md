@@ -147,3 +147,9 @@ Requirement 120 financial-reversal submissions now publish in-app notifications 
 ## App-bar bell (25 Nov 2026)
 
 `src/components/navigation/notificationsMenu.tsx` shows the unread count on every signed-in page and links directly to `/notifications` (an earlier dropdown version was replaced the same day at the user's request). It reads the count with `GET /api/notifications?limit=1` on each page change and every 60 seconds. No API or schema changes.
+
+## Page cleanup (26 Nov 2026)
+
+At the user's request `/notifications` is a single column: the header Refresh button, the "Still to read" card and the "Your university account" card were removed (the feed still auto-refreshes every 10 seconds, on focus and on reconnect, and Retry remains on load errors). The app-bar bell badge is now the only unread counter: `notificationsView.tsx` dispatches the `notifications:unread` window event (`NOTIFICATIONS_UNREAD_EVENT` from `notificationsMenu.tsx`, detail = unread count) whenever the feed's `unreadCount` changes, so marking an item read updates the bell immediately instead of on the next page change or 60-second poll.
+
+Follow-up (26 Nov 2026): unread items show a small `primary` dot at the right end of the category row (`.unread-dot` in `globals.css`: a `primary-container` halo plus a soft primary glow that breathes every 2.4s, still under reduced motion) and a semibold title, with screen-reader text "Unread"; read items show no badge. The Read/Unread status badges were removed from `notificationList.tsx`. The page's status filter is now **All / Unread** only, because requirement 5 asks only to view notifications and mark them read. The API still accepts `status=read`, so no backend or test change was needed.

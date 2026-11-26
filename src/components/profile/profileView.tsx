@@ -8,8 +8,9 @@ import Alert from "@/components/ui/alert";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import { LOGIN_PATH, ROLE_HOME_PATHS } from "@/constants";
 import type { ProfileResponse } from "@/types/profile.types";
-import ProfileDetails from "./profileDetails";
 import ProfileCalendarSync from "./profileCalendarSync";
+import ProfileCardEditor from "./profileCardEditor";
+import { ProfileAcademicDetails, ProfileStudentAside } from "./profileStudentSections";
 
 type LoadState =
   | { status: "loading" }
@@ -42,7 +43,7 @@ export default function ProfileView() {
   }, [attempt]);
   const home = state.status === "ready" ? ROLE_HOME_PATHS[state.profile.role] : null;
   return <PageShell>
-    <PageHeader kicker="My account" title="My profile" description="Your university account and academic details."
+    <PageHeader kicker="My account" title="My profile" description="Your photo, bio and university details. Staff can also share an office room and free hours."
       actions={home ? <Link href={home} className={secondaryButtonClasses({ size: "sm" })}>Back to workspace</Link> : null} />
     <div aria-live="polite" aria-busy={state.status === "loading"}>
       {state.status === "loading" && <section className="py-section"><Alert>Loading your profile…</Alert></section>}
@@ -52,7 +53,12 @@ export default function ProfileView() {
           ? <Link href={LOGIN_PATH} className={secondaryButtonClasses({ size: "sm" })}>Sign in</Link>
           : <SecondaryButton size="sm" onClick={() => { setState({ status: "loading" }); setAttempt(value => value + 1); }}>Retry</SecondaryButton>}
       </section>}
-      {state.status === "ready" && <ProfileDetails profile={state.profile} />}
+      {state.status === "ready" && <div className="space-y-6 py-section">
+        <ProfileCardEditor fullName={state.profile.fullName} email={state.profile.email} role={state.profile.role}
+          aside={state.profile.student ? <ProfileStudentAside profile={state.profile} /> : null}>
+          {state.profile.student ? <ProfileAcademicDetails profile={state.profile} /> : null}
+        </ProfileCardEditor>
+      </div>}
       {state.status === "ready" && (state.profile.role === "normalStudent" || state.profile.role === "advisingStudent")
         && <div className="pb-section"><ProfileCalendarSync /></div>}
     </div>
