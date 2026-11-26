@@ -47,12 +47,17 @@ function assertActor(actor: IUserDocument | null): asserts actor is IUserDocumen
   }
 }
 
-function authorizeRead(actor: IUserDocument, target: IUserDocument): void {
-  if (target.role !== "advisingStudent") {
+function authorizeRead(
+  actor: IUserDocument,
+  target: IUserDocument,
+  options: { allowNormalStudent?: boolean } = {}
+): void {
+  const isNormalTarget = options.allowNormalStudent && target.role === "normalStudent";
+  if (target.role !== "advisingStudent" && !isNormalTarget) {
     throw new AcademicNotFoundError("Advising student not found");
   }
 
-  if (actor.role === "advisingStudent") {
+  if (actor.role === "advisingStudent" || (options.allowNormalStudent && actor.role === "normalStudent")) {
     if (actor.studentId !== target.studentId) {
       throw new AcademicAuthorizationError(
         "You may access only your own academic information"
@@ -108,11 +113,15 @@ export class AcademicHistoryService {
       mandatoryCourseRemovalRepository
   ) {}
 
-  private async targetForRead(studentId: string, actor: IUserDocument | null) {
+  private async targetForRead(
+    studentId: string,
+    actor: IUserDocument | null,
+    options: { allowNormalStudent?: boolean } = {}
+  ) {
     assertActor(actor);
     const target = await this.users.findByStudentId(studentId);
     if (!target) throw new AcademicNotFoundError("Advising student not found");
-    authorizeRead(actor, target);
+    authorizeRead(actor, target, options);
     return { actor, target };
   }
 
@@ -126,7 +135,8 @@ export class AcademicHistoryService {
   ): Promise<AcademicHistoryResponse> {
     const { actor: authorizedActor, target } = await this.targetForRead(
       studentId,
-      actor
+      actor,
+      { allowNormalStudent: true }
     );
     const { studentId: id, major, gpa, currentSemester, record } =
       requireStudentFields(target);
@@ -223,7 +233,9 @@ export class AcademicHistoryService {
     requestedAcademicYear: string | undefined,
     actor: IUserDocument | null
   ): Promise<TranscriptResponse> {
-    const { target } = await this.targetForRead(studentId, actor);
+    const { target } = await this.targetForRead(studentId, actor, {
+      allowNormalStudent: true,
+    });
     const { studentId: id, major, record } = requireStudentFields(target);
     const attendedYears = [
       ...new Set(record.completed.map((attempt) => attempt.academicYear)),
