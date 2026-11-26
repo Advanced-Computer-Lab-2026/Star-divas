@@ -3,6 +3,7 @@
  * states from the schedule's assigned meeting slots.
  */
 import { SPACING, TIMETABLE_DAYS } from "@/constants";
+import type { ReactNode } from "react";
 import type { WeeklyScheduleSlot } from "@/types/schedule.types";
 import { getDaysOff, sortScheduleSlots } from "@/utils/schedule.utils";
 import EmptyState from "@/components/ui/emptyState";
@@ -16,6 +17,7 @@ interface WeeklyScheduleProps {
   regionLabel?: string;
   headingId?: string;
   level?: "h2" | "h3";
+  actions?: ReactNode;
 }
 
 export default function WeeklySchedule({
@@ -25,6 +27,7 @@ export default function WeeklySchedule({
   regionLabel = "Weekly schedule, scroll horizontally to see all start times",
   headingId = "weekly-calendar-title",
   level = "h2",
+  actions,
 }: WeeklyScheduleProps) {
   const ordered = sortScheduleSlots(slots);
   const startTimes = [...new Set(ordered.map((slot) => slot.startTime))].sort();
@@ -33,7 +36,7 @@ export default function WeeklySchedule({
   return (
     <section aria-labelledby={headingId} className="space-y-4">
       <div>
-        <SectionHeading id={headingId} level={level} title={title} description={description} />
+        <SectionHeading id={headingId} level={level} title={title} description={description} actions={actions} />
         <p className="mt-2 text-caption text-muted md:hidden">Scroll across to see every start time.</p>
       </div>
       {slots.length === 0 ? (
@@ -42,7 +45,7 @@ export default function WeeklySchedule({
         </EmptyState>
       ) : null}
       <div
-        className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
+        className="overflow-x-auto rounded-md border border-hairline bg-canvas focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
         role="region"
         aria-label={regionLabel}
         tabIndex={0}
@@ -53,13 +56,13 @@ export default function WeeklySchedule({
             <tr className="border-b border-hairline bg-surface-hover">
               <th
                 scope="col"
-                className="px-4 py-3 text-caption font-semibold text-muted"
+                className="px-4 py-3 text-caption font-medium text-muted"
                 style={{ width: `calc(${SPACING.xxl} * 2.75)` }}
               >
                 Day
               </th>
               {(startTimes.length ? startTimes : [null]).map((time) => (
-                <th key={time ?? "empty"} scope="col" className="border-l border-hairline px-4 py-3 align-top text-sm font-semibold tabular-nums text-ink">
+                <th key={time ?? "empty"} scope="col" className="border-l border-hairline px-4 py-3 align-top text-sm font-medium tabular-nums text-ink">
                   {time ?? "—"}
                 </th>
               ))}
@@ -70,7 +73,7 @@ export default function WeeklySchedule({
               const isDayOff = daysOff.includes(day);
               return (
                 <tr key={day} className="border-b border-hairline last:border-b-0">
-                  <th scope="row" className="bg-surface-hover/60 px-4 py-3 align-top text-sm font-semibold text-ink">
+                  <th scope="row" className="bg-surface-hover px-4 py-3 align-top text-sm font-medium text-ink">
                     <span>{day}</span>
                     {isDayOff ? <span className="mt-1 block text-caption font-medium text-muted">Day off</span> : null}
                   </th>
@@ -79,8 +82,8 @@ export default function WeeklySchedule({
                     return (
                       <td
                         key={time ?? "empty"}
-                        className={`border-l border-hairline align-top ${isDayOff ? "bg-surface-soft/75" : "bg-canvas"}`}
-                        style={{ padding: `calc(${SPACING.xxs} * 1.5)`, height: `calc(${SPACING.lg} * 3)` }}
+                        className={`border-l border-hairline p-2 align-top ${isDayOff ? "bg-surface-soft" : "bg-canvas"}`}
+                        style={{ height: `calc(${SPACING.lg} * 3)` }}
                       >
                         <div className="space-y-2">
                           {meetings.map((slot, index) => (
