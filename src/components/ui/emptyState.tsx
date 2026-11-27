@@ -19,13 +19,17 @@ export default function EmptyState({
     return (
         <div
             className={cx(
-                "rounded-md border border-hairline bg-surface-soft p-6 text-sm text-muted",
+                "rounded-lg border border-hairline bg-canvas p-7 text-sm leading-[1.45] text-muted shadow-[var(--shadow-card)]",
                 align === "center" && "flex flex-col items-center text-center",
                 className
             )}
         >
-            {title ? <p className="text-base font-medium text-ink">{title}</p> : null}
-            {children ? <div className={title ? "mt-2" : undefined}>{children}</div> : null}
+            {title ? (
+                <p className="text-title-md font-semibold text-ink">
+                    {title}
+                </p>
+            ) : null}
+            {children ? <div className={title ? "mt-1.5" : undefined}>{children}</div> : null}
             {action ? <div className="mt-4">{action}</div> : null}
         </div>
     );

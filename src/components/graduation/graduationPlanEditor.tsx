@@ -133,10 +133,9 @@ export default function GraduationPlanEditor({ id, initialStudent = "", studentV
   const selectedExit = context?.exitExams.find(item => item.id === exitId);
   const unassigned = context?.courses.filter(course => !assignments[course.code] && course.code !== selectedExit?.courseCode) ?? [];
   return <PageShell>
-    <PageHeader kicker="Graduation" title={plan ? `${plan.studentName || plan.studentId} · Graduation plan` : "Create graduation plan"}
-      description="Plan the next Winter, Spring and Summer seasons within one year."
+    <PageHeader title={plan ? `${plan.studentName || plan.studentId} · Graduation plan` : "Create graduation plan"}
       actions={<Link href={graduationHome(mode)} className={secondaryButtonClasses({ size: "sm" })}>Back to plans</Link>} />
-    <div className="space-y-section py-section">
+    <div className="space-y-section pb-section pt-6">
       {error && <Alert tone="error"><p>{error}</p><SecondaryButton className="mt-3" size="sm" disabled={busy} onClick={() => setRefresh(value => value + 1)}>Reload</SecondaryButton></Alert>}
       {message && <Alert tone="success">{message}</Alert>}
       {!id && !studentId && <GraduationStudentPicker />}
@@ -198,7 +197,7 @@ export default function GraduationPlanEditor({ id, initialStudent = "", studentV
       </div>}
       {!editable && feedback?.action === "submit" && feedback.phase === "success" && <CreateSomethingButton showIcon={false} disabled aria-live="polite">Submitted</CreateSomethingButton>}
       {mode === "coordinator" && plan?.status === "submitted" && <form onSubmit={event => { event.preventDefault(); mutate("accept", () => graduationRequest(`/api/graduation-plans/${plan.id}/decision`, { method: "POST", body: JSON.stringify({ version: plan.version, decision: "accepted", note }) }), "Plan accepted. It is now visible to the student."); }} className="space-y-4 rounded-md border border-hairline p-6">
-        <SectionHeading title="Coordinator decision" description="Acceptance confirms that all remaining graduation requirements fit within one year." />
+        <SectionHeading title="Coordinator decision" />
         <TextField label="Response note" required maxLength={2000} value={note} disabled={busy} onChange={event => setNote(event.target.value)} />
         <div className="flex flex-wrap gap-2"><CreateSomethingButton type="submit" showIcon={false} disabled={busy || !note.trim()} aria-live="polite">{label("accept", "Accept plan")}</CreateSomethingButton>
           <SecondaryButton tone="danger" disabled={busy || !note.trim()} aria-live="polite" onClick={() => mutate("reject", async () => {

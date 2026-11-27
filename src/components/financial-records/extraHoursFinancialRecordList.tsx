@@ -8,6 +8,8 @@ import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import StatusBadge, { type StatusBadgeTone } from "@/components/ui/statusBadge";
 import TextField from "@/components/ui/textField";
+import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import ExtraHoursFinancialRecordDetailsDialog from "@/components/financial-records/extraHoursFinancialRecordDetailsDialog";
 import { FINANCIAL_RECORD_STATUSES, SETTLEMENT_OPTIONS, LOGIN_PATH } from "@/constants";
 import type { ExtraHoursFinancialRecordFilters } from "@/types/extraHoursFinancialRecord.types";
@@ -43,33 +45,37 @@ export function ExtraHoursFinancialRecordRow({
   record: ExtraHoursFinancialRecord;
   onSelect: () => void;
 }) {
-  return <tr className="align-top">
-    <td className="px-4 py-4">
-      <p className="font-medium text-ink">{record.student.fullName}</p>
-      <p className="mt-1 text-muted">{record.student.studentId}</p>
+  const shortId = (id: string) => (id.length > 10 ? `…${id.slice(-8)}` : id);
+  const [date, time] = formatCairoDateTime(record.createdAt).split(", ");
+  return <tr className="align-top transition-colors duration-[var(--motion-fast)] hover:bg-surface-hover">
+    <td className="px-3 py-3.5">
+      <p className="whitespace-nowrap font-semibold text-ink">{record.student.fullName}</p>
+      <p className="mt-0.5 text-caption text-muted">{record.student.studentId}</p>
+      <div className="mt-2 flex items-center gap-2 whitespace-nowrap text-caption text-muted">
+        <StatusBadge tone={statusTone(record.status)} dot>{humanizeLabel(record.status)}</StatusBadge>
+        <span>{humanizeLabel(record.settlementOption)}</span>
+      </div>
     </td>
-    <td className="px-4 py-4">
-      <p className="break-all font-medium text-ink">{record.request.id}</p>
-      <p className="mt-1 text-muted">{record.request.requestedHours} extra hours</p>
+    <td className="px-3 py-3.5">
+      <p className="whitespace-nowrap font-medium text-ink tabular-nums" title={record.request.id}>{shortId(record.request.id)}</p>
+      <p className="mt-0.5 whitespace-nowrap text-caption text-muted">{record.request.requestedHours} extra hours</p>
     </td>
-    <td className="whitespace-nowrap px-4 py-4 font-medium text-ink">{formatWalletAmount(record.amount)}</td>
-    <td className="px-4 py-4">{humanizeLabel(record.settlementOption)}</td>
-    <td className="max-w-56 break-all px-4 py-4">
-      <p className="font-medium text-ink">{record.referenceNumber}</p>
-      {record.installmentPeriod && <p className="mt-1 text-muted">{record.installmentPeriod}</p>}
-      <p className="mt-1 text-muted">{humanizeLabel(record.recordType)}</p>
+    <td className="whitespace-nowrap px-3 py-3.5 font-semibold text-ink tabular-nums">{formatWalletAmount(record.amount)}</td>
+    <td className="px-3 py-3.5">
+      <p className="max-w-48 truncate font-medium text-ink" title={record.referenceNumber}>{record.referenceNumber}</p>
+      <p className="mt-0.5 max-w-48 text-caption text-muted">{humanizeLabel(record.recordType)}{record.installmentPeriod ? ` · ${record.installmentPeriod}` : ""}</p>
     </td>
-    <td className="whitespace-nowrap px-4 py-4 text-body">
-      <time dateTime={record.createdAt}>{formatCairoDateTime(record.createdAt)}</time>
-      <span className="mt-1 block text-muted">Cairo time</span>
+    <td className="whitespace-nowrap px-3 py-3.5 text-body tabular-nums">
+      <time dateTime={record.createdAt} title={`${formatCairoDateTime(record.createdAt)} (Cairo time)`}>
+        <span className="block">{date}</span>
+        {time ? <span className="mt-0.5 block text-caption text-muted">{time}</span> : null}
+      </time>
     </td>
-    <td className="px-4 py-4">
-      <StatusBadge tone={statusTone(record.status)} dot>{humanizeLabel(record.status)}</StatusBadge>
-    </td>
-    <td className="px-4 py-4">
+    <td className="px-3 py-3.5 text-right">
       <SecondaryButton
         type="button"
         size="sm"
+        className="whitespace-nowrap"
         aria-label={`View details for financial record ${record.id}`}
         onClick={onSelect}
       >
@@ -199,8 +205,8 @@ export default function ExtraHoursFinancialRecordList({ canReverseDirectly = fal
     setRevision(value => value + 1);
   }
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function applyFilters(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     setFilters({ ...filterInputs });
     setCursors([null]);
     setRevision(value => value + 1);
@@ -214,83 +220,73 @@ export default function ExtraHoursFinancialRecordList({ canReverseDirectly = fal
   }
 
   const hasFilters = Boolean(filters.fromDate || filters.toDate || filters.settlementOption || filters.status);
-  const hasFilterInputs = Boolean(filterInputs.fromDate || filterInputs.toDate || filterInputs.settlementOption || filterInputs.status);
 
-  return <section aria-busy={!current} className="space-y-4 py-section">
-    <form onSubmit={submitSearch} className="flex flex-col items-end gap-3 sm:flex-row">
-      <TextField
+  return <section aria-busy={!current} className="space-y-4 pb-section pt-6">
+    <form onSubmit={submitSearch}>
+      <SearchField
         label="Search financial records"
         value={searchInput}
         onChange={event => setSearchInput(event.target.value)}
         placeholder="Student ID, request ID or reference"
-        helperText="Student IDs match exactly; request IDs match exactly; references match any part, ignoring case."
         maxLength={100}
-        className="w-full"
+        action={<>
+          <FilterMenu columns={2} activeCount={Object.values(filters).filter(Boolean).length} onClear={clearFilters} onApply={() => applyFilters()}>
+            <TextField
+              type="date"
+              label="From date"
+              value={filterInputs.fromDate ?? ""}
+              onChange={event => setFilterInputs(value => ({
+                ...value,
+                fromDate: event.target.value || undefined,
+              }))}
+              max={filterInputs.toDate}
+            />
+            <TextField
+              type="date"
+              label="To date"
+              value={filterInputs.toDate ?? ""}
+              onChange={event => setFilterInputs(value => ({
+                ...value,
+                toDate: event.target.value || undefined,
+              }))}
+              min={filterInputs.fromDate}
+            />
+            <DropDown
+              label="Settlement option"
+              value={filterInputs.settlementOption ?? ""}
+              onChange={event => {
+                const option = event.target.value;
+                setFilterInputs(value => ({
+                  ...value,
+                  settlementOption: includes(SETTLEMENT_OPTIONS, option) ? option : undefined,
+                }));
+              }}
+            >
+              <option value="">All settlement options</option>
+              {SETTLEMENT_OPTIONS.map(option => <option key={option} value={option}>{humanizeLabel(option)}</option>)}
+            </DropDown>
+            <DropDown
+              label="Status"
+              value={filterInputs.status ?? ""}
+              onChange={event => {
+                const status = event.target.value;
+                setFilterInputs(value => ({
+                  ...value,
+                  status: includes(FINANCIAL_RECORD_STATUSES, status) ? status : undefined,
+                }));
+              }}
+            >
+              <option value="">All statuses</option>
+              {FINANCIAL_RECORD_STATUSES.map(status => <option key={status} value={status}>{humanizeLabel(status)}</option>)}
+            </DropDown>
+          </FilterMenu>
+          <SecondaryButton type="submit" size="sm" disabled={!current}>Search</SecondaryButton>
+          {search && <SecondaryButton type="button" size="sm" onClick={clearSearch}>Clear</SecondaryButton>}
+        </>}
       />
-      <div className="flex w-full shrink-0 gap-2 sm:w-auto">
-        <SecondaryButton type="submit" size="sm" disabled={!current}>Search</SecondaryButton>
-        {search && <SecondaryButton type="button" size="sm" onClick={clearSearch}>Clear</SecondaryButton>}
-      </div>
     </form>
     {successMessage && <Alert tone="success">{successMessage}</Alert>}
     {exportError && <Alert tone="error">{exportError}</Alert>}
-    <form onSubmit={applyFilters} className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4">
-      <h2 className="text-title-md font-normal text-ink">Filter financial records</h2>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <TextField
-          type="date"
-          label="From date"
-          value={filterInputs.fromDate ?? ""}
-          onChange={event => setFilterInputs(value => ({
-            ...value,
-            fromDate: event.target.value || undefined,
-          }))}
-          max={filterInputs.toDate}
-        />
-        <TextField
-          type="date"
-          label="To date"
-          value={filterInputs.toDate ?? ""}
-          onChange={event => setFilterInputs(value => ({
-            ...value,
-            toDate: event.target.value || undefined,
-          }))}
-          min={filterInputs.fromDate}
-        />
-        <DropDown
-          label="Settlement option"
-          value={filterInputs.settlementOption ?? ""}
-          onChange={event => {
-            const option = event.target.value;
-            setFilterInputs(value => ({
-              ...value,
-              settlementOption: includes(SETTLEMENT_OPTIONS, option) ? option : undefined,
-            }));
-          }}
-        >
-          <option value="">All settlement options</option>
-          {SETTLEMENT_OPTIONS.map(option => <option key={option} value={option}>{humanizeLabel(option)}</option>)}
-        </DropDown>
-        <DropDown
-          label="Status"
-          value={filterInputs.status ?? ""}
-          onChange={event => {
-            const status = event.target.value;
-            setFilterInputs(value => ({
-              ...value,
-              status: includes(FINANCIAL_RECORD_STATUSES, status) ? status : undefined,
-            }));
-          }}
-        >
-          <option value="">All statuses</option>
-          {FINANCIAL_RECORD_STATUSES.map(status => <option key={status} value={status}>{humanizeLabel(status)}</option>)}
-        </DropDown>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <SecondaryButton type="submit" size="sm" disabled={!current}>Apply filters</SecondaryButton>
-        {(hasFilters || hasFilterInputs) && <SecondaryButton type="button" size="sm" onClick={clearFilters}>Clear filters</SecondaryButton>}
-      </div>
-    </form>
     <div role="group" aria-label="Export filtered financial records" className="flex flex-wrap gap-2">
         <SecondaryButton type="button" size="sm" disabled={!current || exportingFormat !== null}
           onClick={() => void exportRecords("csv")}>
@@ -319,18 +315,17 @@ export default function ExtraHoursFinancialRecordList({ canReverseDirectly = fal
             ? "Try changing the search or clearing one or more filters."
             : "Extra-hours payments and deferred charges linked to a request will appear here."}
         </EmptyState>
-        : <div className="overflow-x-auto rounded-md border border-hairline">
-          <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
-            <thead className="bg-surface-soft text-caption text-muted">
+        : <div role="region" aria-label="Extra-hours financial records" tabIndex={0} className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring">
+          <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+            <caption className="sr-only">Extra-hours financial records. Each student row shows its status and settlement option; dates are Cairo time.</caption>
+            <thead className="border-b border-hairline bg-surface-hover text-caption font-semibold text-muted">
               <tr>
-                <th scope="col" className="px-4 py-3">Student</th>
-                <th scope="col" className="px-4 py-3">Request</th>
-                <th scope="col" className="px-4 py-3">Amount</th>
-                <th scope="col" className="px-4 py-3">Settlement</th>
-                <th scope="col" className="px-4 py-3">Reference</th>
-                <th scope="col" className="px-4 py-3">Relevant date</th>
-                <th scope="col" className="px-4 py-3">Status</th>
-                <th scope="col" className="px-4 py-3">Details</th>
+                <th scope="col" className="px-3 py-3">Student</th>
+                <th scope="col" className="px-3 py-3">Request</th>
+                <th scope="col" className="px-3 py-3">Amount</th>
+                <th scope="col" className="px-3 py-3">Reference</th>
+                <th scope="col" className="px-3 py-3">Date</th>
+                <th scope="col" className="px-3 py-3"><span className="sr-only">Details</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">

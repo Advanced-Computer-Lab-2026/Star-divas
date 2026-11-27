@@ -22,7 +22,7 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
   const base = `http://localhost:${port}`;
   const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
     cwd: process.cwd(), windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, SESSION_SECRET: randomBytes(32).toString("hex"), SMTP_USER: "", SMTP_PASS: "" },
+    env: { ...process.env, SESSION_SECRET: randomBytes(32).toString("hex"), SMTP_USER: "", SMTP_PASS: "", ADVISING_REMINDERS: "disabled", ADVISING_REMINDER_EMAILS: "disabled" },
   });
   let diagnostic = "";
   server.stderr.on("data", chunk => { diagnostic = (diagnostic + String(chunk)).slice(-4000); });
@@ -58,6 +58,19 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
         await page.screenshot({ path: path.join(screenshots, `${name}-${width}.png`), fullPage: true });
         const measured = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: window.innerWidth }));
         assert.ok(measured.page <= measured.viewport + 1, `${name} page overflows at ${width}px (measured ${measured.page}px)`);
+        const filters = page.getByRole("button", { name: /^Filters/ });
+        if (await filters.count()) {
+          if (await filters.getAttribute("aria-expanded") !== "true") await filters.click();
+          const panel = page.getByRole("region", { name: "Filters", exact: true });
+          const bounds = await panel.boundingBox();
+          assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width + 1,
+            `${name} filters leave the viewport at ${width}px`);
+          await page.screenshot({ path: path.join(screenshots, `${name}-filters-${width}.png`), fullPage: true });
+          await panel.getByRole("combobox").first().focus();
+          await panel.getByRole("combobox").first().press("Escape");
+          await panel.waitFor({ state: "hidden" });
+          assert.ok(await filters.evaluate(element => document.activeElement === element), "Closing filters restores trigger focus");
+        }
       }
       await page.setViewportSize({ width: 1280, height: 900 });
     }
@@ -78,10 +91,10 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     assert.ok((await PDFDocument.load(await pdf.body())).getPageCount() > 0);
     await writeFile(path.join(screenshots, "normal-schedule.pdf"), await pdf.body());
     const download = normal.waitForEvent("download");
-    await normal.getByRole("button", { name: "Download schedule PDF", exact: true }).click();
+    await normal.getByRole("button", { name: "Download schedule as PDF", exact: true }).click();
     assert.match((await download).suggestedFilename(), /\.pdf$/);
-    const preview = normal.getByRole("group", { name: "Destination groups", exact: true });
-    await preview.getByRole("button", { name: "Group 3", exact: true }).click();
+    const preview = normal.getByRole("tablist", { name: "Destination groups", exact: true });
+    await preview.getByRole("tab", { name: "Group 3", exact: true }).click();
     await normal.getByRole("heading", { name: "Group 3 weekly schedule", exact: true }).waitFor();
     await normal.getByRole("group", { name: "Desired destination groups" }).getByRole("button", { name: /Group 3/ }).click();
     await normal.getByRole("button", { name: "Submit swap request", exact: true }).click();
@@ -93,7 +106,7 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     await partner.getByRole("group", { name: "Desired destination groups" }).getByRole("button", { name: /Group 2/ }).click();
     await partner.getByRole("button", { name: "Submit swap request", exact: true }).click();
     await visible(partner, "Swap request submitted.");
-    await normal.getByRole("button", { name: "Eligible open swaps", exact: true }).click();
+    await normal.getByRole("tab", { name: "Eligible open swaps", exact: true }).click();
     await normal.getByRole("button", { name: "Complete swap into group 1", exact: true }).click();
     await visible(normal, "Swap completed. Your schedule has been updated.");
     await responsive(normal, "normal-swaps");
@@ -103,7 +116,11 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     const student = await signIn(studentIndex);
     await student.goto(`/student/slot-changes?term=${fixture.term}`);
     await student.getByRole("button", { name: "View request details", exact: true }).first().waitFor();
-    for (const card of await student.locator("article").all()) assert.match(await card.innerText(), new RegExp(fixture.losingStudent), "Student history must remain self-only");
+    const otherStudentIds = fixture.people.flatMap(person => person.studentId && person.studentId !== fixture.losingStudent ? [person.studentId] : []);
+    for (const card of await student.locator("article").all()) {
+      const cardText = await card.innerText();
+      for (const otherStudentId of otherStudentIds) assert.doesNotMatch(cardText, new RegExp(otherStudentId), "Student history must remain self-only");
+    }
     assert.equal(await student.getByRole("link", { name: "Back to schedule", exact: true }).getAttribute("href"), `/student/schedule?term=${fixture.term}`);
     await responsive(student, "student-requests");
 
@@ -111,16 +128,17 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     let failOptions = true;
     await advisor.route("**/api/advisors", route => failOptions ? route.fulfill({ status: 503, contentType: "text/html", body: "Unavailable" }) : route.continue());
     await advisor.goto(`/advising/slot-changes?term=${fixture.term}`);
+    await advisor.getByRole("button", { name: /^Filters/ }).click();
     await advisor.getByRole("button", { name: "Retry Advisor options", exact: true }).waitFor();
     failOptions = false;
     await advisor.getByRole("button", { name: "Retry Advisor options", exact: true }).click();
-    await advisor.getByLabel("Search by student ID, student name or course code", { exact: true }).fill(fixture.losingStudent);
+    await advisor.getByLabel("Search requests", { exact: true }).fill(fixture.losingStudent);
     await advisor.getByRole("combobox", { name: "Request status", exact: true }).click();
     await advisor.getByRole("option", { name: "Pending", exact: true }).click();
     await advisor.getByLabel("Course code", { exact: true }).fill("CSEN 901");
     await advisor.getByRole("combobox", { name: "Advisor", exact: true }).click();
     await advisor.getByRole("option", { name: /Request Test Advisor/ }).click();
-    await advisor.getByRole("button", { name: "Apply filters", exact: true }).click();
+    await advisor.getByRole("button", { name: "Apply", exact: true }).click();
     let failDetails = true;
     await advisor.route("**/api/slot-change-requests/*", route => failDetails && route.request().method() === "GET"
       ? route.fulfill({ status: 503, contentType: "text/html", body: "Unavailable" }) : route.continue());
@@ -131,33 +149,56 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     await advisor.getByRole("combobox", { name: "Exact replacement meeting", exact: true }).click();
     await advisor.getByRole("option", { name: /REQUEST-L4/ }).click();
     await advisor.getByLabel("Response note (optional)", { exact: true }).fill("Browser-approved replacement");
+    await advisor.waitForTimeout(350);
     await responsive(advisor, "staff-comparison");
     await advisor.route("**/api/slot-change-requests/*", async route => {
       if (route.request().method() === "PATCH") await new Promise(resolve => setTimeout(resolve, 500));
       await route.continue();
     });
     await advisor.getByRole("button", { name: "Approve replacement", exact: true }).click();
-    assert.ok(await advisor.getByRole("button", { name: "Apply filters", exact: true }).isDisabled(), "Pending decisions must prevent switching results");
+    assert.ok(await advisor.getByRole("button", { name: "Back to results", exact: true }).isDisabled(), "Pending decisions must prevent switching results");
     await visible(advisor, "Slot-change request approved. The student's timetable has been updated.");
     await advisor.getByText("Approved replacement: REQUEST-L4", { exact: true }).first().waitFor();
     await advisor.getByRole("button", { name: "Back to results", exact: true }).click();
-    assert.equal(await advisor.getByLabel("Search by student ID, student name or course code", { exact: true }).inputValue(), fixture.losingStudent);
+    assert.equal(await advisor.getByLabel("Search requests", { exact: true }).inputValue(), fixture.losingStudent);
     await student.reload();
     await visible(student, "Approved replacement: REQUEST-L4");
     await student.goto(`/student/schedule?term=${fixture.term}`);
-    await student.getByRole("combobox", { name: "Assigned meeting", exact: true }).click();
-    assert.equal(await student.getByRole("button", { name: "Download schedule PDF", exact: true }).count(), 0, "Review-ready schedules cannot download a final PDF");
+    await student.getByRole("combobox", { name: "Meeting to change", exact: true }).click();
+    assert.equal(await student.getByRole("button", { name: "Download schedule as PDF", exact: true }).count(), 0, "Review-ready schedules cannot download a final PDF");
     assert.equal((await student.context().request.get(`/api/schedules/weekly/pdf?term=${fixture.term}`)).status(), 404);
     await student.getByRole("option", { name: /CSEN 901 · lecture/ }).click();
     await student.getByLabel("Preference note (optional)", { exact: true }).fill("Browser request then withdrawal");
+    await advisor.goto("/notifications");
+    const submissionResponse = student.waitForResponse(response => response.url().includes("/api/slot-change-requests") && response.request().method() === "POST");
     await student.getByRole("button", { name: "Submit slot-change request", exact: true }).click();
     await visible(student, "Request submitted. Your timetable stays unchanged until staff approval.");
+    const newRequestId = (await (await submissionResponse).json()).data.id;
+    const submittedNotice = advisor.locator("li").filter({ has: advisor.getByRole("heading", { name: "Slot-change request submitted", exact: true }) }).filter({ hasText: newRequestId });
+    await submittedNotice.waitFor({ timeout: 20000 });
+    await submittedNotice.getByRole("button", { name: "Mark as read: Slot-change request submitted", exact: true }).click();
+    await submittedNotice.getByRole("button", { name: "Mark as read: Slot-change request submitted", exact: true }).waitFor({ state: "hidden" });
+    assert.equal(await submittedNotice.getByText("Unread", { exact: true }).count(), 0);
     await student.goto(`/student/slot-changes?term=${fixture.term}`);
     await student.getByRole("button", { name: "Withdraw request", exact: true }).click();
     await student.locator("article").getByText("Withdrawn", { exact: true }).first().waitFor();
     await visible(student, "Your pending slot-change request was withdrawn.");
+    const withdrawnNotice = advisor.locator("li").filter({ has: advisor.getByRole("heading", { name: "Slot-change request withdrawn", exact: true }) }).filter({ hasText: newRequestId });
+    await withdrawnNotice.waitFor({ timeout: 20000 });
+    await submittedNotice.getByRole("button", { name: "Mark as read: Slot-change request submitted", exact: true }).waitFor({ state: "hidden" });
+    assert.equal(await submittedNotice.getByText("Unread", { exact: true }).count(), 0);
+    await responsive(advisor, "advisor-slot-notifications");
+    await withdrawnNotice.getByRole("link", { name: "View details: Slot-change request withdrawn", exact: true }).click();
+    await advisor.getByRole("heading", { name: "Slot-change requests", exact: true }).waitFor();
+    assert.equal(new URL(advisor.url()).searchParams.get("term"), fixture.term);
+    const advisorFeed = await advisor.context().request.get("/api/notifications?limit=50");
+    const advisorItems = (await advisorFeed.json()).data.items;
+    assert.equal(advisorItems.find((item: { title: string; message: string }) => item.title === "Slot-change request submitted" && item.message.includes(newRequestId))?.isRead, true);
+    assert.equal(advisorItems.filter((item: { title: string; message: string }) => item.title === "Slot-change request withdrawn" && item.message.includes(newRequestId)).length, 1);
+    const studentFeed = await student.context().request.get("/api/notifications?limit=50");
+    assert.ok(!(await studentFeed.json()).data.items.some((item: { message: string }) => item.message.includes(newRequestId)));
     await student.goto(`/student/schedule?term=${fixture.term}`);
-    await student.getByRole("combobox", { name: "Assigned meeting", exact: true }).click();
+    await student.getByRole("combobox", { name: "Meeting to change", exact: true }).click();
     await student.getByRole("option", { name: /CSEN 901 · tutorial/ }).click();
     await student.getByLabel("Preference note (optional)", { exact: true }).fill("Browser rejection case");
     await student.getByRole("button", { name: "Submit slot-change request", exact: true }).click();
@@ -172,9 +213,10 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     await coordinator.setViewportSize({ width: 1280, height: 900 });
     await coordinator.getByRole("button", { name: "View request details", exact: true }).first().waitFor();
     await responsive(coordinator, "coordinator-requests");
+    await coordinator.getByRole("button", { name: /^Filters/ }).click();
     await coordinator.getByRole("combobox", { name: "Request status", exact: true }).click();
     await coordinator.getByRole("option", { name: "Pending", exact: true }).click();
-    await coordinator.getByRole("button", { name: "Apply filters", exact: true }).click();
+    await coordinator.getByRole("button", { name: "Apply", exact: true }).click();
     await coordinator.getByRole("button", { name: "View request details", exact: true }).click();
     await coordinator.getByRole("combobox", { name: "Exact replacement meeting", exact: true }).waitFor();
     assert.ok(await coordinator.getByRole("button", { name: "Approve replacement", exact: true }).isDisabled());
@@ -182,7 +224,7 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     await coordinator.getByRole("button", { name: "Reject request", exact: true }).click();
     await visible(coordinator, "Slot-change request rejected. The student's timetable is unchanged.");
     await student.goto(`/student/slot-changes?term=${fixture.term}`);
-    await student.getByText("Response: Keep the assigned tutorial.", { exact: true }).waitFor();
+    await student.getByText("Keep the assigned tutorial.", { exact: true }).waitFor();
     assert.equal((await coordinator.context().request.get("/api/slot-change-requests")).status(), 200);
     assert.equal((await normal.context().request.get("/api/slot-change-requests")).status(), 403);
     assert.equal((await advisor.context().request.get(`/api/schedule-swaps?term=${fixture.term}`)).status(), 403);
@@ -191,11 +233,11 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     await fixture.setDeadlines(true);
     try {
       await normal.goto(`/student/schedule?term=${fixture.term}`);
-      await normal.getByText(/New swaps are closed; your history remains available/).waitFor();
+      await normal.getByText(/The deadline has passed, but your request history is still available below/).waitFor();
       assert.ok(await normal.getByRole("button", { name: "Submit swap request", exact: true }).isDisabled());
       assert.equal((await normal.context().request.post("/api/schedule-swaps", { data: { term: fixture.term, desiredGroups: [3] }, headers: { origin: base } })).status(), 409);
       await student.goto(`/student/schedule?term=${fixture.term}`);
-      await student.getByText(/New requests are closed; your history remains available/).waitFor();
+      await student.getByText(/The deadline has passed, but your request history remains available/).waitFor();
       assert.ok(await student.getByRole("button", { name: "Submit slot-change request", exact: true }).isDisabled());
       await responsive(student, "closed-advising-window");
     } finally { await fixture.setDeadlines(false); }
@@ -227,7 +269,7 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     await admin.getByRole("heading", { name: "Weekly timetable", exact: true }).waitFor();
     assert.equal(await admin.getByRole("button", { name: "Process schedule", exact: true }).count(), 0, "Shared schedule route also respects read-only access");
     await admin.goto("/admin/students");
-    await admin.getByRole("link", { name: /^Open student/ }).first().waitFor();
+    await admin.locator("tbody tr").first().waitFor();
     assert.equal(await admin.getByRole("button", { name: /^(Assign|Reassign) group$/ }).count(), 0, "Admin directory has no assignment actions");
     if (process.env.UI_UPGRADE_QA === "1") {
       const { verifyUiUpgradeBrowser } = await import("./uiUpgradeBrowser");

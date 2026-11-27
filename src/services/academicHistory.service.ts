@@ -18,15 +18,19 @@ import {
 } from "@/repositories/user.repository";
 import type {
   AcademicHistoryResponse,
+  CompletedCourseAttempt,
   CourseCatalogueRecord,
+  GpaBasis,
   CourseHistorySection,
   PreferencesResponse,
   RankedPreference,
+  FullTranscriptResponse,
   TranscriptResponse,
 } from "@/types/academicHistory.types";
 import type { UpdatePreferencesInput } from "@/validators/academicHistory.validator";
 import {
   buildCourseMap,
+  calculateCumulativeGpa,
   buildMandatoryCandidates,
   enrichCompletedCourse,
   enrichCourse,
@@ -47,12 +51,17 @@ function assertActor(actor: IUserDocument | null): asserts actor is IUserDocumen
   }
 }
 
-function authorizeRead(actor: IUserDocument, target: IUserDocument): void {
-  if (target.role !== "advisingStudent") {
+function authorizeRead(
+  actor: IUserDocument,
+  target: IUserDocument,
+  options: { allowNormalStudent?: boolean } = {}
+): void {
+  const isNormalTarget = options.allowNormalStudent && target.role === "normalStudent";
+  if (target.role !== "advisingStudent" && !isNormalTarget) {
     throw new AcademicNotFoundError("Advising student not found");
   }
 
-  if (actor.role === "advisingStudent") {
+  if (actor.role === "advisingStudent" || (options.allowNormalStudent && actor.role === "normalStudent")) {
     if (actor.studentId !== target.studentId) {
       throw new AcademicAuthorizationError(
         "You may access only your own academic information"
@@ -99,6 +108,17 @@ function requireStudentFields(target: IUserDocument) {
   };
 }
 
+/** Calculated GPA from grades when possible, otherwise the stored record value. */
+function resolveGpa(
+  attempts: CompletedCourseAttempt[],
+  courseMap: Map<string, CourseCatalogueRecord>,
+  stored: number | undefined
+): { gpa: number | null; gpaBasis: GpaBasis } {
+  const calculated = calculateCumulativeGpa(attempts, courseMap);
+  if (calculated) return { gpa: calculated.gpa, gpaBasis: { source: "grades", hours: calculated.hours, courses: calculated.courses } };
+  return { gpa: typeof stored === "number" ? stored : null, gpaBasis: { source: "record" } };
+}
+
 export class AcademicHistoryService {
   constructor(
     private readonly users: UserRepository = userRepository,
@@ -108,11 +128,15 @@ export class AcademicHistoryService {
       mandatoryCourseRemovalRepository
   ) {}
 
-  private async targetForRead(studentId: string, actor: IUserDocument | null) {
+  private async targetForRead(
+    studentId: string,
+    actor: IUserDocument | null,
+    options: { allowNormalStudent?: boolean } = {}
+  ) {
     assertActor(actor);
     const target = await this.users.findByStudentId(studentId);
     if (!target) throw new AcademicNotFoundError("Advising student not found");
-    authorizeRead(actor, target);
+    authorizeRead(actor, target, options);
     return { actor, target };
   }
 
@@ -126,7 +150,8 @@ export class AcademicHistoryService {
   ): Promise<AcademicHistoryResponse> {
     const { actor: authorizedActor, target } = await this.targetForRead(
       studentId,
-      actor
+      actor,
+      { allowNormalStudent: true }
     );
     const { studentId: id, major, gpa, currentSemester, record } =
       requireStudentFields(target);
@@ -156,7 +181,7 @@ export class AcademicHistoryService {
       authorizedActor.role === "advisor" ||
       authorizedActor.role === "coordinator";
     const allCodes = [
-      ...completedPage.map((attempt) => attempt.code),
+      ...record.completed.map((attempt) => attempt.code),
       ...currentPage,
       ...remainingPage,
       ...(mayViewMandatory ? record.failed : []),
@@ -185,7 +210,10 @@ export class AcademicHistoryService {
         studentId: id,
         fullName: target.fullName,
         major,
-        gpa,
+        ...(() => {
+          const resolved = resolveGpa(record.completed, courseMap, gpa);
+          return { gpa: resolved.gpa ?? gpa, gpaBasis: resolved.gpaBasis };
+        })(),
         completedHours: record.completedHours,
         currentSemester,
         advisor: advisor
@@ -223,7 +251,9 @@ export class AcademicHistoryService {
     requestedAcademicYear: string | undefined,
     actor: IUserDocument | null
   ): Promise<TranscriptResponse> {
-    const { target } = await this.targetForRead(studentId, actor);
+    const { target } = await this.targetForRead(studentId, actor, {
+      allowNormalStudent: true,
+    });
     const { studentId: id, major, record } = requireStudentFields(target);
     const attendedYears = [
       ...new Set(record.completed.map((attempt) => attempt.academicYear)),
@@ -236,18 +266,16 @@ export class AcademicHistoryService {
       );
     }
 
-    const attempts = record.completed.filter(
-      (attempt) => attempt.academicYear === academicYear
-    );
+    // All completed codes, not just this year's: the cumulative GPA needs every course's credit hours.
     const courseDocs = await this.courses.findByCodes(
-      attempts.map((attempt) => attempt.code)
+      record.completed.map((attempt) => attempt.code)
     );
     const courseMap = buildCourseMap(
       courseDocs.map((course) => course.toObject() as CourseCatalogueRecord)
     );
 
     return {
-      student: { studentId: id, fullName: target.fullName, major },
+      student: { studentId: id, fullName: target.fullName, major, ...resolveGpa(record.completed, courseMap, target.gpa) },
       academicYear,
       attendedYears,
       seasons: groupTranscriptBySeason(
@@ -258,13 +286,35 @@ export class AcademicHistoryService {
     };
   }
 
+  /** Every attended year in one response, newest year first. */
+  async getFullTranscript(studentId: string, actor: IUserDocument | null): Promise<FullTranscriptResponse> {
+    const { target } = await this.targetForRead(studentId, actor, { allowNormalStudent: true });
+    const { studentId: id, major, record } = requireStudentFields(target);
+    const attendedYears = [...new Set(record.completed.map((attempt) => attempt.academicYear))]
+      .sort((a, b) => b.localeCompare(a));
+    if (attendedYears.length === 0) throw new AcademicNotFoundError("No transcript exists for that academic year");
+    const courseDocs = await this.courses.findByCodes(record.completed.map((attempt) => attempt.code));
+    const courseMap = buildCourseMap(courseDocs.map((course) => course.toObject() as CourseCatalogueRecord));
+    return {
+      student: { studentId: id, fullName: target.fullName, major, ...resolveGpa(record.completed, courseMap, target.gpa) },
+      attendedYears,
+      years: attendedYears.map((academicYear) => ({
+        academicYear,
+        seasons: groupTranscriptBySeason(record.completed, academicYear, courseMap),
+      })),
+    };
+  }
+
   async getPreferences(
     studentId: string,
     actor: IUserDocument | null,
     requestedTermId?: string
   ): Promise<PreferencesResponse> {
     const { target } = await this.targetForRead(studentId, actor);
-    const { studentId: id } = requireStudentFields(target);
+    if (!target.studentId) {
+      throw new AcademicNotFoundError("Advising student not found");
+    }
+    const id = target.studentId;
     const preferences = target.preferences;
     const termId =
       requestedTermId ?? preferences?.term?.toString() ?? undefined;

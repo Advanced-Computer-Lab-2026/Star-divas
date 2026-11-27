@@ -6,7 +6,7 @@ export interface FilterChipProps
     selected: boolean;
 }
 
-/** Single-choice chip used for filters, tabs, and presets. */
+/** Apple Segmented Control item used for filters, tabs, and presets. */
 export default function FilterChip({
     selected,
     className,
@@ -18,13 +18,14 @@ export default function FilterChip({
         <button
             type={type}
             className={cx(
-                "inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border px-4 py-2 text-sm",
-                "cursor-pointer select-none transition-colors duration-[var(--motion-fast)]",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border",
-                "disabled:cursor-not-allowed disabled:text-border-strong",
+                "inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-3.5 py-2 text-sm",
+                "cursor-pointer select-none transition-[transform,background-color,color,box-shadow] duration-[var(--motion-fast)] ease-out",
+                "active:scale-[0.985] motion-reduce:active:scale-100",
+                "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring",
+                "disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
                 selected
-                    ? "border-border-strong bg-canvas font-medium text-ink"
-                    : "border-transparent bg-transparent text-muted active:bg-surface-strong",
+                    ? "bg-canvas font-semibold text-ink shadow-[var(--shadow-segment)]"
+                    : "bg-transparent font-medium text-muted hover:text-ink active:bg-surface-strong",
                 className
             )}
             {...restProps}
@@ -35,7 +36,7 @@ export default function FilterChip({
 }
 
 export interface ChipGroupProps extends React.HTMLAttributes<HTMLDivElement> {
-    /** Draws the soft rail; disable when the group already sits on a soft surface. */
+    /** Uses Apple segmented track fill (`bg-surface-strong`); `false` uses lighter track inside tinted wells. */
     framed?: boolean;
 }
 
@@ -43,8 +44,8 @@ export function ChipGroup({ framed = true, className, children, ...restProps }: 
     return (
         <div
             className={cx(
-                "flex flex-wrap gap-2",
-                framed && "rounded-md border border-hairline bg-surface-soft p-2",
+                "inline-flex max-w-full flex-wrap items-center gap-1 rounded-md p-1",
+                framed ? "bg-surface-strong" : "bg-surface-hover",
                 className
             )}
             {...restProps}

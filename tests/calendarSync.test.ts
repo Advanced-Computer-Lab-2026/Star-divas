@@ -283,7 +283,7 @@ test("HTTP: OAuth redirects check state, and mutations require the same origin",
     { headers: { cookie: `${CALENDAR_OAUTH_STATE_COOKIE}=${stateCookie.value}` } },
   ));
   const landing = new URL(callback.headers.get("location")!);
-  assert.equal(landing.pathname, "/student/schedule");
+  assert.equal(landing.pathname, "/profile");
   assert.equal(landing.searchParams.get("calendar"), "connected");
 
   const crossSite = await handlers.sync(new Request("http://localhost:3000/api/calendar/google/sync", {

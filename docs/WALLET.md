@@ -1,5 +1,11 @@
 # Own wallet — requirement 89
 
+Requirement 93 (10 November): gateway retry does not debit/credit wallet; failed/cancelled gateway financial records are not effective wallet movements. Late conflicting success is retained for review, never automatically credited or applied twice. Local replica-set/browser checks verified nonmutation; labelled shared diagnostic examples preserve EGP 1,800. See PROFILE-MILESTONE-2 for actual sandbox limitations.
+
+Requirement 92 (10 November): confirming next installment creates a deferred charge/active request without changing wallet balance or effective wallet history; its cancellation never credits wallet. Replica-set and production-browser tests verified this. Meeting preparation preserved EGP 1,800; the user performs confirmation, not setup. See [Milestone 2](PROFILE-MILESTONE-2.md).
+
+10 November writer update: requirement 91 initiates wallet payment from `/student/extra-hours`, with an atomic sufficient-funds debit, one linked payment/resulting balance and request activation. The wallet screen remains read-only; Paymob never debits it. Paid-slot attribution survives assignment/replacement and was tested through refund-to-wallet on an isolated replica set. This supersedes the historical reader-only handoff below for wallet/gateway writers. Shared-index provisioning/real Paymob round trip remain unrun; deferred confirmation remains requirement 92. See [Milestone 2](PROFILE-MILESTONE-2.md).
+
 Implemented 9 October 2026 as stage 3 of the Profile plan. **Advising Students** can select Wallet or open `/student/wallet`. Final unit, real-MongoDB, production HTTP and browser verification passed on 9 October 2026. See [the combined verification record](PROFILE-VERIFICATION.md) for exact results and the payment-writer handoff.
 
 ## Scope
@@ -143,3 +149,5 @@ One pre-existing malformed record (`6ac929750d0772256d4a3d8a`) contained the wal
 Local artifacts are under `C:\Users\mosho\Documents\Codex\2026-10-09\i-x20\outputs\`: `wallet-manual-test-guide.txt`, `wallet-test-backup.json`, and `wallet-test-verification.json`. The guarded one-off helper is `work\wallet-manual-fixtures.cjs` in that same Codex workspace. Its `verify` mode checks the records; `cleanup` transactionally restores the exact pre-fixture state (including the backed-up malformed record) and refuses if relevant state has changed. It reads the ignored repository `.env.local`; no credentials are saved in artifacts.
 
 Verified through the running wallet API: expected balances/movements/references/request ownership/timestamps, stable repeat reads, current balance independent of a paginated historical balance, cross-account cursor rejection, and Normal Student/Advisor/signed-out denials. The user can now perform the browser walkthrough with the account matrix above.
+
+Requirement 97 (10 Nov 2026): Wallet's Payment history link opens `/student/payments`, a separate own-student request-linked financial history that includes gateway outcomes and deferred charges alongside wallet payments/refunds. Wallet's existing balance and effective-movement query are unchanged. No sum of history pages is treated as a balance; unrelated opening wallet credits remain here. Existing wallet test/regression checks pass; exact four-record student-payment scenarios are documented in PROFILE-MILESTONE-2.

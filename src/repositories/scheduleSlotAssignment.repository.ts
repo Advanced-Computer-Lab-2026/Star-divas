@@ -102,6 +102,29 @@ export class ScheduleSlotAssignmentRepository {
 
     try {
       const updatedSchedule = await session.withTransaction(async () => {
+        // Courses requested as extra hours require a settled approved entitlement.
+        // Touch its request in this transaction so a concurrent refund cannot race slot assignment.
+        const requests = connection.connection.db!.collection("extra_hours_requests");
+        const related = await requests.find({ studentId: input.studentId, term: termObjectId,
+          "courses.code": input.courseCode, coordinatorDecision: { $ne: "withdrawn" } }, { session }).toArray();
+        let attributedSlots = input.newSlots;
+        if (related.length) {
+          const active = related.filter(request => request.coordinatorDecision === "approved" &&
+            ["paid", "deferredToNextInstallment"].includes(request.settlementStatus) && request.financialRecordId && !request.reversedAt && !request.paymentReconciliationRequired);
+          if (active.length !== 1) throw new SlotReservationConflictError("This extra-hours course requires a successfully settled approved request.");
+          const request = active[0];
+          const record = await connection.connection.db!.collection("financial_records").findOne({
+            _id: request.financialRecordId, studentId: input.studentId, extraHoursRequestId: request._id, term: termObjectId,
+            amount: request.totalCost, currency: "EGP",
+            ...(request.settlementStatus === "paid" ? { recordType: "payment", status: "paid", settlementOption: { $in: ["wallet", "gateway"] } } :
+              { recordType: "deferredCharge", status: "deferred", settlementOption: "installment" }),
+          }, { session });
+          if (!record) throw new SlotReservationConflictError("The extra-hours financial confirmation is unavailable.");
+          const locked = await requests.updateOne({ _id: request._id, settlementStatus: request.settlementStatus,
+            financialRecordId: request.financialRecordId, reversedAt: null }, { $inc: { entitlementRevision: 1 } }, { session });
+          if (locked.modifiedCount !== 1) throw new SlotReservationConflictError("The extra-hours entitlement changed. Refresh and try again.");
+          attributedSlots = input.newSlots.map(slot => ({ ...slot, extraHoursRequestId: String(request._id) }));
+        }
         // 1. Atomically reserve each slot's capacity
         for (const slot of input.newSlots) {
           const result = await CourseOffering.updateOne(
@@ -141,8 +164,8 @@ export class ScheduleSlotAssignmentRepository {
         }).session(session).exec();
 
         const combinedSlots = existingSchedule
-          ? [...existingSchedule.assignedSlots, ...input.newSlots]
-          : input.newSlots;
+          ? [...existingSchedule.assignedSlots, ...attributedSlots]
+          : attributedSlots;
 
         // Keep selected courses separate from their still-incomplete meeting slots.
         const distinctCourses = [
@@ -314,7 +337,9 @@ export class ScheduleSlotAssignmentRepository {
           );
         }
 
-        targetSchedule.set(`assignedSlots.${slotIndex}`, input.newSlot);
+        // Keep the funding entitlement when staff replace a meeting slot.
+        const fundingRequest = targetSchedule.assignedSlots[slotIndex].extraHoursRequestId;
+        targetSchedule.set(`assignedSlots.${slotIndex}`, { ...input.newSlot, extraHoursRequestId: fundingRequest ?? null });
         targetSchedule.status = "draft";
         await targetSchedule.save({ session });
 
@@ -443,6 +468,8 @@ export class ScheduleSlotAssignmentRepository {
     }
 
     const termObjectId = new Types.ObjectId(input.termId);
+    const { studentNotificationRepository } = await import("./studentNotification.repository");
+    await studentNotificationRepository.prepare();
     const session = await mongoose.startSession();
 
     try {
@@ -478,6 +505,8 @@ export class ScheduleSlotAssignmentRepository {
           { session }
         ).exec();
 
+        await studentNotificationRepository.publish({ studentId: input.studentId,
+          entityId: String(schedule._id), event: "scheduleReady", revision: schedule.version }, session);
         return schedule;
       });
 
@@ -558,6 +587,8 @@ export class ScheduleSlotAssignmentRepository {
     }
 
     const termObjectId = new Types.ObjectId(input.termId);
+    const { studentNotificationRepository } = await import("./studentNotification.repository");
+    await studentNotificationRepository.prepare();
     const session = await mongoose.startSession();
 
     try {
@@ -611,6 +642,8 @@ export class ScheduleSlotAssignmentRepository {
           occurredAt: new Date(),
         }, session);
 
+        await studentNotificationRepository.publish({ studentId: input.studentId,
+          entityId: String(schedule._id), event: "scheduleProcessed", revision: schedule.version }, session);
         return schedule;
       });
 
@@ -645,6 +678,8 @@ export class ScheduleSlotAssignmentRepository {
     }
 
     const termObjectId = new Types.ObjectId(input.termId);
+    const { studentNotificationRepository } = await import("./studentNotification.repository");
+    await studentNotificationRepository.prepare();
     const session = await mongoose.startSession();
 
     try {
@@ -695,6 +730,8 @@ export class ScheduleSlotAssignmentRepository {
           occurredAt: new Date(),
         }, session);
 
+        await studentNotificationRepository.publish({ studentId: input.studentId,
+          entityId: String(schedule._id), event: "scheduleReopened", revision: schedule.version }, session);
         return schedule;
       });
 

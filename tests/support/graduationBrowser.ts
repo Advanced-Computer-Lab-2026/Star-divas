@@ -286,6 +286,11 @@ export async function verifyGraduationBrowser(fixture: Fixture) {
     for (const [page, route, name] of [[advisor, "/advisor/students", "advisor-existing-directory"], [coordinator, "/coordinator/students", "coordinator-existing-directory"], [student, "/student/academic-history", "student-existing-history"]] as const) {
       await page.goto(route); await page.locator("main h1").waitFor(); await inspect(page, name);
     }
+    // Notification producers are exercised by the real submit/decision flows above.
+    for (const [page, heading] of [[coordinator, "Graduation plan submitted"], [student, "Graduation plan accepted"]] as const) {
+      await page.goto("/notifications"); await page.getByRole("heading", { name: heading, exact: true }).first().waitFor();
+      await inspect(page, "notifications-" + heading.replaceAll(" ", "-"));
+    }
     assert.deepEqual(errors, [], "No browser runtime errors.");
   } finally {
     await writeFile(path.join(screenshots, "results.json"), JSON.stringify(results, null, 2));

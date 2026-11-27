@@ -304,9 +304,7 @@ test("staff list renders search and all filter controls", () => {
   const markup = renderToStaticMarkup(createElement(ExtraHoursFinancialRecordList));
   assert.ok(markup.includes('label for="'));
   assert.ok(markup.includes("Search financial records"));
-  assert.ok(markup.includes("Student IDs match exactly"));
-  assert.ok(markup.includes("references match any part, ignoring case"));
-  for (const label of ["From date", "To date", "Settlement option", "Status", "Apply filters", "Export CSV", "Export PDF"]) {
+  for (const label of ["From date", "To date", "Settlement option", "Status", "Filters", ">Apply<", "Export CSV", "Export PDF"]) {
     assert.ok(markup.includes(label));
   }
 });

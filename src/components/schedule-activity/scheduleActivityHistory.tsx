@@ -6,6 +6,8 @@
  * global history pages and, with `studentId`, on a student's advising details.
  */
 import { useEffect, useState, type FormEvent } from "react";
+import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import { SCHEDULE_HISTORY_ACTIONS, SCHEDULE_HISTORY_ACTION_LABELS, type ScheduleHistoryAction } from "@/constants";
 import SectionHeading from "@/components/shared/sectionHeading";
 import Alert from "@/components/ui/alert";
@@ -124,8 +126,8 @@ export default function ScheduleActivityHistory({ studentId }: ScheduleActivityH
     setPage(1);
   }
 
-  function applyFilters(event: FormEvent) {
-    event.preventDefault();
+  function applyFilters(event?: FormEvent) {
+    event?.preventDefault();
     setFilters(filterInputs);
     setPage(1);
   }
@@ -162,7 +164,6 @@ export default function ScheduleActivityHistory({ studentId }: ScheduleActivityH
   }
 
   const hasFilters = Boolean(filters.action || filters.fromDate || filters.toDate);
-  const hasFilterInputs = Boolean(filterInputs.action || filterInputs.fromDate || filterInputs.toDate);
   const data = shown?.status === "ready" ? shown.page : null;
   const idPrefix = studentId ? `student-activity-${studentId}` : "schedule-activity";
 
@@ -171,60 +172,48 @@ export default function ScheduleActivityHistory({ studentId }: ScheduleActivityH
       id={`${idPrefix}-heading`}
       title="Schedule activity history"
       count={data?.total}
-      description="Processing and reopening actions on this student's advising schedule, recorded automatically, newest first."
     />}
-    <form onSubmit={submitSearch} className="flex flex-col items-end gap-3 sm:flex-row">
-      <TextField
+    <form onSubmit={submitSearch}>
+      <SearchField
         label="Search schedule activity"
         value={searchInput}
         onChange={(event) => setSearchInput(event.target.value)}
         placeholder={studentId ? "Staff name or GUC email" : "Student ID, staff name or GUC email"}
-        helperText={studentId
-          ? "Matches any part of the staff member's name or email, ignoring case."
-          : "Student IDs match from the start; staff names and emails match any part, ignoring case."}
         maxLength={100}
-        className="w-full"
+        action={<>
+          <FilterMenu columns={1} activeCount={Object.values(filters).filter(Boolean).length} onClear={clearFilters} onApply={() => applyFilters()}>
+            <DropDown
+              label="Action type"
+              value={filterInputs.action ?? ""}
+              onChange={(event) => {
+                const action = event.target.value;
+                setFilterInputs((value) => ({ ...value, action: isHistoryAction(action) ? action : undefined }));
+              }}
+            >
+              <option value="">All actions</option>
+              {SCHEDULE_HISTORY_ACTIONS.map((action) => <option key={action} value={action}>{SCHEDULE_HISTORY_ACTION_LABELS[action]}</option>)}
+            </DropDown>
+            <TextField
+              type="date"
+              label="From date"
+              value={filterInputs.fromDate ?? ""}
+              onChange={(event) => setFilterInputs((value) => ({ ...value, fromDate: event.target.value || undefined }))}
+              max={filterInputs.toDate}
+            />
+            <TextField
+              type="date"
+              label="To date"
+              value={filterInputs.toDate ?? ""}
+              onChange={(event) => setFilterInputs((value) => ({ ...value, toDate: event.target.value || undefined }))}
+              min={filterInputs.fromDate}
+            />
+          </FilterMenu>
+          <SecondaryButton type="submit" size="sm">Search</SecondaryButton>
+          {search && <SecondaryButton type="button" size="sm" onClick={clearSearch}>Clear</SecondaryButton>}
+        </>}
       />
-      <div className="flex w-full shrink-0 gap-2 sm:w-auto">
-        <SecondaryButton type="submit" size="sm">Search</SecondaryButton>
-        {search && <SecondaryButton type="button" size="sm" onClick={clearSearch}>Clear</SecondaryButton>}
-      </div>
     </form>
 
-    <form onSubmit={applyFilters} className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4">
-      <h3 className="text-title-md font-normal text-ink">Filter schedule activity</h3>
-      <div className="grid gap-4 md:grid-cols-3">
-        <DropDown
-          label="Action type"
-          value={filterInputs.action ?? ""}
-          onChange={(event) => {
-            const action = event.target.value;
-            setFilterInputs((value) => ({ ...value, action: isHistoryAction(action) ? action : undefined }));
-          }}
-        >
-          <option value="">All actions</option>
-          {SCHEDULE_HISTORY_ACTIONS.map((action) => <option key={action} value={action}>{SCHEDULE_HISTORY_ACTION_LABELS[action]}</option>)}
-        </DropDown>
-        <TextField
-          type="date"
-          label="From date"
-          value={filterInputs.fromDate ?? ""}
-          onChange={(event) => setFilterInputs((value) => ({ ...value, fromDate: event.target.value || undefined }))}
-          max={filterInputs.toDate}
-        />
-        <TextField
-          type="date"
-          label="To date"
-          value={filterInputs.toDate ?? ""}
-          onChange={(event) => setFilterInputs((value) => ({ ...value, toDate: event.target.value || undefined }))}
-          min={filterInputs.fromDate}
-        />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <SecondaryButton type="submit" size="sm">Apply filters</SecondaryButton>
-        {(hasFilters || hasFilterInputs) && <SecondaryButton type="button" size="sm" onClick={clearFilters}>Clear filters</SecondaryButton>}
-      </div>
-    </form>
 
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-muted" aria-live="polite">

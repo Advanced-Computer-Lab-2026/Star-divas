@@ -1,4 +1,5 @@
 import "server-only";
+import { studentNotificationRepository } from "./studentNotification.repository";
 import { Types, type ClientSession } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { Course } from "@/models/Course";
@@ -56,6 +57,7 @@ export class ExtraHoursFinancialReversalMongoRepository implements ExtraHoursFin
     const recordId = new Types.ObjectId(input.financialRecordId);
     const actorId = new Types.ObjectId(input.actorId);
     const requests = database.collection("extra_hours_requests");
+    if (!existingSession) await studentNotificationRepository.prepare();
     if (!existingSession) await FinancialReversalRequest.init();
     const session = existingSession ?? await connection.startSession();
 
@@ -301,6 +303,8 @@ export class ExtraHoursFinancialReversalMongoRepository implements ExtraHoursFin
           );
         }
 
+        await studentNotificationRepository.publish({ studentId: record.studentId, entityId: String(record._id),
+          event: paid ? "paymentRefunded" : "chargeCancelled" }, session);
         const resolver = await User.findById(actorId).select("fullName").session(session).lean().exec();
         await FinancialReversalRequest.updateMany({ financialRecordId: record._id, status: "pending" }, {
           $set: { status: "fulfilled", responseNote: input.reason, resolvedBy: actorId,

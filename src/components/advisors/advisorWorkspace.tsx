@@ -1,23 +1,45 @@
 "use client";
 
-import Link from "next/link";
+import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import { useEffect, useState } from "react";
 import { ADVISING_REASONS, MAJORS, SCHEDULE_STATUSES } from "@/constants";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
-import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
-import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
+import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
-import { TextField } from "@/components/ui/textField";
-import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
-import { getAdvisingScheduleHref } from "@/utils/schedule.utils";
-import { STUDENT_TYPE_LABELS } from "@/components/students/studentTypeLabels";
+import { humanizeLabel } from "@/utils/format.utils";
 import { AdvisorRequestError, advisorRequest, isRetryableRequestError } from "./advisorUi";
-import type { AdvisorActor, AdvisorSummary, AdvisorTerm, AdvisingStudentPage } from "@/types/advisor.types";
+import type { AdvisorActor, AdvisorSummary, AdvisorTerm, AdvisingStudentPage, AdvisingStudentSummary } from "@/types/advisor.types";
+import StudentDirectoryTable, { type StudentDirectoryRow } from "@/components/students/studentDirectoryTable";
+
+/** Shapes an advising-student row for the shared directory table used by Coordinators. */
+function toDirectoryRow(student: AdvisingStudentSummary): StudentDirectoryRow {
+  const advisor = student.assignedAdvisorId;
+  return {
+    studentId: student.studentId,
+    fullName: student.fullName,
+    email: student.email,
+    studentType: "advisingStudent",
+    major: student.major ?? null,
+    currentSemester: student.currentSemester ?? null,
+    assignedAdvisorId: advisor?._id ?? null,
+    assignedAdvisorName: advisor?.fullName ?? null,
+    assignedAdvisorEmail: advisor?.email ?? null,
+    assignedAdvisorRemoved: advisor?.inAdvisingSystem === false,
+    academicTerm: student.academicTerm ?? null,
+    scheduleStatus: student.scheduleStatus ?? null,
+    pendingRequestTypes: student.pendingRequestTypes,
+    workflowStatus: (student.workflowStatus ?? "notStarted") as StudentDirectoryRow["workflowStatus"],
+    blockingStep: student.blockingStep ?? null,
+    lastUpdatedAt: student.workflowUpdatedAt ?? null,
+    accountStatus: (student.accountStatus ?? "active") as StudentDirectoryRow["accountStatus"],
+  };
+}
 
 interface Options { actor: AdvisorActor; advisors: AdvisorSummary[]; terms: AdvisorTerm[]; emailConfigured: boolean; demoMode?: boolean }
 const initialFilters = { search: "", advisorId: "", major: "", advisingReason: "", term: "", scheduleStatus: "", pendingRequestType: "" };
@@ -85,20 +107,20 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
   }
 
   const canManage = coordinator && options?.actor.role === "coordinator";
+  const termLabels = new Set((directory?.students ?? []).filter(student => student.academicTerm).map(student => `${student.academicTerm!.season} ${student.academicTerm!.academicYear}`));
+  const sharedTermLabel = termLabels.size === 1 ? [...termLabels][0] : null;
   const advisorSearch = email.trim().toLowerCase();
   const matchingAdvisors = options?.advisors.filter(advisor =>
     !advisorSearch || advisor.email.toLowerCase().includes(advisorSearch) || advisor.fullName.toLowerCase().includes(advisorSearch)
   ) ?? [];
-  return <PageShell className="lg:max-w-none">
+  return <PageShell>
     <PageHeader
-      kicker={coordinator ? "Coordinator workspace" : "Advisor workspace"}
+      kicker={coordinator ? "Coordinator workspace" : undefined}
       title={coordinator ? "Manage advisors" : "Advising students"}
-      description={coordinator ? "Manage advisor membership. Assign or reassign advisors from student details in the Student directory." : "Find any advising student and review their academic and advising details."}
-      actions={coordinator ? <Link className={secondaryButtonClasses({ size: "md" })} href="/coordinator/students">Student directory</Link> : undefined}
       meta={options?.demoMode ? <p>Local demo using {options.actor.fullName} · {options.actor.email}</p> : undefined}
     />
 
-    <div className="space-y-section py-section">
+    <div className="space-y-section pb-section pt-6">
     {(options?.demoMode || error) && <div className="space-y-3">
       {options?.demoMode && <Alert tone="info">
         Local-only demo data: changes stay in this development server&apos;s memory, reset when it restarts, and never reach MongoDB or send email.
@@ -107,21 +129,19 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
     </div>}
 
     {coordinator && !denied && <section className="space-y-4" aria-labelledby="membership-heading">
-      <SectionHeading id="membership-heading" title="Add or remove an advisor"
-        description="Search by any part of an advisor's name or GUC email, then add or remove them beside the matching result. Previous advising activity stays preserved." />
-      <div className="rounded-md border border-hairline bg-surface-soft p-6">
+      <SectionHeading id="membership-heading" title="Add or remove an advisor" />
+      <div>
         <form onSubmit={event => event.preventDefault()}>
-          <TextField label="Search advisors" placeholder="Advisor name or GUC email" value={email} disabled={busy}
-            helperText="Matches appear as you type. Clear the search to see all advisors."
+          <SearchField label="Search advisors" placeholder="Advisor name or GUC email" value={email} disabled={busy}
             onChange={event => { setEmail(event.target.value); setActionError(""); setMessage(""); setMembershipFeedback(""); }} />
         </form>
         <div className="mt-4 space-y-3 empty:hidden">
           {actionError && <Alert tone="error">{actionError}</Alert>}
           {message && <Alert tone="success">{message}</Alert>}
         </div>
-        {canManage && <div className="mt-6 border-t border-hairline pt-6">
-          <h3 className="text-base font-medium text-ink">{advisorSearch ? "Matching advisors" : "Advisor directory"}</h3>
-          <div aria-live="polite" className="mt-3">
+        {canManage && <div className="mt-4">
+          <h3 className="sr-only">{advisorSearch ? "Matching advisors" : "Advisor directory"}</h3>
+          <div aria-live="polite" className="overflow-hidden rounded-lg border border-hairline bg-canvas px-5 shadow-[var(--shadow-card)]">
           {matchingAdvisors.length === 0 ? <EmptyState>No advisors match your search.</EmptyState> : <ul id="advisor-directory-list" className="divide-y divide-hairline">
             {matchingAdvisors.map(advisor => <li key={advisor._id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
               <div>
@@ -149,66 +169,53 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
     </section>}
 
     {!coordinator && !denied && <section className="space-y-4" aria-labelledby="students-heading">
-      <SectionHeading id="students-heading" title="All advising students" count={directory?.total}
-        description="All advising students, including those assigned to other advisors." />
-      <form onSubmit={event => event.preventDefault()} className="rounded-md border border-hairline bg-surface-soft p-4">
-        <TextField label="Search students" placeholder="Student ID, full name or GUC email" value={filters.search}
-          onChange={event => updateFilters({ ...filters, search: event.target.value })} />
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <DropDown searchable label="Advisor" pinnedValues={options?.actor.role === "advisor" ? ["", options.actor._id] : [""]} value={filters.advisorId} onChange={event => updateFilters({ ...filters, advisorId: event.target.value })}>
-            <option value="">All advisors</option>
-            {options?.actor.role === "advisor" && <option value={options.actor._id}>My assigned students</option>}
-            {options?.advisors.filter(advisor => advisor._id !== (options.actor.role === "advisor" ? options.actor._id : "")).map(advisor => <option key={advisor._id} value={advisor._id}>{`${advisor.fullName}${advisor.inAdvisingSystem ? "" : " (removed)"}`}</option>)}
-          </DropDown>
-          <DropDown searchable label="Major" value={filters.major} onChange={event => updateFilters({ ...filters, major: event.target.value })}>
-            <option value="">All majors</option>{MAJORS.map(major => <option key={major} value={major}>{major}</option>)}
-          </DropDown>
-          <DropDown searchable label="Advising reason" value={filters.advisingReason} onChange={event => updateFilters({ ...filters, advisingReason: event.target.value })}>
-            <option value="">All reasons</option>{ADVISING_REASONS.map(reason => <option key={reason} value={reason}>{humanizeLabel(reason)}</option>)}
-          </DropDown>
-          <DropDown searchable label="Academic term" value={filters.term} onChange={event => updateFilters({ ...filters, term: event.target.value, scheduleStatus: "", pendingRequestType: "" })}>
-            <option value="">Current academic term</option>{options?.terms.map(term => <option key={term._id} value={term._id}>{`${term.season} ${term.academicYear}`}</option>)}
-          </DropDown>
-          <DropDown searchable label="Schedule status" value={filters.scheduleStatus} helperText={filters.term ? undefined : "Uses the current academic term"} onChange={event => updateFilters({ ...filters, scheduleStatus: event.target.value })}>
-            <option value="">All schedule statuses</option>{SCHEDULE_STATUSES.map(status => <option key={status} value={status}>{humanizeLabel(status)}</option>)}
-          </DropDown>
-          <DropDown searchable label="Pending request" value={filters.pendingRequestType} helperText={filters.term ? undefined : "Uses the current academic term"} onChange={event => updateFilters({ ...filters, pendingRequestType: event.target.value })}>
-            <option value="">All request types</option><option value="slotChange">Slot change</option><option value="mandatoryCourseRemoval">Mandatory course removal</option><option value="extraHours">Extra credit hours</option><option value="exitExam">Exit exam</option><option value="graduationPlan">Graduation plan review</option>
-          </DropDown>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <SecondaryButton onClick={() => {
-            setFilters(initialFilters); setQuery(""); setPage(1); setLoading(true); setRefresh(value => value + 1);
-          }} disabled={Object.values(filters).every(value => value === "")}>Clear filters</SecondaryButton>
-        </div>
+      <h2 id="students-heading" className="sr-only">Advising students</h2>
+      <form onSubmit={event => event.preventDefault()}>
+        <SearchField aria-label="Search students" placeholder="Search by student ID, full name or GUC email" value={filters.search}
+          onChange={event => updateFilters({ ...filters, search: event.target.value })}
+          action={<FilterMenu
+            activeCount={Object.entries(filters).filter(([key, value]) => key !== "search" && value !== "").length}
+            onClear={() => updateFilters({ ...initialFilters, search: filters.search })}
+          >
+            <DropDown searchable label="Advisor" pinnedValues={options?.actor.role === "advisor" ? ["", options.actor._id] : [""]} value={filters.advisorId} onChange={event => updateFilters({ ...filters, advisorId: event.target.value })}>
+              <option value="">All advisors</option>
+              {options?.actor.role === "advisor" && <option value={options.actor._id}>My assigned students</option>}
+              {options?.advisors.filter(advisor => advisor._id !== (options.actor.role === "advisor" ? options.actor._id : "")).map(advisor => <option key={advisor._id} value={advisor._id}>{`${advisor.fullName}${advisor.inAdvisingSystem ? "" : " (removed)"}`}</option>)}
+            </DropDown>
+            <DropDown searchable label="Major" value={filters.major} onChange={event => updateFilters({ ...filters, major: event.target.value })}>
+              <option value="">All majors</option>{MAJORS.map(major => <option key={major} value={major}>{major}</option>)}
+            </DropDown>
+            <DropDown searchable label="Advising reason" value={filters.advisingReason} onChange={event => updateFilters({ ...filters, advisingReason: event.target.value })}>
+              <option value="">All reasons</option>{ADVISING_REASONS.map(reason => <option key={reason} value={reason}>{humanizeLabel(reason)}</option>)}
+            </DropDown>
+            <DropDown searchable label="Academic term" value={filters.term} onChange={event => updateFilters({ ...filters, term: event.target.value, scheduleStatus: "", pendingRequestType: "" })}>
+              <option value="">Current academic term</option>{options?.terms.map(term => <option key={term._id} value={term._id}>{`${term.season} ${term.academicYear}`}</option>)}
+            </DropDown>
+            <DropDown searchable label="Schedule status" value={filters.scheduleStatus} helperText={filters.term ? undefined : "Uses the current academic term"} onChange={event => updateFilters({ ...filters, scheduleStatus: event.target.value })}>
+              <option value="">All schedule statuses</option>{SCHEDULE_STATUSES.map(status => <option key={status} value={status}>{humanizeLabel(status)}</option>)}
+            </DropDown>
+            <DropDown searchable label="Pending request" value={filters.pendingRequestType} helperText={filters.term ? undefined : "Uses the current academic term"} onChange={event => updateFilters({ ...filters, pendingRequestType: event.target.value })}>
+              <option value="">All request types</option><option value="slotChange">Slot change</option><option value="mandatoryCourseRemoval">Mandatory course removal</option><option value="extraHours">Extra credit hours</option><option value="exitExam">Exit exam</option><option value="graduationPlan">Graduation plan review</option>
+            </DropDown>
+          </FilterMenu>} />
       </form>
+      {!loading && !error && directory ? <p className="flex items-baseline justify-end gap-2 text-sm text-muted">
+        <span className="font-[family-name:var(--font-display)] text-title-lg font-semibold tabular-nums text-ink">{directory.total}</span>
+        <span>{directory.total === 1 ? "student" : "students"}{sharedTermLabel ? ` · ${sharedTermLabel}` : ""}</span>
+      </p> : null}
       <div aria-live="polite" aria-busy={loading}>
         {loading && <Alert>Loading students…</Alert>}
         {!loading && !error && directory?.students.length === 0 && <EmptyState>No advising students match these filters.</EmptyState>}
-        {!loading && !error && !!directory?.students.length && <div className="overflow-x-auto rounded-md border border-hairline">
-          <table className="student-directory-table w-full border-collapse text-left text-sm"><caption className="sr-only">Advising student results</caption>
-            <thead className="bg-surface-soft text-muted"><tr>{["Student", "Type / major", "Semester", "Assigned advisor", "Academic term", "Schedule status", "Pending requests", "Workflow status", "Blocking step", "Last update", "Actions"].map(heading => <th scope="col" key={heading} className="whitespace-nowrap px-4 py-3 font-medium">{heading}</th>)}</tr></thead>
-            <tbody className="divide-y divide-hairline">{directory.students.map(student => <tr key={student._id} className="align-top">
-              <td className="px-4 py-3"><p className="whitespace-nowrap font-medium text-ink">{student.fullName}</p><p className="mt-1 whitespace-nowrap text-muted">{student.studentId}</p><p className="mt-1 whitespace-nowrap text-muted">{student.email}</p></td>
-              <td className="px-4 py-3"><p className="whitespace-nowrap text-body">{STUDENT_TYPE_LABELS.advisingStudent}</p><p className="mt-1 text-muted">{student.major || "Undeclared"}</p></td>
-              <td className="px-4 py-3 text-body">{student.currentSemester ?? "—"}</td>
-              <td className="px-4 py-3 text-body"><p className={student.assignedAdvisorId?.inAdvisingSystem === false ? "whitespace-nowrap text-error" : "whitespace-nowrap text-body"}>{student.assignedAdvisorId?.fullName || "Unassigned"}</p>{student.assignedAdvisorId && <p className={student.assignedAdvisorId.inAdvisingSystem === false ? "mt-1 whitespace-nowrap text-error" : "mt-1 whitespace-nowrap text-muted"}>{student.assignedAdvisorId.email}</p>}{student.assignedAdvisorId && !student.assignedAdvisorId.inAdvisingSystem && <div className="mt-2"><StatusBadge tone="error" className="whitespace-nowrap">Advisor removed</StatusBadge></div>}</td>
-              <td className="whitespace-nowrap px-4 py-3 text-body">{student.academicTerm ? `${student.academicTerm.season} ${student.academicTerm.academicYear}` : "No current term"}</td>
-              <td className="px-4 py-3">{student.scheduleStatus ? <WorkflowStatusBadge status={student.scheduleStatus} /> : <span className="whitespace-nowrap text-muted">No schedule</span>}</td>
-              <td className="min-w-48 px-4 py-3 text-body">{student.pendingRequestTypes?.length ? student.pendingRequestTypes.map(humanizeLabel).join(", ") : "None"}</td>
-              <td className="px-4 py-3"><WorkflowStatusBadge status={student.workflowStatus} /></td>
-              <td className="min-w-48 px-4 py-3 text-body">{student.blockingStep ?? "—"}</td>
-              <td className="whitespace-nowrap px-4 py-3 text-body">{student.workflowUpdatedAt ? formatCairoDateTime(student.workflowUpdatedAt) : "—"}</td>
-              <td className="px-4 py-3"><div className="flex flex-col items-start gap-2">
-                <Link className={secondaryButtonClasses({ size: "sm" })} href={`/${coordinator ? "coordinator" : "advisor"}/students/${encodeURIComponent(student.studentId)}${student.academicTerm ? `?term=${encodeURIComponent(student.academicTerm.id)}` : ""}`}>Open details<span className="sr-only"> for {student.fullName}</span></Link>
-                {student.scheduleStatus && student.academicTerm ? <Link
-                  className={secondaryButtonClasses({ size: "sm" })}
-                  href={getAdvisingScheduleHref(student.studentId, student.academicTerm.id)}
-                >View schedule<span className="sr-only"> for {student.fullName}</span></Link> : null}
-              </div></td>
-            </tr>)}</tbody>
-          </table>
-        </div>}
+        {!loading && !error && !!directory?.students.length && <StudentDirectoryTable
+          students={directory.students.map(toDirectoryRow)}
+          directoryBasePath={`/${coordinator ? "coordinator" : "advisor"}/students`}
+          workspace="advisor"
+          studentTypeFilter="advisingStudent"
+          sharedTermLabel={sharedTermLabel}
+          canManageAccounts={false}
+          onAssignGroup={() => undefined}
+          onToggleAccountStatus={() => undefined}
+        />}
       </div>
       {directory && directory.total > directory.pageSize && !error && <nav aria-label="Student pages" className="flex items-center justify-between gap-4 border-t border-hairline pt-4">
         <SecondaryButton disabled={page <= 1 || loading} onClick={() => { setLoading(true); setPage(page - 1); }}>Previous</SecondaryButton>

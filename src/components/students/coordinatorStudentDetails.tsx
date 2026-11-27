@@ -115,10 +115,8 @@ export function CoordinatorStudentDetails({
         kicker={`Student details · ${studentId}`}
         title={student?.fullName ?? "Student details"}
         description={student?.email}
+        back={{ href: directoryHref }}
         actions={<>
-          <Link href={directoryHref} className={secondaryButtonClasses({ size: "sm" })}>
-            Back to students
-          </Link>
           {student?.scheduleStatus && canViewSchedule ? (
             <Link href={scheduleHref} className={secondaryButtonClasses({ size: "sm" })}>
               View schedule

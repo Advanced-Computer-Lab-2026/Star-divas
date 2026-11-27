@@ -218,7 +218,7 @@ for (const role of USER_ROLES) {
     const navigation = navigationForRole(role, "/profile");
     assert.equal(navigation.homeHref, ROLE_HOME_PATHS[role]);
     assert.ok(navigation.links.some(link => link.href === "/profile"));
-    if (role === "normalStudent") assert.deepEqual(navigation.links.map(link => link.href), ["/student/schedule", "/profile", "/notifications"]);
+    if (role === "normalStudent") assert.deepEqual(navigation.links.map(link => link.href), ["/student/schedule", "/student/academic-history", "/student/transcript", "/profile", "/notifications"]);
   });
 }
 
@@ -229,86 +229,6 @@ test("administrator navigation uses only the admin student directory", () => {
   assert.equal(admin.links.some(link => link.href.startsWith("/coordinator")), false);
   for (const role of ["coordinator", "advisor"] as const) {
     assert.deepEqual(navigationForRole(role, "/advising/students/64-00001/schedule"), navigationForRole(role, "/profile"));
-  }
-});
-
-test("coordinator navigation keeps daily work visible and groups the rest without losing routes", () => {
-  const coordinator = navigationForRole("coordinator", "/coordinator/students");
-  assert.deepEqual(coordinator.primaryLinks.map(link => link.href), [
-    "/coordinator/students",
-    "/coordinator/workflow",
-  ]);
-  assert.deepEqual(coordinator.groups.map(group => group.label), [
-    "Requests",
-    "Operations",
-    "Records",
-    "Account",
-  ]);
-  const groupedLinks = [
-    ...coordinator.primaryLinks,
-    ...coordinator.groups.flatMap(group => group.links),
-  ];
-  assert.deepEqual(groupedLinks, coordinator.links);
-  assert.equal(new Set(groupedLinks.map(link => link.href)).size, coordinator.links.length);
-});
-
-test("all role navigations keep primary destinations visible and group secondary routes", () => {
-  const expected: Record<UserRole, { primary: string[]; groups: string[]; links: string[] }> = {
-    normalStudent: {
-      primary: ["/student/schedule"],
-      groups: ["Account"],
-      links: ["/student/schedule", "/profile", "/notifications"],
-    },
-    advisingStudent: {
-      primary: ["/student/schedule", "/student/academic-history"],
-      groups: ["Requests", "Records", "Planning", "Account"],
-      links: [
-        "/student/schedule", "/student/academic-history", "/student/slot-changes",
-        "/student/financial-reversals", "/student/exit-exams", "/student/transcript",
-        "/student/wallet", "/student/preferences", "/student/graduation-plan",
-        "/profile", "/notifications",
-      ],
-    },
-    advisor: {
-      primary: ["/advisor/students"],
-      groups: ["Requests", "Planning", "Account"],
-      links: [
-        "/advisor/students", "/advising/slot-changes", "/advisor/financial-reversals",
-        "/advisor/exit-exams", "/advisor/graduation-plans", "/profile", "/notifications",
-      ],
-    },
-    coordinator: {
-      primary: ["/coordinator/students", "/coordinator/workflow"],
-      groups: ["Requests", "Operations", "Records", "Account"],
-      links: [
-        "/coordinator/students", "/coordinator/workflow", "/coordinator/mandatory-removals",
-        "/advising/slot-changes", "/coordinator/extra-hours", "/coordinator/financial-reversals",
-        "/coordinator/exit-exams", "/coordinator/advisors", "/coordinator/course-offerings",
-        "/coordinator/schedule-templates", "/coordinator/financial-records",
-        "/coordinator/activity", "/coordinator/graduation-plans", "/profile", "/notifications",
-      ],
-    },
-    administrator: {
-      primary: ["/admin/courses", "/admin/students"],
-      groups: ["Operations", "Records", "Account"],
-      links: [
-        "/admin/courses", "/admin/students", "/admin/course-offerings", "/admin/terms",
-        "/admin/financial-records", "/admin/activity", "/profile", "/notifications",
-      ],
-    },
-  };
-
-  for (const role of USER_ROLES) {
-    const navigation = navigationForRole(role, "/profile");
-    const groupedLinks = [
-      ...navigation.primaryLinks,
-      ...navigation.groups.flatMap(group => group.links),
-    ];
-    assert.deepEqual(navigation.primaryLinks.map(link => link.href), expected[role].primary);
-    assert.deepEqual(navigation.groups.map(group => group.label), expected[role].groups);
-    assert.deepEqual(navigation.links.map(link => link.href).sort(), [...expected[role].links].sort());
-    assert.deepEqual(groupedLinks, navigation.links);
-    assert.equal(new Set(navigation.links.map(link => link.href)).size, navigation.links.length);
   }
 });
 

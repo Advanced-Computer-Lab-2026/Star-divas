@@ -13,13 +13,13 @@ export interface AlertProps {
 }
 
 const TONE_STYLES: Record<AlertTone, string> = {
-    error: "border-error-border bg-error-surface text-error",
-    success: "border-success-border bg-canvas text-success",
-    info: "border-info-border bg-canvas text-info",
-    neutral: "border-hairline bg-surface-soft text-muted",
+    error: "border-error-pill-border bg-error-surface text-error",
+    success: "border-success-pill-border bg-success-surface text-success",
+    info: "border-info-pill-border bg-info-surface text-info",
+    neutral: "border-hairline bg-canvas text-body shadow-[var(--shadow-card)]",
 };
 
-/** Block-level feedback: errors, confirmations, demo notices, and loading states. */
+/** Block-level Apple grouped feedback banner: errors, confirmations, notices, and loading states. */
 export default function Alert({
     tone = "neutral",
     title,
@@ -30,10 +30,10 @@ export default function Alert({
     return (
         <div
             role={role ?? (tone === "error" ? "alert" : "status")}
-            className={cx("rounded-md border p-4 text-sm", TONE_STYLES[tone], className)}
+            className={cx("rounded-lg border p-4 text-sm leading-[1.45]", TONE_STYLES[tone], className)}
         >
-            {title ? <p className="font-medium text-ink">{title}</p> : null}
-            {children ? <div className={title ? "mt-2" : undefined}>{children}</div> : null}
+            {title ? <p className="font-semibold text-ink">{title}</p> : null}
+            {children ? <div className={title ? "mt-1.5" : undefined}>{children}</div> : null}
         </div>
     );
 }

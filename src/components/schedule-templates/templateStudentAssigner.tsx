@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import SearchField from "@/components/ui/searchField";
 import type { ScheduleTemplateSummary } from "@/types/scheduleTemplate.types";
 import Alert from "@/components/ui/alert";
 import StatusBadge from "@/components/ui/statusBadge";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import EmptyState from "@/components/ui/emptyState";
 import DropDown from "@/components/ui/dropDown";
-import { TextField } from "@/components/ui/textField";
 
 interface StudentOption {
   studentId: string;
@@ -194,9 +194,8 @@ export default function TemplateStudentAssigner({
       ) : (
         <form onSubmit={handleAssign} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <TextField
+            <SearchField
               label="Search students"
-              type="search"
               placeholder="Name, ID (e.g. 64-1234), or email"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

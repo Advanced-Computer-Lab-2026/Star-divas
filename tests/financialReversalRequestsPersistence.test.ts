@@ -68,6 +68,7 @@ test("financial reversal requests: real transactions, notifications, authorizati
     assert.equal(decisions.filter(decision => decision.status === "fulfilled").length, 1);
     assert.equal((await FinancialReversalRequest.findById(pending._id).lean())?.status, "approved");
     assert.equal((await User.findById(student._id).lean())?.walletBalance, 400);
+    assert.equal(await Notification.countDocuments({ recipientId: student._id, eventKey: `student:paymentRefunded:${record._id}:1` }), 1);
     assert.equal(await FinancialRecord.countDocuments({ extraHoursRequestId: record.extraHoursRequestId, recordType: "refund" }), 1);
   });
 
