@@ -28,7 +28,7 @@ export default function GraduationStudentPicker({ initialSearch = "" }: { initia
   }, [search, page, retry]);
   function changePage(next: number) { setPage(next); setLoading(true); setError(""); }
   return <section id="choose-student" className="space-y-4" aria-labelledby="graduation-students-heading" aria-busy={loading}>
-    <SectionHeading id="graduation-students-heading" title="Choose a student" description="Select an advising student to open their plan or start a new one." />
+    <SectionHeading id="graduation-students-heading" title="Choose a student" />
     <SearchField label="Search students" placeholder="Student ID, name or GUC email" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setPage(1); setLoading(true); setError(""); }} />
     {error && <Alert tone="error"><p>{error}</p><SecondaryButton size="sm" className="mt-3" onClick={() => { setLoading(true); setError(""); setRetry(value => value + 1); }}>Retry student search</SecondaryButton></Alert>}
     {loading && <p className="text-sm text-muted" role="status">Loading students…</p>}

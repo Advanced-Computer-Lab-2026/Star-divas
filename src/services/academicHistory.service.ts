@@ -266,9 +266,7 @@ export class AcademicHistoryService {
       );
     }
 
-    const attempts = record.completed.filter(
-      (attempt) => attempt.academicYear === academicYear
-    );
+    // All completed codes, not just this year's: the cumulative GPA needs every course's credit hours.
     const courseDocs = await this.courses.findByCodes(
       record.completed.map((attempt) => attempt.code)
     );

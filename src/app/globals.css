@@ -345,11 +345,7 @@ main .overflow-x-auto { position: relative; }
   }
 }
 
-/* Account menu (app bar avatar) and sign-out confirmation: short Material-style entrances. */
-@keyframes account-menu-in {
-  from { opacity: 0; transform: scale(0.92) translateY(-4px); }
-  to { opacity: 1; transform: none; }
-}
+/* Account menu (app bar avatar) and sign-out confirmation: smooth Material-style open/close transitions. */
 @keyframes sign-out-dialog-in {
   from { opacity: 0; transform: scale(0.94) translateY(8px); }
   to { opacity: 1; transform: none; }
@@ -358,8 +354,25 @@ main .overflow-x-auto { position: relative; }
   from { opacity: 0; }
   to { opacity: 1; }
 }
-.account-menu:not([hidden]) {
-  animation: account-menu-in var(--motion-standard) var(--motion-ease);
+.account-menu {
+  opacity: 0;
+  transform: scale(0.94) translateY(-6px);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 150ms cubic-bezier(0.4, 0, 1, 1),
+    transform 150ms cubic-bezier(0.4, 0, 1, 1),
+    visibility 0ms linear 150ms;
+}
+.account-menu[data-open="true"] {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0ms linear 0ms;
 }
 .sign-out-dialog[open] {
   animation: sign-out-dialog-in var(--motion-slow) var(--motion-ease);
@@ -368,7 +381,11 @@ main .overflow-x-auto { position: relative; }
   animation: sign-out-backdrop-in var(--motion-slow) var(--motion-ease);
 }
 @media (prefers-reduced-motion: reduce) {
-  .account-menu:not([hidden]),
+  .account-menu,
+  .account-menu[data-open="true"] {
+    transition: none;
+    transform: none;
+  }
   .sign-out-dialog[open],
   .sign-out-dialog[open]::backdrop {
     animation: none;
@@ -386,6 +403,28 @@ main .overflow-x-auto { position: relative; }
 }
 @media (prefers-reduced-motion: reduce) {
   .unread-dot { animation: none; }
+}
+
+/* Loading skeletons: subtle purple-tinted shimmer using Material 3 surface tokens. */
+@keyframes skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--surface-container-high) 25%,
+    var(--surface-soft) 50%,
+    var(--surface-container-high) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+    background: var(--surface-container-high);
+  }
 }
 
 /* Navigation drawer (desktop): pushes the app bar and page right instead of covering them. */

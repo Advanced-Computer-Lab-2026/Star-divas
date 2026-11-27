@@ -39,7 +39,7 @@ function DrawerGroup({ label, links, expanded, onToggle, isCurrent, onNavigate }
     const id = `nav-group-${label.toLowerCase().replace(/\W+/g, "-")}`;
     const containsActive = links.some((link) => isCurrent(link.href));
     return (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col">
             <button
                 type="button"
                 aria-expanded={expanded}
@@ -51,10 +51,22 @@ function DrawerGroup({ label, links, expanded, onToggle, isCurrent, onNavigate }
                     {label}
                     {containsActive && !expanded ? <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" /> : null}
                 </span>
-                <svg aria-hidden="true" viewBox="0 0 24 24" className={cx("h-5 w-5 transition-transform duration-[var(--motion-fast)]", expanded && "rotate-180")} fill="currentColor"><path d="M7 10l5 5 5-5z" /></svg>
+                <svg aria-hidden="true" viewBox="0 0 24 24" className={cx("h-5 w-5 transition-transform duration-[var(--motion-standard)] ease-[var(--motion-ease)] motion-reduce:transition-none", expanded && "rotate-180")} fill="currentColor"><path d="M7 10l5 5 5-5z" /></svg>
             </button>
-            <div id={id} hidden={!expanded} className="flex flex-col gap-1">
-                {links.map((link) => <DrawerLink key={link.href} link={link} active={isCurrent(link.href)} onNavigate={onNavigate} nested />)}
+            <div
+                id={id}
+                aria-hidden={!expanded}
+                inert={!expanded}
+                className={cx(
+                    "grid transition-[grid-template-rows,opacity] duration-[var(--motion-standard)] ease-[var(--motion-ease)] motion-reduce:transition-none",
+                    expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                )}
+            >
+                <div className="overflow-hidden">
+                    <div className="flex flex-col gap-1 pt-1">
+                        {links.map((link) => <DrawerLink key={link.href} link={link} active={isCurrent(link.href)} onNavigate={onNavigate} nested />)}
+                    </div>
+                </div>
             </div>
         </div>
     );

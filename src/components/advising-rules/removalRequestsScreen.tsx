@@ -5,15 +5,24 @@ import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
 import Alert from "@/components/ui/alert";
+import { CreateSomethingButton } from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
-import StatusBadge from "@/components/ui/statusBadge";
+import StatusBadge, { type StatusBadgeTone } from "@/components/ui/statusBadge";
 import TextField from "@/components/ui/textField";
 import SearchField from "@/components/ui/searchField";
 import FilterMenu from "@/components/ui/filterMenu";
 import type { RemovalRequestRow } from "@/types/advisingRules.types";
+import { cx } from "@/utils/classNames";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
+
+function removalStatusTone(status: string): StatusBadgeTone {
+  if (status === "approved") return "success";
+  if (status === "rejected") return "error";
+  if (status === "pending") return "info";
+  return "neutral";
+}
 
 interface RemovalList {
   rows: RemovalRequestRow[];
@@ -134,49 +143,82 @@ export default function RemovalRequestsScreen() {
         {!list && !error ? <Alert>Loading removal requests…</Alert> : null}
         {list && list.rows.length === 0 ? <EmptyState>No removal requests match this search.</EmptyState> : null}
         {list && list.rows.length > 0 ? (
-          <div className="overflow-x-auto rounded-md border border-hairline">
+          <div className="overflow-x-auto rounded-xl border border-hairline bg-canvas shadow-[var(--shadow-card)]">
             <table className="w-full border-collapse text-left text-sm">
               <caption className="sr-only">Mandatory-course removal requests</caption>
-              <thead className="bg-surface-soft text-muted">
+              <thead className="bg-surface-soft text-caption uppercase tracking-[0.04em] text-muted">
                 <tr>{["Student", "Course", "Advisor", "Status", "Submitted", ""].map((label) => <th key={label || "action"} scope="col" className="px-4 py-3 font-medium">{label}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-hairline">
-                {list.rows.map((row) => (
-                  <tr key={row.id}>
-                    <td className="px-4 py-3 text-ink">{row.studentName}<span className="block text-muted">{row.studentId}</span></td>
-                    <td className="px-4 py-3 text-ink">{row.courseCode}<span className="block text-muted">{row.courseTitle}</span></td>
-                    <td className="px-4 py-3 text-body">{row.advisorName}<span className="block text-muted">{row.advisorEmail}</span></td>
-                    <td className="px-4 py-3"><StatusBadge>{humanizeLabel(row.status)}</StatusBadge></td>
-                    <td className="px-4 py-3 text-body">{formatCairoDateTime(row.submittedAt)}</td>
-                    <td className="px-4 py-3"><SecondaryButton size="sm" onClick={() => { setSelected(row); setNote(row.coordinatorNote ?? ""); setMessage(""); }}>View details</SecondaryButton></td>
-                  </tr>
-                ))}
+                {list.rows.map((row) => {
+                  const isSelected = selected?.id === row.id;
+                  return (
+                    <tr
+                      key={row.id}
+                      className={cx(
+                        "transition-colors duration-[var(--motion-fast)]",
+                        isSelected ? "bg-primary-container/35" : "hover:bg-surface-hover/60"
+                      )}
+                    >
+                      <td className="px-4 py-3 font-medium text-ink">{row.studentName}<span className="block text-caption font-normal tabular-nums text-muted">{row.studentId}</span></td>
+                      <td className="px-4 py-3 font-medium text-ink">{row.courseCode}<span className="block text-caption font-normal text-muted">{row.courseTitle}</span></td>
+                      <td className="px-4 py-3 text-body">{row.advisorName}<span className="block text-caption text-muted">{row.advisorEmail}</span></td>
+                      <td className="px-4 py-3"><StatusBadge dot tone={removalStatusTone(row.status)}>{humanizeLabel(row.status)}</StatusBadge></td>
+                      <td className="px-4 py-3 tabular-nums text-body">{formatCairoDateTime(row.submittedAt)}</td>
+                      <td className="px-4 py-3 text-right">
+                        <SecondaryButton size="sm" onClick={() => { setSelected(row); setNote(row.coordinatorNote ?? ""); setMessage(""); }}>
+                          {isSelected ? "Viewing" : "View details"}
+                        </SecondaryButton>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         ) : null}
 
         {selected ? (
-          <section className="space-y-4 rounded-md border border-hairline bg-canvas p-6" aria-labelledby="removal-details-heading">
-            <SectionHeading id="removal-details-heading" title={`${selected.courseCode} · ${selected.studentName}`} description={`${selected.termLabel} · ${selected.advisorName} · ${selected.advisorEmail}`} />
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <div><dt className="text-caption text-muted">Reason</dt><dd className="mt-1 text-sm text-ink">{humanizeLabel(selected.reason)}</dd></div>
-              <div><dt className="text-caption text-muted">Status</dt><dd className="mt-1 text-sm text-ink">{humanizeLabel(selected.status)}</dd></div>
+          <section className="space-y-4 rounded-xl border border-hairline bg-canvas p-6 shadow-[var(--shadow-card)]" aria-labelledby="removal-details-heading">
+            <SectionHeading
+              id="removal-details-heading"
+              title={`${selected.courseCode} · ${selected.studentName}`}
+              description={`${selected.termLabel} · ${selected.advisorName} · ${selected.advisorEmail}`}
+              actions={
+                <SecondaryButton size="sm" onClick={() => setSelected(null)}>
+                  Close
+                </SecondaryButton>
+              }
+            />
+            <dl className="grid gap-4 rounded-lg border border-hairline bg-surface-soft p-4 sm:grid-cols-2">
+              <div><dt className="text-caption text-muted">Reason</dt><dd className="mt-1 text-sm font-medium text-ink">{humanizeLabel(selected.reason)}</dd></div>
+              <div>
+                <dt className="text-caption text-muted">Status</dt>
+                <dd className="mt-1">
+                  <StatusBadge dot tone={removalStatusTone(selected.status)}>{humanizeLabel(selected.status)}</StatusBadge>
+                </dd>
+              </div>
               <div className="sm:col-span-2"><dt className="text-caption text-muted">Advisor explanation</dt><dd className="mt-1 text-sm text-ink">{selected.explanation}</dd></div>
             </dl>
             {selected.status === "pending" ? (
               <>
-                <label className="block text-sm text-ink">
+                <label className="block text-sm font-medium text-ink">
                   Response note
                   <textarea
                     value={note}
                     onChange={(event) => setNote(event.target.value)}
-                    className="mt-2 min-h-24 w-full rounded-sm border border-hairline bg-canvas px-4 py-3 text-sm text-ink"
+                    placeholder="Provide a response note for the Advisor (at least 3 characters)…"
+                    className="mt-2 min-h-24 w-full rounded-lg border border-hairline bg-canvas px-4 py-3 text-sm font-normal text-ink placeholder:text-muted focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
                   />
                 </label>
                 <div className="flex flex-wrap justify-end gap-2">
                   <SecondaryButton disabled={busy || note.trim().length < 3} onClick={() => void decide("rejected")}>Reject</SecondaryButton>
-                  <SecondaryButton disabled={busy || note.trim().length < 3} onClick={() => void decide("approved")}>Approve</SecondaryButton>
+                  <CreateSomethingButton
+                    showIcon={false}
+                    label={busy ? "Saving…" : "Approve"}
+                    disabled={busy || note.trim().length < 3}
+                    onClick={() => void decide("approved")}
+                  />
                 </div>
               </>
             ) : selected.coordinatorNote ? <Alert tone="info">Response note: {selected.coordinatorNote}</Alert> : null}

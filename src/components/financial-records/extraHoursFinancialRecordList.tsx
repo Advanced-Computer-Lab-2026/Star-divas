@@ -45,33 +45,37 @@ export function ExtraHoursFinancialRecordRow({
   record: ExtraHoursFinancialRecord;
   onSelect: () => void;
 }) {
-  return <tr className="align-top">
-    <td className="px-4 py-4">
-      <p className="font-medium text-ink">{record.student.fullName}</p>
-      <p className="mt-1 text-muted">{record.student.studentId}</p>
+  const shortId = (id: string) => (id.length > 10 ? `…${id.slice(-8)}` : id);
+  const [date, time] = formatCairoDateTime(record.createdAt).split(", ");
+  return <tr className="align-top transition-colors duration-[var(--motion-fast)] hover:bg-surface-hover">
+    <td className="px-3 py-3.5">
+      <p className="whitespace-nowrap font-semibold text-ink">{record.student.fullName}</p>
+      <p className="mt-0.5 text-caption text-muted">{record.student.studentId}</p>
+      <div className="mt-2 flex items-center gap-2 whitespace-nowrap text-caption text-muted">
+        <StatusBadge tone={statusTone(record.status)} dot>{humanizeLabel(record.status)}</StatusBadge>
+        <span>{humanizeLabel(record.settlementOption)}</span>
+      </div>
     </td>
-    <td className="px-4 py-4">
-      <p className="break-all font-medium text-ink">{record.request.id}</p>
-      <p className="mt-1 text-muted">{record.request.requestedHours} extra hours</p>
+    <td className="px-3 py-3.5">
+      <p className="whitespace-nowrap font-medium text-ink tabular-nums" title={record.request.id}>{shortId(record.request.id)}</p>
+      <p className="mt-0.5 whitespace-nowrap text-caption text-muted">{record.request.requestedHours} extra hours</p>
     </td>
-    <td className="whitespace-nowrap px-4 py-4 font-medium text-ink">{formatWalletAmount(record.amount)}</td>
-    <td className="px-4 py-4">{humanizeLabel(record.settlementOption)}</td>
-    <td className="max-w-56 break-all px-4 py-4">
-      <p className="font-medium text-ink">{record.referenceNumber}</p>
-      {record.installmentPeriod && <p className="mt-1 text-muted">{record.installmentPeriod}</p>}
-      <p className="mt-1 text-muted">{humanizeLabel(record.recordType)}</p>
+    <td className="whitespace-nowrap px-3 py-3.5 font-semibold text-ink tabular-nums">{formatWalletAmount(record.amount)}</td>
+    <td className="px-3 py-3.5">
+      <p className="max-w-48 truncate font-medium text-ink" title={record.referenceNumber}>{record.referenceNumber}</p>
+      <p className="mt-0.5 max-w-48 text-caption text-muted">{humanizeLabel(record.recordType)}{record.installmentPeriod ? ` · ${record.installmentPeriod}` : ""}</p>
     </td>
-    <td className="whitespace-nowrap px-4 py-4 text-body">
-      <time dateTime={record.createdAt}>{formatCairoDateTime(record.createdAt)}</time>
-      <span className="mt-1 block text-muted">Cairo time</span>
+    <td className="whitespace-nowrap px-3 py-3.5 text-body tabular-nums">
+      <time dateTime={record.createdAt} title={`${formatCairoDateTime(record.createdAt)} (Cairo time)`}>
+        <span className="block">{date}</span>
+        {time ? <span className="mt-0.5 block text-caption text-muted">{time}</span> : null}
+      </time>
     </td>
-    <td className="px-4 py-4">
-      <StatusBadge tone={statusTone(record.status)} dot>{humanizeLabel(record.status)}</StatusBadge>
-    </td>
-    <td className="px-4 py-4">
+    <td className="px-3 py-3.5 text-right">
       <SecondaryButton
         type="button"
         size="sm"
+        className="whitespace-nowrap"
         aria-label={`View details for financial record ${record.id}`}
         onClick={onSelect}
       >
@@ -311,18 +315,17 @@ export default function ExtraHoursFinancialRecordList({ canReverseDirectly = fal
             ? "Try changing the search or clearing one or more filters."
             : "Extra-hours payments and deferred charges linked to a request will appear here."}
         </EmptyState>
-        : <div className="overflow-x-auto rounded-md border border-hairline">
-          <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
-            <thead className="bg-surface-soft text-caption text-muted">
+        : <div role="region" aria-label="Extra-hours financial records" tabIndex={0} className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring">
+          <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+            <caption className="sr-only">Extra-hours financial records. Each student row shows its status and settlement option; dates are Cairo time.</caption>
+            <thead className="border-b border-hairline bg-surface-hover text-caption font-semibold text-muted">
               <tr>
-                <th scope="col" className="px-4 py-3">Student</th>
-                <th scope="col" className="px-4 py-3">Request</th>
-                <th scope="col" className="px-4 py-3">Amount</th>
-                <th scope="col" className="px-4 py-3">Settlement</th>
-                <th scope="col" className="px-4 py-3">Reference</th>
-                <th scope="col" className="px-4 py-3">Relevant date</th>
-                <th scope="col" className="px-4 py-3">Status</th>
-                <th scope="col" className="px-4 py-3">Details</th>
+                <th scope="col" className="px-3 py-3">Student</th>
+                <th scope="col" className="px-3 py-3">Request</th>
+                <th scope="col" className="px-3 py-3">Amount</th>
+                <th scope="col" className="px-3 py-3">Reference</th>
+                <th scope="col" className="px-3 py-3">Date</th>
+                <th scope="col" className="px-3 py-3"><span className="sr-only">Details</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">

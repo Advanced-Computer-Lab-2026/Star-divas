@@ -187,7 +187,7 @@ export default function StudentDirectoryTable({
 }: {
   students: StudentDirectoryRow[];
   directoryBasePath: string;
-  workspace: "coordinator" | "administrator";
+  workspace: "coordinator" | "administrator" | "advisor";
   studentTypeFilter?: "" | StudentType;
   sharedTermLabel?: string | null;
   canManageAccounts: boolean;
@@ -261,7 +261,7 @@ export default function StudentDirectoryTable({
             const hasAssignGroup =
               workspace === "coordinator" && student.studentType === "normalStudent";
             const hasViewSchedule =
-              workspace === "coordinator" &&
+              (workspace === "coordinator" || workspace === "advisor") &&
               student.studentType === "advisingStudent" &&
               Boolean(student.scheduleStatus && student.academicTerm);
             const hasAnyAction = hasAssignGroup || canManageAccounts || hasViewSchedule;
@@ -474,6 +474,81 @@ export default function StudentDirectoryTable({
             </tr>
             );
           })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const SKELETON_ROWS = [
+  { name: "w-40", meta: "w-36", sub: "w-44", badge: "w-32", step: "w-48", action: "w-32" },
+  { name: "w-48", meta: "w-32", sub: "w-36", badge: "w-28", step: "w-40", action: "w-28" },
+  { name: "w-36", meta: "w-40", sub: "w-40", badge: "w-36", step: "w-44", action: "w-32" },
+  { name: "w-44", meta: "w-32", sub: "w-32", badge: "w-24", step: "w-36", action: "w-28" },
+  { name: "w-40", meta: "w-36", sub: "w-44", badge: "w-32", step: "w-48", action: "w-32" },
+  { name: "w-36", meta: "w-28", sub: "w-36", badge: "w-28", step: "w-40", action: "w-28" },
+] as const;
+
+export function StudentDirectoryTableSkeleton({
+  studentTypeFilter = "",
+  canManageAccounts = false,
+  rows = SKELETON_ROWS.length,
+}: {
+  studentTypeFilter?: "" | StudentType;
+  canManageAccounts?: boolean;
+  rows?: number;
+}) {
+  const showTypeTag = studentTypeFilter === "";
+  const count = Math.max(1, Math.min(rows, SKELETON_ROWS.length));
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      aria-label="Loading students"
+      className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)]"
+    >
+      <span className="sr-only">Loading students…</span>
+      <table className="w-full table-auto border-collapse text-left text-sm" aria-hidden="true">
+        <thead className="border-b border-hairline bg-surface-hover text-caption font-semibold text-muted">
+          <tr>
+            <th scope="col" className={`whitespace-nowrap ${CELL}`}>Student</th>
+            <th scope="col" className={`whitespace-nowrap ${CELL}`}>Schedule &amp; workflow</th>
+            <th scope="col" className={`whitespace-nowrap ${CELL}`}>Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-hairline">
+          {SKELETON_ROWS.slice(0, count).map((row, index) => (
+            <tr key={index} className="align-top">
+              <td className={CELL}>
+                <div className={`skeleton-shimmer h-4 rounded-xs ${row.name}`} />
+                <div className="skeleton-shimmer mt-2 h-3 w-20 rounded-xs" />
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  {showTypeTag ? (
+                    <div className="skeleton-shimmer h-5 w-16 rounded-full" />
+                  ) : null}
+                  <div className={`skeleton-shimmer h-3.5 rounded-xs ${row.meta}`} />
+                </div>
+                <div className={`skeleton-shimmer mt-2 h-3 rounded-xs ${row.sub}`} />
+              </td>
+              <td className={CELL}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className={`skeleton-shimmer h-6 rounded-full ${row.badge}`} />
+                  <div className="skeleton-shimmer h-3.5 w-12 rounded-xs" />
+                </div>
+                <div className={`skeleton-shimmer mt-2 h-3.5 rounded-xs ${row.step}`} />
+              </td>
+              <td className={CELL}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className={`skeleton-shimmer h-11 rounded-sm ${row.action}`} />
+                  {canManageAccounts ? (
+                    <div className="skeleton-shimmer h-11 w-28 rounded-sm" />
+                  ) : null}
+                </div>
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

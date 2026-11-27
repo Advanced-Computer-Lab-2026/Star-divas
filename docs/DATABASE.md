@@ -1108,3 +1108,18 @@ Requirement 118 (27 November 2026). One document per Advising Student per regula
 | `probationWarning` | `null`, or set once on the later semester of the first consecutive probation pair in a run: `previousTerm`, `previousTermLabel`, `notifiedAt`, `emailStatus` (`pending`, `sending`, `sent`, `failed`, `notConfigured`), `emailClaimedAt`, `emailSentAt`, `emailMessageId`, `emailError`. Never cleared, even if a semester is later corrected. |
 
 The record, warning flag, in-app `academic` notification (event key `student:probationWarning:<recordId>`) and `users.academicStanding` change commit in one transaction. The email goes to the student's GUC email after commit, through an atomic `emailStatus` claim so concurrent saves send it once. A failed or not-configured email stays retryable: the Coordinator presses Retry email (re-saves the same standing).
+
+
+## Evaluation demo data (27 Nov 2026)
+
+`scripts/seed-evaluation-demo.ts` fills the gaps found when the shared database was checked against the course's evaluation checklist (Paymob excluded). It is add-only: ten demo advising students `99-96001`…`99-96010` (names start with "Demo", emails `demo.eval1…10@student.guc.edu.eg`, the usual development password) plus records tagged `fixtureTag: "evaluation-demo-v1"`. It never updates or deletes existing data, validates every document against the app's Mongoose models, refuses to run if any demo record already exists, and inserts everything in one transaction.
+
+What it adds: a submitted graduation plan (99-96001, Winter GPLN 702 → Spring GPLN 802) and a private draft (99-96002); two pending exit-exam requests (99-96003, 99-96010); two pending mandatory-removal requests (99-96004); two more pending extra-hours requests (99-96001 uses the graduating-within-one-year exception and has an empty Winter draft; 99-96008); an approved request awaiting payment with a sufficient EGP 5,000 wallet (99-96005, opening credit recorded); a wallet-paid request with a pending refund request (99-96006) and a deferred charge with a pending cancellation request (99-96007); gateway failed/paid history (99-96009); a published Winter 2026/2027 CSEN 1001 offering whose lecture group 1 has one seat, filled by 99-96008's draft (a real full slot with matching counts); and 11 schedule-activity entries across students, staff and dates.
+
+Run (dry run by default, writes nothing):
+`node --env-file=.env.local --import ./tests/support/serverOnly.mjs --import tsx scripts/seed-evaluation-demo.ts`
+Apply: add `EVALUATION_DEMO_CONFIRM=evaluation-demo` and `--apply`.
+
+27 November compatibility note: after the project moved to Mongoose 9.12, the seed's staff precondition uses the typed native `users` collection instead of `User.findOne(...).lean()`. This avoids ambiguous Mongoose projection overloads while preserving the same email, role and active-account query. TypeScript, scoped lint, the full default test suite and the production build pass. The seed was not applied during this repair.
+
+Verified on a throwaway local copy (prerequisites copied read-only from the shared database): integrity audit reports nothing for the demo records, and the real services accepted the submitted plan, approved/rejected both exit exams and removals, approved the refund (wallet back to 5,000) and cancellation, approved the graduating student's extra hours, let the advisor withdraw the other, and let 99-96005 choose Pay now and pay from the wallet (5,000 → 1,800). Not yet applied to the shared database.
