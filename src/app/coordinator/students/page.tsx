@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import SearchField from "@/components/ui/searchField";
 import FilterMenu from "@/components/ui/filterMenu";
 import Alert from "@/components/ui/alert";
@@ -13,6 +13,7 @@ import { workflowStatusLabel } from "@/components/shared/workflowStatusBadge";
 import AssignScheduleModal, { StudentToAssign } from "@/components/coordinator/assignScheduleModal";
 import { StudentAccountStatusDialog } from "@/components/students/studentAccountStatusDialog";
 import StudentDirectoryTable, {
+  StudentDirectoryTableSkeleton,
   type StudentDirectoryRow,
 } from "@/components/students/studentDirectoryTable";
 import {
@@ -107,10 +108,106 @@ function formatQueryString(filters: StudentFilterState) {
   return params.toString();
 }
 
-const STUDENT_TYPE_FILTER_OPTIONS = [
+const STUDENT_TYPE_OPTIONS = [
+  { value: "", label: "All students" },
   { value: "advisingStudent", label: "Advising" },
   { value: "normalStudent", label: "Normal" },
 ] as const;
+
+type StudentTypeOptionValue = (typeof STUDENT_TYPE_OPTIONS)[number]["value"];
+
+function StudentTypeSegmentedControl({
+  value,
+  onChange,
+}: {
+  value: StudentTypeOptionValue;
+  onChange: (next: StudentTypeOptionValue) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [indicator, setIndicator] = useState<{
+    left: number;
+    width: number;
+    animate: boolean;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const measure = (animate: boolean) => {
+      const activeButton = buttonRefs.current[value || "all"];
+      if (!activeButton) return;
+      const nextLeft = activeButton.offsetLeft;
+      const nextWidth = activeButton.offsetWidth;
+      setIndicator((prev) => {
+        if (prev && prev.left === nextLeft && prev.width === nextWidth) {
+          return prev;
+        }
+        return {
+          left: nextLeft,
+          width: nextWidth,
+          animate: animate && prev !== null,
+        };
+      });
+    };
+
+    measure(true);
+
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measure(false));
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [value]);
+
+  return (
+    <div
+      ref={containerRef}
+      role="group"
+      aria-label="Filter by student type"
+      className="relative inline-flex rounded-full bg-surface-container-high p-1"
+    >
+      {indicator ? (
+        <span
+          aria-hidden="true"
+          style={{
+            width: `${indicator.width}px`,
+            transform: `translate3d(${indicator.left}px, 0, 0)`,
+          }}
+          className={cx(
+            "pointer-events-none absolute inset-y-1 left-0 z-0 rounded-full bg-canvas shadow-[var(--shadow-segment)]",
+            indicator.animate
+              ? "transition-[transform,width] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              : "transition-none"
+          )}
+        />
+      ) : null}
+
+      {STUDENT_TYPE_OPTIONS.map((option) => {
+        const key = option.value || "all";
+        const selected = value === option.value;
+        return (
+          <button
+            key={key}
+            ref={(node) => {
+              buttonRefs.current[key] = node;
+            }}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(option.value)}
+            className={cx(
+              "relative z-10 min-h-10 cursor-pointer select-none rounded-full px-4 text-sm font-medium transition-colors duration-[var(--motion-standard)]",
+              "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring",
+              selected
+                ? cx("text-ink", !indicator && "bg-canvas shadow-[var(--shadow-segment)]")
+                : "text-muted hover:text-ink"
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 const PAGE_SIZE = 20;
 
@@ -481,34 +578,19 @@ export default function CoordinatorStudentsPage({
           </form>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-          <div
-            role="group"
-            aria-label="Filter by student type"
-            className="inline-flex rounded-full bg-surface-container-high p-1"
-          >
-            {([{ value: "", label: "All students" }, ...STUDENT_TYPE_FILTER_OPTIONS] as const).map((option) => {
-              const selected = filters.studentType === option.value;
-              return (
-                <button
-                  key={option.value || "all"}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setFilters((current) => ({ ...current, studentType: option.value }))}
-                  className={cx(
-                    "min-h-10 cursor-pointer select-none rounded-full px-4 text-sm font-medium transition-colors duration-[var(--motion-fast)]",
-                    "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring",
-                    selected
-                      ? "bg-canvas text-ink shadow-[var(--shadow-card)]"
-                      : "text-muted hover:text-ink"
-                  )}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
+          <StudentTypeSegmentedControl
+            value={filters.studentType}
+            onChange={(studentType) =>
+              setFilters((current) => ({ ...current, studentType }))
+            }
+          />
           <p className="flex items-baseline gap-2 text-sm text-muted" aria-live="polite">
-            {!loading && !error ? (
+            {loading ? (
+              <span
+                aria-hidden="true"
+                className="skeleton-shimmer inline-block h-5 w-36 rounded-full"
+              />
+            ) : !error ? (
               <>
                 <span className="font-[family-name:var(--font-display)] text-title-lg font-semibold tabular-nums text-ink">{students.length}</span>
                 <span>{students.length === 1 ? "student" : "students"}{sharedTermLabel ? ` · ${sharedTermLabel}` : ""}</span>
@@ -530,7 +612,10 @@ export default function CoordinatorStudentsPage({
               </div>
             </Alert>
           ) : loading ? (
-            <Alert>Loading students…</Alert>
+            <StudentDirectoryTableSkeleton
+              studentTypeFilter={filters.studentType}
+              canManageAccounts={canManageAccounts}
+            />
           ) : students.length === 0 ? (
             <EmptyState title="No matching students">
               No students match the current search and filters.

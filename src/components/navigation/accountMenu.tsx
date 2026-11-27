@@ -96,7 +96,9 @@ export default function AccountMenu({ viewer, isProfileCurrent }: AccountMenuPro
                 role="menu"
                 tabIndex={-1}
                 aria-label="Account"
-                hidden={!open}
+                aria-hidden={!open}
+                inert={!open}
+                data-open={open ? "true" : "false"}
                 onKeyDown={onMenuKeyDown}
                 className="account-menu absolute right-0 top-14 z-50 focus:outline-none w-[min(18rem,calc(100vw_-_1rem))] origin-top-right overflow-hidden rounded-2xl border border-hairline bg-canvas shadow-[var(--shadow-popover)]"
             >
