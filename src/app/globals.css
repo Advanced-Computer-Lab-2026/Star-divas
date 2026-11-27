@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  --nav-drawer-width: 300px;
   /* Material 3 purple theme (docs/DESIGN-TEMPLATE.md) — Surface ladder */
   --page-canvas: #fef7ff; /* systemGroupedBackground */
   --canvas: #ffffff; /* secondarySystemGroupedBackground */
@@ -83,6 +84,15 @@
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 1px rgba(0, 0, 0, 0.04);
   --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+
+  /* Named spacing tokens live in :root (not @theme) so --spacing-xs..-xl do not override Tailwind v4 max-w-xs..-xl container widths. */
+  --spacing-xxs: 4px;
+  --spacing-xs: 8px;
+  --spacing-sm: 12px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-xxl: 48px;
 }
 
 @theme {
@@ -90,10 +100,10 @@
   --font-display: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
   --text-display-md: 32px;
   --text-display-md--line-height: 1.25;
-  --text-display-md--letter-spacing: -0.02em;
+  --text-display-md--letter-spacing: -0.01em;
   --text-title-lg: 22px;
   --text-title-lg--line-height: 1.27;
-  --text-title-lg--letter-spacing: -0.01em;
+  --text-title-lg--letter-spacing: 0;
   --text-title-md: 16px;
   --text-title-md--line-height: 1.5;
   --text-title-md--letter-spacing: 0;
@@ -168,13 +178,6 @@
   --radius-lg: 12px;
   --radius-pill: 9999px;
 
-  --spacing-xxs: 4px;
-  --spacing-xs: 8px;
-  --spacing-sm: 12px;
-  --spacing-md: 16px;
-  --spacing-lg: 24px;
-  --spacing-xl: 32px;
-  --spacing-xxl: 48px;
   --spacing-section: 40px;
 }
 
@@ -208,10 +211,15 @@ input:-webkit-autofill:focus {
   transition: background-color 9999s ease-out 0s;
 }
 
-/* Title font (Plus Jakarta Sans) for every heading and title-size text; body stays Inter. */
-h1, h2, h3, h4,
-.text-display-md, .text-title-lg, .text-title-md {
+/* Title font (Plus Jakarta Sans) only for page and section titles (h1/h2, display-md, title-lg).
+   Everything else, including h3/h4 sub-headings, labels and values, stays Inter so a page never mixes fonts in its data. */
+h1, h2,
+.text-display-md, .text-title-lg {
   font-family: var(--font-display);
+  word-spacing: 0.04em;
+}
+h3, h4, .text-title-md {
+  font-family: var(--font-sans);
 }
 
 /* Functional Layer — Liquid Glass (strictly reserved for floating nav & dropdown menus) */
@@ -335,4 +343,60 @@ main .overflow-x-auto { position: relative; }
   .course-catalogue-row {
     transition: none;
   }
+}
+
+/* Account menu (app bar avatar) and sign-out confirmation: short Material-style entrances. */
+@keyframes account-menu-in {
+  from { opacity: 0; transform: scale(0.92) translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sign-out-dialog-in {
+  from { opacity: 0; transform: scale(0.94) translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sign-out-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.account-menu:not([hidden]) {
+  animation: account-menu-in var(--motion-standard) var(--motion-ease);
+}
+.sign-out-dialog[open] {
+  animation: sign-out-dialog-in var(--motion-slow) var(--motion-ease);
+}
+.sign-out-dialog[open]::backdrop {
+  animation: sign-out-backdrop-in var(--motion-slow) var(--motion-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-menu:not([hidden]),
+  .sign-out-dialog[open],
+  .sign-out-dialog[open]::backdrop {
+    animation: none;
+  }
+}
+
+/* Notifications: unread dot with a soft purple glow that gently breathes. */
+@keyframes unread-dot-glow {
+  0%, 100% { box-shadow: 0 0 0 3px var(--primary-container), 0 0 6px 1px color-mix(in srgb, var(--primary) 45%, transparent); }
+  50% { box-shadow: 0 0 0 5px var(--primary-container), 0 0 12px 3px color-mix(in srgb, var(--primary) 55%, transparent); }
+}
+.unread-dot {
+  box-shadow: 0 0 0 3px var(--primary-container), 0 0 6px 1px color-mix(in srgb, var(--primary) 45%, transparent);
+  animation: unread-dot-glow 2.4s var(--motion-ease) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .unread-dot { animation: none; }
+}
+
+/* Navigation drawer (desktop): pushes the app bar and page right instead of covering them. */
+@media (min-width: 1024px) {
+  body {
+    transition: padding-left var(--motion-slow) var(--motion-ease);
+  }
+  html[data-nav-open] body {
+    padding-left: var(--nav-drawer-width);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body { transition: none; }
 }

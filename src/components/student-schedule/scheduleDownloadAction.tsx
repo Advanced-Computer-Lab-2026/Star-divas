@@ -4,6 +4,15 @@ import { useState } from "react";
 import Alert from "@/components/ui/alert";
 import SecondaryButton from "@/components/ui/secondaryButton";
 
+/** Shared by the schedule and transcript download buttons so both look the same. */
+export function DownloadIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="mr-1.5 h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+    </svg>
+  );
+}
+
 interface ScheduleDownloadActionProps {
   studentId: string;
   academicYear: string;
@@ -53,9 +62,10 @@ export default function ScheduleDownloadAction({
   };
 
   return (
-    <div className="space-y-2">
-      <SecondaryButton size="sm" onClick={download} disabled={isDownloading}>
-        {isDownloading ? "Preparing PDF…" : "Download schedule PDF"}
+    <div className="flex flex-col items-end gap-2">
+      <SecondaryButton size="sm" className="whitespace-nowrap" onClick={download} disabled={isDownloading} aria-label="Download schedule as PDF">
+        <DownloadIcon />
+        {isDownloading ? "Preparing…" : "Download PDF"}
       </SecondaryButton>
       {error ? <Alert tone="error">{error}</Alert> : null}
     </div>

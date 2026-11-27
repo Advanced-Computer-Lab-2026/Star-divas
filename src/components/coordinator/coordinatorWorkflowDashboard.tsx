@@ -154,8 +154,8 @@ export default function CoordinatorWorkflowDashboard() {
                 <p
                   className={
                     metric.compact
-                      ? "mt-2 text-[20px] font-semibold leading-snug tracking-[-0.015em] text-ink tabular-nums"
-                      : "mt-2 text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink tabular-nums"
+                      ? "mt-2 text-[20px] font-semibold leading-snug text-ink tabular-nums"
+                      : "mt-2 text-[28px] font-semibold leading-tight text-ink tabular-nums"
                   }
                 >
                   {metric.value}
@@ -246,7 +246,7 @@ export default function CoordinatorWorkflowDashboard() {
                           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-hover px-5 py-3.5">
                             <h4
                               id={`group-${studentType}-${group.requestType}-${group.advisorId ?? "none"}`}
-                              className="text-title-md font-semibold tracking-[-0.011em] text-ink"
+                              className="text-title-md font-semibold text-ink"
                             >
                               {group.requestLabel}
                               <span className="mx-2 font-normal text-muted" aria-hidden="true">·</span>

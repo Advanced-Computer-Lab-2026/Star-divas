@@ -29,13 +29,10 @@ export async function GET(request: Request, context: RouteContext) {
     }
 
     const actor = await getAuthenticatedActor(request);
-    const transcript = await academicHistoryService.getTranscript(
-      params.data.studentId,
-      query.data.academicYear,
-      actor
-    );
-    const pdf = await createTranscriptPdf(transcript);
-    const safeYear = query.data.academicYear.replace("/", "-");
+    const pdf = query.data.academicYear === "all"
+      ? await createTranscriptPdf(await academicHistoryService.getFullTranscript(params.data.studentId, actor))
+      : await createTranscriptPdf(await academicHistoryService.getTranscript(params.data.studentId, query.data.academicYear, actor));
+    const safeYear = query.data.academicYear === "all" ? "all-years" : query.data.academicYear.replace("/", "-");
 
     return new Response(Buffer.from(pdf), {
       status: 200,

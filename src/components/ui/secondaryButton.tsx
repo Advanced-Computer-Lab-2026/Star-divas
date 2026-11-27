@@ -11,8 +11,8 @@ interface SecondaryButtonStyleOptions {
 }
 
 const SIZE_STYLES: Record<SecondaryButtonSize, string> = {
-    md: "min-h-11 rounded-md px-5 py-2.5 text-[15px] leading-none tracking-[-0.008em]",
-    sm: "min-h-11 rounded-md px-3.5 py-2 text-sm tracking-[-0.006em]",
+    md: "min-h-11 rounded-md px-5 py-2.5 text-[15px] leading-none",
+    sm: "min-h-11 rounded-md px-3.5 py-2 text-sm",
 };
 
 const TONE_STYLES: Record<SecondaryButtonTone, string> = {

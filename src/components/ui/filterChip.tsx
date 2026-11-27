@@ -18,7 +18,7 @@ export default function FilterChip({
         <button
             type={type}
             className={cx(
-                "inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-3.5 py-2 text-sm tracking-[-0.008em]",
+                "inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-3.5 py-2 text-sm",
                 "cursor-pointer select-none transition-[transform,background-color,color,box-shadow] duration-[var(--motion-fast)] ease-out",
                 "active:scale-[0.985] motion-reduce:active:scale-100",
                 "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring",

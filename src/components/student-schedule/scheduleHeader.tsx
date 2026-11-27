@@ -1,6 +1,7 @@
 /**
- * File overview: Presents the student, term, schedule status, and other summary
- * information at the top of the Student Schedule screen.
+ * File overview: Top of the Student Schedule screen. Students see the term, their
+ * name and ID; staff also see the schedule status and summary (students find the
+ * summary on their profile).
  */
 import type { ReactNode } from "react";
 import type { ScheduleStatus } from "@/constants";
@@ -8,8 +9,8 @@ import { formatSeason } from "@/utils/format.utils";
 import Alert from "@/components/ui/alert";
 import StatusBadge from "@/components/ui/statusBadge";
 import PageHeader from "@/components/shared/pageHeader";
-import type { WeeklySchedule } from "@/types/schedule.types";
 import ScheduleDownloadAction from "./scheduleDownloadAction";
+import type { WeeklySchedule } from "@/types/schedule.types";
 
 const statusLabels: Record<ScheduleStatus, string> = {
   draft: "Draft", readyForStudentReview: "Ready for student review", processed: "Processed", reopened: "Reopened",
@@ -27,54 +28,48 @@ export default function ScheduleHeader({ schedule, title, action }: ScheduleHead
       <PageHeader
         kicker={`${formatSeason(schedule.term.season)} · ${schedule.term.academicYear}`}
         title={title ?? (schedule.isStaffView ? "Student schedule" : "Weekly schedule")}
-        description={
+        description={`${schedule.student.fullName} · ${schedule.student.studentId}`}
+        actions={schedule.isStaffView ? (
           <>
-            {schedule.student.fullName}{" "}
-            <span className="text-muted tabular-nums">· {schedule.student.studentId}</span>
-          </>
-        }
-        meta={(
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-            {schedule.studyGroup !== null ? (
-              <p>
-                Study group{" "}
-                <span className="font-semibold text-ink tabular-nums">{schedule.studyGroup}</span>
-              </p>
-            ) : null}
-            <p>
-              Schedule version{" "}
-              <span className="font-semibold text-ink tabular-nums">{schedule.version}</span>
-            </p>
-            <p>
-              Days off{" "}
-              <span className="font-semibold text-ink">
-                {schedule.daysOff.length ? schedule.daysOff.join(", ") : "None"}
-              </span>
-            </p>
-          </div>
-        )}
-        actions={(
-          <>
-            {schedule.isStaffView || schedule.status === "processed" ? (
-              <StatusBadge tone={schedule.status === "processed" ? "success" : "info"} size="md" dot>
-                {statusLabels[schedule.status]}
-              </StatusBadge>
-            ) : null}
+            <StatusBadge
+              tone={schedule.status === "processed" ? "success" : schedule.status === "readyForStudentReview" ? "info" : "neutral"}
+              size="md"
+              dot
+            >
+              {statusLabels[schedule.status]}
+            </StatusBadge>
             {action}
-            {!schedule.isStaffView && schedule.status === "processed" ? (
-              <ScheduleDownloadAction
-                studentId={schedule.student.studentId}
-                academicYear={schedule.term.academicYear}
-                season={schedule.term.season}
-                termId={schedule.term.id}
-              />
-            ) : null}
           </>
-        )}
+        ) : schedule.status === "processed" ? (
+          <ScheduleDownloadAction
+            studentId={schedule.student.studentId}
+            academicYear={schedule.term.academicYear}
+            season={schedule.term.season}
+            termId={schedule.term.id}
+          />
+        ) : action}
       />
+      {schedule.isStaffView ? <dl className="grid overflow-hidden rounded-md border border-hairline bg-canvas sm:grid-cols-2 lg:grid-cols-3">
+        <div className="border-b border-hairline p-4 sm:border-r lg:border-b-0">
+          <dt className="text-caption text-muted">Study group</dt>
+          <dd className="mt-1 text-base font-medium text-ink tabular-nums">
+            {schedule.studyGroup ?? "Not assigned"}
+          </dd>
+        </div>
+        <div className="border-b border-hairline p-4 sm:border-b-0 sm:border-r">
+          <dt className="text-caption text-muted">Days off</dt>
+          <dd className="mt-1 text-base font-medium text-ink">
+            {schedule.daysOff.length ? schedule.daysOff.join(", ") : "None"}
+          </dd>
+        </div>
+        <div className="p-4">
+          <dt className="text-caption text-muted">Schedule version</dt>
+          <dd className="mt-1 text-base font-medium text-ink tabular-nums">{schedule.version}</dd>
+        </div>
+      </dl> : null}
       {schedule.status === "readyForStudentReview" ? (
         <Alert tone="info">
-          This completed schedule is ready for review. It is not final until it is processed.
+          Review this schedule now. It is complete, but it will not become final until staff process it. The PDF download becomes available after processing.
         </Alert>
       ) : schedule.status === "draft" || schedule.status === "reopened" ? (
         <Alert>

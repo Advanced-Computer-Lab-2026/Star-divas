@@ -134,7 +134,7 @@ export class MongoGraduationRepository implements GraduationRepository {
       conditions.push({ advisorId: { $in: advisors.map(advisor => advisor._id) } });
     }
     if (query.search) {
-      const literal = new RegExp(escapeRegex(query.search), "i");
+      const literal = new RegExp(escapeRegex(query.search ?? ""), "i");
       if (studentSearch) {
         const students = await User.find({ role: { $in: ["advisingStudent", "normalStudent"] }, $or: [{ fullName: literal }, { email: literal }] }).select("studentId").session(this.session).lean();
         const matches: Record<string, unknown>[] = [{ studentId: literal }, { studentId: { $in: students.map(student => student.studentId).filter(Boolean) } }];

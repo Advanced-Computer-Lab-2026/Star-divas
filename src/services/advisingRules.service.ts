@@ -13,6 +13,7 @@ import { termRepository, TermRepository } from "@/repositories/term.repository";
 import { userRepository, UserRepository } from "@/repositories/user.repository";
 import { isRemovedAdvisor, REMOVED_ADVISOR_MESSAGE } from "@/services/advisor.errors";
 import { AdvisingRulesError } from "@/services/advisingRules.errors";
+import { deriveStudentWorkflow } from "@/services/student-workflow";
 import type { AdvisingRulesIssue, AdvisingRulesView } from "@/types/advisingRules.types";
 import {
   bachelorEligibility,
@@ -29,6 +30,7 @@ import {
   withinProgression,
   type RulesCourse,
 } from "@/utils/advisingRules.utils";
+import { isDeadlinePassed } from "@/utils/termDates";
 import type { MandatoryRemovalReason } from "@/constants";
 
 const EDITABLE_STATUSES = new Set(["draft", "reopened"]);
@@ -59,6 +61,7 @@ export class AdvisingRulesService {
     const loaded = await this.load(studentId, actor, input.termId);
     this.assertEditor(loaded.actor);
     const term = this.requireTerm(loaded.term);
+    this.assertAdvisingOpen(term);
     const allowed = new Set(loaded.mandatory.map((course) => course.code));
     const unique = [...new Set(input.courseCodes)];
     const unknown = unique.filter((code) => !allowed.has(code));
@@ -83,6 +86,7 @@ export class AdvisingRulesService {
     const loaded = await this.load(studentId, actor, input.termId);
     this.assertEditor(loaded.actor);
     const term = this.requireTerm(loaded.term);
+    this.assertAdvisingOpen(term);
     if (!loaded.eligibility.eligible) {
       throw new AdvisingRulesError(loaded.eligibility.explanation, 422);
     }
@@ -129,6 +133,7 @@ export class AdvisingRulesService {
       throw new AdvisingRulesError("Only an Advisor can request removal of a mandatory course.", 403);
     }
     const term = this.requireTerm(loaded.term);
+    this.assertAdvisingOpen(term);
     const course = loaded.mandatory.find((item) => item.code === input.courseCode);
     if (!course) throw new AdvisingRulesError("That course is not on the mandatory list.", 422);
     const reasonError = removalReasonAllowed(input.reason, {
@@ -139,6 +144,7 @@ export class AdvisingRulesService {
     const document = await this.rules.findCourseDocument(course.code);
     if (!document) throw new AdvisingRulesError("That course is not in the catalogue.", 422);
 
+    await this.rules.prepareRemovalNotifications();
     const session = await mongoose.startSession();
     try {
       let created = false;
@@ -229,12 +235,16 @@ export class AdvisingRulesService {
     if (!record) throw new AdvisingRulesError("Student academic record is incomplete", 404);
     const terms = await this.rules.listTerms();
     const term = await this.pickTerm(terms, termId);
-    const [catalogue, schedule, pendingCodes, approvedCodes, offerings] = await Promise.all([
+    const [catalogue, schedule, pendingCodes, approvedCodes, offerings, appliedExtraHours, workflowEvents] = await Promise.all([
       this.rules.loadCatalogue(),
       term ? this.rules.findSchedule(studentId, term.id) : Promise.resolve(null),
       term ? this.rules.pendingRemovalCodes(studentId, term.id) : Promise.resolve([]),
       term ? mandatoryCourseRemovalRepository.findApprovedCourseCodes(studentId, term.id) : Promise.resolve([]),
       term ? this.rules.publishedOfferings(term.id) : Promise.resolve([]),
+      term ? this.rules.findAppliedExtraHours(studentId, term.id) : Promise.resolve(0),
+      term
+        ? this.rules.workflowEvents(studentId, term.id)
+        : Promise.resolve({ slotChangeRequests: [], approvalRequests: [], extraHoursRequests: [] }),
     ]);
     const completed = (record.completed ?? []).map((attempt) => attempt.code);
     const approved = new Set(approvedCodes);
@@ -270,6 +280,8 @@ export class AdvisingRulesService {
       eligibility,
       allowance,
       offerings,
+      appliedExtraHours,
+      workflowEvents,
     };
   }
 
@@ -327,12 +339,18 @@ export class AdvisingRulesService {
       allowanceHours === null ? null : Math.max(0, allowanceHours - mandatoryHours.hours);
     const hoursBlocked = remainingHours === 0;
     const pending = new Set(loaded.pendingCodes);
-    const workflowStatus = pending.size > 0
-      ? "pendingApproval"
-      : schedule?.status ?? "notStarted";
     const validation = this.validationIssues(loaded, schedule);
+    const workflowStatus = deriveStudentWorkflow({
+      studentType: "advisingStudent",
+      schedule: schedule ? { status: schedule.status, isValid: validation.isValid } : null,
+      slotChangeRequests: loaded.workflowEvents.slotChangeRequests,
+      approvalRequests: loaded.workflowEvents.approvalRequests,
+      extraHoursRequests: loaded.workflowEvents.extraHoursRequests,
+    }).status;
     const completed = new Set(loaded.record.completed);
-    const editable = this.canEditSchedule(loaded.actor, schedule);
+    const current = new Set(loaded.record.current);
+    const mandatorySet = new Set(loaded.mandatory.map((course) => course.code));
+    const editable = this.canEditSchedule(loaded.actor, schedule, loaded.term);
     return {
       student: {
         studentId: loaded.target.studentId ?? "",
@@ -343,8 +361,14 @@ export class AdvisingRulesService {
         completedHours: loaded.record.completedHours,
         advisingReason: loaded.target.advisingReason ?? null,
       },
-      term: loaded.term,
-      terms: loaded.terms,
+      term: loaded.term
+        ? { id: loaded.term.id, academicYear: loaded.term.academicYear, season: loaded.term.season }
+        : null,
+      terms: loaded.terms.map((term) => ({
+        id: term.id,
+        academicYear: term.academicYear,
+        season: term.season,
+      })),
       allowance: loaded.allowance,
       schedule: {
         id: schedule?.id ?? null,
@@ -372,7 +396,12 @@ export class AdvisingRulesService {
         .filter((course) => course.inclusion === "bachelorCompanion")
         .map((course) => this.courseRow(loaded.catalogue, course.courseCode)),
       companionChoices: loaded.catalogue
-        .filter((course) => companionKind(course) && !completed.has(course.code))
+        .filter((course) => {
+          if (!companionKind(course)) return false;
+          if (selected.get(course.code) === "bachelorCompanion") return true;
+          if (completed.has(course.code) || current.has(course.code) || mandatorySet.has(course.code)) return false;
+          return prerequisitesMet(course, completed);
+        })
         .map((course) => ({
           code: course.code,
           title: course.title,
@@ -451,7 +480,9 @@ export class AdvisingRulesService {
         issues.push({ code: "unpublished-offering", message: `${code} has no published offering in this term.` });
       }
       const assignedTypes = new Set(
-        schedule.assignedSlots.filter((slot) => slot.courseCode === code).map((slot) => slot.type)
+        schedule.assignedSlots
+          .filter((slot) => slot.courseCode === code)
+          .map((slot) => slot.type.toLowerCase())
       );
       for (const [hours, type] of [
         [course.lectureHours, "lecture"],
@@ -491,12 +522,20 @@ export class AdvisingRulesService {
       .map((course) => byCode.get(course.courseCode))
       .filter((course): course is RulesCourse => Boolean(course));
     const hours = sumCreditHours(counted);
-    if (loaded.allowance.hours !== null && hours.hours > loaded.allowance.hours) {
+    const effectiveLimit =
+      loaded.allowance.hours === null
+        ? null
+        : loaded.allowance.canIncrease
+          ? loaded.allowance.hours + loaded.appliedExtraHours
+          : loaded.allowance.hours;
+    if (effectiveLimit !== null && hours.hours > effectiveLimit) {
       issues.push({
         code: "credit-hours",
-        message: loaded.allowance.canIncrease
-          ? `Selected courses use ${hours.hours} hours, above the ${loaded.allowance.hours}-hour allowance, and no approved extra hours are recorded.`
-          : `Selected courses use ${hours.hours} hours. A probation allowance of ${loaded.allowance.hours} hours cannot be increased.`,
+        message: !loaded.allowance.canIncrease
+          ? `Selected courses use ${hours.hours} hours. A probation allowance of ${loaded.allowance.hours} hours cannot be increased.`
+          : loaded.appliedExtraHours > 0
+            ? `Selected courses use ${hours.hours} hours, above the ${effectiveLimit}-hour total (${loaded.allowance.hours}-hour allowance plus ${loaded.appliedExtraHours} approved extra hours).`
+            : `Selected courses use ${hours.hours} hours, above the ${loaded.allowance.hours}-hour allowance, and no approved extra hours are recorded.`,
       });
     }
     return { isValid: issues.length === 0, issues };
@@ -525,6 +564,9 @@ export class AdvisingRulesService {
       if (!companionKind(course)) {
         throw new AdvisingRulesError(`${code} is neither a core course nor one of the allowed humanities.`, 422);
       }
+      if (!prerequisitesMet(course, completedSet)) {
+        throw new AdvisingRulesError(`${code} has unmet prerequisites.`, 422);
+      }
       return course;
     });
     const cores = courses.filter((course) => companionKind(course) === "core");
@@ -541,10 +583,17 @@ export class AdvisingRulesService {
     }
   }
 
-  private canEditSchedule(actor: IUserDocument, schedule: RulesSchedule | null): boolean {
+  private canEditSchedule(actor: IUserDocument, schedule: RulesSchedule | null, term: RulesTerm | null): boolean {
     if (actor.role !== "advisor" && actor.role !== "coordinator") return false;
+    if (term?.advisingDeadline && isDeadlinePassed(term.advisingDeadline)) return false;
     if (!schedule) return true;
     return EDITABLE_STATUSES.has(schedule.status);
+  }
+
+  private assertAdvisingOpen(term: RulesTerm) {
+    if (term.advisingDeadline && isDeadlinePassed(term.advisingDeadline)) {
+      throw new AdvisingRulesError("The advising deadline has passed for this term.", 409);
+    }
   }
 
   private requireTerm(term: RulesTerm | null): RulesTerm {
@@ -581,6 +630,13 @@ export class AdvisingRulesService {
           throw new AdvisingRulesError("This schedule is no longer an open draft.", 409);
         }
         const next = change(base);
+        const keptSlotKeys = new Set(next.assignedSlots.map((slot) => `${slot.courseCode}:${slot.slotId}`));
+        const releasedSlots = base.assignedSlots.filter(
+          (slot) => !keptSlotKeys.has(`${slot.courseCode}:${slot.slotId}`)
+        );
+        if (releasedSlots.length > 0) {
+          await this.rules.releaseSlots(term.id, releasedSlots, session);
+        }
         const draftLoaded = { ...loaded, schedule: next };
         const validation = this.validationIssues(draftLoaded, next);
         const byCode = new Map(loaded.catalogue.map((course) => [course.code, course]));

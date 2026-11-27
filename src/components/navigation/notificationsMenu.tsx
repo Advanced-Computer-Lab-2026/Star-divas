@@ -9,6 +9,8 @@ import Link from "next/link";
 import { cx } from "@/utils/classNames";
 
 const POLL_MS = 60_000;
+/** Window event (detail: unread count) the Notifications page fires after loading or marking read. */
+export const NOTIFICATIONS_UNREAD_EVENT = "notifications:unread";
 
 export default function NotificationsMenu({ pathname }: { pathname: string }) {
     const [unread, setUnread] = useState(0);
@@ -22,9 +24,14 @@ export default function NotificationsMenu({ pathname }: { pathname: string }) {
             const body = response?.ok ? await response.json().catch(() => null) : null;
             if (!cancelled && typeof body?.data?.unreadCount === "number") setUnread(body.data.unreadCount);
         };
+        const onUnread = (event: Event) => {
+            const count = (event as CustomEvent<number>).detail;
+            if (typeof count === "number") setUnread(count);
+        };
         void refreshCount();
         const timer = setInterval(refreshCount, POLL_MS);
-        return () => { cancelled = true; clearInterval(timer); };
+        window.addEventListener(NOTIFICATIONS_UNREAD_EVENT, onUnread);
+        return () => { cancelled = true; clearInterval(timer); window.removeEventListener(NOTIFICATIONS_UNREAD_EVENT, onUnread); };
     }, [pathname]);
 
     return (

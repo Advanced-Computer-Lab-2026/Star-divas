@@ -1,6 +1,5 @@
 import Link from "next/link";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
-import StatusBadge from "@/components/ui/statusBadge";
 import { formatCairoDateTime } from "@/utils/format.utils";
 import { NOTIFICATION_CATEGORY_LABELS } from "@/constants";
 import type { NotificationItem } from "@/types/notification.types";
@@ -16,14 +15,15 @@ export default function NotificationList({ items, pendingId, onMarkRead }: {
     {items.map(item => {
       const actionUrl = safeNotificationActionUrl(item.actionUrl);
       return <li key={item.id} className="space-y-4 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <span className="text-sm text-muted">{NOTIFICATION_CATEGORY_LABELS[item.category]}</span>
-          <StatusBadge tone={item.isRead ? "neutral" : "info"} dot={!item.isRead}>
-            {item.isRead ? "Read" : "Unread"}
-          </StatusBadge>
+          {/* A softly glowing purple dot on the right marks unread items; read items show nothing. */}
+          {!item.isRead && <span className="unread-dot mr-1 h-2.5 w-2.5 shrink-0 rounded-full bg-primary">
+            <span className="sr-only">Unread</span>
+          </span>}
         </div>
         <div className="space-y-2">
-          <h3 className="break-words text-title-md font-normal text-ink">{item.title}</h3>
+          <h3 className={`break-words text-title-md text-ink ${item.isRead ? "font-normal" : "font-semibold"}`}>{item.title}</h3>
           <p className="whitespace-pre-wrap break-words text-sm text-body">{item.message}</p>
           <time dateTime={item.createdAt} className="block text-sm text-muted">
             {formatCairoDateTime(item.createdAt)} · Cairo time

@@ -336,7 +336,7 @@ export default function DropDown({
                     id={`${dropdownId}-label`}
                     htmlFor={`${dropdownId}-trigger`}
                     onClick={() => triggerRef.current?.focus()}
-                    className="mb-1.5 text-sm font-medium tracking-[-0.008em] text-ink select-none cursor-pointer"
+                    className="mb-1.5 text-sm font-medium text-ink select-none cursor-pointer"
                 >
                     {label}
                 </label>
@@ -366,7 +366,7 @@ export default function DropDown({
                 className={`
           w-full h-11 px-3.5
           flex items-center justify-between
-          text-sm text-left tracking-[-0.008em]
+          text-sm text-left
           rounded-md border cursor-pointer
           transition-[background-color,border-color,box-shadow] duration-[var(--motion-fast)] ease-[var(--motion-ease)]
           hover:bg-surface-soft/75 focus:outline-none
@@ -469,7 +469,7 @@ export default function DropDown({
                                         onClick={() => selectOption(opt)}
                                         className={`
                     relative flex items-center justify-between
-                    min-h-11 rounded-sm px-3 py-2 text-sm tracking-[-0.008em]
+                    min-h-11 rounded-sm px-3 py-2 text-sm
                     cursor-pointer select-none
                     transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)]
                     ${

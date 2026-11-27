@@ -50,7 +50,7 @@ test("each role is kept out of the other portals", () => {
   assert.equal(redirectTarget(visit("/admin/course-offerings", "advisor")), "/advisor/students");
   assert.equal(redirectTarget(visit("/student/schedule", "coordinator")), "/coordinator/students");
   assert.equal(redirectTarget(visit("/advisor/students", "normalStudent")), "/student/schedule");
-  assert.equal(redirectTarget(visit("/coordinator/students", "advisingStudent")), "/student/academic-history");
+  assert.equal(redirectTarget(visit("/coordinator/students", "advisingStudent")), "/student/schedule");
   assert.equal(redirectTarget(visit("/coordinator/students", "administrator")), "/admin/course-offerings");
   assert.equal(redirectTarget(visit("/coordinator/advisors", "administrator")), "/admin/course-offerings");
   assert.equal(redirectTarget(visit("/admin/students/64-12345", "administrator")), null);

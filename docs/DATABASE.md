@@ -564,6 +564,19 @@ Implementation (10 Nov 2026): Advisors submit from the student rules page. Coord
 
 ## extra_hours_requests
 
+Requirement 95 history reader: own active Advising Student or active Advisor/Coordinator reads existing request decisions, notes, timestamps and settlement/reversal fields through narrow projections; financial outcomes are separately scoped by both studentId and extraHoursRequestId. No new fields, collections, backfill or read-side writes. Stable descending date/_id paging; recommended all-decision list index { studentId: 1, submittedAt: -1, _id: -1 } complements the approval/decision-filtered index; FinancialRecord request/createdAt/_id index supports outcome paging. Index provisioning remains explicit. Prior overwritten decisions/intention changes without audit evidence are not reconstructed. See PROFILE-MILESTONE-2 for contracts and verification.
+
+Requirement 93 adds optional `paymentReconciliationRequired` (boolean) / `paymentReconciliationAt` (Date), set on late/conflicting verified gateway success. Such requests cannot start payment, retry, choice/deferral or new extra-course assignment until reviewed. Retry atomically replaces gatewayAttemptId with a new linked attempt, increments paymentChoiceVersion and returns a verified failed/cancelled request to awaitingPaymentChoice; it does not activate hours/debit wallet. Own DTO now exposes gatewayAttemptId and the review flag only, not provider secrets.
+
+Manual-test fixture (10 November 2026, user-requested shared setup): tagged request `5df78f35fe8b9d4f754e24d3` (`fixtureTag: omar-manual-88-90-91-20261110`) is a separate synthetic approved DMET 706 request for student `64-10001`: four hours × EGP 800 = EGP 3,200. Existing pending request and EGP 5,000 balance were unchanged. No financial record was created. Declared payment-attempt/reference indexes were explicitly provisioned. Helper `scripts/seed-profile-payment-manual-test.mjs` is guarded/idempotent and refuses cleanup after use. See PROFILE-MILESTONE-2 for exact manual steps and verification.
+
+Requirement 91: optional `gatewayAttemptId` (ObjectId ref `extra_hours_payment_attempts`), `activatedAt` (successful settlement Date), `entitlementRevision` (assignment/refund conflict counter). Payment links the financial record, sets paid/method and increments paymentChoiceVersion atomically. Current status and matching record determine entitlement, not activation timestamp alone. Checkout claim prevents alternative settlement/choice. No implicit index creation. See [Milestone 2](PROFILE-MILESTONE-2.md).
+
+Requirement 90 choice fields (10 November 2026): optional `paymentChoice` = `payNow|nextInstallment|null`, optional `paymentChoiceVersion` = nonnegative integer, optional `paymentChoiceUpdatedAt` = Date. Historical missing fields read as null/0 without migration. `PATCH /api/extra-hours/[id]/choice` atomically sets intention/timestamps and increments the matching version only for the owning approved `awaitingPaymentChoice` request with no financial record, settlement option or reversal. A saved intention is not `settlementOption` and does not change financial status or activate entitlement. Requirements 91/92 must revalidate the authoritative request in their financial transaction and transition the financial outcome only after actual payment/deferred confirmation. Existing staff readers/refunds retain their contracts. No new collection or shared migration.
+
+Requirement 88 reader (10 November 2026): `GET /api/extra-hours/me` reads only the session owner's approved requests using this existing collection. It projects itemized stored approval prices and uses descending `{ submittedAt: -1, _id: -1 }` pagination. Recommended reader index: `{ studentId: 1, coordinatorDecision: 1, submittedAt: -1, _id: -1 }`, to provision explicitly with the approval writer; the read route never creates storage/indexes or mutates missing fields. Missing settlement state or inconsistent arithmetic is unavailable data, not a synthetic Awaiting Payment Choice state. No schema migration or shared data write was performed. See [Milestone 2](PROFILE-MILESTONE-2.md).
+
+One document per extra credit hours request submitted by an Advisor (requirements 83–88, 90–96). Non-probation students may request extra hours up to 34 total hours. Hours cost EGP 1,000 for repeated courses and EGP 800 for new courses. Coordinators approve or reject; upon approval, students choose to pay now (wallet/gateway) or defer to the next installment.
 One document per extra credit hours request submitted by an Advisor (requirements 83–88, 90–96). Probation students are ineligible. For requirements 83 and 87, the service calculates the applicable maximum using the student's selected-course hours, outstanding requests, current-semester allowance, and the graduation exception. Repeated courses cost EGP 1,000 per hour and new courses cost EGP 800 per hour. Coordinators approve or reject with a note; approval sets `settlementStatus` to `awaitingPaymentChoice` but does not itself add hours or courses to the usable schedule.
 
 ```js
@@ -649,7 +662,27 @@ The "graduating within one year" flag currently means current semester 9 or 10, 
 
 Indexes declared by `src/models/ExtraHoursRequest.ts`: `{ studentId: 1, term: 1, submittedAt: -1 }`, `{ advisorId: 1, submittedAt: -1 }`, `{ coordinatorDecision: 1, submittedAt: -1 }`, and `{ settlementOption: 1, settlementStatus: 1, submittedAt: -1 }`. The model sets `autoIndex: false`; no index provisioning is performed by application startup.
 
+## university_installments
+
+Requirement 92 provisional explicit installment configuration (team policy discussion pending). Canonical server-only model `UniversityInstallment`, registered as `university_installments`, autoCreate/autoIndex disabled. Fields: `_id` ObjectId, `label` required string up to 160 characters, `dueAt` required Date, `studentIds` array of university IDs, `active` boolean, `version` nonnegative integer, optional `fixtureTag`, timestamps. Index `{ studentIds: 1, active: 1, dueAt: 1, _id: 1 }` is provisioned explicitly. Resolver selects the earliest active future installment scoped to the current student, with ID tie-break. Configuration writers must increment version; confirmations also advance it to serialize changes. No guessed term-based billing dates or normal-request provisioning.
+
+Meeting source `9be05533c569a3183f7063af` is labelled synthetic, December 1 2026 10:00 UTC (12:00 Cairo), scoped only to `64-10001`, created by guarded `scripts/seed-installment-meeting-test.mjs`. No charge or wallet change was made during preparation. Cleanup refuses used/linked configuration. Details/manual test in PROFILE-MILESTONE-2.
+
+## extra_hours_payment_attempts
+
+Requirement 93 extends status with `cancelled` and `reconciliation`, and adds optional terminalVerifiedAt (Date, provider callback proof), previousAttemptId/supersededBy (ObjectId refs to this collection), reconciliationTransactionIds (numeric add-to-set audit array). Retry preserves prior rows/financial failures, requires terminal proof, and serializes old-attempt retirement with request/new-attempt claim. Pending/uncertain attempts are never unlocked blindly. A late superseded success is audited for operational reconciliation without a second application settlement. Genuine provider sandbox validation is still pending configuration.
+
+Diagnostic fixtures for test student 64-10001: failed request eb979f5bba7c4b072eb1c785 and cancelled request 165353ad5e0f266d18d8039b, tagged omar-retry-demo-93-20261110-<status>. Each has one synthetic gateway financial row (failed/cancelled) and an unverified attempt with a reserved negative order ID, never valid callback/payment proof. Guarded helper seed-gateway-retry-manual-test.mjs preserves real financial history and wallet EGP 1,800; cleanup refuses linked/changed use. No actual payment or entitlement was created.
+
+Requirement 91 checkout claims; server-only payment repository, no card/raw callback/billing phone/checkout secret storage. `_id` = ObjectId sent as special_reference; `requestId` and `userId` = ObjectId refs to extra_hours_requests/users; `studentId` = university ID; `amount` = valid EGP approval snapshot; `status` = creating/pending/paid/failed; `orderId` = provider numeric order/null; `transactionId` = verified numeric transaction/null; `createdAt`/`updatedAt` = Dates. Unique partial `{ orderId: 1 }` with `{ orderId: { $type: "number" } }`, plus `{ requestId: 1, createdAt: -1 }`, provisioned explicitly by the guarded script. `_id` is uniquely indexed by MongoDB. Unknown/unbound callbacks cannot settle via unsigned merchant metadata. Uncertain claims must be reconciled, never cleared by blind timeout/retry. See [Milestone 2](PROFILE-MILESTONE-2.md).
+
 ## financial_records
+
+Requirement 97 own-student reader: GET /api/extra-hours/payments/me reads existing records scoped by session-derived studentId and ObjectId extraHoursRequestId, validates each related request belongs to the same student, and returns narrow financial fields through stable descending createdAt/_id paging. Optional method/status filters and owner/filter-bound cursors; standalone/unlinked wallet entries excluded, broken links unavailable. No new fields, collections, migrations, automatic indexes or read-side writes. Recommended all-method reader index { studentId: 1, createdAt: -1, _id: -1 }; explicit provisioning only. Original refunded payment and separate successful refund credit retain their own stored statuses (Refunded and Paid respectively). See PROFILE-MILESTONE-2.
+
+Requirement 92 adds optional `installmentId` (ObjectId ref university_installments), `installmentDueAt` (Date), `installmentVersion` (snapshot integer) and `confirmedAt` (Date), alongside `installmentPeriod` (label). New confirmations use deferredCharge/installment/deferred, reference `EH-D-<requestId>`, no resulting wallet balance. Snapshots stay immutable across config changes. Confirmation and paid entitlement are mutually exclusive; replay adds no charge. Existing cancellation preserves history without wallet credit. Non-installment/historical rows default added fields to null; no migration or invented historical dates.
+
+Requirement 91 writer atomically records wallet debit/resulting balance and paid request; gateway success never debits wallet. Both use `payment` rows with EGP, term and request linkage. Unique references: `EH-W-<requestId>` (wallet), `PM-<transactionId>` (gateway success), `PM-FAIL-<transactionId>` (retained gateway failure). Failed callbacks create no entitlement or successful request financialRecordId. Full unique reference index required; guarded explicit provisioning in `scripts/provision-extra-hours-payments.mjs`. Existing refund semantics unchanged.
 
 One document per financial transaction, payment attempt, deferred charge, or refund (requirements 89–94, 97–102, 127). Directly tracks extra-hours settlement, student wallet ledger history, third-party payment references, and installment charges.
 
@@ -1009,6 +1042,14 @@ Sync reads, without writing: the selected (or single current) `terms` row for `t
 
 `npm run repair:db-integrity` is a guarded transactional repair. It requires `DB_INTEGRITY_REPAIR_CONFIRM=repair-schedule-integrity`. A dangling offering is relinked only when its term exists and its course code resolves unambiguously to a canonical catalogue course. Otherwise the invalid offering and dependent invalid templates/schedules are removed together, affected user assignment fields are recalculated or cleared, Advising Student groups are normalized, and all remaining capacity counters are rebuilt from schedule references. The transaction aborts if any remaining schedule slot is missing or actual assignments exceed capacity.
 
+Requirement 117 (12 Nov 2026): existing notifications collection also receives transactional student domain events. Keys student:<event>:<entityId>:<revision> identify financial records, requests or schedule versions; no schema/index changes or historical backfill. Wrong student type/inactive accounts are excluded. Missing upstream decision writers are documented in NOTIFICATIONS.md.
+
+Requirement 119 (12 Nov 2026): notifications keys advisor-slot-change:<requestId>:submitted|withdrawn identify recipient-scoped events. Recipients derive from current users.assignedAdvisorId, not historical slot_change_requests.advisorId; Advisor advisorRevision increments serialize membership changes. No new fields/indexes/backfill. UniversityInstallment model registration now explicitly uses its existing document generic to resolve a type-check mismatch, without schema changes.
+
+15 Nov 2026: Coordinator notification keys coordinator:<event>:<entityId>:<revision> reuse notifications. No new collection/schema; financial_reversal_request is only future event metadata, not a claim of an existing request collection. All active Coordinators receive each actionable event inside the source transaction.
+
+## Transactional notification sources ? 15 November 2026
+Existing graduation_plans, exit_exam_requests and mandatory_course_removal_requests writes now insert notifications in the same MongoDB session/transaction. Plan and exit events use resulting document version; newly created removal uses revision 1. No schema migration or shared-data mutation was required. Duplicate and rollback behavior verified in disposable replica-set tests. Missing extra-hours submission and financial-reversal request sources remain deferred by the user.
 
 ### Selected-requirement QA compatibility - 15 November 2026
 
@@ -1026,3 +1067,44 @@ Fields: financialRecordId -> financial_records; extraHoursRequestId -> extra_hou
 Indexes: unique financialRecordId with partial filter status=pending; studentId/createdAt/_id; status/createdAt/_id. Submission initializes the schema/indexes before its transaction and notification publication. A rejection permits another pending request on the same eligible charge. Approval, financial reversal, wallet/ledger/seat changes and schedule cleanup commit together. Direct reversal also fulfills a pending request transactionally. The user confirmed assigned-Advisor-only submission, self-only Student submission, any active Coordinator review, and all active Coordinator notification. No shared data backfill is required. See [workflow and verification](FINANCIAL-REVERSAL-REQUESTS.md).
 
 18 November permission clarification: only Administrators can execute direct refund/cancellation. Coordinators execute by approving pending requests. An Admin direct action still marks a matching pending request fulfilled. See FINANCIAL-REVERSAL-REQUESTS.md.
+
+## 18 November notification integration
+Extra-hours pending creation and decision updates now commit with their notifications. Decision notices snapshot course codes, requested hours and note. No additional schema fields or migration needed. Upstream financial_reversal_requests now provides pending request/review state; direct/reviewed reversal and student notification share the same transaction. Isolated rollback/concurrency tests pass; shared data unchanged.
+
+## Evaluation installment policy (27 November 2026)
+
+University/Admin setup pre-provisions university_installments before evaluation. No installment configuration UI is claimed. New confirmations select only active rows including the student with dueAt strictly later than now; existing deferred financial snapshots retain their due date/label and outstanding status after the source becomes past-due. No automatic collection/rollover/penalty. Existing synthetic meeting records must not be moved or rewritten after use.
+
+## extra_hours_choice_history
+Indexes (guarded payment-index provisioner, not applied to the shared DB in this integration): unique (requestId, version), plus (studentId, requestId, at, _id) for timeline reads.
+
+New immutable choice rows: requestId ObjectId, studentId string, choice payNow/nextInstallment, version positive integer, at Date. Insert and versioned request update share a transaction; failed/stale writes create no event. Read-only history timeline joins recorded request/financial/gateway/reversal events without fabricating missing old choices. No shared migration or backfill executed.
+## user_profiles
+
+Added 26 Nov 2026. Self-edited profile card, kept out of the shared `users` model on purpose. Model `src/models/UserProfile.ts`; limits in `src/constants/userProfile.ts`.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `userId` | ObjectId, ref `users` | Required, immutable, unique (one document per user) |
+| `bio` | String | Trimmed, max 300, default `""` |
+| `photo` | String or null | `data:image/(jpeg|png|webp);base64,…`, max 200,000 chars. The browser centre-crops and resizes to a 256px JPEG before upload |
+| `roomNumber` | String or null | Staff only (advisor/coordinator/administrator), max 20 |
+| `freeHours` | `[{ day, start, end }]` | Staff only. `day` from `TIMETABLE_DAYS`, `HH:MM` times, start < end, no overlaps on a day (Zod), max 12 |
+| `createdAt` / `updatedAt` | Date | Mongoose timestamps |
+
+Documents are created by upsert on the first save; a missing document reads as an empty card. The unique `userId` index is declared on the model and needs no seed.
+
+## academic_standing_records
+
+Requirement 118 (27 November 2026). One document per Advising Student per regular semester (Winter or Spring; Summer is not a semester), recorded by a Coordinator from the student's advising details page. Unique `{ studentId, term }`; also indexed `{ studentId, semesterIndex: -1 }`.
+
+| Field | Meaning |
+| --- | --- |
+| `studentId`, `studentUserId` | The student (immutable). |
+| `term`, `academicYear`, `season` | The semester (`terms._id`, Winter or Spring only). |
+| `semesterIndex` | Start year × 2, plus 1 for Spring. Consecutive semesters differ by exactly 1 (Spring 2025/2026 → Winter 2026/2027). |
+| `standing` | `good` or `probation`. Saving re-points `users.academicStanding` to the latest recorded semester. |
+| `recordedBy`, `recordedByName`, `recordedAt` | Coordinator who last saved it. |
+| `probationWarning` | `null`, or set once on the later semester of the first consecutive probation pair in a run: `previousTerm`, `previousTermLabel`, `notifiedAt`, `emailStatus` (`pending`, `sending`, `sent`, `failed`, `notConfigured`), `emailClaimedAt`, `emailSentAt`, `emailMessageId`, `emailError`. Never cleared, even if a semester is later corrected. |
+
+The record, warning flag, in-app `academic` notification (event key `student:probationWarning:<recordId>`) and `users.academicStanding` change commit in one transaction. The email goes to the student's GUC email after commit, through an atomic `emailStatus` claim so concurrent saves send it once. A failed or not-configured email stays retryable: the Coordinator presses Retry email (re-saves the same standing).
