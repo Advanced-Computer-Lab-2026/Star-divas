@@ -26,12 +26,16 @@ interface ScheduleHeaderProps {
 
 export default function ScheduleHeader({ schedule, title, action, backHref }: ScheduleHeaderProps) {
   return (
-    <div className="space-y-4">
+    <div className="mb-6 space-y-6">
       <PageHeader
         back={backHref ? { href: backHref } : undefined}
-        kicker={`${formatSeason(schedule.term.season)} · ${schedule.term.academicYear}`}
+        kicker={schedule.isStaffView
+          ? `${schedule.student.fullName} · ${schedule.student.studentId}`
+          : `${formatSeason(schedule.term.season)} · ${schedule.term.academicYear}`}
         title={title ?? (schedule.isStaffView ? "Student schedule" : "Weekly schedule")}
-        description={`${schedule.student.fullName} · ${schedule.student.studentId}`}
+        description={schedule.isStaffView
+          ? `${formatSeason(schedule.term.season)} ${schedule.term.academicYear}`
+          : `${schedule.student.fullName} · ${schedule.student.studentId}`}
         actions={schedule.isStaffView ? (
           <>
             <StatusBadge

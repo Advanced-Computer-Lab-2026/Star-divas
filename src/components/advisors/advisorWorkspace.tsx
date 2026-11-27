@@ -115,7 +115,7 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
   ) ?? [];
   return <PageShell>
     <PageHeader
-      kicker={coordinator ? "Coordinator workspace" : "Advisor workspace"}
+      kicker={coordinator ? "Coordinator workspace" : undefined}
       title={coordinator ? "Manage advisors" : "Advising students"}
       meta={options?.demoMode ? <p>Local demo using {options.actor.fullName} · {options.actor.email}</p> : undefined}
     />

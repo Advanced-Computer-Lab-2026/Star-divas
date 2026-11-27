@@ -65,7 +65,7 @@ export default function FinancialReversalRequests({ initialStudentId = "" }: { i
   }
 
   return <PageShell>
-    <PageHeader title="Refund and cancellation requests" />
+    <PageHeader title="Refund requests" />
     <div className="mt-6 space-y-section">
       <form className="grid gap-4 rounded-md border border-hairline bg-canvas p-4 md:grid-cols-3" onSubmit={event => {
         event.preventDefault(); setStudentId(studentInput.trim()); setPage(1); setChargePage(1); setReviewing(""); refresh();
