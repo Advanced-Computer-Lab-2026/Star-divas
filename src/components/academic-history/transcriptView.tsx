@@ -130,7 +130,7 @@ export default function TranscriptView({
     <PageShell>
       <PageHeader
         back={backHref ? { href: backHref } : undefined}
-        kicker={staffView ? "Advising student" : "My academics"}
+        kicker={staffView && transcript ? `${transcript.student.fullName} · ${transcript.student.studentId}` : staffView ? "Advising student" : "My academics"}
         title="Transcript"
         actions={(
           <div className="flex flex-wrap items-end gap-6">
@@ -149,10 +149,10 @@ export default function TranscriptView({
             ) : null}
           </div>
         )}
-        description={transcript ? `${transcript.student.fullName} · ${transcript.student.studentId}` : undefined}
+        description={transcript && !staffView ? `${transcript.student.fullName} · ${transcript.student.studentId}` : undefined}
       />
 
-      <div className="space-y-section py-section">
+      <div className="space-y-section pb-section pt-6">
         <section aria-labelledby="transcript-heading" className="space-y-4">
           <SectionHeading
             id="transcript-heading"

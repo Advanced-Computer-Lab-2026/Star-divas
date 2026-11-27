@@ -42,16 +42,16 @@ export default function ProfileView() {
     return () => controller.abort();
   }, [attempt]);
   return <PageShell>
-    <PageHeader kicker="My account" title="My profile" description="Your photo, bio and university details. Staff can also share an office room and free hours." />
+    <PageHeader kicker="My account" title="My profile" />
     <div aria-live="polite" aria-busy={state.status === "loading"}>
-      {state.status === "loading" && <section className="py-section"><Alert>Loading your profile…</Alert></section>}
-      {state.status === "error" && <section className="space-y-4 py-section">
+      {state.status === "loading" && <section className="pb-section pt-6"><Alert>Loading your profile…</Alert></section>}
+      {state.status === "error" && <section className="space-y-4 pb-section pt-6">
         <Alert tone="error">{state.message}</Alert>
         {state.signedOut
           ? <Link href={LOGIN_PATH} className={secondaryButtonClasses({ size: "sm" })}>Sign in</Link>
           : <SecondaryButton size="sm" onClick={() => { setState({ status: "loading" }); setAttempt(value => value + 1); }}>Retry</SecondaryButton>}
       </section>}
-      {state.status === "ready" && <div className="space-y-6 py-section">
+      {state.status === "ready" && <div className="space-y-6 pb-section pt-6">
         <ProfileCardEditor fullName={state.profile.fullName} email={state.profile.email} role={state.profile.role}
           aside={state.profile.student ? <ProfileStudentAside profile={state.profile} /> : null}>
           {state.profile.student ? <ProfileAcademicDetails profile={state.profile} /> : null}
