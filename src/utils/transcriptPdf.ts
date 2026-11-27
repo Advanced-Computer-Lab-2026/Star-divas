@@ -67,8 +67,12 @@ export async function createTranscriptPdf(
     font: medium,
     size: 12,
   });
+  const gpaLabel =
+    typeof transcript.student.gpa === "number"
+      ? transcript.student.gpa.toFixed(2)
+      : "N/A";
   addLine(
-    `Major: ${transcript.student.major}   Academic year: ${yearLabel}`,
+    `Major: ${transcript.student.major}   Academic year: ${yearLabel}   Cumulative GPA: ${gpaLabel}`,
     { gapAfter: 10 }
   );
 
