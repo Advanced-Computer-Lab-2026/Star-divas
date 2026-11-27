@@ -26,11 +26,12 @@ export default function RegisteredCoursesCard({
         <SectionHeading
           id="registered-courses-title"
           title="Registered courses"
-          description="Select a course to view its assigned lecture, tutorial, and lab meetings."
+          count={courses.length}
+          description="Select a course to inspect its assigned meetings."
           actions={
             <p className="rounded-sm border border-hairline bg-surface-soft px-4 py-3 text-sm text-body">
-              Total <span className="ml-2 text-base font-medium text-ink">{totalCreditHours}</span>
-              <span className="ml-2">credit hours</span>
+              Total <span className="ml-2 text-base font-medium text-ink tabular-nums">{totalCreditHours}</span>
+              <span className="ml-2">hours</span>
             </p>
           }
         />
@@ -56,12 +57,10 @@ export default function RegisteredCoursesCard({
                     <span className="block text-sm font-medium text-ink">{course.courseCode}</span>
                     <span className="mt-1 block text-sm text-body">{course.courseName}</span>
                   </span>
-                  <span className="text-sm text-muted">
+                  <span className="shrink-0 text-sm text-muted">
                     <span className="font-medium text-ink">{course.creditHours}</span>{" "}
-                    {course.creditHours === 1 ? "credit hour" : "credit hours"}
-                    <span className="ml-2 text-muted">
-                      {selectedCourseCode === course.courseCode ? "Selected" : "View slots"}
-                    </span>
+                    {course.creditHours === 1 ? "hour" : "hours"}
+                    <span className="ml-2">{selectedCourseCode === course.courseCode ? "Viewing" : "View"}</span>
                   </span>
                 </span>
               </SelectableTile>

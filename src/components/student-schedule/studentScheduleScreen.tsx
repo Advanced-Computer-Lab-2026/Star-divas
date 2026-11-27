@@ -61,7 +61,7 @@ export default function StudentScheduleScreen({
     ? selectedTerm
     : termChoices[0]?.id ?? "";
   const isStaffView = Boolean(query.studentId);
-  const title = isStaffView ? "Student schedule" : "Weekly schedule";
+  const title = isStaffView ? "Student schedule" : "My schedule";
   const errorMessage = error?.status === 400 ? "This schedule link is not valid." : error?.message;
   const isBusy = isLoading || isRefreshing;
 

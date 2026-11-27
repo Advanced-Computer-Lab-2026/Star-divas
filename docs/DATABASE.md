@@ -1071,6 +1071,10 @@ Indexes: unique financialRecordId with partial filter status=pending; studentId/
 ## 18 November notification integration
 Extra-hours pending creation and decision updates now commit with their notifications. Decision notices snapshot course codes, requested hours and note. No additional schema fields or migration needed. Upstream financial_reversal_requests now provides pending request/review state; direct/reviewed reversal and student notification share the same transaction. Isolated rollback/concurrency tests pass; shared data unchanged.
 
+## Evaluation installment policy (27 November 2026)
+
+University/Admin setup pre-provisions university_installments before evaluation. No installment configuration UI is claimed. New confirmations select only active rows including the student with dueAt strictly later than now; existing deferred financial snapshots retain their due date/label and outstanding status after the source becomes past-due. No automatic collection/rollover/penalty. Existing synthetic meeting records must not be moved or rewritten after use.
+
 ## extra_hours_choice_history
 Indexes (guarded payment-index provisioner, not applied to the shared DB in this integration): unique (requestId, version), plus (studentId, requestId, at, _id) for timeline reads.
 

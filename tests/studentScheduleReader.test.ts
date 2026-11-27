@@ -271,6 +271,16 @@ test("requirement 49 allows a student to download only their processed schedule"
     ScheduleUnavailableError,
   );
 
+  const processedAdvising = schedule({
+    studentType: "advisingStudent",
+    studyGroup: null,
+    status: "processed",
+  });
+  const advisingResult = await new ScheduleService(new FakeRepository(advisingStudent, processedAdvising))
+    .getProcessedScheduleForDownload(advisingViewer, { term: term.id });
+  assert.equal(advisingResult.status, "processed");
+  assert.equal(advisingResult.student.role, "advisingStudent");
+
   await assert.rejects(
     service.getProcessedScheduleForDownload(
       {
