@@ -31,6 +31,13 @@ const DEMO_PASSWORD = "Password1"; // same convention as the other development f
 const DEMO_IDS = Array.from({ length: 10 }, (_, i) => `99-960${String(i + 1).padStart(2, "0")}`);
 
 type Doc = Record<string, unknown> & { _id: Types.ObjectId };
+type StaffDoc = {
+  _id: Types.ObjectId;
+  fullName: string;
+  email: string;
+  role: "advisor" | "coordinator";
+  accountStatus: "active";
+};
 const at = (iso: string) => new Date(iso);
 
 async function main() {
@@ -41,8 +48,8 @@ async function main() {
   const db = mongoose.connection.db!;
 
   // ---- Preconditions (read-only) ----
-  const staff = async (email: string, role: string) => {
-    const user = await User.findOne({ email, role, accountStatus: "active" }).lean().exec();
+  const staff = async (email: string, role: StaffDoc["role"]) => {
+    const user = await db.collection<StaffDoc>("users").findOne({ email, role, accountStatus: "active" });
     if (!user) throw new Error(`Required ${role} ${email} is missing.`);
     return user;
   };
