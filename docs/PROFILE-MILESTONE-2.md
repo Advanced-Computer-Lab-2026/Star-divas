@@ -1,5 +1,7 @@
 # Omar Shereef — Profile Milestone 2
 
+27 November handover refresh: output/pdf/Omar-Shereef-Sprint-2-Guide.pdf now documents verified application bc5a3f2, template base 18c740a, adopted evaluation defaults, 559 default/5 Jest/41 isolated integration-and-browser checks, and the corrected Admin-only direct reversal policy. Regenerated after implementation checks; fourteen rendered pages, corrected text and bounds verified. The PM draft is retained as later confirmation, not a blocker to the user-authorized template delivery.
+
 27 November final verification: 559 default tests pass (nine opt-in skips), five Jest tests pass; lint, production build and TypeScript pass. Disposable replica-set graduation/reversal/schedule checks pass (37 including schedule and reversal production-browser workflows); history/choice, payment/receipt and Coordinator/student-notice suites add four passing cases. Browser checks cover 1280/900/390px. The old schedule Read-label expectation was corrected to template dot/button state plus persisted API isRead and rerun successfully. Two scoped UI audit leads are the accepted template semibold heading and accessible native radio; backend scan remains a heuristic review aid. No shared data changes; genuine Paymob remains blocked on sandbox configuration. Prior dependency advisories remain a separate release concern.
 
 ## 27 November 2026: evaluation policies adopted by Omar

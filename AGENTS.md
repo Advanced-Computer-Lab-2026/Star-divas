@@ -176,6 +176,8 @@ External integration note: the Login requirement still owns credential verificat
 
 ## Recent context
 
+- 27 Nov 2026 final handover: refreshed scripts/create-profile-sprint-guide.py and output/pdf/Omar-Shereef-Sprint-2-Guide.pdf after verified application bc5a3f2. Fourteen pages rendered/inspected, policy text and bounds pass; current result is 559 default passes/nine opt-in skips, five Jest passes and 41 isolated integration/browser checks; lint/build/TypeScript pass. Delivery to origin/template is explicitly authorized. Main remains untouched; preserve .vscode and shared data. PROFILE-MILESTONE-2 records current handover and genuine Paymob/configuration limits.
+
 - 27 Nov 2026: Omar authorized verified push to origin/template and adopted evaluation defaults: all active Coordinators; university/Admin pre-provisioned future installment (past-due sources excluded for new deferral, existing charges retained); Coordinator reversal review/execute and Admin-only direct action. Correct earlier Profile PDF wording that allowed Coordinator direct execution. Merged template 18c740a schedule fixes, preserving both contexts and transactional notices; adjusted schedule browser assertions to unread-dot/API read-state. No shared writes or main push. Verification/results and updated handover are recorded in PROFILE-MILESTONE-2, PROFILE-MANUAL-TESTS, PROFILE-VERIFICATION, NOTIFICATIONS, FINANCIAL-REVERSAL-REQUESTS, DATABASE and STUDENT-SCHEDULE.
 
 - 26 Nov report packaging: .gitattributes marks PDFs binary so Windows line-ending conversion cannot damage PDF cross-reference offsets. Verified committed guide bytes match the rendered working file; no application changes. Area context: PROFILE-MILESTONE-2.
