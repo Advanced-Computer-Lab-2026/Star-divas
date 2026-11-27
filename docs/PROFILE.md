@@ -170,3 +170,8 @@ At the user's request `/profile` now opens with an editable profile card above t
 - **Advising students:** the "Your advisor" section shows the advisor's photo, bio, room and free hours only when the advisor is active and in the advising system; otherwise it shows the original requirement-15 state messages.
 - **API:** `GET`/`PATCH /api/profile/me/details` (self only; PATCH is same-origin only, authenticates before validating) and `GET /api/profile/me/advisor-card` (advising students only, 403 otherwise). Layers: `src/lib/userProfileApi.ts`, `src/services/userProfile.service.ts`, `src/repositories/userProfile.repository.ts`, `src/validators/userProfile.validator.ts`, `src/types/userProfile.types.ts`. Storage: the new `user_profiles` collection (see `docs/DATABASE.md`).
 - **Not done:** the app-bar avatar still shows initials, not the photo.
+
+
+## Schedule facts on the profile (27 Nov 2026)
+
+`profileStudentSections.tsx` `ScheduleFacts` reads the student's own `GET /api/schedules/weekly?term=<id>` when the current schedule is ready for review or processed, and shows study group, registered load, days off and schedule version as plain facts inside the Current schedule section. These moved off the student schedule page.

@@ -11,6 +11,7 @@ import React, { useEffect, useState, type ReactNode } from "react";
 import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 import Alert from "@/components/ui/alert";
 import type { ProfileResponse } from "@/types/profile.types";
+import type { WeeklySchedule } from "@/types/schedule.types";
 import type { AdvisorProfileCard } from "@/types/userProfile.types";
 import ProfileAvatar from "./profileAvatar";
 import ProfileFreeHours from "./profileFreeHours";
@@ -125,6 +126,32 @@ function AdvisorPanel({ advisor }: { advisor: NonNullable<StudentProfile["studen
     );
 }
 
+/** Study group, registered load, days off and version, moved here from the schedule page. */
+function ScheduleFacts({ termId }: { termId: string }) {
+    const [schedule, setSchedule] = useState<WeeklySchedule | null>(null);
+    useEffect(() => {
+        const controller = new AbortController();
+        fetch(`/api/schedules/weekly?term=${encodeURIComponent(termId)}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
+            .then(async (response) => {
+                const result = await response.json().catch(() => ({}));
+                if (!controller.signal.aborted && response.ok) setSchedule(result.data);
+            })
+            .catch(() => undefined);
+        return () => controller.abort();
+    }, [termId]);
+    if (!schedule) return null;
+    const courses = schedule.registeredCourses?.length;
+    const hours = schedule.totalRegisteredCreditHours;
+    return (
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+            <Fact label="Study group">{schedule.studyGroup ?? "Not assigned"}</Fact>
+            <Fact label="Registered load">{courses !== undefined && hours !== undefined ? `${courses} ${courses === 1 ? "course" : "courses"} · ${hours} hours` : null}</Fact>
+            <Fact label="Days off">{schedule.daysOff.length ? schedule.daysOff.join(", ") : "None"}</Fact>
+            <Fact label="Schedule version">{schedule.version}</Fact>
+        </dl>
+    );
+}
+
 function SchedulePanel({ schedule }: { schedule: StudentProfile["student"]["schedule"] }) {
     const icon = <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>;
     let body: ReactNode;
@@ -143,6 +170,8 @@ function SchedulePanel({ schedule }: { schedule: StudentProfile["student"]["sche
             {schedule.state === "available" && (schedule.status === "draft" || schedule.status === "reopened") ? (
                 <p className="text-sm text-body">Your timetable will be available once it is ready for student review.</p>
             ) : null}
+            {schedule.state === "available" && (schedule.status === "readyForStudentReview" || schedule.status === "processed")
+                ? <ScheduleFacts termId={schedule.term.id} /> : null}
         </div>
     );
     return <Section id="profile-schedule-heading" title="Current schedule" icon={icon}>{body}</Section>;

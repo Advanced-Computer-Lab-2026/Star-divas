@@ -34,17 +34,24 @@ export default function StudentScheduleView({ schedule, title, headerAction }: S
   return (
     <div className="space-y-section">
       <ScheduleHeader schedule={schedule} title={title} action={headerAction} />
-      <WeeklySchedule
-        slots={schedule.slots}
-        title={schedule.isStaffView ? "Weekly timetable" : undefined}
-        actions={(
-          <ul aria-label="Meeting types" className="flex flex-wrap gap-2">
-            {SLOT_TYPES.map((type) => (
-              <li key={type}><SlotTypeBadge type={type} /></li>
-            ))}
-          </ul>
-        )}
-      />
+      {schedule.isStaffView ? (
+        <WeeklySchedule
+          slots={schedule.slots}
+          title="Weekly timetable"
+          actions={(
+            <ul aria-label="Meeting types" className="flex flex-wrap gap-2">
+              {SLOT_TYPES.map((type) => (
+                <li key={type}><SlotTypeBadge type={type} /></li>
+              ))}
+            </ul>
+          )}
+        />
+      ) : (
+        <WeeklySchedule
+          slots={schedule.slots}
+          title={null}
+        />
+      )}
       {!schedule.isStaffView && schedule.registeredCourses && schedule.totalRegisteredCreditHours !== undefined ? (
         <section aria-labelledby="course-workspace-title" className="space-y-4">
           <SectionHeading

@@ -186,3 +186,23 @@ Check every screen against this list before you finish it.
 4. Retire the Apple-specific pieces (glass nav blur, segmented-control grey) or restyle them with Surface Container tokens.
 5. Run `bash .cursor/skills/ui-design-audit/scripts/audit.sh`, then fix the §6 mistakes one screen at a time.
 6. Replace `docs/DESIGN.md` with this file and record the change in `AGENTS.md`.
+
+
+## Page header without divider (27 Nov 2026)
+
+At the user's request the shared `PageHeader` no longer draws a hairline divider or bottom padding: kicker, title, subtitle and right-aligned actions, then the page's normal section spacing. This applies to every page. On the student schedule the "Download PDF" button is the header action (beside the title on desktop, under the name on narrow screens). The profile header has no "Back to workspace" button.
+
+
+## Font and spacing cleanup (27 Nov 2026)
+
+- Plus Jakarta Sans is only for page and section titles: `h1`, `h2`, `.text-display-md`, `.text-title-lg` (with `word-spacing: 0.04em`). `h3`, `h4` and `.text-title-md` now use Inter, so sub-headings, labels and values never mix fonts on a page.
+- Letter spacing: display-md `-0.01em` (was `-0.02em`), title-lg `0` (was `-0.01em`). Ad-hoc `tracking-[-…em]` classes were removed from all components; don't add them back.
+- Nested sub-sections use `SectionHeading level="h3"` (16px), never a second 22px heading inside a 22px section.
+- Summary values (profile academic details, academic history summary) use `text-base font-medium` Inter.
+
+
+## Academic history and transcript redesign (27 Nov 2026)
+
+Shared visuals live in `src/components/academic-history/academicVisuals.tsx`: `GradeBadge` (A green, B purple, C neutral, D tertiary, F red), `SeasonTag`, `GpaScale` (GUC scale 0.7 best to 5.0, probation line at 3.70), `SemesterProgress` (10 segments), `GradeDistribution` (stacked bar + legend) and `Stat`.
+- Academic history: a summary card (gradient GPA panel with the scale, then completed hours, semester x of 10, major and advisor with initials), segmented tabs that stay on one line on phones, the shared course tables with grade badges, and a "N credit hours this term" pill on Current.
+- Transcript: a summary card (courses, hours earned from passing grades, years, grade distribution) and one table grouped into academic-year sections with per-year course and earned-hour counts; on phones the Season column folds under the course name.

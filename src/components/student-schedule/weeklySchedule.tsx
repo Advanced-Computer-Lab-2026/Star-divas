@@ -12,7 +12,8 @@ import ScheduleSlotCard from "./scheduleSlotCard";
 
 interface WeeklyScheduleProps {
   slots: WeeklyScheduleSlot[];
-  title?: string;
+  /** null hides the visible heading (kept for screen readers); actions then sit alone on the right. */
+  title?: string | null;
   description?: string;
   regionLabel?: string;
   headingId?: string;
@@ -35,10 +36,18 @@ export default function WeeklySchedule({
 
   return (
     <section aria-labelledby={headingId} className="space-y-4">
-      <div>
-        <SectionHeading id={headingId} level={level} title={title} description={description} actions={actions} />
-        <p className="mt-2 text-caption text-muted md:hidden">Scroll across to see every start time.</p>
-      </div>
+      {title === null ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {level === "h3" ? <h3 id={headingId} className="sr-only">Weekly schedule</h3> : <h2 id={headingId} className="sr-only">Weekly schedule</h2>}
+          <p className="text-caption text-muted md:hidden">Scroll across to see every start time.</p>
+          {actions ? <div className="ml-auto">{actions}</div> : null}
+        </div>
+      ) : (
+        <div>
+          <SectionHeading id={headingId} level={level} title={title} description={description} actions={actions} />
+          <p className="mt-2 text-caption text-muted md:hidden">Scroll across to see every start time.</p>
+        </div>
+      )}
       {slots.length === 0 ? (
         <EmptyState title="No meetings assigned">
           No meetings are assigned to this schedule.

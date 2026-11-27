@@ -14,3 +14,4 @@ export * from "./scheduleActivity";
 export * from "./advisingReminders";
 export * from "./extraHours";
 export * from "./userProfile";
+export * from "./academicStanding";

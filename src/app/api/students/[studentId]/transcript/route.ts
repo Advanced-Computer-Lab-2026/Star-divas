@@ -32,11 +32,9 @@ export async function GET(request: Request, context: RouteContext) {
     }
 
     const actor = await getAuthenticatedActor(request);
-    const data = await academicHistoryService.getTranscript(
-      params.data.studentId,
-      query.data.academicYear,
-      actor
-    );
+    const data = query.data.academicYear === "all"
+      ? await academicHistoryService.getFullTranscript(params.data.studentId, actor)
+      : await academicHistoryService.getTranscript(params.data.studentId, query.data.academicYear, actor);
     return NextResponse.json({ success: true, data });
   } catch (error) {
     return academicErrorResponse(error);

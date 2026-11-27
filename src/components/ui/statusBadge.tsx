@@ -15,7 +15,7 @@ export interface StatusBadgeProps {
 
 const SIZE_STYLES: Record<StatusBadgeSize, string> = {
     sm: "px-2.5 py-0.5 text-caption font-medium tracking-[0.006em]",
-    md: "min-h-9 px-3.5 py-1.5 text-sm font-medium tracking-[-0.006em]",
+    md: "min-h-9 px-3.5 py-1.5 text-sm font-medium",
 };
 
 const TONE_STYLES: Record<StatusBadgeTone, { badge: string; dot: string }> = {

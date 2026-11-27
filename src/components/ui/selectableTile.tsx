@@ -19,7 +19,7 @@ export default function SelectableTile({
             type={type}
             aria-pressed={selected}
             className={cx(
-                "flex min-h-11 w-full flex-col gap-1 rounded-lg border p-4 text-left text-sm tracking-[-0.008em]",
+                "flex min-h-11 w-full flex-col gap-1 rounded-lg border p-4 text-left text-sm",
                 "cursor-pointer select-none transition-[transform,background-color,border-color,box-shadow] duration-[var(--motion-fast)] ease-out",
                 "active:scale-[0.985] motion-reduce:active:scale-100",
                 "focus-visible:outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-focus-ring",

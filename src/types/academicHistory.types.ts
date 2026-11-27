@@ -9,6 +9,11 @@ import type {
   UserRole,
 } from "@/constants";
 
+/** Where a displayed GPA came from: calculated from recorded grades, or the stored record value. */
+export type GpaBasis =
+  | { source: "grades"; hours: number; courses: number }
+  | { source: "record" };
+
 export interface CompletedCourseAttempt {
   code: string;
   grade: string;
@@ -116,6 +121,7 @@ export interface AcademicHistoryResponse {
     fullName: string;
     major: Major;
     gpa: number;
+    gpaBasis: GpaBasis;
     completedHours: number;
     currentSemester: number;
     advisor: { fullName: string; email: string } | null;
@@ -144,10 +150,20 @@ export interface TranscriptResponse {
     studentId: string;
     fullName: string;
     major: Major;
+    /** Cumulative GPA (GUC scale): calculated from grades when possible, else the stored value; null if neither. */
+    gpa: number | null;
+    gpaBasis: GpaBasis;
   };
   academicYear: string;
   attendedYears: string[];
   seasons: TranscriptSeasonGroups;
+}
+
+/** Every attended year, newest first (transcript "All years" view and PDF). */
+export interface FullTranscriptResponse {
+  student: TranscriptResponse["student"];
+  attendedYears: string[];
+  years: { academicYear: string; seasons: TranscriptSeasonGroups }[];
 }
 
 export interface PreferencesResponse {

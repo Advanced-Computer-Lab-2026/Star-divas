@@ -8,7 +8,8 @@ import {
   groupTranscriptBySeason,
 } from "@/utils/academicHistory.utils";
 import { createTranscriptPdf } from "@/utils/transcriptPdf";
-import { updatePreferencesSchema } from "@/validators/academicHistory.validator";
+import { calculateCumulativeGpa, gradePoints } from "@/utils/academicHistory.utils";
+import { transcriptPdfQuerySchema, transcriptQuerySchema, updatePreferencesSchema } from "@/validators/academicHistory.validator";
 import {
   AcademicAuthorizationError,
   AcademicDeadlineError,
@@ -164,6 +165,8 @@ test("creates a valid PDF from the transcript DTO", async () => {
       studentId: "64-12345",
       fullName: "Mariam Hassan",
       major: "CS",
+      gpa: 1.5,
+      gpaBasis: { source: "record" },
     },
     academicYear: "2025/2026",
     attendedYears: ["2025/2026"],
@@ -182,6 +185,20 @@ test("creates a valid PDF from the transcript DTO", async () => {
     parsed.getSubject(),
     "Mariam Hassan academic transcript for 2025/2026"
   );
+});
+
+test("creates one PDF covering every attended year and accepts academicYear=all", async () => {
+  const years = [...new Set(attempts.map((attempt) => attempt.academicYear))].sort((a, b) => b.localeCompare(a));
+  const pdf = await createTranscriptPdf({
+    student: { studentId: "64-12345", fullName: "Mariam Hassan", major: "CS", gpa: 1.5, gpaBasis: { source: "record" } },
+    attendedYears: years,
+    years: years.map((academicYear) => ({ academicYear, seasons: groupTranscriptBySeason(attempts, academicYear, buildCourseMap(courses)) })),
+  });
+  const parsed = await PDFDocument.load(pdf);
+  assert.equal(parsed.getTitle(), "Transcript 64-12345 all years");
+  assert.equal(transcriptQuerySchema.safeParse({ academicYear: "all" }).success, true);
+  assert.equal(transcriptPdfQuerySchema.safeParse({ academicYear: "all" }).success, true);
+  assert.equal(transcriptQuerySchema.safeParse({ academicYear: "everything" }).success, false);
 });
 
 const advisingActor = {
@@ -541,4 +558,30 @@ test("allows staff to read an advising student's preferences even when academicR
   const prefs = await service.getPreferences("64-22222", advisor);
   assert.equal(prefs.studentId, "64-22222");
   assert.deepEqual(prefs.ranked, []);
+});
+
+
+test("calculates a credit-weighted GUC GPA from grades, counting only the latest attempt of a repeated course", () => {
+  const map = buildCourseMap([
+    { code: "CSEN 102", title: "A", creditHours: 6, prerequisites: [], offeringSeasons: [] },
+    { code: "CSEN 202", title: "B", creditHours: 6, prerequisites: [], offeringSeasons: [] },
+    { code: "CSEN 401", title: "C", creditHours: 4, prerequisites: [], offeringSeasons: [] },
+    { code: "MATH 501", title: "D", creditHours: 4, prerequisites: [], offeringSeasons: [] },
+  ]);
+  const result = calculateCumulativeGpa([
+    { code: "CSEN 102", grade: "A", academicYear: "2023/2024", season: "Winter" },
+    { code: "CSEN 202", grade: "A-", academicYear: "2023/2024", season: "Spring" },
+    { code: "CSEN 401", grade: "B+", academicYear: "2024/2025", season: "Spring" },
+    { code: "MATH 501", grade: "F", academicYear: "2024/2025", season: "Winter" },
+    { code: "MATH 501", grade: "C", academicYear: "2024/2025", season: "firstMakeup" },
+    { code: "UNKNOWN 1", grade: "A", academicYear: "2024/2025", season: "Winter" },
+    { code: "CSEN 102", grade: "Pass", academicYear: "2022/2023", season: "Winter" },
+  ], map);
+  // (1.0*6 + 1.3*6 + 1.7*4 + 3.0*4) / 20 = 32.6 / 20 = 1.63
+  assert.deepEqual(result, { gpa: 1.63, hours: 20, courses: 4 });
+  assert.equal(gradePoints("a+"), 0.7);
+  assert.equal(gradePoints("FA"), 5);
+  assert.equal(gradePoints("2.3"), 2.3);
+  assert.equal(gradePoints("Pass"), null);
+  assert.equal(calculateCumulativeGpa([], map), null);
 });

@@ -94,7 +94,6 @@ export default function ScheduleSwapsPanel({ schedule }: { schedule: ScheduleDat
           <h4 id="swap-activity-title" className="text-base font-medium text-ink">Swap activity</h4>
           <p className="mt-1 text-sm text-body">Track your requests or find an anonymous swap you can complete.</p>
         </div>
-        <SecondaryButton onClick={refresh} disabled={loading}>{loading ? "Refreshing…" : "Refresh requests"}</SecondaryButton>
       </div>
 
       <ChipGroup role="tablist" aria-label="Swap activity views">
