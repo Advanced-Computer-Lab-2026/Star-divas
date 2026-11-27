@@ -13,7 +13,7 @@ export const AUTH_PATHS = [LOGIN_PATH, FORGOT_PASSWORD_PATH] as const;
 /** Where each role lands after logging in. */
 export const ROLE_HOME_PATHS: Record<UserRole, string> = {
   normalStudent: "/student/schedule",
-  advisingStudent: "/student/academic-history",
+  advisingStudent: "/student/schedule",
   advisor: "/advisor/students",
   coordinator: "/coordinator/students",
   administrator: "/admin/course-offerings",
