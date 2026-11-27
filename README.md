@@ -75,15 +75,15 @@ Built on a **TypeScript Next.js + MongoDB** stack (MERN-equivalent with Next.js 
 
 | Layer | Technology | Version (`package.json`) |
 | --- | --- | --- |
-| Framework & Backend | Next.js (App Router + Route Handlers) | `16.3.8` |
+| Framework & Backend | Next.js (App Router + Route Handlers) | `16.4.6` |
 | UI Library | React / React DOM | `19.2.8` |
 | Language | TypeScript | `^5` |
 | Styling | Tailwind CSS (`@tailwindcss/postcss`) | `^4` |
-| Database & ODM | MongoDB + Mongoose | `^9.10.3` |
-| Validation | Zod | `^4.6.5` |
+| Database & ODM | MongoDB + Mongoose | `9.12.0` |
+| Validation | Zod | `4.6.6` |
 | Authentication | `bcryptjs` + HMAC-SHA256 `HttpOnly` cookies | `^3.0.3` |
 | PDF Generation | `pdf-lib` (transcripts, schedules, financial exports) | `^1.17.1` |
-| Email Delivery | `nodemailer` (Gmail SMTP) | `^10.0.16` |
+| Email Delivery | `nodemailer` (Gmail SMTP) | `10.1.4` |
 | Testing & Linting | `node:test` + `tsx`, Playwright, `axe-core`, ESLint | `^4.23.15` / `^1.64.1` |
 
 ---
