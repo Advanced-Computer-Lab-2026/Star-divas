@@ -1,5 +1,7 @@
 # Omar Shereef — Milestone 2 manual acceptance tests
 
+27 November evaluation policy: notify all active Coordinators; use a university/admin-configured future installment; keep past-due charges outstanding; Coordinator approves reversal requests and Admin alone executes directly. These defaults are adopted by Omar without claiming PM approval. Genuine Paymob remains unconfigured and must not be marked passed. See PROFILE-MILESTONE-2 for the full policy and release verification.
+
 ## Current template acceptance checklist - 26 November 2026
 
 Use the feature/profile-settlement build that includes template 8698707. The top-left menu opens role navigation; the bell opens notifications; the avatar opens My profile. Filters are now behind **Filters**: open it, select values, then Done (or Apply where shown). Marking a notification read removes its dot/button; no Read badge is expected. Historical fixture counts/balances below are the last observed November data, not a new live-data assertion. Use the named accounts below; never reseed/reset a used request to force a result.

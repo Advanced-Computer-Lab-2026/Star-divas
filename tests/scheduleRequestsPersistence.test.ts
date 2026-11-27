@@ -105,6 +105,98 @@ test("schedule requests: real MongoDB atomicity, final-seat races, filters and p
     assert.equal(result.eligibleSwapGroups, undefined);
   });
 
+  await t.test("legacy capitalized meeting types support request comparison, submission and atomic approval without losing metadata", async () => {
+    const schedules = await Schedule.collection.find({ term: termId }).toArray();
+    const templates = await ScheduleTemplate.collection.find({ term: termId }).toArray();
+    const originalOffering = (await CourseOffering.collection.findOne({ _id: offering._id }))!;
+    const extraHoursRequestId = new mongoose.Types.ObjectId();
+    const capitalize = (type: string) => type.charAt(0).toUpperCase() + type.slice(1);
+    const capitalizeMeeting = <T extends { type: string }>(slot: T): T => ({ ...slot, type: capitalize(slot.type) });
+    let changeId: string | undefined, swapId: string | undefined;
+    try {
+      // Raw writes model the existing legacy database; current Mongoose enums correctly reject these spellings on new records.
+      for (const row of schedules) {
+        const assignedSlots = row.assignedSlots.map(capitalizeMeeting);
+        if (row.studentId === people[3].studentId) assignedSlots[0].extraHoursRequestId = extraHoursRequestId;
+        await Schedule.collection.updateOne({ _id: row._id }, { $set: {
+          assignedSlots,
+          selectedCourses: [{ courseCode: "CSEN 901", inclusion: "eligible", extraMetadata: "retain-legacy-selection" }],
+        } });
+      }
+      for (const row of templates) {
+        await ScheduleTemplate.collection.updateOne({ _id: row._id }, { $set: { slots: row.slots.map(capitalizeMeeting) } });
+      }
+      await CourseOffering.collection.updateOne({ _id: offering._id }, { $set: { slots: originalOffering.slots.map(capitalizeMeeting) } });
+      assert.deepEqual((await repository.schedule(people[3].studentId!, String(termId)))?.assignedSlots.map(slot => slot.type), ["lecture", "tutorial", "lab"]);
+      assert.ok((await repository.templates(String(termId))).every(template => template.slots.every(slot => ["lecture", "tutorial", "lab"].includes(slot.type))));
+      assert.ok((await repository.offerings(String(termId), ["CSEN 901"])).every(row => row.slots.every(slot => ["lecture", "tutorial", "lab"].includes(slot.type))));
+
+      const swap = await swaps.submit(actor(0), { term: String(termId), desiredGroups: [2] });
+      swapId = swap.id;
+      const open = (await swaps.list(actor(1), { term: String(termId), view: "open", page: 1 })).items[0];
+      assert.ok("slots" in open);
+      assert.deepEqual(open.slots.map(slot => slot.type), ["lecture", "tutorial", "lab"]);
+      await swaps.act(actor(0), swap.id, "withdraw");
+
+      const request = await changes.submit(actor(3), { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-L1", preferenceNote: "Legacy comparison" });
+      changeId = request.id;
+      assert.equal((await SlotChangeRequest.findById(request.id).lean())?.componentType, "lecture");
+      await SlotChangeRequest.collection.updateOne({ _id: new mongoose.Types.ObjectId(request.id) }, { $set: { componentType: "Lecture" } });
+      assert.equal((await repository.slotChange(request.id))?.componentType, "lecture");
+      assert.equal((await changes.list(actor(5), { page: 1 })).items.find(row => row.id === request.id)?.componentType, "lecture");
+      const detail = await changes.detail(actor(5), request.id);
+      assert.ok(detail.alternatives.some(slot => slot.slotId === "REQUEST-L4" && slot.remainingCapacity === 1));
+      const before = (await CourseOffering.findById(offering._id).lean())!.slots;
+      await changes.act(actor(5), request.id, { action: "approve", approvedSlotId: "REQUEST-L4", responseNote: "Legacy replacement approved" });
+      const after = (await CourseOffering.findById(offering._id).lean())!.slots;
+      assert.equal(after[0].assignedCount, before[0].assignedCount - 1);
+      assert.equal(after[0].remainingCapacity, before[0].remainingCapacity + 1);
+      assert.equal(after[3].assignedCount, before[3].assignedCount + 1);
+      assert.equal(after[3].remainingCapacity, before[3].remainingCapacity - 1);
+      const saved = (await repository.schedule(people[3].studentId!, String(termId)))!;
+      assert.equal(saved.status, "readyForStudentReview");
+      assert.equal(saved.assignedSlots[0].slotId, "REQUEST-L4");
+      assert.equal(saved.assignedSlots[0].extraHoursRequestId, String(extraHoursRequestId));
+      assert.deepEqual(saved.selectedCourses, [{ courseCode: "CSEN 901", inclusion: "eligible", extraMetadata: "retain-legacy-selection" }]);
+      assert.equal((await repository.slotChange(request.id))?.status, "approved");
+    } finally {
+      if (changeId) await SlotChangeRequest.deleteOne({ _id: changeId });
+      if (swapId) await ScheduleSwapRequest.deleteOne({ _id: swapId });
+      for (const row of schedules) await Schedule.collection.replaceOne({ _id: row._id }, row);
+      for (const row of templates) await ScheduleTemplate.collection.replaceOne({ _id: row._id }, row);
+      await CourseOffering.collection.replaceOne({ _id: offering._id }, originalOffering);
+    }
+  });
+
+  await t.test("selected courses missing all meetings fail closed before a request or seat change is persisted", async () => {
+    const original = (await Schedule.collection.findOne({ studentId: people[3].studentId, term: termId }))!;
+    const originalNormal = (await Schedule.collection.findOne({ studentId: people[0].studentId, term: termId }))!;
+    const originalOffering = (await CourseOffering.collection.findOne({ _id: offering._id }))!;
+    const counts = (await CourseOffering.findById(offering._id).lean())!.slots;
+    const incompleteSelection = ["CSEN 901", { courseCode: "CSEN 902", inclusion: "mandatory" }];
+    let changeId: string | undefined, swapId: string | undefined;
+    try {
+      const request = await changes.submit(actor(3), { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-L1", preferenceNote: "Before selection changes" });
+      changeId = request.id;
+      await Schedule.collection.updateOne({ _id: original._id }, { $set: { selectedCourses: incompleteSelection } });
+      await assert.rejects(changes.act(actor(5), request.id, { action: "approve", approvedSlotId: "REQUEST-L4", responseNote: "" }), /selected course.*meeting/i);
+      assert.equal((await repository.slotChange(request.id))?.status, "pending");
+      assert.deepEqual((await CourseOffering.findById(offering._id).lean())!.slots, counts);
+      await assert.rejects(changes.submit(actor(3), { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-T1", preferenceNote: "" }), /selected course.*meeting/i);
+      assert.equal(await SlotChangeRequest.countDocuments({ studentId: people[3].studentId }), 1);
+
+      await Schedule.collection.updateOne({ _id: originalNormal._id }, { $set: { selectedCourses: incompleteSelection } });
+      await assert.rejects(swaps.submit(actor(0), { term: String(termId), desiredGroups: [2] }).then(record => { swapId = record.id; return record; }), /selected course.*meeting/i);
+      assert.equal(await ScheduleSwapRequest.countDocuments({ requesterStudentId: people[0].studentId }), 0);
+    } finally {
+      if (changeId) await SlotChangeRequest.deleteOne({ _id: changeId });
+      if (swapId) await ScheduleSwapRequest.deleteOne({ _id: swapId });
+      await Schedule.collection.replaceOne({ _id: original._id }, original);
+      await Schedule.collection.replaceOne({ _id: originalNormal._id }, originalNormal);
+      await CourseOffering.collection.replaceOne({ _id: offering._id }, originalOffering);
+    }
+  });
+
   await t.test("one swap completer wins; both schedules/groups/versions persist; seat totals are unchanged", async () => {
     const target = await swaps.submit(actor(0), { term: String(termId), desiredGroups: [2] });
     const own = await Promise.all([1, 2].map(index => swaps.submit(actor(index), { term: String(termId), desiredGroups: [3] })));

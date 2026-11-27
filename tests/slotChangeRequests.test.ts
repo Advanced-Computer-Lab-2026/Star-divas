@@ -29,6 +29,24 @@ test("40: review-only submission binds current course/meeting/advisor and never 
   await assert.rejects(service.submit(actor(0), { term: term.id, courseCode: "CSEN 901", currentSlotId: "L2", preferenceNote: "" }), /required state/);
   assert.equal(submitSlotChangeSchema.safeParse({ term: term.id, courseCode: "CSEN 901", currentSlotId: "L1", studentId: "99-90002" }).success, false);
 });
+
+test("40/48: a selected course without meetings blocks submission and approval even with a stale valid flag", async () => {
+  const { store, service, submit, actor } = fixture();
+  store.schedules[0].selectedCourses = ["CSEN 901", { courseCode: "CSEN 902", inclusion: "mandatory" }];
+  const beforeSubmission = structuredClone(store.schedules);
+  await assert.rejects(submit(), /selected course.*meeting/i);
+  assert.deepEqual(store.schedules, beforeSubmission);
+  assert.equal(store.slotRows.length, 0);
+
+  store.schedules[0].selectedCourses = ["CSEN 901"];
+  const row = await submit();
+  store.schedules[0].selectedCourses.push({ courseCode: "CSEN 902", inclusion: "mandatory" });
+  const schedules = structuredClone(store.schedules), seats = structuredClone(store.offered);
+  await assert.rejects(service.act(actor(1), row.id, { action: "approve", approvedSlotId: "L2", responseNote: "" }), /selected course.*meeting/i);
+  assert.deepEqual(store.schedules, schedules);
+  assert.deepEqual(store.offered, seats);
+  assert.equal(store.slotRows[0].status, "pending");
+});
 test("41/42: students see own requests/responses, withdraw only pending, and cannot decide requests", async () => {
   const { store, service, submit, actor } = fixture(); const row = await submit();
   assert.equal((await service.list(actor(0), { page: 1 })).items.length, 1);

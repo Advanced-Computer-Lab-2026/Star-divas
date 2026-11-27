@@ -1,5 +1,7 @@
 # Own notifications — requirement 5
 
+27 November: Omar adopted all-active-Coordinator routing for evaluation across graduation, exit exam, mandatory removal, extra hours and financial reversals. This is an explicit team default, not a PM reply. Retain stable per-recipient event keys and transactional fan-out.
+
 26 November template integration: graduationNotification.repository is the single transactional publisher for template graduation/exit events. It delegates a generic student rejection event to the existing student publisher while keeping rejected drafts private. Do not restore the older parallel graduation publishers: that would duplicate accepted/submitted/exit notifications. The template feed shows an unread dot and removes it after marking read; there is no visible Read badge. All-active Coordinator routing remains provisional. See PROFILE-MILESTONE-2 for current verification.
 
 Implemented 9 October 2026 as stage 2 of the Profile plan. All five roles can open **Notifications** from their signed-in navigation. Final unit, real-MongoDB, production HTTP and browser verification passed on 9 October 2026. See [the combined verification record](PROFILE-VERIFICATION.md) for exact results and remaining producer handoffs.

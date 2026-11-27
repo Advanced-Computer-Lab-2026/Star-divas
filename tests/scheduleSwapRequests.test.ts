@@ -15,6 +15,23 @@ test("35: submission uses persisted identity, group and subjects; duplicate acti
   assert.equal(submitSwapSchema.safeParse({ term: term.id, desiredGroups: [2], currentGroup: 9 }).success, false);
   assert.equal(submitSwapSchema.safeParse({ term: term.id, desiredGroups: [2, 2] }).success, false);
 });
+
+test("35/37: selected courses without meetings cannot be omitted from swap eligibility", async () => {
+  const { store, actor, term, now } = requestFixture();
+  const service = new ScheduleSwapService(store, () => now);
+  store.schedules[0].selectedCourses = ["CSEN 901", { courseCode: "CSEN 902", inclusion: "eligible" }];
+  await assert.rejects(service.submit(actor(0), { term: term.id, desiredGroups: [2] }), /selected course.*meeting/i);
+  assert.equal(store.swapRows.length, 0);
+
+  store.schedules[0].selectedCourses = [{ courseCode: "CSEN 901", retainedMetadata: "keep" }];
+  const target = await service.submit(actor(0), { term: term.id, desiredGroups: [2] });
+  store.schedules[1].selectedCourses = ["CSEN 901", "CSEN 902"];
+  const schedules = structuredClone(store.schedules), seats = structuredClone(store.offered);
+  await assert.rejects(service.act(actor(1), target.id, "complete"), /selected course.*meeting/i);
+  assert.deepEqual(store.schedules, schedules);
+  assert.deepEqual(store.offered, seats);
+  assert.equal(store.swapRows[0].status, "open");
+});
 test("36: open browse is anonymous, includes the complete timetable, and enforces group, subjects and status", async () => {
   const { store, actor, term, now } = requestFixture(); const service = new ScheduleSwapService(store, () => now);
   await service.submit(actor(0), { term: term.id, desiredGroups: [2] });

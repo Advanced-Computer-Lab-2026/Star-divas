@@ -22,6 +22,8 @@ interface ScheduleHeaderProps {
 }
 
 export default function ScheduleHeader({ schedule, title, action }: ScheduleHeaderProps) {
+  const registeredCourseCount = schedule.registeredCourses?.length;
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -33,33 +35,15 @@ export default function ScheduleHeader({ schedule, title, action }: ScheduleHead
             <span className="text-muted tabular-nums">· {schedule.student.studentId}</span>
           </>
         }
-        meta={(
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-            {schedule.studyGroup !== null ? (
-              <p>
-                Study group{" "}
-                <span className="font-semibold text-ink tabular-nums">{schedule.studyGroup}</span>
-              </p>
-            ) : null}
-            <p>
-              Schedule version{" "}
-              <span className="font-semibold text-ink tabular-nums">{schedule.version}</span>
-            </p>
-            <p>
-              Days off{" "}
-              <span className="font-semibold text-ink">
-                {schedule.daysOff.length ? schedule.daysOff.join(", ") : "None"}
-              </span>
-            </p>
-          </div>
-        )}
         actions={(
           <>
-            {schedule.isStaffView || schedule.status === "processed" ? (
-              <StatusBadge tone={schedule.status === "processed" ? "success" : "info"} size="md" dot>
-                {statusLabels[schedule.status]}
-              </StatusBadge>
-            ) : null}
+            <StatusBadge
+              tone={schedule.status === "processed" ? "success" : schedule.status === "readyForStudentReview" ? "info" : "neutral"}
+              size="md"
+              dot
+            >
+              {statusLabels[schedule.status]}
+            </StatusBadge>
             {action}
             {!schedule.isStaffView && schedule.status === "processed" ? (
               <ScheduleDownloadAction
@@ -72,9 +56,35 @@ export default function ScheduleHeader({ schedule, title, action }: ScheduleHead
           </>
         )}
       />
+      <dl className={`grid overflow-hidden rounded-md border border-hairline bg-canvas sm:grid-cols-2 ${schedule.isStaffView ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
+        <div className="border-b border-hairline p-4 sm:border-r lg:border-b-0">
+          <dt className="text-caption text-muted">Study group</dt>
+          <dd className="mt-1 text-base font-medium text-ink tabular-nums">
+            {schedule.studyGroup ?? "Not assigned"}
+          </dd>
+        </div>
+        {!schedule.isStaffView ? <div className="border-b border-hairline p-4 lg:border-b-0 lg:border-r">
+          <dt className="text-caption text-muted">Registered load</dt>
+          <dd className="mt-1 text-base font-medium text-ink">
+            {registeredCourseCount !== undefined && schedule.totalRegisteredCreditHours !== undefined
+              ? `${registeredCourseCount} ${registeredCourseCount === 1 ? "course" : "courses"} · ${schedule.totalRegisteredCreditHours} hours`
+              : "Not available"}
+          </dd>
+        </div> : null}
+        <div className="border-b border-hairline p-4 sm:border-b-0 sm:border-r">
+          <dt className="text-caption text-muted">Days off</dt>
+          <dd className="mt-1 text-base font-medium text-ink">
+            {schedule.daysOff.length ? schedule.daysOff.join(", ") : "None"}
+          </dd>
+        </div>
+        <div className="p-4">
+          <dt className="text-caption text-muted">Schedule version</dt>
+          <dd className="mt-1 text-base font-medium text-ink tabular-nums">{schedule.version}</dd>
+        </div>
+      </dl>
       {schedule.status === "readyForStudentReview" ? (
         <Alert tone="info">
-          This completed schedule is ready for review. It is not final until it is processed.
+          Review this schedule now. It is complete, but it will not become final until staff process it. The PDF download becomes available after processing.
         </Alert>
       ) : schedule.status === "draft" || schedule.status === "reopened" ? (
         <Alert>
