@@ -194,7 +194,7 @@ export class CourseOfferingService {
 
       const slots = source.slots.map((slot) => ({
         slotId: slot.slotId,
-        type: slot.type,
+        type: slot.type.toLowerCase() as SlotType,
         groupNumber: slot.groupNumber,
         day: slot.day,
         startTime: slot.startTime,
