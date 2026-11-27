@@ -185,10 +185,9 @@ export default function ExtraHoursRequestsPage() {
       <PageHeader
         kicker="Advising operations"
         title="Extra-hours requests"
-        description="Search and filter Advisor requests, verify their course and eligibility details, then record a reasoned decision. Approval does not add courses to a schedule or settle a payment."
       />
-      <div className="mt-8 space-y-6">
-        <form onSubmit={applyFilters} className="space-y-4 rounded-md border border-hairline bg-canvas p-4">
+      <div className="mt-6 space-y-6">
+        <form onSubmit={applyFilters} className="space-y-4">
           <SearchField
             label="Search by student ID"
             value={filters.studentId}

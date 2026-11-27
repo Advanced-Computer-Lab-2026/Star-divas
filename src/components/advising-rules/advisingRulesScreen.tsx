@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
@@ -9,7 +8,7 @@ import Alert from "@/components/ui/alert";
 import { CreateSomethingButton } from "@/components/ui/createSomethingButton";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
-import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
+import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import type { AdvisingRulesView } from "@/types/advisingRules.types";
 import { humanizeLabel } from "@/utils/format.utils";
@@ -136,11 +135,7 @@ export default function AdvisingRulesScreen({
         kicker={`Advising rules · ${studentId}`}
         title={view?.student.fullName || "Schedule rules"}
         description="Credit allowance, bachelor project, mandatory courses, eligible courses, and draft validation."
-        actions={
-          <Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>
-            Back to student
-          </Link>
-        }
+        back={{ href: backHref }}
       />
       <div className="space-y-section py-section">
         {error ? <Alert tone="error">{error}</Alert> : null}

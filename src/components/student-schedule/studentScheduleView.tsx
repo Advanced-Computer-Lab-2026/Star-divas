@@ -21,9 +21,10 @@ interface StudentScheduleViewProps {
   schedule: WeeklyScheduleData;
   title?: string;
   headerAction?: ReactNode;
+  backHref?: string;
 }
 
-export default function StudentScheduleView({ schedule, title, headerAction }: StudentScheduleViewProps) {
+export default function StudentScheduleView({ schedule, title, headerAction, backHref }: StudentScheduleViewProps) {
   const [selectedCourseCode, setSelectedCourseCode] = useState<string | null>(
     schedule.registeredCourses?.[0]?.courseCode ?? null,
   );
@@ -33,7 +34,7 @@ export default function StudentScheduleView({ schedule, title, headerAction }: S
 
   return (
     <div className="space-y-section">
-      <ScheduleHeader schedule={schedule} title={title} action={headerAction} />
+      <ScheduleHeader schedule={schedule} title={title} action={headerAction} backHref={backHref} />
       {schedule.isStaffView ? (
         <WeeklySchedule
           slots={schedule.slots}

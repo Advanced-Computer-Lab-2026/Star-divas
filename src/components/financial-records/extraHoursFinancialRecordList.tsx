@@ -217,14 +217,13 @@ export default function ExtraHoursFinancialRecordList({ canReverseDirectly = fal
 
   const hasFilters = Boolean(filters.fromDate || filters.toDate || filters.settlementOption || filters.status);
 
-  return <section aria-busy={!current} className="space-y-4 py-section">
+  return <section aria-busy={!current} className="space-y-4 pb-section pt-6">
     <form onSubmit={submitSearch}>
       <SearchField
         label="Search financial records"
         value={searchInput}
         onChange={event => setSearchInput(event.target.value)}
         placeholder="Student ID, request ID or reference"
-        helperText="Student IDs match exactly; request IDs match exactly; references match any part, ignoring case."
         maxLength={100}
         action={<>
           <FilterMenu columns={2} activeCount={Object.values(filters).filter(Boolean).length} onClear={clearFilters} onApply={() => applyFilters()}>

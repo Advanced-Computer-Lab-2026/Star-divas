@@ -214,12 +214,9 @@ export default function StudentDirectoryTable({
       }, 1800);
     });
   }
-  const isNormalOnly = studentTypeFilter === "normalStudent";
   const showTypeTag = studentTypeFilter === "";
   const columns = [
     "Student",
-    "Program",
-    isNormalOnly ? "Study group" : "Advisor",
     "Schedule & workflow",
     "Actions",
   ];
@@ -306,98 +303,33 @@ export default function StudentDirectoryTable({
                   >
                     {student.studentId}
                   </Link>
-                </td>
-
-                <td className={CELL}>
-                  <p className="text-sm font-medium text-ink">
-                    {student.major ?? "Undeclared"}
-                    <span className="font-normal text-muted tabular-nums">
-                      {" "}· Sem {student.currentSemester ?? "—"}
+                  {/* Requirement 6 fields (type, major, semester, advisor or group) live in this cell instead of separate columns. */}
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
+                    {showTypeTag ? (
+                      <StatusBadge tone={student.studentType === "advisingStudent" ? "info" : "neutral"} className="whitespace-nowrap">
+                        {SHORT_STUDENT_TYPE_LABELS[student.studentType]}
+                      </StatusBadge>
+                    ) : null}
+                    <span className="whitespace-nowrap">
+                      <span className="font-medium text-body">{student.major ?? "Undeclared"}</span>
+                      {" · "}Semester {student.currentSemester ?? "—"}
                     </span>
-                  </p>
-                  {showTypeTag || (!isNormalOnly && student.studentType === "normalStudent") ? (
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-caption">
-                      {showTypeTag ? (
-                        <StatusBadge
-                          tone={student.studentType === "advisingStudent" ? "info" : "neutral"}
-                          className="whitespace-nowrap"
-                        >
-                          {SHORT_STUDENT_TYPE_LABELS[student.studentType]}
-                        </StatusBadge>
-                      ) : null}
-                      {!isNormalOnly && student.studentType === "normalStudent" ? (
-                        <span
-                          className={
-                            student.studyGroup
-                              ? "whitespace-nowrap font-medium text-ink tabular-nums"
-                              : "whitespace-nowrap text-muted"
-                          }
-                        >
-                          {student.studyGroup ? `Group ${student.studyGroup}` : "No group"}
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </td>
-
-                {isNormalOnly ? (
-                  <td className={CELL}>
-                    {student.studyGroup ? (
-                      <p className="whitespace-nowrap font-semibold text-ink tabular-nums">
-                        Group {student.studyGroup}
-                      </p>
-                    ) : (
-                      <span className="whitespace-nowrap text-muted">No group</span>
-                    )}
-                  </td>
-                ) : (
-                  <td className={CELL}>
-                    {student.assignedAdvisorName ? (
+                  </div>
+                  <p className="mt-1 text-caption text-muted">
+                    {student.studentType === "normalStudent" ? (
+                      student.studyGroup ? <>Study group <span className="font-medium text-body tabular-nums">{student.studyGroup}</span></> : "No study group"
+                    ) : student.assignedAdvisorName ? (
                       <>
-                        {student.assignedAdvisorEmail ? (
-                          <CopyEmailButton
-                            label={student.assignedAdvisorName}
-                            email={student.assignedAdvisorEmail}
-                            copied={copiedKey === `advisor:${student.studentId}`}
-                            flipAbove={isLastRow}
-                            className={
-                              student.assignedAdvisorRemoved
-                                ? "font-medium text-error"
-                                : "font-medium text-ink transition-colors duration-[var(--motion-fast)] hover:text-link"
-                            }
-                            onCopy={() =>
-                              handleCopyEmail(
-                                `advisor:${student.studentId}`,
-                                student.assignedAdvisorEmail!
-                              )
-                            }
-                          />
-                        ) : (
-                          <p
-                            className={
-                              student.assignedAdvisorRemoved
-                                ? "font-medium text-error"
-                                : "font-medium text-ink"
-                            }
-                          >
-                            {student.assignedAdvisorName}
-                          </p>
-                        )}
-                        {student.assignedAdvisorRemoved ? (
-                          <div className="mt-1.5">
-                            <StatusBadge tone="error" className="whitespace-nowrap">
-                              Advisor removed
-                            </StatusBadge>
-                          </div>
-                        ) : null}
+                        Advisor{" "}
+                        <span className={student.assignedAdvisorRemoved ? "font-medium text-error" : "font-medium text-body"}>
+                          {student.assignedAdvisorName}
+                        </span>
+                        {student.assignedAdvisorEmail ? <span className="sr-only"> ({student.assignedAdvisorEmail})</span> : null}
+                        {student.assignedAdvisorRemoved ? <span className="text-error"> · removed</span> : null}
                       </>
-                    ) : (
-                      <span className="text-muted">
-                        {student.studentType === "advisingStudent" ? "Unassigned" : "—"}
-                      </span>
-                    )}
-                  </td>
-                )}
+                    ) : "No advisor assigned"}
+                  </p>
+                </td>
 
                 <td className={CELL}>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

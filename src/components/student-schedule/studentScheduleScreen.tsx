@@ -6,19 +6,17 @@
  * Includes staff actions to:
  * - Mark ready for review (Requirement 80)
  * - Process valid schedule (Requirement 81)
- * - Reopen processed schedule with reason (Requirement 82)
+ * - Reopening a processed schedule (requirement 82) is in the course-slot panel below the timetable.
  */
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useStudentSchedule } from "@/hooks/useStudentSchedule";
 import type { ScheduleQuery } from "@/types/schedule.types";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
-import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
+import SecondaryButton from "@/components/ui/secondaryButton";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
-import { TextField } from "@/components/ui/textField";
 import StudentScheduleView from "./studentScheduleView";
 
 function errorTitle(status: number): string {
@@ -49,12 +47,6 @@ export default function StudentScheduleScreen({
   const [processError, setProcessError] = useState<string | null>(null);
   const [processSuccess, setProcessSuccess] = useState<string | null>(null);
 
-  // Requirement 82: Reopen schedule state
-  const [isReopenPromptOpen, setIsReopenPromptOpen] = useState(false);
-  const [reopenReason, setReopenReason] = useState("");
-  const [isReopening, setIsReopening] = useState(false);
-  const [reopenError, setReopenError] = useState<string | null>(null);
-  const [reopenSuccess, setReopenSuccess] = useState<string | null>(null);
 
   const termChoices = error?.terms ?? [];
   const activeSelectedTerm = termChoices.some((term) => term.id === selectedTerm)
@@ -135,48 +127,7 @@ export default function StudentScheduleScreen({
     }
   }
 
-  async function handleReopenSchedule() {
-    if (!data) return;
-    if (!reopenReason.trim()) {
-      setReopenError("A reason for reopening the schedule is required.");
-      return;
-    }
 
-    setIsReopening(true);
-    setReopenError(null);
-    setReopenSuccess(null);
-
-    try {
-      const res = await fetch("/api/schedules/advising/reopen", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          studentId: data.student.studentId,
-          termId: data.term.id,
-          reason: reopenReason.trim(),
-        }),
-      });
-
-      const json = await res.json().catch(() => null);
-
-      if (!res.ok || !json?.success) {
-        throw new Error(json?.error || "Failed to reopen schedule.");
-      }
-
-      setReopenSuccess("Schedule successfully reopened and returned to draft status.");
-      setIsReopenPromptOpen(false);
-      setReopenReason("");
-      refresh();
-      window.dispatchEvent(new Event("schedule-updated"));
-    } catch (err: unknown) {
-      setReopenError(
-        err instanceof Error ? err.message : "Failed to reopen schedule."
-      );
-    } finally {
-      setIsReopening(false);
-    }
-  }
 
   const canMarkReady = Boolean(
     data?.canEditSchedule &&
@@ -190,13 +141,7 @@ export default function StudentScheduleScreen({
     data.status === "readyForStudentReview"
   );
 
-  const canReopen = Boolean(
-    data?.canEditSchedule &&
-    data.student.role === "advisingStudent" &&
-    data.status === "processed"
-  );
-
-  const headerAction = canMarkReady || canProcess || canReopen || backHref ? (
+  const headerAction = canMarkReady || canProcess ? (
     <div className="flex flex-wrap items-center gap-2">
       {canMarkReady && (
         <SecondaryButton size="sm"
@@ -214,19 +159,6 @@ export default function StudentScheduleScreen({
           {isProcessing ? "Processing…" : "Process schedule"}
         </SecondaryButton>
       )}
-      {canReopen && (
-        <SecondaryButton
-          size="sm"
-          disabled={isBusy || isReopening}
-          onClick={() => {
-            setIsReopenPromptOpen(true);
-            setReopenError(null);
-          }}
-        >
-          Reopen schedule
-        </SecondaryButton>
-      )}
-      {backHref && <Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>Back to student</Link>}
     </div>
   ) : null;
 
@@ -251,6 +183,7 @@ export default function StudentScheduleScreen({
         {isLoading ? (
           <>
             <PageHeader
+              back={backHref ? { href: backHref } : undefined}
               title={title}
               description="View the latest timetable for the selected academic term."
               actions={headerAction}
@@ -259,7 +192,7 @@ export default function StudentScheduleScreen({
           </>
         ) : error ? (
           <>
-            <PageHeader title={title} actions={headerAction} />
+            <PageHeader title={title} actions={headerAction} back={backHref ? { href: backHref } : undefined} />
             <Alert
               tone={isExpectedEmpty ? "neutral" : needsTermChoice ? "info" : "error"}
               title={needsTermChoice ? "Choose an academic term" : errorTitle(error.status)}
@@ -301,47 +234,6 @@ export default function StudentScheduleScreen({
           </>
         ) : data ? (
           <>
-            {/* Reopen Prompt Card */}
-            {isReopenPromptOpen && (
-              <div className="rounded-md border border-hairline bg-canvas p-6 space-y-4">
-                <div className="space-y-1">
-                  <h2 className="text-title-md font-normal text-ink">Reopen schedule</h2>
-                  <p className="text-sm text-body">
-                    Reopening returns the schedule to draft status and hides it from the student until it is completed, validated, and marked ready for review again. A reason is required.
-                  </p>
-                </div>
-                  <TextField
-                    id="reopen-reason-input"
-                    label="Reason for reopening"
-                    autoFocus
-                    required
-                    disabled={isReopening}
-                    type="text"
-                    value={reopenReason}
-                    onChange={(e) => setReopenReason(e.target.value)}
-                    placeholder="e.g. Course swap approved; student submitted late prerequisite waiver"
-                  />
-                {reopenError && <Alert tone="error">{reopenError}</Alert>}
-                <div className="flex items-center gap-2 justify-end">
-                  <SecondaryButton
-                    size="sm"
-                    onClick={() => {
-                      setIsReopenPromptOpen(false);
-                      setReopenError(null);
-                    }}
-                    disabled={isReopening}
-                  >
-                    Cancel
-                  </SecondaryButton>
-                  <SecondaryButton size="sm" tone="danger"
-                    disabled={!reopenReason.trim() || isReopening}
-                    onClick={handleReopenSchedule}
-                  >
-                    {isReopening ? "Reopening…" : "Confirm reopen"}
-                  </SecondaryButton>
-                </div>
-              </div>
-            )}
 
             {markReadyError && (
               <Alert tone="error">
@@ -363,12 +255,7 @@ export default function StudentScheduleScreen({
                 {processSuccess}
               </Alert>
             )}
-            {reopenSuccess && (
-              <Alert tone="success">
-                {reopenSuccess}
-              </Alert>
-            )}
-            <StudentScheduleView schedule={data} title={title} headerAction={headerAction} />
+            <StudentScheduleView schedule={data} title={title} headerAction={headerAction} backHref={backHref} />
           </>
         ) : null}
         {isLoading ? null : children}

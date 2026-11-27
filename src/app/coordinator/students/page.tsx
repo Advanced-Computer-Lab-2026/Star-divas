@@ -9,7 +9,6 @@ import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
-import SectionHeading from "@/components/shared/sectionHeading";
 import { workflowStatusLabel } from "@/components/shared/workflowStatusBadge";
 import AssignScheduleModal, { StudentToAssign } from "@/components/coordinator/assignScheduleModal";
 import { StudentAccountStatusDialog } from "@/components/students/studentAccountStatusDialog";
@@ -158,47 +157,6 @@ export default function CoordinatorStudentsPage({
     return terms.size === 1 ? Array.from(terms)[0] : null;
   }, [students]);
 
-  const summaryMetrics = useMemo(() => {
-    const ready = !loading && !error;
-    const advisingCount = students.filter(
-      (student) => student.studentType === "advisingStudent"
-    ).length;
-    const normalCount = students.filter(
-      (student) => student.studentType === "normalStudent"
-    ).length;
-    const pendingCount = students.filter(
-      (student) =>
-        Boolean(student.blockingStep) ||
-        (student.pendingRequestTypes?.length ?? 0) > 0
-    ).length;
-
-    return [
-      {
-        label: "Total matching",
-        value: ready ? String(students.length) : "—",
-        dotColor: "bg-primary",
-        note: ready ? "Current filter scope" : "Loading directory",
-      },
-      {
-        label: "Advising students",
-        value: ready ? String(advisingCount) : "—",
-        dotColor: "bg-secondary",
-        note: "Advisor-guided plans",
-      },
-      {
-        label: "Normal students",
-        value: ready ? String(normalCount) : "—",
-        dotColor: "bg-success-border",
-        note: "Group-assigned schedules",
-      },
-      {
-        label: "Action / requests pending",
-        value: ready ? String(pendingCount) : "—",
-        dotColor: "bg-tertiary",
-        note: "Blocking step or open request",
-      },
-    ];
-  }, [error, loading, students]);
 
   function goToPage(page: number) {
     setPageState({ query: queryString, page });
@@ -297,13 +255,6 @@ export default function CoordinatorStudentsPage({
     ([key, value]) => key !== "search" && key !== "studentType" && value !== ""
   ).length;
 
-  function toggleStudentType(type: "advisingStudent" | "normalStudent") {
-    setFilters((current) => ({
-      ...current,
-      studentType: current.studentType === type ? "" : type,
-    }));
-  }
-
   async function updateAccountStatus() {
     if (!studentToUpdate) return;
 
@@ -365,61 +316,22 @@ export default function CoordinatorStudentsPage({
       <PageHeader
         kicker={workspace === "administrator" ? "Administrator workspace" : "Coordinator workspace"}
         title="Students"
-        description="Scheduling workflow progress and the next action for every GUC student."
       />
 
-      <div className="space-y-section py-section">
+      <div className="space-y-section pb-section pt-6">
         {accountStatusMessage ? (
           <Alert tone="success">{accountStatusMessage}</Alert>
         ) : null}
 
-        <section aria-label="Directory summary">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {summaryMetrics.map((metric) => (
-              <div
-                key={metric.label}
-                className="rounded-lg border border-hairline bg-canvas p-4 shadow-[var(--shadow-card)]"
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${metric.dotColor}`}
-                    aria-hidden="true"
-                  />
-                  <p className="text-caption font-medium text-muted">
-                    {metric.label}
-                  </p>
-                </div>
-                <p className="mt-2 text-[28px] font-semibold leading-tight text-ink tabular-nums">
-                  {metric.value}
-                </p>
-                <p className="mt-1 text-caption text-muted">{metric.note}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
         <section
-          aria-labelledby="students-heading"
+          aria-label="Students"
           className="space-y-4"
         >
-          <SectionHeading
-            id="students-heading"
-            title="All students"
-            count={loading || error ? undefined : students.length}
-            description={
-              sharedTermLabel
-                ? `${sharedTermLabel} · Workflow status is derived from schedule and request activity.`
-                : "Workflow status is derived from schedule and request activity."
-            }
-          />
 
-          <form
-            className="rounded-lg border border-hairline bg-canvas p-5 shadow-[var(--shadow-card)]"
-            onSubmit={(event) => event.preventDefault()}
-          >
+          <form onSubmit={(event) => event.preventDefault()}>
             <SearchField
-              label="Search students"
-              placeholder="Student ID, full name or GUC email"
+              aria-label="Search students"
+              placeholder="Search by student ID, full name or GUC email"
               value={filters.search}
               onChange={(event) =>
                 setFilters((current) => ({
@@ -568,45 +480,41 @@ export default function CoordinatorStudentsPage({
 
           </form>
 
+          <div className="flex flex-wrap items-center justify-between gap-3">
           <div
             role="group"
             aria-label="Filter by student type"
-            className="flex flex-wrap items-center gap-2"
+            className="inline-flex rounded-full bg-surface-container-high p-1"
           >
-            {STUDENT_TYPE_FILTER_OPTIONS.map((option) => {
+            {([{ value: "", label: "All students" }, ...STUDENT_TYPE_FILTER_OPTIONS] as const).map((option) => {
               const selected = filters.studentType === option.value;
               return (
                 <button
-                  key={option.value}
+                  key={option.value || "all"}
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => toggleStudentType(option.value)}
+                  onClick={() => setFilters((current) => ({ ...current, studentType: option.value }))}
                   className={cx(
-                    "inline-flex min-h-11 cursor-pointer select-none items-center gap-1.5 rounded-sm border px-4 py-2 text-sm font-medium transition-colors duration-[var(--motion-fast)]",
+                    "min-h-10 cursor-pointer select-none rounded-full px-4 text-sm font-medium transition-colors duration-[var(--motion-fast)]",
                     "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring",
                     selected
-                      ? "border-transparent bg-secondary-container text-on-secondary-container"
-                      : "border-hairline bg-canvas text-body hover:bg-surface-hover hover:text-ink active:bg-surface-strong"
+                      ? "bg-canvas text-ink shadow-[var(--shadow-card)]"
+                      : "text-muted hover:text-ink"
                   )}
                 >
-                  {selected ? (
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 20 20"
-                      className="h-4 w-4 shrink-0"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M4.5 10.5 8 14l7.5-8" />
-                    </svg>
-                  ) : null}
                   {option.label}
                 </button>
               );
             })}
+          </div>
+          <p className="flex items-baseline gap-2 text-sm text-muted" aria-live="polite">
+            {!loading && !error ? (
+              <>
+                <span className="font-[family-name:var(--font-display)] text-title-lg font-semibold tabular-nums text-ink">{students.length}</span>
+                <span>{students.length === 1 ? "student" : "students"}{sharedTermLabel ? ` · ${sharedTermLabel}` : ""}</span>
+              </>
+            ) : null}
+          </p>
           </div>
 
           {error ? (

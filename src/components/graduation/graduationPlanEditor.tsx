@@ -133,7 +133,7 @@ export default function GraduationPlanEditor({ id, initialStudent = "", studentV
   const selectedExit = context?.exitExams.find(item => item.id === exitId);
   const unassigned = context?.courses.filter(course => !assignments[course.code] && course.code !== selectedExit?.courseCode) ?? [];
   return <PageShell>
-    <PageHeader kicker="Graduation" title={plan ? `${plan.studentName || plan.studentId} · Graduation plan` : "Create graduation plan"}
+    <PageHeader title={plan ? `${plan.studentName || plan.studentId} · Graduation plan` : "Create graduation plan"}
       description="Plan the next Winter, Spring and Summer seasons within one year."
       actions={<Link href={graduationHome(mode)} className={secondaryButtonClasses({ size: "sm" })}>Back to plans</Link>} />
     <div className="space-y-section py-section">

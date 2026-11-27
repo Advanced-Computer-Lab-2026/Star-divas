@@ -16,6 +16,7 @@ export default async function AdminStudentSchedulePage({
     <StudentScheduleScreen
       studentId={studentId}
       term={termId}
+      backHref={`/admin/students/${encodeURIComponent(studentId)}${termId ? `?term=${encodeURIComponent(termId)}` : ""}`}
     >
       <section aria-labelledby="course-slots-heading" className="space-y-4">
         <SectionHeading

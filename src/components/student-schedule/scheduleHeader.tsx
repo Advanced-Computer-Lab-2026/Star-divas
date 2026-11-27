@@ -1,8 +1,9 @@
 /**
  * File overview: Top of the Student Schedule screen. Students see the term, their
- * name and ID; staff also see the schedule status and summary (students find the
- * summary on their profile).
+ * name and ID; staff also see the schedule status and a small link to the student's
+ * details page (students find their schedule summary on their profile).
  */
+import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ScheduleStatus } from "@/constants";
 import { formatSeason } from "@/utils/format.utils";
@@ -20,12 +21,14 @@ interface ScheduleHeaderProps {
   schedule: WeeklySchedule;
   title?: string;
   action?: ReactNode;
+  backHref?: string;
 }
 
-export default function ScheduleHeader({ schedule, title, action }: ScheduleHeaderProps) {
+export default function ScheduleHeader({ schedule, title, action, backHref }: ScheduleHeaderProps) {
   return (
     <div className="space-y-4">
       <PageHeader
+        back={backHref ? { href: backHref } : undefined}
         kicker={`${formatSeason(schedule.term.season)} · ${schedule.term.academicYear}`}
         title={title ?? (schedule.isStaffView ? "Student schedule" : "Weekly schedule")}
         description={`${schedule.student.fullName} · ${schedule.student.studentId}`}
@@ -38,6 +41,15 @@ export default function ScheduleHeader({ schedule, title, action }: ScheduleHead
             >
               {statusLabels[schedule.status]}
             </StatusBadge>
+            {backHref ? (
+              <Link
+                href={backHref}
+                className="inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-sm font-medium text-muted transition-colors duration-[var(--motion-fast)] hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
+              >
+                Student details
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+              </Link>
+            ) : null}
             {action}
           </>
         ) : schedule.status === "processed" ? (
@@ -49,24 +61,6 @@ export default function ScheduleHeader({ schedule, title, action }: ScheduleHead
           />
         ) : action}
       />
-      {schedule.isStaffView ? <dl className="grid overflow-hidden rounded-md border border-hairline bg-canvas sm:grid-cols-2 lg:grid-cols-3">
-        <div className="border-b border-hairline p-4 sm:border-r lg:border-b-0">
-          <dt className="text-caption text-muted">Study group</dt>
-          <dd className="mt-1 text-base font-medium text-ink tabular-nums">
-            {schedule.studyGroup ?? "Not assigned"}
-          </dd>
-        </div>
-        <div className="border-b border-hairline p-4 sm:border-b-0 sm:border-r">
-          <dt className="text-caption text-muted">Days off</dt>
-          <dd className="mt-1 text-base font-medium text-ink">
-            {schedule.daysOff.length ? schedule.daysOff.join(", ") : "None"}
-          </dd>
-        </div>
-        <div className="p-4">
-          <dt className="text-caption text-muted">Schedule version</dt>
-          <dd className="mt-1 text-base font-medium text-ink tabular-nums">{schedule.version}</dd>
-        </div>
-      </dl> : null}
       {schedule.status === "readyForStudentReview" ? (
         <Alert tone="info">
           Review this schedule now. It is complete, but it will not become final until staff process it. The PDF download becomes available after processing.

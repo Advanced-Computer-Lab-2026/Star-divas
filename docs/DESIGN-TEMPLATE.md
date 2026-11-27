@@ -206,3 +206,13 @@ At the user's request the shared `PageHeader` no longer draws a hairline divider
 Shared visuals live in `src/components/academic-history/academicVisuals.tsx`: `GradeBadge` (A green, B purple, C neutral, D tertiary, F red), `SeasonTag`, `GpaScale` (GUC scale 0.7 best to 5.0, probation line at 3.70), `SemesterProgress` (10 segments), `GradeDistribution` (stacked bar + legend) and `Stat`.
 - Academic history: a summary card (gradient GPA panel with the scale, then completed hours, semester x of 10, major and advisor with initials), segmented tabs that stay on one line on phones, the shared course tables with grade badges, and a "N credit hours this term" pill on Current.
 - Transcript: a summary card (courses, hours earned from passing grades, years, grade distribution) and one table grouped into academic-year sections with per-year course and earned-hour counts; on phones the Season column folds under the course name.
+
+
+## Grouped navigation drawer (27 Nov 2026)
+
+`NavigationLink` has an optional `group`. The drawer (`navigationDrawer.tsx`) shows ungrouped links at the top level and each group as one collapsible row with a chevron (`aria-expanded`), opening automatically when it contains the current page and showing a dot when it is collapsed over the current page. Groups per role are defined in `src/utils/navigation.utils.ts`: coordinator Requests / Planning / Records; advisor Requests; advising student Academics / Requests / Payments; administrator Courses / Records; normal students stay flat. Keep group members contiguous in the list.
+
+
+## Back link (27 Nov 2026)
+
+`PageHeader` takes `back={{ href, label? }}` and renders a small "← Back" link (`src/components/shared/backLink.tsx`) above the kicker. It returns to the previous in-app page (`useTrackNavigation` in `TopNav` counts page changes in `sessionStorage`) and otherwise follows `href`. Use it instead of "Back to student(s)" buttons; it is on staff schedule (advising and admin), academic history, transcript, advising rules, both student details pages and graduation plans opened with `?studentId`.

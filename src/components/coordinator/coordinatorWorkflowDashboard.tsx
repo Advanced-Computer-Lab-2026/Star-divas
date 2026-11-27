@@ -87,32 +87,7 @@ export default function CoordinatorWorkflowDashboard() {
     : "—";
 
   const ready = !loading && !error && dashboard !== null;
-  const triageMetrics = [
-    {
-      label: "Academic term",
-      value: termLabel,
-      dotColor: "bg-primary",
-      compact: true,
-    },
-    {
-      label: "Students in scope",
-      value: ready ? String(dashboard.studentCount) : "—",
-      dotColor: "bg-secondary",
-      compact: false,
-    },
-    {
-      label: "Pending items",
-      value: ready ? String(dashboard.itemCount) : "—",
-      dotColor: "bg-tertiary",
-      compact: false,
-    },
-    {
-      label: "Triage groups",
-      value: ready ? String(dashboard.groups.length) : "—",
-      dotColor: "bg-success-border",
-      compact: false,
-    },
-  ];
+
 
   const visibleTypes: ReadonlyArray<CoordinatorWorkflowDashboardGroup["studentType"]> =
     studentTypeFilter === "all"
@@ -128,51 +103,13 @@ export default function CoordinatorWorkflowDashboard() {
       <PageHeader
         kicker="Coordinator workspace"
         title="Pending work"
-        description="System-derived workflow status, blocking steps, and requests awaiting action for every student in the current academic term."
-        meta={dashboard
-          ? dashboard.academicTerm
-            ? `${formatSeason(dashboard.academicTerm.season)} ${dashboard.academicTerm.academicYear}`
-            : "No current academic term"
-          : undefined}
       />
 
-      <div className="space-y-section py-section">
-        <section aria-label="Triage summary">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {triageMetrics.map((metric) => (
-              <div
-                key={metric.label}
-                className="rounded-lg border border-hairline bg-canvas p-4 shadow-[var(--shadow-card)]"
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${metric.dotColor}`}
-                    aria-hidden="true"
-                  />
-                  <p className="text-caption font-medium text-muted">{metric.label}</p>
-                </div>
-                <p
-                  className={
-                    metric.compact
-                      ? "mt-2 text-[20px] font-semibold leading-snug text-ink tabular-nums"
-                      : "mt-2 text-[28px] font-semibold leading-tight text-ink tabular-nums"
-                  }
-                >
-                  {metric.value}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
+      <div className="space-y-section pb-section pt-6">
         <section aria-labelledby="workflow-groups-heading" className="space-y-5">
           <SectionHeading
             id="workflow-groups-heading"
             title="Workflow by student type, request type and Advisor"
-            count={loading || error ? undefined : dashboard?.studentCount ?? 0}
-            description={dashboard
-              ? `${dashboard.itemCount} workflow and request entries across all students. A student may appear in more than one group when multiple actions are active.`
-              : undefined}
             actions={ready && dashboard.groups.length > 0 ? (
               <ChipGroup role="group" aria-label="Filter workflow by student type">
                 <FilterChip
@@ -199,6 +136,15 @@ export default function CoordinatorWorkflowDashboard() {
               </ChipGroup>
             ) : undefined}
           />
+
+          {ready ? (
+            <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-muted">
+              <span className="rounded-full bg-primary-container px-3 py-1 font-medium text-on-primary-container">{termLabel}</span>
+              <span><span className="font-[family-name:var(--font-display)] text-title-lg font-semibold tabular-nums text-ink">{dashboard.studentCount}</span> students</span>
+              <span><span className="font-[family-name:var(--font-display)] text-title-lg font-semibold tabular-nums text-ink">{dashboard.itemCount}</span> pending items</span>
+              <span><span className="font-[family-name:var(--font-display)] text-title-lg font-semibold tabular-nums text-ink">{dashboard.groups.length}</span> groups</span>
+            </p>
+          ) : null}
 
           {loading ? (
             <Alert tone="neutral">Loading current-term workflow and request activity…</Alert>

@@ -12,6 +12,7 @@ import { AUTH_PATHS, USER_ROLES } from "@/constants";
 import type { SessionUser } from "@/types/auth.types";
 import { cx } from "@/utils/classNames";
 import { navigationForRole } from "@/utils/navigation.utils";
+import { useTrackNavigation } from "@/components/shared/backLink";
 import NavigationDrawer from "./navigationDrawer";
 import NotificationsMenu from "./notificationsMenu";
 import AccountMenu from "./accountMenu";
@@ -24,6 +25,7 @@ const PUSH_QUERY = "(min-width: 1024px)";
 const DRAWER_STORAGE_KEY = "guc-nav-drawer-open";
 
 export default function TopNav({ className = "" }: TopNavProps) {
+    useTrackNavigation();
     const pathname = usePathname();
     const [viewer, setViewer] = useState<SessionUser | null>(null);
     const [drawerOpen, setDrawerOpen] = useState(false);
