@@ -17,6 +17,7 @@ import { formatCairoDate, formatCairoDateTime, formatSeason, humanizeLabel } fro
 import { getAdminScheduleHref, getAdvisingScheduleHref } from "@/utils/schedule.utils";
 import { advisorRequest, isRetryableRequestError } from "./advisorUi";
 import ScheduleActivityHistory from "@/components/schedule-activity/scheduleActivityHistory";
+import ProbationStandingPanel from "@/components/academic-standing/probationStandingPanel";
 
 /** The administrator workspace is read-only and links to its own directory and schedule view. */
 export function AdvisingStudentDetailsView({ studentId, termId, workspace = "advising" }: { studentId: string; termId?: string; workspace?: "advising" | "administrator" }) {
@@ -104,7 +105,7 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div><dt className="text-caption text-muted">Academic term</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.academicTerm ? `${progress.academicTerm.season} ${progress.academicTerm.academicYear}` : "No academic term"}</dd></div>
           <div><dt className="text-caption text-muted">Schedule status</dt><dd className="mt-1">{progress.scheduleStatus ? <WorkflowStatusBadge status={progress.scheduleStatus} /> : <span className="text-sm text-muted">No schedule</span>}</dd></div>
-          <div><dt className="text-caption text-muted">Pending requests</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.pendingRequestTypes.length ? progress.pendingRequestTypes.map(humanizeLabel).join(", ") : "None"}</dd></div>
+          <div><dt className="text-caption text-muted">Pending requests</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.pendingRequestTypes?.length ? progress.pendingRequestTypes.map(humanizeLabel).join(", ") : "None"}</dd></div>
           <div><dt className="text-caption text-muted">Workflow status</dt><dd className="mt-1"><WorkflowStatusBadge status={progress.workflowStatus} /></dd></div>
           <div><dt className="text-caption text-muted">Blocking step</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.blockingStep ?? "—"}</dd></div>
           <div><dt className="text-caption text-muted">Last workflow update</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.workflowUpdatedAt ? formatCairoDateTime(progress.workflowUpdatedAt) : "—"}</dd></div>
@@ -131,6 +132,7 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
           {student.assignedAdvisorId && !student.assignedAdvisorId.inAdvisingSystem && <div className="mt-6"><Alert tone="error">The assigned advisor has been removed from the advising system. A coordinator can reassign this student.</Alert></div>}
         </div>
       </section>
+      <ProbationStandingPanel studentId={studentId} onSaved={() => setRefresh(value => value + 1)} />
       {!isAdministrator && isCoordinator && <section className="space-y-4" aria-labelledby="assignment-heading">
         <SectionHeading id="assignment-heading" title="Assign or reassign advisor"
           description="Changing the advisor preserves this student's schedules, requests, plans and assignment history." />
@@ -165,7 +167,7 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
       </section>
       <section className="space-y-4" aria-labelledby="history-heading">
         <SectionHeading id="history-heading" title="Advisor assignment history" />
-        {!student.advisorHistory.length ? <EmptyState>No earlier assignments recorded.</EmptyState> :
+        {!student.advisorHistory?.length ? <EmptyState>No earlier assignments recorded.</EmptyState> :
         <ol className="divide-y divide-hairline rounded-md border border-hairline px-6">{student.advisorHistory.map((entry, index) => <li key={`${entry.assignedAt}-${index}`} className="py-4 text-sm">
           <p className="font-medium text-ink">{entry.advisorId?.fullName || "Previous advisor"} {entry.advisorId?.email && <span className="font-normal text-muted">· {entry.advisorId.email}</span>}</p>
           <p className="mt-1 text-muted">{formatCairoDate(entry.assignedAt)} — {entry.unassignedAt ? formatCairoDate(entry.unassignedAt) : "Current assignment"}</p>

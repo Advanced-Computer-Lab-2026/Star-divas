@@ -147,6 +147,7 @@ export class FinancialReversalRequestRepository {
 
   async decide(actor: IUserDocument, requestId: string, decision: "approved" | "rejected", note: string) {
     const connection = await connectToDatabase();
+    await notificationRepository.preparePublication();
     const session = await connection.startSession();
     try {
       return await session.withTransaction(async () => {

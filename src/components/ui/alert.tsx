@@ -30,7 +30,7 @@ export default function Alert({
     return (
         <div
             role={role ?? (tone === "error" ? "alert" : "status")}
-            className={cx("rounded-lg border p-4 text-sm leading-[1.45] tracking-[-0.008em]", TONE_STYLES[tone], className)}
+            className={cx("rounded-lg border p-4 text-sm leading-[1.45]", TONE_STYLES[tone], className)}
         >
             {title ? <p className="font-semibold text-ink">{title}</p> : null}
             {children ? <div className={title ? "mt-1.5" : undefined}>{children}</div> : null}

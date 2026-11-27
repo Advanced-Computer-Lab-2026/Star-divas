@@ -259,7 +259,7 @@ async function main() {
   const withPrereq = await Course.findOne({ prerequisites: { $elemMatch: { $nin: ["X", ...earlyCodes] } } }).select("code prerequisites").lean().exec();
   const karimSchedule = await Schedule.findOne({ studentId: "64-77006" }).exec();
   if (karimSchedule && withPrereq) {
-    karimSchedule.selectedCourses = [{ courseCode: withPrereq.code, inclusion: "eligible" }];
+    karimSchedule.set("selectedCourses", [{ courseCode: withPrereq.code, inclusion: "eligible" }]);
     karimSchedule.assignedSlots = [
       { courseCode: withPrereq.code, slotId: "not-a-published-slot", type: "lecture", day: "Saturday", startTime: "08:30", endTime: "10:00", room: "H1" },
       { courseCode: "CSEN 1002", slotId: "also-not-published", type: "lecture", day: "Saturday", startTime: "09:00", endTime: "10:30", room: "H2" },
@@ -295,7 +295,7 @@ async function main() {
         endTime: slot.endTime,
         room: slot.room,
       }] as never;
-      karimSchedule.selectedCourses = [{ courseCode: offering.courseCode, inclusion: "eligible" }];
+      karimSchedule.set("selectedCourses", [{ courseCode: offering.courseCode, inclusion: "eligible" }]);
       await karimSchedule.save();
       const capacityView = viewOf((await api(advisor.cookie, "GET", `/api/advising-students/64-77006/rules?termId=${String(termId)}`)).payload);
       check("79 an over-capacity slot is reported", capacityView.validation.issues.some((issue) => issue.code === "capacity"), capacityView.validation.issues.map((issue) => `${issue.code}: ${issue.message}`).join(" | "));

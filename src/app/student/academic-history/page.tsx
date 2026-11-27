@@ -17,7 +17,10 @@ export default async function StudentAcademicHistoryPage() {
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   const actor = token ? await getActorFromSessionToken(token) : null;
 
-  if (actor?.role === "advisingStudent" && actor.studentId) {
+  if (
+    (actor?.role === "advisingStudent" || actor?.role === "normalStudent") &&
+    actor.studentId
+  ) {
     return <AcademicHistoryView studentId={actor.studentId} />;
   }
 
@@ -25,8 +28,8 @@ export default async function StudentAcademicHistoryPage() {
     return (
       <AdvisingStudentsOnly
         title="Academic history"
-        message="Academic history is available to advising students."
-        showScheduleLink={actor.role === "normalStudent"}
+        message="Academic history is available to students."
+        showScheduleLink={false}
       />
     );
   }
@@ -35,7 +38,7 @@ export default async function StudentAcademicHistoryPage() {
     <SignInRequired
       kicker="My academics"
       title="Academic history"
-      message="Sign in with an advising-student account to view academic history."
+      message="Sign in with a student account to view academic history."
     />
   );
 }

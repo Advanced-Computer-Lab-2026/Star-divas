@@ -1,5 +1,7 @@
 # Financial reversal requests
 
+27 November: Omar adopted this existing workflow for evaluation: Coordinator review/execute; Administrator direct execution; pending-request fulfillment and one-refund guards retained. Earlier Profile guide wording allowing direct Coordinator execution was incorrect and is superseded. No permission change was required.
+
 Implemented on 18 November 2026 for the pending financial-reversal workflow and requirement 120.
 
 ## Confirmed decisions

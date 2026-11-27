@@ -17,7 +17,10 @@ export default async function StudentTranscriptPage() {
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   const actor = token ? await getActorFromSessionToken(token) : null;
 
-  if (actor?.role === "advisingStudent" && actor.studentId) {
+  if (
+    (actor?.role === "advisingStudent" || actor?.role === "normalStudent") &&
+    actor.studentId
+  ) {
     return <TranscriptView studentId={actor.studentId} />;
   }
 
@@ -25,8 +28,8 @@ export default async function StudentTranscriptPage() {
     return (
       <AdvisingStudentsOnly
         title="Transcript"
-        message="The transcript is available to advising students."
-        showScheduleLink={actor.role === "normalStudent"}
+        message="The transcript is available to students."
+        showScheduleLink={false}
       />
     );
   }
@@ -35,7 +38,7 @@ export default async function StudentTranscriptPage() {
     <SignInRequired
       kicker="My academics"
       title="Transcript"
-      message="Sign in with an advising-student account to view your transcript."
+      message="Sign in with a student account to view your transcript."
     />
   );
 }

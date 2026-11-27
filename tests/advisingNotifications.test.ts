@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { membershipNotification, assignmentNotifications } from "@/utils/advisingNotification.utils";
+import { membershipNotification, assignmentNotifications, advisorSlotChangeNotification } from "@/utils/advisingNotification.utils";
 import { notificationPublishSchema } from "@/validators/notification.validator";
 import { safeNotificationActionUrl } from "@/utils/notification.utils";
 
@@ -37,3 +37,25 @@ test("assignment notifies the student and new advisor; reassignment also notifie
   assert.equal(assignmentNotifications(event, student, advisor, advisor).length, 2);
 });
 
+
+const slotRequest = { id: event, studentId: student.studentId, term: "100000000000000000000011", courseCode: "CSEN 704", status: "pending" as const };
+test("Advisor slot notices identify the request and preserve distinct submission/withdrawal keys", () => {
+  const submitted = advisorSlotChangeNotification(slotRequest, advisor)!;
+  const withdrawn = advisorSlotChangeNotification({ ...slotRequest, status: "withdrawn" }, advisor)!;
+  assert.equal(submitted.input.title, "Slot-change request submitted");
+  assert.equal(withdrawn.input.title, "Slot-change request withdrawn");
+  assert.notEqual(submitted.input.eventKey, withdrawn.input.eventKey);
+  assert.deepEqual(advisorSlotChangeNotification(slotRequest, advisor), submitted);
+  for (const result of [submitted, withdrawn]) {
+    assert.equal(notificationPublishSchema.safeParse(result.input).success, true);
+    assert.match(result.input.message, /98-90201/); assert.match(result.input.message, /CSEN 704/);
+    assert.ok(result.input.message.includes(event));
+    assert.equal(safeNotificationActionUrl(result.input.actionUrl, "advisor"), "/advising/slot-changes?term=" + slotRequest.term);
+  }
+});
+test("Advisor submission/withdrawal notices exclude decisions and other roles", () => {
+  for (const status of ["approved", "rejected"] as const) assert.equal(advisorSlotChangeNotification({ ...slotRequest, status }, advisor), null);
+  for (const role of ["normalStudent", "advisingStudent", "coordinator", "administrator"] as const) {
+    assert.equal(advisorSlotChangeNotification(slotRequest, { ...advisor, role }), null);
+  }
+});

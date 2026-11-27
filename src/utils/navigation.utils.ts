@@ -3,7 +3,11 @@ import { ROLE_HOME_PATHS, type UserRole } from "@/constants";
 export interface NavigationLink { label: string; href: string }
 
 const linksByRole: Record<UserRole, NavigationLink[]> = {
-  normalStudent: [{ label: "Schedule", href: "/student/schedule" }],
+  normalStudent: [
+    { label: "Schedule", href: "/student/schedule" },
+    { label: "Academic history", href: "/student/academic-history" },
+    { label: "Transcript", href: "/student/transcript" },
+  ],
   advisingStudent: [
     { label: "Schedule", href: "/student/schedule" },
     { label: "Slot-change requests", href: "/student/slot-changes" },
@@ -11,6 +15,7 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
     { label: "Transcript", href: "/student/transcript" },
     { label: "Preferences", href: "/student/preferences" },
     { label: "Wallet", href: "/student/wallet" },
+    { label: "Extra hours", href: "/student/extra-hours" },
     { label: "Refund requests", href: "/student/financial-reversals" },
     { label: "Graduation plan", href: "/student/graduation-plan" },
     { label: "Exit-exam requests", href: "/student/exit-exams" },
@@ -18,6 +23,7 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
   advisor: [
     { label: "Advising students", href: "/advisor/students" },
     { label: "Slot-change requests", href: "/advising/slot-changes" },
+    { label: "Extra-hours history", href: "/advising/extra-hours/history" },
     { label: "Graduation plans", href: "/advisor/graduation-plans" },
     { label: "Refund requests", href: "/advisor/financial-reversals" },
     { label: "Exit-exam requests", href: "/advisor/exit-exams" },
@@ -27,6 +33,7 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
     { label: "Pending work", href: "/coordinator/workflow" },
     { label: "Removal requests", href: "/coordinator/mandatory-removals" },
     { label: "Slot-change requests", href: "/advising/slot-changes" },
+    { label: "Extra-hours history", href: "/advising/extra-hours/history" },
     { label: "Advisors", href: "/coordinator/advisors" },
     { label: "Course offerings", href: "/coordinator/course-offerings" },
     { label: "Schedule templates", href: "/coordinator/schedule-templates" },

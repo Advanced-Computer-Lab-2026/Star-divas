@@ -105,6 +105,98 @@ test("schedule requests: real MongoDB atomicity, final-seat races, filters and p
     assert.equal(result.eligibleSwapGroups, undefined);
   });
 
+  await t.test("legacy capitalized meeting types support request comparison, submission and atomic approval without losing metadata", async () => {
+    const schedules = await Schedule.collection.find({ term: termId }).toArray();
+    const templates = await ScheduleTemplate.collection.find({ term: termId }).toArray();
+    const originalOffering = (await CourseOffering.collection.findOne({ _id: offering._id }))!;
+    const extraHoursRequestId = new mongoose.Types.ObjectId();
+    const capitalize = (type: string) => type.charAt(0).toUpperCase() + type.slice(1);
+    const capitalizeMeeting = <T extends { type: string }>(slot: T): T => ({ ...slot, type: capitalize(slot.type) });
+    let changeId: string | undefined, swapId: string | undefined;
+    try {
+      // Raw writes model the existing legacy database; current Mongoose enums correctly reject these spellings on new records.
+      for (const row of schedules) {
+        const assignedSlots = row.assignedSlots.map(capitalizeMeeting);
+        if (row.studentId === people[3].studentId) assignedSlots[0].extraHoursRequestId = extraHoursRequestId;
+        await Schedule.collection.updateOne({ _id: row._id }, { $set: {
+          assignedSlots,
+          selectedCourses: [{ courseCode: "CSEN 901", inclusion: "eligible", extraMetadata: "retain-legacy-selection" }],
+        } });
+      }
+      for (const row of templates) {
+        await ScheduleTemplate.collection.updateOne({ _id: row._id }, { $set: { slots: row.slots.map(capitalizeMeeting) } });
+      }
+      await CourseOffering.collection.updateOne({ _id: offering._id }, { $set: { slots: originalOffering.slots.map(capitalizeMeeting) } });
+      assert.deepEqual((await repository.schedule(people[3].studentId!, String(termId)))?.assignedSlots.map(slot => slot.type), ["lecture", "tutorial", "lab"]);
+      assert.ok((await repository.templates(String(termId))).every(template => template.slots.every(slot => ["lecture", "tutorial", "lab"].includes(slot.type))));
+      assert.ok((await repository.offerings(String(termId), ["CSEN 901"])).every(row => row.slots.every(slot => ["lecture", "tutorial", "lab"].includes(slot.type))));
+
+      const swap = await swaps.submit(actor(0), { term: String(termId), desiredGroups: [2] });
+      swapId = swap.id;
+      const open = (await swaps.list(actor(1), { term: String(termId), view: "open", page: 1 })).items[0];
+      assert.ok("slots" in open);
+      assert.deepEqual(open.slots.map(slot => slot.type), ["lecture", "tutorial", "lab"]);
+      await swaps.act(actor(0), swap.id, "withdraw");
+
+      const request = await changes.submit(actor(3), { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-L1", preferenceNote: "Legacy comparison" });
+      changeId = request.id;
+      assert.equal((await SlotChangeRequest.findById(request.id).lean())?.componentType, "lecture");
+      await SlotChangeRequest.collection.updateOne({ _id: new mongoose.Types.ObjectId(request.id) }, { $set: { componentType: "Lecture" } });
+      assert.equal((await repository.slotChange(request.id))?.componentType, "lecture");
+      assert.equal((await changes.list(actor(5), { page: 1 })).items.find(row => row.id === request.id)?.componentType, "lecture");
+      const detail = await changes.detail(actor(5), request.id);
+      assert.ok(detail.alternatives.some(slot => slot.slotId === "REQUEST-L4" && slot.remainingCapacity === 1));
+      const before = (await CourseOffering.findById(offering._id).lean())!.slots;
+      await changes.act(actor(5), request.id, { action: "approve", approvedSlotId: "REQUEST-L4", responseNote: "Legacy replacement approved" });
+      const after = (await CourseOffering.findById(offering._id).lean())!.slots;
+      assert.equal(after[0].assignedCount, before[0].assignedCount - 1);
+      assert.equal(after[0].remainingCapacity, before[0].remainingCapacity + 1);
+      assert.equal(after[3].assignedCount, before[3].assignedCount + 1);
+      assert.equal(after[3].remainingCapacity, before[3].remainingCapacity - 1);
+      const saved = (await repository.schedule(people[3].studentId!, String(termId)))!;
+      assert.equal(saved.status, "readyForStudentReview");
+      assert.equal(saved.assignedSlots[0].slotId, "REQUEST-L4");
+      assert.equal(saved.assignedSlots[0].extraHoursRequestId, String(extraHoursRequestId));
+      assert.deepEqual(saved.selectedCourses, [{ courseCode: "CSEN 901", inclusion: "eligible", extraMetadata: "retain-legacy-selection" }]);
+      assert.equal((await repository.slotChange(request.id))?.status, "approved");
+    } finally {
+      if (changeId) await SlotChangeRequest.deleteOne({ _id: changeId });
+      if (swapId) await ScheduleSwapRequest.deleteOne({ _id: swapId });
+      for (const row of schedules) await Schedule.collection.replaceOne({ _id: row._id }, row);
+      for (const row of templates) await ScheduleTemplate.collection.replaceOne({ _id: row._id }, row);
+      await CourseOffering.collection.replaceOne({ _id: offering._id }, originalOffering);
+    }
+  });
+
+  await t.test("selected courses missing all meetings fail closed before a request or seat change is persisted", async () => {
+    const original = (await Schedule.collection.findOne({ studentId: people[3].studentId, term: termId }))!;
+    const originalNormal = (await Schedule.collection.findOne({ studentId: people[0].studentId, term: termId }))!;
+    const originalOffering = (await CourseOffering.collection.findOne({ _id: offering._id }))!;
+    const counts = (await CourseOffering.findById(offering._id).lean())!.slots;
+    const incompleteSelection = ["CSEN 901", { courseCode: "CSEN 902", inclusion: "mandatory" }];
+    let changeId: string | undefined, swapId: string | undefined;
+    try {
+      const request = await changes.submit(actor(3), { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-L1", preferenceNote: "Before selection changes" });
+      changeId = request.id;
+      await Schedule.collection.updateOne({ _id: original._id }, { $set: { selectedCourses: incompleteSelection } });
+      await assert.rejects(changes.act(actor(5), request.id, { action: "approve", approvedSlotId: "REQUEST-L4", responseNote: "" }), /selected course.*meeting/i);
+      assert.equal((await repository.slotChange(request.id))?.status, "pending");
+      assert.deepEqual((await CourseOffering.findById(offering._id).lean())!.slots, counts);
+      await assert.rejects(changes.submit(actor(3), { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-T1", preferenceNote: "" }), /selected course.*meeting/i);
+      assert.equal(await SlotChangeRequest.countDocuments({ studentId: people[3].studentId }), 1);
+
+      await Schedule.collection.updateOne({ _id: originalNormal._id }, { $set: { selectedCourses: incompleteSelection } });
+      await assert.rejects(swaps.submit(actor(0), { term: String(termId), desiredGroups: [2] }).then(record => { swapId = record.id; return record; }), /selected course.*meeting/i);
+      assert.equal(await ScheduleSwapRequest.countDocuments({ requesterStudentId: people[0].studentId }), 0);
+    } finally {
+      if (changeId) await SlotChangeRequest.deleteOne({ _id: changeId });
+      if (swapId) await ScheduleSwapRequest.deleteOne({ _id: swapId });
+      await Schedule.collection.replaceOne({ _id: original._id }, original);
+      await Schedule.collection.replaceOne({ _id: originalNormal._id }, originalNormal);
+      await CourseOffering.collection.replaceOne({ _id: offering._id }, originalOffering);
+    }
+  });
+
   await t.test("one swap completer wins; both schedules/groups/versions persist; seat totals are unchanged", async () => {
     const target = await swaps.submit(actor(0), { term: String(termId), desiredGroups: [2] });
     const own = await Promise.all([1, 2].map(index => swaps.submit(actor(index), { term: String(termId), desiredGroups: [3] })));
@@ -205,6 +297,73 @@ test("schedule requests: real MongoDB atomicity, final-seat races, filters and p
     assert.ok(nextDay.some(row => row.id === afterMidnight.id)); assert.ok(!nextDay.some(row => row.id === beforeMidnight.id));
     await changes.act(actor(3), beforeMidnight.id, { action: "withdraw" });
     await changes.act(actor(4), afterMidnight.id, { action: "withdraw" });
+  });
+
+  await t.test("119: submission and withdrawal notify the current assigned Advisor, once, including after reassignment", async () => {
+    const { Notification } = await import("@/models/Notification");
+    const { advisorRepository } = await import("@/repositories/advisor.repository");
+    const { notificationRepository } = await import("@/repositories/notification.repository");
+    const { NotificationService } = await import("@/services/notification.service");
+    const secondId = new mongoose.Types.ObjectId();
+    await User.create({ ...people[5], _id: secondId, email: "requests.second.advisor@guc.edu.eg", fullName: "Second notification advisor" });
+    const coordinatorActor = { _id: String(ids[6]), fullName: people[6].fullName, email: people[6].email, role: "coordinator" as const };
+    const input = { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-B1", preferenceNote: "Advisor notification test" };
+    const record = await changes.submit(actor(3), input);
+    const filter = { recipientId: advisorId, eventKey: "advisor-slot-change:" + record.id + ":submitted" };
+    assert.equal(await Notification.countDocuments(filter), 1);
+    const original = (await Notification.findOne(filter).lean())!;
+    const feed = new NotificationService(notificationRepository);
+    await feed.markOwnRead({ userId: String(advisorId), role: "advisor", accountStatus: "active" }, String(original._id));
+    await assert.rejects(changes.submit(actor(3), input), /pending request/);
+    assert.equal(await Notification.countDocuments(filter), 1);
+    assert.equal((await Notification.findOne(filter).lean())?.isRead, true);
+    await advisorRepository.assignAdvisor(people[3].studentId!, String(secondId), coordinatorActor);
+    assert.equal(await Notification.countDocuments({ recipientId: secondId, title: "New student assignment" }), 1);
+    await assert.rejects(advisorRepository.assignAdvisor(people[3].studentId!, String(secondId), coordinatorActor), /already assigned/);
+    assert.equal(await Notification.countDocuments({ recipientId: secondId, title: "New student assignment" }), 1);
+    await changes.act(actor(3), record.id, { action: "withdraw" });
+    await assert.rejects(changes.act(actor(3), record.id, { action: "withdraw" }), /pending request/);
+    const withdrawn = { eventKey: "advisor-slot-change:" + record.id + ":withdrawn" };
+    assert.equal(await Notification.countDocuments({ ...withdrawn, recipientId: secondId }), 1);
+    assert.equal(await Notification.countDocuments({ ...withdrawn, recipientId: advisorId }), 0);
+    const otherFeed = await feed.listOwn({ userId: String(ids[6]), role: "coordinator", accountStatus: "active" }, { limit: 50, status: "all" });
+    assert.ok(!otherFeed.items.some(item => item.message.includes(record.id)));
+    const oldAdvisorFeed = await feed.listOwn({ userId: String(advisorId), role: "advisor", accountStatus: "active" }, { limit: 50, status: "all" });
+    assert.ok(oldAdvisorFeed.items.some(item => item.id === String(original._id) && item.isRead));
+    await advisorRepository.assignAdvisor(people[3].studentId!, String(advisorId), coordinatorActor);
+    await User.deleteOne({ _id: secondId });
+  });
+  await t.test("119: publication failure rolls back both submission and withdrawal", async () => {
+    const { notificationRepository } = await import("@/repositories/notification.repository");
+    const { Notification } = await import("@/models/Notification");
+    const input = { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-B1", preferenceNote: "Rollback test" };
+    const before = await repository.schedule(people[3].studentId!, String(termId));
+    const count = await SlotChangeRequest.countDocuments();
+    const publish = notificationRepository.publishOnce.bind(notificationRepository);
+    notificationRepository.publishOnce = async () => { throw new Error("Injected Advisor publication failure"); };
+    try { await assert.rejects(changes.submit(actor(3), input), /Injected Advisor/); }
+    finally { notificationRepository.publishOnce = publish; }
+    assert.equal(await SlotChangeRequest.countDocuments(), count);
+    assert.deepEqual(await repository.schedule(people[3].studentId!, String(termId)), before);
+    const record = await changes.submit(actor(3), input);
+    notificationRepository.publishOnce = async () => { throw new Error("Injected Advisor publication failure"); };
+    try { await assert.rejects(changes.act(actor(3), record.id, { action: "withdraw" }), /Injected Advisor/); }
+    finally { notificationRepository.publishOnce = publish; }
+    assert.equal((await repository.slotChange(record.id))?.status, "pending");
+    assert.equal(await Notification.countDocuments({ eventKey: "advisor-slot-change:" + record.id + ":withdrawn" }), 0);
+    await changes.act(actor(3), record.id, { action: "withdraw" });
+  });
+  await t.test("119: missing, inactive, removed and wrong-role Advisors do not receive slot notices", async () => {
+    const { Notification } = await import("@/models/Notification");
+    for (const mode of ["unassigned", "inactive", "removed", "wrong-role"] as const) {
+      await User.updateOne({ _id: ids[3] }, { $set: { assignedAdvisorId: mode === "unassigned" ? null : mode === "wrong-role" ? ids[6] : advisorId } });
+      await User.updateOne({ _id: advisorId }, { $set: { accountStatus: mode === "inactive" ? "inactive" : "active", inAdvisingSystem: mode !== "removed" } });
+      const record = await changes.submit(actor(3), { term: String(termId), courseCode: "CSEN 901", currentSlotId: "REQUEST-B1", preferenceNote: "Recipient exclusion" });
+      await changes.act(actor(3), record.id, { action: "withdraw" });
+      assert.equal(await Notification.countDocuments({ eventKey: { $in: ["advisor-slot-change:" + record.id + ":submitted", "advisor-slot-change:" + record.id + ":withdrawn"] } }), 0);
+    }
+    await User.updateOne({ _id: ids[3] }, { $set: { assignedAdvisorId: advisorId } });
+    await User.updateOne({ _id: advisorId }, { $set: { accountStatus: "active", inAdvisingSystem: true } });
   });
 
   if (process.env.SCHEDULE_REQUEST_BROWSER === "1") {

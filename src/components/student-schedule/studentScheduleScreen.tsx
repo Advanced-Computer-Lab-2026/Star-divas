@@ -61,7 +61,7 @@ export default function StudentScheduleScreen({
     ? selectedTerm
     : termChoices[0]?.id ?? "";
   const isStaffView = Boolean(query.studentId);
-  const title = isStaffView ? "Student schedule" : "Weekly schedule";
+  const title = isStaffView ? "Student schedule" : "My schedule";
   const errorMessage = error?.status === 400 ? "This schedule link is not valid." : error?.message;
   const isBusy = isLoading || isRefreshing;
 
@@ -196,7 +196,7 @@ export default function StudentScheduleScreen({
     data.status === "processed"
   );
 
-  const headerAction = (
+  const headerAction = canMarkReady || canProcess || canReopen || backHref ? (
     <div className="flex flex-wrap items-center gap-2">
       {canMarkReady && (
         <SecondaryButton size="sm"
@@ -226,12 +226,9 @@ export default function StudentScheduleScreen({
           Reopen schedule
         </SecondaryButton>
       )}
-      <SecondaryButton size="sm" onClick={refresh} disabled={isBusy}>
-        {isBusy ? "Refreshing…" : "Refresh schedule"}
-      </SecondaryButton>
       {backHref && <Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>Back to student</Link>}
     </div>
-  );
+  ) : null;
 
   const isExpectedEmpty = error?.status === 404;
   const needsTermChoice = error?.status === 409 && termChoices.length > 1;

@@ -1,4 +1,5 @@
 import "server-only";
+import { studentNotificationRepository } from "./studentNotification.repository";
 import { Types, type ClientSession } from "mongoose";
 import { User } from "@/models/User";
 import { notificationRepository } from "@/repositories/notification.repository";
@@ -13,6 +14,7 @@ const titles: Record<GraduationEvent, string> = {
 };
 /** Publish in the domain transaction: failures roll back both the event and its notifications. */
 export async function publishGraduationEvent(event: GraduationEvent, record: { id: string; advisorId: string; studentId: string; version: number; courseCode?: string; coordinatorNote?: string | null }, session: ClientSession) {
+  if (event === "returned") await studentNotificationRepository.publish({ event: "graduationPlanRejected", studentId: record.studentId, entityId: record.id, revision: record.version }, session);
   const exit = event.startsWith("exit");
   const studentVisible = event === "accepted" || exit;
   const coordinatorVisible = event === "submitted" || event === "exitRequested";

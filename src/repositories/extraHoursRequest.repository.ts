@@ -1,4 +1,4 @@
-import { Types } from "mongoose";
+import mongoose, { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { ExtraHoursRequest, type IExtraHoursRequestDocument } from "@/models/ExtraHoursRequest";
 import { Course } from "@/models/Course";
@@ -51,7 +51,14 @@ export class ExtraHoursRequestRepository {
 
   async create(input: Partial<IExtraHoursRequestDocument>) {
     await connectToDatabase();
-    return ExtraHoursRequest.create(input);
+    const { coordinatorNotificationRepository } = await import("./coordinatorNotification.repository");
+    await coordinatorNotificationRepository.prepare();
+    await ExtraHoursRequest.init();
+    return mongoose.connection.transaction(async session => {
+      const [request] = await ExtraHoursRequest.create([input], { session });
+      await coordinatorNotificationRepository.publish({ event: "extraHoursRequested", entityId: String(request._id), studentId: request.studentId, revision: 1 }, session);
+      return request;
+    });
   }
 
   async findById(id: string): Promise<IExtraHoursRequestDocument | null> {
@@ -67,7 +74,10 @@ export class ExtraHoursRequestRepository {
     eligibilityChecks: IExtraHoursRequestDocument["eligibilityChecks"];
   }): Promise<IExtraHoursRequestDocument | null> {
     await connectToDatabase();
-    return ExtraHoursRequest.findOneAndUpdate(
+    const { studentNotificationRepository } = await import("./studentNotification.repository");
+    await studentNotificationRepository.prepare();
+    return mongoose.connection.transaction(async session => {
+      const updated = await ExtraHoursRequest.findOneAndUpdate(
       { _id: new Types.ObjectId(input.requestId), coordinatorDecision: "pending" },
       {
         $set: {
@@ -79,8 +89,15 @@ export class ExtraHoursRequestRepository {
           eligibilityChecks: input.eligibilityChecks,
         },
       },
-      { new: true, runValidators: true },
+      { new: true, runValidators: true, session },
     ).exec();
+    if (updated) await studentNotificationRepository.publish({
+      event: input.decision === "approved" ? "extraHoursApproved" : "extraHoursRejected",
+      studentId: updated.studentId, entityId: String(updated._id),
+      extraHoursDetails: { courses: updated.courses.map(course => course.code), requestedHours: updated.requestedHours, note: updated.coordinatorNote ?? "" },
+    }, session);
+    return updated;
+    });
   }
 
   async withdraw(requestId: string, advisorId: Types.ObjectId): Promise<IExtraHoursRequestDocument | null> {

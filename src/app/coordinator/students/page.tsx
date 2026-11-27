@@ -13,7 +13,6 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import { workflowStatusLabel } from "@/components/shared/workflowStatusBadge";
 import AssignScheduleModal, { StudentToAssign } from "@/components/coordinator/assignScheduleModal";
 import { StudentAccountStatusDialog } from "@/components/students/studentAccountStatusDialog";
-import { STUDENT_TYPE_LABELS } from "@/components/students/studentTypeLabels";
 import StudentDirectoryTable, {
   type StudentDirectoryRow,
 } from "@/components/students/studentDirectoryTable";
@@ -22,13 +21,14 @@ import {
   ACCOUNT_STATUSES,
   MAJORS,
 } from "@/constants";
+import { cx } from "@/utils/classNames";
 import { humanizeLabel } from "@/utils/format.utils";
 
 type Student = StudentDirectoryRow;
 
 type StudentFilterState = {
   search: string;
-  studentType: string;
+  studentType: "" | "advisingStudent" | "normalStudent";
   assignedAdvisorId: string;
   major: string;
   semester: string;
@@ -108,6 +108,11 @@ function formatQueryString(filters: StudentFilterState) {
   return params.toString();
 }
 
+const STUDENT_TYPE_FILTER_OPTIONS = [
+  { value: "advisingStudent", label: "Advising" },
+  { value: "normalStudent", label: "Normal" },
+] as const;
+
 const PAGE_SIZE = 20;
 
 export default function CoordinatorStudentsPage({
@@ -142,6 +147,16 @@ export default function CoordinatorStudentsPage({
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE
   );
+
+  const sharedTermLabel = useMemo(() => {
+    const terms = new Set<string>();
+    for (const student of students) {
+      if (student.academicTerm) {
+        terms.add(`${student.academicTerm.season} ${student.academicTerm.academicYear}`);
+      }
+    }
+    return terms.size === 1 ? Array.from(terms)[0] : null;
+  }, [students]);
 
   const summaryMetrics = useMemo(() => {
     const ready = !loading && !error;
@@ -270,11 +285,24 @@ export default function CoordinatorStudentsPage({
     };
   }, [queryString, reloadKey]);
 
-  // Filters live in the Filters menu; clearing them keeps the search text.
+  // Filters inside the Filters menu; clearing them keeps search text and the student-type toggle.
   function clearFilters() {
-    setFilters((current) => ({ ...defaultFilters, search: current.search }));
+    setFilters((current) => ({
+      ...defaultFilters,
+      search: current.search,
+      studentType: current.studentType,
+    }));
   }
-  const activeFilterCount = Object.entries(filters).filter(([key, value]) => key !== "search" && value !== "").length;
+  const activeFilterCount = Object.entries(filters).filter(
+    ([key, value]) => key !== "search" && key !== "studentType" && value !== ""
+  ).length;
+
+  function toggleStudentType(type: "advisingStudent" | "normalStudent") {
+    setFilters((current) => ({
+      ...current,
+      studentType: current.studentType === type ? "" : type,
+    }));
+  }
 
   async function updateAccountStatus() {
     if (!studentToUpdate) return;
@@ -361,7 +389,7 @@ export default function CoordinatorStudentsPage({
                     {metric.label}
                   </p>
                 </div>
-                <p className="mt-2 text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink tabular-nums">
+                <p className="mt-2 text-[28px] font-semibold leading-tight text-ink tabular-nums">
                   {metric.value}
                 </p>
                 <p className="mt-1 text-caption text-muted">{metric.note}</p>
@@ -378,7 +406,11 @@ export default function CoordinatorStudentsPage({
             id="students-heading"
             title="All students"
             count={loading || error ? undefined : students.length}
-            description="Workflow status is derived from schedule and request activity."
+            description={
+              sharedTermLabel
+                ? `${sharedTermLabel} · Workflow status is derived from schedule and request activity.`
+                : "Workflow status is derived from schedule and request activity."
+            }
           />
 
           <form
@@ -397,22 +429,6 @@ export default function CoordinatorStudentsPage({
               }
               action={
                 <FilterMenu activeCount={activeFilterCount} onClear={clearFilters}>
-                  <DropDown
-                    searchable
-                    label="Student type"
-                    value={filters.studentType}
-                    onChange={(event) =>
-                      setFilters((current) => ({
-                        ...current,
-                        studentType: event.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">All student types</option>
-                    <option value="normalStudent">{STUDENT_TYPE_LABELS.normalStudent}</option>
-                    <option value="advisingStudent">{STUDENT_TYPE_LABELS.advisingStudent}</option>
-                  </DropDown>
-
                   <DropDown
                     searchable
                     label="Advisor"
@@ -552,6 +568,47 @@ export default function CoordinatorStudentsPage({
 
           </form>
 
+          <div
+            role="group"
+            aria-label="Filter by student type"
+            className="flex flex-wrap items-center gap-2"
+          >
+            {STUDENT_TYPE_FILTER_OPTIONS.map((option) => {
+              const selected = filters.studentType === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => toggleStudentType(option.value)}
+                  className={cx(
+                    "inline-flex min-h-11 cursor-pointer select-none items-center gap-1.5 rounded-sm border px-4 py-2 text-sm font-medium transition-colors duration-[var(--motion-fast)]",
+                    "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring",
+                    selected
+                      ? "border-transparent bg-secondary-container text-on-secondary-container"
+                      : "border-hairline bg-canvas text-body hover:bg-surface-hover hover:text-ink active:bg-surface-strong"
+                  )}
+                >
+                  {selected ? (
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      className="h-4 w-4 shrink-0"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M4.5 10.5 8 14l7.5-8" />
+                    </svg>
+                  ) : null}
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+
           {error ? (
             <Alert tone="error">
               <div className="flex flex-wrap items-center justify-between gap-4">
@@ -575,6 +632,8 @@ export default function CoordinatorStudentsPage({
               students={visibleStudents}
               directoryBasePath={directoryBasePath}
               workspace={workspace}
+              studentTypeFilter={filters.studentType}
+              sharedTermLabel={sharedTermLabel}
               canManageAccounts={canManageAccounts}
               onAssignGroup={setAssignModalStudent}
               onToggleAccountStatus={(student) => {

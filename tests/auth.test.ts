@@ -82,7 +82,7 @@ test("login returns the session user and role home for valid credentials", async
   const { service, user } = createHarness();
   const result = await service.login({ email: user.email, password: PASSWORD });
   assert.equal(result.user.role, "advisingStudent");
-  assert.equal(result.user.homePath, "/student/academic-history");
+  assert.equal(result.user.homePath, "/student/schedule");
   assert.equal("passwordHash" in result.user, false);
   assert.equal("sessionsRevokedAt" in result.user, false);
 });

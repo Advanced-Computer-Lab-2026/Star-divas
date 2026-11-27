@@ -240,7 +240,7 @@ export default function AdvisingScheduleBuilder({ studentId, termId, canSubmitEx
         <EmptyState title="No academic terms">Create an academic term before building an advising schedule.</EmptyState>
       ) : null}
       {terms.length > 0 ? (
-        <div className="max-w-xl">
+        <div className="max-w-xs">
           <DropDown
             label="Academic term"
             options={terms.map((term) => ({ label: termLabel(term), value: term.id }))}

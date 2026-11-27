@@ -9,7 +9,7 @@ export interface PageHeaderProps {
     actions?: React.ReactNode;
 }
 
-/** Page title block (docs/DESIGN-TEMPLATE.md §2): caption kicker, display-md title, 16px subtitle 8px below, hairline divider. */
+/** Page title block (docs/DESIGN-TEMPLATE.md §2): caption kicker, display-md title, 16px subtitle 8px below. No divider: content follows directly. */
 export default function PageHeader({
     kicker,
     title,
@@ -18,7 +18,7 @@ export default function PageHeader({
     actions,
 }: PageHeaderProps) {
     return (
-        <header className="flex flex-col gap-4 border-b border-hairline pb-8 md:flex-row md:items-end md:justify-between">
+        <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div className="min-w-0">
                 {kicker ? (
                     <p className="mb-2 text-caption font-medium uppercase tracking-[0.06em] text-muted">

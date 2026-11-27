@@ -1,5 +1,7 @@
 # Graduation plans and exit exams
 
+26 November integration: retained origin/template workflow and lifecycle notifications. Added only the required generic student rejection notice, linked to profile without exposing the private draft. Both publication and domain updates remain transactional. Graduation/reversal/schedule persistence suite passed 33 checks; no duplicate parallel graduation publisher retained.
+
 Requirements 103–115, Mazen, implemented on `Advisors` (10 November 2026). This is an additive feature: existing scheduling, academic history, payment, directory, calendar and notification behavior remains in place.
 
 ## Pages and workflow
@@ -193,5 +195,7 @@ Final action-feedback/single-plan/dialog verification (10 November): **444 defau
 
 Credit guard and automatic submission verification (10 November): **446 default tests passed / 5 opt-in skips / 0 failures**, including **26 focused graduation tests**. **10 isolated MongoDB/production-browser checks passed**. New coverage proves that exact-limit assignments succeed; over-limit choices retain the previous selection and show the inline warning; moving/unassigning frees hours; rejected server writes preserve the saved allocation/version; and separately approved limits are respected. The browser submits both an existing edited draft and a brand-new unsaved plan without a preceding Save click, verifies the persisted courses/status, and simulates a failed save to assert that no submit request is sent. All **48 axe/responsive checks** at 1280/900/390px passed with zero violations or overflow; the mobile warning screenshot was visually reviewed. Production build/TypeScript, full lint and diff checks passed; UI audit 0 findings, backend scan unchanged at 242 reviewed leads. Temporary databases were verified removed; the user's existing plan and populated test courses were preserved.
 
+## Notification integration ? 15 November 2026
+Graduation repository transitions publish Coordinator submission/exit-request notifications and student plan/exit decisions atomically with source writes. Each event uses the resulting version; resubmission creates a new notice while retries preserve prior read state. Rejected private drafts link students to their profile; accepted plans and exit decisions link to their student screens. Coordinator links target plan detail or exit requests. Publication failure rolls back submission. Twelve isolated persistence/production-browser tests pass, including real workflow notification visibility. See PROFILE-MILESTONE-2.md and PROFILE-MANUAL-TESTS.md for acceptance and deferred integrations.
 
 18 November publication integration: exitCandidates captures query.search in a local constant before constructing the aggregation's per-field regex callbacks, preserving search behavior while satisfying TypeScript narrowing. The integration retains all graduation/exit-exam navigation and routes. See AGENTS.md for combined verification.
