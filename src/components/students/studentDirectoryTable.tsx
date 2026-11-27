@@ -187,7 +187,7 @@ export default function StudentDirectoryTable({
 }: {
   students: StudentDirectoryRow[];
   directoryBasePath: string;
-  workspace: "coordinator" | "administrator";
+  workspace: "coordinator" | "administrator" | "advisor";
   studentTypeFilter?: "" | StudentType;
   sharedTermLabel?: string | null;
   canManageAccounts: boolean;
@@ -261,7 +261,7 @@ export default function StudentDirectoryTable({
             const hasAssignGroup =
               workspace === "coordinator" && student.studentType === "normalStudent";
             const hasViewSchedule =
-              workspace === "coordinator" &&
+              (workspace === "coordinator" || workspace === "advisor") &&
               student.studentType === "advisingStudent" &&
               Boolean(student.scheduleStatus && student.academicTerm);
             const hasAnyAction = hasAssignGroup || canManageAccounts || hasViewSchedule;
