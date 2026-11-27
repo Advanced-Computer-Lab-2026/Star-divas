@@ -60,15 +60,16 @@ test("duplicateOfferingsSchema rejects identical or malformed term ids", () => {
   }).success, false);
 });
 
-test("Requirement 24 copies structures as unpublished drafts, resets capacity, skips existing offerings, and flags conflicts", async () => {
+test("Requirement 24 normalizes legacy slot types while copying drafts and reporting conflicts", async () => {
   const sourceTerm = term("aaaaaaaaaaaaaaaaaaaaaaaa", "Winter");
   const targetTerm = term("bbbbbbbbbbbbbbbbbbbbbbbb", "Spring");
   const first = offering("CSEN 704", sourceTerm._id);
+  first.slots[0].type = "Lecture" as never;
   const second = offering("MATH 301", sourceTerm._id, {
     instructors: ["Dr. Same Instructor"],
     slots: [{
       slotId: "MATH301-L1",
-      type: "lecture",
+      type: "Tutorial" as never,
       groupNumber: 2,
       day: "Saturday",
       startTime: "09:00",
@@ -108,6 +109,8 @@ test("Requirement 24 copies structures as unpublished drafts, resets capacity, s
   assert.equal(stored[1].season, targetTerm.season);
   assert.equal(stored[1].slots[0].assignedCount, 0);
   assert.equal(stored[1].slots[0].remainingCapacity, 30);
+  assert.equal(stored[1].slots[0].type, "lecture");
+  assert.equal(stored[2].slots[0].type, "tutorial");
   assert.equal(result.conflicts.some((conflict) => conflict.kind === "room"), true);
   assert.equal(result.conflicts.some((conflict) => conflict.kind === "instructor"), true);
 });
