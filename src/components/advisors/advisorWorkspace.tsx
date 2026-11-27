@@ -16,9 +16,14 @@ import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/seconda
 import StatusBadge from "@/components/ui/statusBadge";
 import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
 import { getAdvisingScheduleHref } from "@/utils/schedule.utils";
-import { STUDENT_TYPE_LABELS } from "@/components/students/studentTypeLabels";
 import { AdvisorRequestError, advisorRequest, isRetryableRequestError } from "./advisorUi";
 import type { AdvisorActor, AdvisorSummary, AdvisorTerm, AdvisingStudentPage } from "@/types/advisor.types";
+
+/** Lets a long email wrap at the "@" instead of mid-word. */
+function emailWithBreak(email: string) {
+  const at = email.indexOf("@");
+  return at > 0 ? <>{email.slice(0, at)}<wbr />{email.slice(at)}</> : email;
+}
 
 interface Options { actor: AdvisorActor; advisors: AdvisorSummary[]; terms: AdvisorTerm[]; emailConfigured: boolean; demoMode?: boolean }
 const initialFilters = { search: "", advisorId: "", major: "", advisingReason: "", term: "", scheduleStatus: "", pendingRequestType: "" };
@@ -150,9 +155,8 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
     </section>}
 
     {!coordinator && !denied && <section className="space-y-4" aria-labelledby="students-heading">
-      <SectionHeading id="students-heading" title="All advising students" count={directory?.total}
-        description="All advising students, including those assigned to other advisors." />
-      <form onSubmit={event => event.preventDefault()} className="rounded-md border border-hairline bg-surface-soft p-4">
+      <SectionHeading id="students-heading" title="All advising students" count={directory?.total} />
+      <form onSubmit={event => event.preventDefault()}>
         <SearchField label="Search students" placeholder="Student ID, full name or GUC email" value={filters.search}
           onChange={event => updateFilters({ ...filters, search: event.target.value })}
           action={<FilterMenu
@@ -184,32 +188,46 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
       <div aria-live="polite" aria-busy={loading}>
         {loading && <Alert>Loading students…</Alert>}
         {!loading && !error && directory?.students.length === 0 && <EmptyState>No advising students match these filters.</EmptyState>}
-        {!loading && !error && !!directory?.students.length && <div className="overflow-x-auto rounded-md border border-hairline">
-          <table className="student-directory-table w-full border-collapse text-left text-sm"><caption className="sr-only">Advising student results</caption>
-            <thead className="bg-surface-soft text-muted"><tr>{["Student", "Type / major", "Semester", "Assigned advisor", "Academic term", "Schedule status", "Pending requests", "Workflow status", "Blocking step", "Last update", "Actions"].map(heading => <th scope="col" key={heading} className="whitespace-nowrap px-4 py-3 font-medium">{heading}</th>)}</tr></thead>
-            <tbody className="divide-y divide-hairline">{directory.students.map(student => <tr key={student._id} className="align-top">
-              <td className="px-4 py-3">
-                <p className="whitespace-nowrap font-medium text-ink">{student.fullName}</p>
-                <p className="mt-1 whitespace-nowrap text-muted">{student.studentId}</p>
-                <p className="mt-1 whitespace-nowrap text-muted">{student.email}</p>
+        {!loading && !error && !!directory?.students.length && <div role="region" aria-label="Advising student results" tabIndex={0} className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring">
+          <table className="w-full min-w-[900px] border-collapse text-left text-sm"><caption className="sr-only">Advising student results</caption>
+            <thead className="border-b border-hairline bg-surface-hover text-caption font-semibold text-muted"><tr>{["Student", "Major", "Advisor", "Schedule", "Workflow", "Pending requests", "Updated", ""].map((heading, index) => <th scope="col" key={heading || index} className="whitespace-nowrap px-3 py-3 first:pl-4">{heading || <span className="sr-only">Actions</span>}</th>)}</tr></thead>
+            <tbody className="divide-y divide-hairline">{directory.students.map(student => {
+              const advisor = student.assignedAdvisorId;
+              const advisorRemoved = advisor?.inAdvisingSystem === false;
+              return <tr key={student._id} className="align-top transition-colors duration-[var(--motion-fast)] hover:bg-surface-hover">
+              <td className="w-[220px] px-4 py-4">
+                <p className="font-semibold text-ink">{student.fullName}</p>
+                <p className="mt-0.5 whitespace-nowrap text-muted">{student.studentId}</p>
+                <p className="mt-0.5 max-w-[190px] break-words text-caption text-muted">{emailWithBreak(student.email)}</p>
                 {student.scheduleStatus && student.academicTerm ? <Link
-                  className={`${secondaryButtonClasses({ size: "sm" })} mt-3`}
+                  className="mt-2 inline-flex min-h-8 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:underline"
                   href={getAdvisingScheduleHref(student.studentId, student.academicTerm.id)}
-                >View schedule<span className="sr-only"> for {student.fullName}</span></Link> : null}
+                >View schedule<span aria-hidden="true">→</span><span className="sr-only"> for {student.fullName}</span></Link> : null}
               </td>
-              <td className="px-4 py-3"><p className="whitespace-nowrap text-body">{STUDENT_TYPE_LABELS.advisingStudent}</p><p className="mt-1 text-muted">{student.major || "Undeclared"}</p></td>
-              <td className="px-4 py-3 text-body">{student.currentSemester ?? "—"}</td>
-              <td className="px-4 py-3 text-body"><p className={student.assignedAdvisorId?.inAdvisingSystem === false ? "whitespace-nowrap text-error" : "whitespace-nowrap text-body"}>{student.assignedAdvisorId?.fullName || "Unassigned"}</p>{student.assignedAdvisorId && <p className={student.assignedAdvisorId.inAdvisingSystem === false ? "mt-1 whitespace-nowrap text-error" : "mt-1 whitespace-nowrap text-muted"}>{student.assignedAdvisorId.email}</p>}{student.assignedAdvisorId && !student.assignedAdvisorId.inAdvisingSystem && <div className="mt-2"><StatusBadge tone="error" className="whitespace-nowrap">Advisor removed</StatusBadge></div>}</td>
-              <td className="whitespace-nowrap px-4 py-3 text-body">{student.academicTerm ? `${student.academicTerm.season} ${student.academicTerm.academicYear}` : "No current term"}</td>
-              <td className="px-4 py-3">{student.scheduleStatus ? <WorkflowStatusBadge status={student.scheduleStatus} /> : <span className="whitespace-nowrap text-muted">No schedule</span>}</td>
-              <td className="min-w-48 px-4 py-3 text-body">{student.pendingRequestTypes?.length ? student.pendingRequestTypes.map(humanizeLabel).join(", ") : "None"}</td>
-              <td className="px-4 py-3"><WorkflowStatusBadge status={student.workflowStatus} /></td>
-              <td className="min-w-48 px-4 py-3 text-body">{student.blockingStep ?? "—"}</td>
-              <td className="whitespace-nowrap px-4 py-3 text-body">{student.workflowUpdatedAt ? formatCairoDateTime(student.workflowUpdatedAt) : "—"}</td>
-              <td className="px-4 py-3"><div className="flex flex-col items-start gap-2">
-                <Link className={secondaryButtonClasses({ size: "sm" })} href={`/${coordinator ? "coordinator" : "advisor"}/students/${encodeURIComponent(student.studentId)}${student.academicTerm ? `?term=${encodeURIComponent(student.academicTerm.id)}` : ""}`}>Open details<span className="sr-only"> for {student.fullName}</span></Link>
-              </div></td>
-            </tr>)}</tbody>
+              <td className="px-3 py-4">
+                <p className="whitespace-nowrap text-ink">{student.major || "Undeclared"}</p>
+                <p className="mt-0.5 whitespace-nowrap text-muted">{student.currentSemester ? `Semester ${student.currentSemester}` : "Semester —"}</p>
+              </td>
+              <td className="px-3 py-4">
+                <p className={advisorRemoved ? "text-error" : "text-ink"}>{advisor?.fullName || "Unassigned"}</p>
+                {advisor ? <p className={`mt-0.5 max-w-[180px] break-words text-caption ${advisorRemoved ? "text-error" : "text-muted"}`}>{emailWithBreak(advisor.email)}</p> : null}
+                {advisorRemoved ? <div className="mt-2"><StatusBadge tone="error" className="whitespace-nowrap">Advisor removed</StatusBadge></div> : null}
+              </td>
+              <td className="px-3 py-4">
+                {student.scheduleStatus ? <WorkflowStatusBadge status={student.scheduleStatus} /> : <span className="whitespace-nowrap text-muted">No schedule</span>}
+                <p className="mt-1.5 whitespace-nowrap text-caption text-muted">{student.academicTerm ? `${student.academicTerm.season} ${student.academicTerm.academicYear}` : "No current term"}</p>
+              </td>
+              <td className="max-w-52 px-3 py-4">
+                <WorkflowStatusBadge status={student.workflowStatus} />
+                {student.blockingStep ? <p className="mt-1.5 text-caption text-muted">{student.blockingStep}</p> : null}
+              </td>
+              <td className="max-w-40 px-3 py-4 text-body">{student.pendingRequestTypes?.length ? student.pendingRequestTypes.map(humanizeLabel).join(", ") : <span className="text-muted">None</span>}</td>
+              <td className="whitespace-nowrap px-3 py-4 text-muted tabular-nums">{student.workflowUpdatedAt ? (() => { const [date, time] = formatCairoDateTime(student.workflowUpdatedAt).split(", "); return <><p>{date}</p>{time ? <p className="mt-0.5 text-caption">{time}</p> : null}</>; })() : "—"}</td>
+              <td className="px-3 py-4 text-right">
+                <Link className={`${secondaryButtonClasses({ size: "sm" })} whitespace-nowrap`} href={`/${coordinator ? "coordinator" : "advisor"}/students/${encodeURIComponent(student.studentId)}${student.academicTerm ? `?term=${encodeURIComponent(student.academicTerm.id)}` : ""}`}>Open<span className="sr-only"> details for {student.fullName}</span></Link>
+              </td>
+            </tr>;
+            })}</tbody>
           </table>
         </div>}
       </div>
