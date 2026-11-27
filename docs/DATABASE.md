@@ -1120,4 +1120,6 @@ Run (dry run by default, writes nothing):
 `node --env-file=.env.local --import ./tests/support/serverOnly.mjs --import tsx scripts/seed-evaluation-demo.ts`
 Apply: add `EVALUATION_DEMO_CONFIRM=evaluation-demo` and `--apply`.
 
+27 November compatibility note: after the project moved to Mongoose 9.12, the seed's staff precondition uses the typed native `users` collection instead of `User.findOne(...).lean()`. This avoids ambiguous Mongoose projection overloads while preserving the same email, role and active-account query. TypeScript, scoped lint, the full default test suite and the production build pass. The seed was not applied during this repair.
+
 Verified on a throwaway local copy (prerequisites copied read-only from the shared database): integrity audit reports nothing for the demo records, and the real services accepted the submitted plan, approved/rejected both exit exams and removals, approved the refund (wallet back to 5,000) and cancellation, approved the graduating student's extra hours, let the advisor withdraw the other, and let 99-96005 choose Pay now and pay from the wallet (5,000 → 1,800). Not yet applied to the shared database.

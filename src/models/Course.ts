@@ -87,8 +87,6 @@ CourseSchema.pre("validate", function () {
     this.lectureHours + this.tutorialHours + this.labHours;
 });
 
-CourseSchema.index({ code: 1 }, { unique: true });
-
 export const Course: Model<ICourseDocument> =
   (mongoose.models.courses as Model<ICourseDocument>) ||
   mongoose.model<ICourseDocument>("courses", CourseSchema, "courses");
