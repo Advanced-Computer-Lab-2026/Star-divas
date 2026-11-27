@@ -5,7 +5,6 @@ import ExtraHoursFinancialRecordList from "@/components/financial-records/extraH
 export default function ExtraHoursFinancialRecordsPage({ canReverseDirectly = false }: { canReverseDirectly?: boolean }) {
   return <PageShell>
     <PageHeader
-      kicker="Financial operations"
       title="Extra-hours financial records"
     />
     <ExtraHoursFinancialRecordList canReverseDirectly={canReverseDirectly} />

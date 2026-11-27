@@ -6,10 +6,8 @@ import CreateSomethingButton from "@/components/ui/createSomethingButton";
 import EmptyState from "@/components/ui/emptyState";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
-import SectionHeading from "@/components/shared/sectionHeading";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import AcademicTermDialog from "@/components/admin/academicTermDialog";
-import { TERM_DATE_FIELDS } from "@/components/admin/termDateFields";
 import { formatCairoDate } from "@/utils/format.utils";
 import type { AcademicTerm } from "@/types/term.types";
 
@@ -99,9 +97,8 @@ export default function AcademicTermsPage() {
     <PageShell>
       <div className="space-y-section">
         <PageHeader
-          kicker="Administrator"
+          className="mb-6"
           title="Academic terms"
-          description="Review academic term dates, create terms, or update an existing term. Advising and swap deadlines stay open through the selected day in Cairo."
           actions={
             <CreateSomethingButton
               label="Create term"
@@ -116,12 +113,7 @@ export default function AcademicTermsPage() {
         {successMessage ? <Alert tone="success">{successMessage}</Alert> : null}
 
         <section aria-labelledby="term-list-heading" className="space-y-4">
-          <SectionHeading
-            id="term-list-heading"
-            title="Existing terms"
-            count={terms.length}
-            description="Each term is identified by its academic year and season."
-          />
+          <h2 id="term-list-heading" className="sr-only">Existing terms</h2>
 
           {loadError ? (
             <Alert tone="error" title="Unable to load terms">
@@ -139,41 +131,42 @@ export default function AcademicTermsPage() {
               Create the first term to make it available to the rest of the system.
             </EmptyState>
           ) : (
-            <ul className="space-y-4">
-              {terms.map((term) => (
-                <li
-                  key={term.id}
-                  className="rounded-md border border-hairline bg-canvas p-6"
-                >
-                  <div className="flex flex-col gap-4 border-b border-hairline pb-4 sm:flex-row sm:items-center sm:justify-between">
-                    <h3 className="text-title-md font-normal text-ink">
-                      {term.season} {term.academicYear}
-                    </h3>
-                    <SecondaryButton
-                      size="sm"
-                      onClick={() => {
-                        setSuccessMessage("");
-                        setDialogTerm(term);
-                      }}
-                      aria-label={`Edit dates for ${term.season} ${term.academicYear}`}
-                    >
-                      Edit dates
-                    </SecondaryButton>
-                  </div>
-
-                  <dl className="grid gap-4 pt-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {TERM_DATE_FIELDS.map(({ key, label }) => (
-                      <div key={key}>
-                        <dt className="text-caption text-muted">{label}</dt>
-                        <dd className="mt-1 text-sm font-medium text-ink">
-                          {displayDate(term[key])}
-                        </dd>
-                      </div>
+            <div role="region" aria-label="Academic terms" tabIndex={0} className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring">
+              <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+                <caption className="sr-only">Academic terms and their dates. Advising and swap deadlines stay open through the selected day in Cairo.</caption>
+                <thead className="border-b border-hairline bg-surface-hover text-caption font-semibold text-muted">
+                  <tr>
+                    {["Term", "Term dates", "Teaching", "Advising deadline", "Swap deadline", ""].map((heading, index) => (
+                      <th key={heading || index} scope="col" className="whitespace-nowrap px-3 py-3">{heading || <span className="sr-only">Actions</span>}</th>
                     ))}
-                  </dl>
-                </li>
-              ))}
-            </ul>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {terms.map((term) => (
+                    <tr key={term.id} className="transition-colors duration-[var(--motion-fast)] hover:bg-surface-hover">
+                      <th scope="row" className="whitespace-nowrap px-3 py-3.5 font-semibold text-ink">{term.season} {term.academicYear}</th>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-body tabular-nums">{displayDate(term.termStart)} – {displayDate(term.termEnd)}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-body tabular-nums">{displayDate(term.teachingStart)} – {displayDate(term.teachingEnd)}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-body tabular-nums">{displayDate(term.advisingDeadline)}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-body tabular-nums">{displayDate(term.swapDeadline)}</td>
+                      <td className="px-3 py-3.5 text-right">
+                        <SecondaryButton
+                          size="sm"
+                          onClick={() => {
+                            setSuccessMessage("");
+                            setDialogTerm(term);
+                          }}
+                          className="whitespace-nowrap"
+                          aria-label={`Edit dates for ${term.season} ${term.academicYear}`}
+                        >
+                          Edit
+                        </SecondaryButton>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>

@@ -314,7 +314,7 @@ export default function CoordinatorStudentsPage({
   return (
     <PageShell>
       <PageHeader
-        kicker={workspace === "administrator" ? "Administrator workspace" : "Coordinator workspace"}
+        kicker={workspace === "administrator" ? undefined : "Coordinator workspace"}
         title="Students"
       />
 
