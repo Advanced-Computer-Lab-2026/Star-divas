@@ -181,9 +181,8 @@ export default function CourseCataloguePage() {
     <PageShell>
       <div className="space-y-section">
         <PageHeader
-          kicker="Administrator"
+          className="mb-6"
           title="Course catalogue"
-          description="Manage core, elective, and humanities courses in one catalogue. Course-code edits update linked academic and scheduling history."
           actions={
             <CreateSomethingButton
               label="Create course"
@@ -197,7 +196,7 @@ export default function CourseCataloguePage() {
 
         {successMessage ? <Alert tone="success">{successMessage}</Alert> : null}
 
-        <section aria-labelledby="catalogue-import-heading" className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4">
+        <section aria-labelledby="catalogue-import-heading" className="space-y-4">
           <SectionHeading id="catalogue-import-heading" title="Import course records" />
           <CourseCsvImport onImported={result => {
             setCourses(result.courses);
@@ -211,12 +210,11 @@ export default function CourseCataloguePage() {
             id="catalogue-list-heading"
             title="Course list"
             count={visibleCourses.length}
-            description="Select a course to see its full details and available actions."
           />
 
-          <div className="rounded-md border border-hairline bg-surface-soft p-4">
+          <div>
             <SearchField
-              label="Search courses"
+              aria-label="Search courses"
               name="courseSearch"
               placeholder="Search by code, name, type, faculty, or major"
               value={search}
