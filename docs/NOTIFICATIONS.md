@@ -59,6 +59,8 @@ The atomic update filters by recipient ID, notification ID and unread status. A 
 
 ## Layers and publisher handoff
 
+Graduation privacy correction (27 November, explicit user instruction): do not publish `graduationPlanRejected` to students when the Coordinator rejects a plan. The extra integrated call in `graduationNotification.repository.ts` was removed; the existing returned-plan event remains owner-Advisor-only, and acceptance still notifies the student. This supersedes any earlier handoff requesting student rejection notices. Exit-exam decision notifications are unaffected. Targeted ESLint/diff checks and recipient-path inspection passed; existing feed records were not removed.
+
 Graduation/exit-exam producers (20 November): `graduationNotification.repository.ts` validates notification input and role-safe links, selects active recipients and calls the existing repository's `publishOnce` with the domain MongoDB session. `graduation.repository.ts` prepares notification indexes before its transactions and publishes only after successful mutation predicates. Recipient/event/entity/version keys deduplicate retried deliveries without resetting read state. Draft events remain owner-only; submissions reach Coordinators; accepted plans and exit-request/decision events reach the relevant student/Advisor. Plan rejection remains owner-only. No mail, view/search/filter notices or historical backfill are produced. See `GRADUATION.md` for the complete recipient mapping.
 
 | Layer | Files |
