@@ -269,7 +269,7 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     await admin.getByRole("heading", { name: "Weekly timetable", exact: true }).waitFor();
     assert.equal(await admin.getByRole("button", { name: "Process schedule", exact: true }).count(), 0, "Shared schedule route also respects read-only access");
     await admin.goto("/admin/students");
-    await admin.getByRole("link", { name: /^Open student/ }).first().waitFor();
+    await admin.locator("tbody tr").first().waitFor();
     assert.equal(await admin.getByRole("button", { name: /^(Assign|Reassign) group$/ }).count(), 0, "Admin directory has no assignment actions");
     if (process.env.UI_UPGRADE_QA === "1") {
       const { verifyUiUpgradeBrowser } = await import("./uiUpgradeBrowser");
