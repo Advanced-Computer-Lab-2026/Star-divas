@@ -65,9 +65,8 @@ export default function FinancialReversalRequests({ initialStudentId = "" }: { i
   }
 
   return <PageShell>
-    <PageHeader title="Refund and cancellation requests" description="Request a refund to the student's wallet or cancellation of an unpaid deferred charge. Coordinator approval executes the reversal immediately."
-      actions={<SecondaryButton onClick={refresh} disabled={busy || loading}>Refresh requests</SecondaryButton>} />
-    <div className="mt-8 space-y-section">
+    <PageHeader title="Refund requests" />
+    <div className="mt-6 space-y-section">
       <form className="grid gap-4 rounded-md border border-hairline bg-canvas p-4 md:grid-cols-3" onSubmit={event => {
         event.preventDefault(); setStudentId(studentInput.trim()); setPage(1); setChargePage(1); setReviewing(""); refresh();
       }}>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Alert from "@/components/ui/alert";
 import EmptyState from "@/components/ui/emptyState";
+import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import PageHeader from "@/components/shared/pageHeader";
@@ -15,7 +16,9 @@ import type {
   CoordinatorWorkflowDashboard as CoordinatorWorkflowDashboardData,
   CoordinatorWorkflowDashboardGroup,
 } from "@/types/coordinatorWorkflowDashboard.types";
-import { formatCairoDateTime, humanizeLabel } from "@/utils/format.utils";
+import { formatCairoDateTime, formatSeason, humanizeLabel } from "@/utils/format.utils";
+
+type StudentTypeFilter = "all" | "advisingStudent" | "normalStudent";
 
 function advisorLabel(group: CoordinatorWorkflowDashboardGroup) {
   return group.advisorName ?? (
@@ -28,6 +31,7 @@ export default function CoordinatorWorkflowDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [studentTypeFilter, setStudentTypeFilter] = useState<StudentTypeFilter>("all");
 
   useEffect(() => {
     let active = true;
@@ -73,29 +77,74 @@ export default function CoordinatorWorkflowDashboard() {
     return groups;
   }, new Map());
 
+  const advisingGroups = groupsByStudentType.get("advisingStudent") ?? [];
+  const normalGroups = groupsByStudentType.get("normalStudent") ?? [];
+
+  const termLabel = dashboard
+    ? dashboard.academicTerm
+      ? `${formatSeason(dashboard.academicTerm.season)} ${dashboard.academicTerm.academicYear}`
+      : "No current term"
+    : "—";
+
+  const ready = !loading && !error && dashboard !== null;
+
+
+  const visibleTypes: ReadonlyArray<CoordinatorWorkflowDashboardGroup["studentType"]> =
+    studentTypeFilter === "all"
+      ? ["normalStudent", "advisingStudent"]
+      : [studentTypeFilter];
+
+  const hasVisibleGroups = visibleTypes.some(
+    (type) => (groupsByStudentType.get(type)?.length ?? 0) > 0
+  );
+
   return (
     <PageShell>
       <PageHeader
         kicker="Coordinator workspace"
         title="Pending work"
-        description="System-derived workflow status, blocking steps, and requests awaiting action for every student in the current academic term."
-        meta={dashboard
-          ? dashboard.academicTerm
-            ? `${dashboard.academicTerm.season} ${dashboard.academicTerm.academicYear}`
-            : "No current academic term"
-          : undefined}
       />
 
-      <div className="space-y-section py-section">
-        <section aria-labelledby="workflow-groups-heading" className="space-y-4">
+      <div className="space-y-section pb-section pt-6">
+        <section aria-labelledby="workflow-groups-heading" className="space-y-5">
           <SectionHeading
             id="workflow-groups-heading"
             title="Workflow by student type, request type and Advisor"
-            count={loading || error ? undefined : dashboard?.studentCount ?? 0}
-            description={dashboard
-              ? `${dashboard.itemCount} workflow and request entries across all students. A student may appear in more than one group when multiple actions are active.`
-              : undefined}
+            actions={ready && dashboard.groups.length > 0 ? (
+              <ChipGroup role="group" aria-label="Filter workflow by student type">
+                <FilterChip
+                  selected={studentTypeFilter === "all"}
+                  aria-pressed={studentTypeFilter === "all"}
+                  onClick={() => setStudentTypeFilter("all")}
+                >
+                  All <span className="tabular-nums text-muted">({dashboard.groups.length})</span>
+                </FilterChip>
+                <FilterChip
+                  selected={studentTypeFilter === "advisingStudent"}
+                  aria-pressed={studentTypeFilter === "advisingStudent"}
+                  onClick={() => setStudentTypeFilter("advisingStudent")}
+                >
+                  Advising students <span className="tabular-nums text-muted">({advisingGroups.length})</span>
+                </FilterChip>
+                <FilterChip
+                  selected={studentTypeFilter === "normalStudent"}
+                  aria-pressed={studentTypeFilter === "normalStudent"}
+                  onClick={() => setStudentTypeFilter("normalStudent")}
+                >
+                  Normal students <span className="tabular-nums text-muted">({normalGroups.length})</span>
+                </FilterChip>
+              </ChipGroup>
+            ) : undefined}
           />
+
+          {ready ? (
+            <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-muted">
+              <span className="rounded-full bg-primary-container px-3 py-1 font-medium text-on-primary-container">{termLabel}</span>
+              <span><span className="font-[family-name:var(--font-display)] text-title-lg font-semibold tabular-nums text-ink">{dashboard.studentCount}</span> students</span>
+              <span><span className="font-[family-name:var(--font-display)] text-title-lg font-semibold tabular-nums text-ink">{dashboard.itemCount}</span> pending items</span>
+              <span><span className="font-[family-name:var(--font-display)] text-title-lg font-semibold tabular-nums text-ink">{dashboard.groups.length}</span> groups</span>
+            </p>
+          ) : null}
 
           {loading ? (
             <Alert tone="neutral">Loading current-term workflow and request activity…</Alert>
@@ -103,7 +152,7 @@ export default function CoordinatorWorkflowDashboard() {
             <Alert tone="error">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <span>{error}</span>
-                <SecondaryButton type="button" onClick={() => setReloadKey((key) => key + 1)}>
+                <SecondaryButton type="button" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
                   Retry
                 </SecondaryButton>
               </div>
@@ -114,9 +163,14 @@ export default function CoordinatorWorkflowDashboard() {
             >
               Students will appear here when they have a current-term schedule or workflow activity.
             </EmptyState>
+          ) : !hasVisibleGroups ? (
+            <EmptyState title="No records in this segment">
+              No workflow groups are currently active for{" "}
+              {studentTypeFilter === "advisingStudent" ? "advising students" : "normal students"}.
+            </EmptyState>
           ) : (
             <div className="space-y-8">
-              {(["normalStudent", "advisingStudent"] as const).map((studentType) => {
+              {visibleTypes.map((studentType) => {
                 const groups = groupsByStudentType.get(studentType) ?? [];
                 if (!groups.length) return null;
 
@@ -128,35 +182,40 @@ export default function CoordinatorWorkflowDashboard() {
                       title={STUDENT_TYPE_LABELS[studentType]}
                       count={new Set(groups.flatMap((group) => group.items.map((item) => item.studentId))).size}
                     />
-                    <div className="mt-4 space-y-6">
+                    <div className="mt-4 space-y-5">
                       {groups.map((group) => (
                         <section
                           key={`${group.requestType}-${group.advisorId ?? "unassigned"}`}
                           aria-labelledby={`group-${studentType}-${group.requestType}-${group.advisorId ?? "none"}`}
-                          className="overflow-hidden rounded-md border border-hairline"
+                          className="overflow-hidden rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)]"
                         >
-                          <div className="border-b border-hairline bg-surface-soft p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-hover px-5 py-3.5">
                             <h4
                               id={`group-${studentType}-${group.requestType}-${group.advisorId ?? "none"}`}
-                              className="text-base font-medium text-ink"
+                              className="text-title-md font-semibold text-ink"
                             >
                               {group.requestLabel}
-                              <span className="mx-2 text-muted" aria-hidden="true">·</span>
+                              <span className="mx-2 font-normal text-muted" aria-hidden="true">·</span>
                               <span className="font-normal text-body">{advisorLabel(group)}</span>
                             </h4>
-                            <p className="mt-1 text-sm text-muted">
+                            <span className="inline-flex items-center rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-caption font-medium tabular-nums text-muted">
                               {group.items.length} {group.items.length === 1 ? "entry" : "entries"}
-                            </p>
+                            </span>
                           </div>
-                          <div className="overflow-x-auto">
+                          <div
+                            role="region"
+                            aria-label={`${STUDENT_TYPE_LABELS[studentType]}, ${group.requestLabel}, ${advisorLabel(group)}`}
+                            tabIndex={0}
+                            className="overflow-x-auto focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
+                          >
                             <table className="w-full min-w-[760px] border-collapse text-left text-sm">
                               <caption className="sr-only">
                                 {STUDENT_TYPE_LABELS[studentType]}, {group.requestLabel}, Advisor {advisorLabel(group)}
                               </caption>
-                              <thead className="text-muted">
+                              <thead className="border-b border-hairline bg-canvas text-caption font-semibold text-muted">
                                 <tr>
                                   {["Student", "Workflow status", "Blocking step", "Request state", "Last activity"].map((heading) => (
-                                    <th key={heading} scope="col" className="px-4 py-3 font-medium">
+                                    <th key={heading} scope="col" className="px-4 py-3">
                                       {heading}
                                     </th>
                                   ))}
@@ -164,37 +223,47 @@ export default function CoordinatorWorkflowDashboard() {
                               </thead>
                               <tbody className="divide-y divide-hairline">
                                 {group.items.map((item) => (
-                                  <tr key={item.id} className="align-top">
-                                    <td className="px-4 py-3">
+                                  <tr
+                                    key={item.id}
+                                    className="align-top transition-colors duration-[var(--motion-fast)] hover:bg-surface-hover"
+                                  >
+                                    <td className="px-4 py-3.5">
                                       <Link
-                                        className="text-link active:text-link-active"
+                                        className="font-semibold text-link hover:underline active:text-link-active focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring rounded-xs"
                                         href={`/coordinator/students/${encodeURIComponent(item.studentId)}`}
                                       >
                                         {item.fullName}
                                       </Link>
-                                      <p className="mt-1 text-muted">{item.studentId}</p>
-                                      <p className="mt-1 max-w-[16rem] truncate text-muted" title={item.email}>
+                                      <p className="mt-1 text-caption font-medium text-muted tabular-nums">
+                                        {item.studentId}
+                                      </p>
+                                      <p className="mt-1 max-w-[16rem] truncate text-caption text-muted" title={item.email}>
                                         {item.email}
                                       </p>
                                     </td>
-                                    <td className="px-4 py-3">
+                                    <td className="px-4 py-3.5">
                                       <WorkflowStatusBadge status={item.workflowStatus} />
                                     </td>
-                                    <td className="max-w-[18rem] px-4 py-3 text-body">
-                                      {item.blockingStep ?? "No blocking step"}
+                                    <td className="max-w-[18rem] px-4 py-3.5 text-body">
+                                      {item.blockingStep ?? <span className="text-muted">No blocking step</span>}
                                     </td>
-                                    <td className="px-4 py-3">
-                                      <StatusBadge tone={item.requestStatus === "open" || item.requestStatus === "pending" ? "info" : "neutral"}>
+                                    <td className="px-4 py-3.5">
+                                      <StatusBadge
+                                        tone={item.requestStatus === "open" || item.requestStatus === "pending" ? "info" : "neutral"}
+                                        dot
+                                      >
                                         {humanizeLabel(item.requestStatus)}
                                       </StatusBadge>
                                       {item.requestDetails ? (
                                         <p className="mt-2 max-w-[22rem] text-body">{item.requestDetails}</p>
                                       ) : null}
                                       {item.requestId ? (
-                                        <p className="mt-1 break-all text-muted">Request {item.requestId}</p>
+                                        <p className="mt-1 break-all text-caption text-muted tabular-nums">
+                                          Request {item.requestId}
+                                        </p>
                                       ) : null}
                                     </td>
-                                    <td className="whitespace-nowrap px-4 py-3 text-muted">
+                                    <td className="whitespace-nowrap px-4 py-3.5 text-caption text-muted tabular-nums">
                                       {item.updatedAt ? formatCairoDateTime(item.updatedAt) : "—"}
                                     </td>
                                   </tr>

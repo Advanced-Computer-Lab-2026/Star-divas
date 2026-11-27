@@ -95,10 +95,11 @@ export class AdvisorRepository {
 
   async findStudent(studentId: string) {
     await connectToDatabase();
-    return User.findOne({ role: "advisingStudent", studentId })
+    const student = await User.findOne({ role: "advisingStudent", studentId })
       .select(`${directoryFields} academicStanding gpa academicRecord advisorHistory`)
       .populate({ path: "assignedAdvisorId", select: advisorFields })
       .populate({ path: "advisorHistory.advisorId", select: advisorFields }).lean().exec();
+    return student ? { ...student, advisorHistory: student.advisorHistory ?? [] } : null;
   }
 
   async setMembership(email: string, added: boolean, actor: AdvisorActor) {

@@ -33,7 +33,10 @@ export const removalListQuerySchema = z.object({
   status: z.enum(REQUEST_DECISION_STATUSES).optional(),
   fromDate: dateOnly.optional(),
   toDate: dateOnly.optional(),
-});
+}).refine(
+  (query) => !query.fromDate || !query.toDate || query.fromDate <= query.toDate,
+  { message: "fromDate must be on or before toDate", path: ["toDate"] }
+);
 
 export const removalDecisionSchema = z.object({
   status: z.enum(["approved", "rejected"]),

@@ -1,74 +1,123 @@
 @import "tailwindcss";
 
 :root {
-  /* Canvas & Surfaces */
-  --canvas: #ffffff;
-  --surface-soft: #f8fafc;
-  --surface-strong: #e0e2e6;
-  --surface-dark: #181d26;
-  --surface-dark-elevated: #1d1f25;
-  --overlay: color-mix(in srgb, var(--surface-dark) 48%, transparent);
+  --nav-drawer-width: 300px;
+  /* Material 3 purple theme (docs/DESIGN-TEMPLATE.md) — Surface ladder */
+  --page-canvas: #fef7ff; /* systemGroupedBackground */
+  --canvas: #ffffff; /* secondarySystemGroupedBackground */
+  --surface-soft: #f7f2fa; /* tertiarySystemGroupedBackground */
+  --surface-hover: #f3edf7;
+  --surface-strong: #e6e0e9;
+  --surface-container-high: #ece6f0; /* search bars */
+  --surface-dark: #322f35;
+  --surface-dark-elevated: #49454f;
+  --overlay: rgba(0, 0, 0, 0.4);
 
-  /* Typography Colors */
-  --ink: #181d26;
-  --body: #333840;
-  --muted: #41454d;
+  /* Apple HIG Light — Label Hierarchy (all >= 4.5:1 on #FFFFFF and #F2F2F7) */
+  --ink: #1d1b20;
+  --body: #49454f;
+  --muted: #625b71;
 
-  /* Borders & Dividers */
-  --hairline: #dddddd;
-  --border-strong: #767d88;
+  /* Apple HIG Light — Separators & Field Boundaries */
+  --hairline: #cac4d0;
+  --border-strong: #79747e;
 
-  /* Brand Primary CTA */
-  --primary: #181d26;
-  --primary-active: #0d1218;
+  /* Primary #6750A4 — the one main action per area, focus, active nav */
+  --primary: #6750a4;
+  --primary-active: #4f378b;
   --on-primary: #ffffff;
   --on-dark: #ffffff;
+  --focus-ring: rgba(103, 80, 164, 0.35);
 
-  /* Signature Cards (Brand Voltage) */
-  --signature-coral: #aa2d00;
-  --signature-forest: #0a2e0e;
-  --signature-cream: #f5e9d4;
-  --signature-peach: #fcab79;
-  --signature-mint: #a8d8c4;
-  --signature-yellow: #f4d35e;
-  --signature-mustard: #d9a441;
+  /* Material 3 roles used directly (slot types, nav selection, tonal surfaces) */
+  --primary-container: #eaddff;
+  --on-primary-container: #21005d;
+  --secondary: #625b71;
+  --secondary-container: #e8def8;
+  --on-secondary-container: #1d192b;
+  --secondary-fixed-dim: #ccc2dc;
+  --tertiary: #7d5260;
+  --tertiary-container: #ffd8e4;
+  --on-tertiary-container: #31111d;
+  --tertiary-fixed-dim: #efb8c8;
 
-  /* Semantic */
-  --link: #1b61c9;
-  --link-active: #1a3866;
-  --info: #254fad;
-  --info-border: #1b61c9;
-  --success: #006400;
-  --success-border: #39bf45;
-  --error: #b91c1c;
-  --error-border: #ef4444;
-  --error-surface: #fef2f2;
-  --pricing-ink: #1d1f25;
-  --motion-fast: 150ms;
+  /* Signature Card Surfaces (preserved for existing full-bleed info cards) */
+  --signature-coral: #c93424;
+  --signature-forest: #1d5c2e;
+  --signature-cream: #f5efe6;
+  --signature-peach: #ffd9c2;
+  --signature-mint: #d4f0df;
+  --signature-yellow: #fae69e;
+  --signature-mustard: #e5c158;
+
+  /* Semantic & Tinted Pill Palette */
+  --link: #6750a4;
+  --link-active: #4f378b;
+  --info: #21005d;
+  --info-border: #6750a4;
+  --info-surface: #eaddff;
+  --info-pill-border: #d0bcff;
+  --success: #1d7a34;
+  --success-border: #28a745;
+  --success-surface: #e8f8ec;
+  --success-pill-border: #bbe6c5;
+  --error: #b3261e;
+  --error-border: #b3261e;
+  --error-surface: #f9dedc;
+  --error-pill-border: #f2b8b5;
+  --neutral-pill-text: #1d192b;
+  --neutral-pill-bg: #e8def8;
+  --neutral-pill-border: #cac4d0;
+  --pricing-ink: #1d1b20;
+
+  /* Liquid Glass (Functional Layer ONLY: TopNav & floating DropDown menus) */
+  --glass-nav-bg: rgba(254, 247, 255, 0.85);
+  --glass-popover-bg: rgba(255, 255, 255, 0.94);
+  --glass-border: #cac4d0;
+  --glass-popover-border: #cac4d0;
+
+  /* Motion & Elevation */
+  --motion-fast: 100ms;
   --motion-standard: 200ms;
   --motion-slow: 300ms;
-  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
-  --shadow-popover: 0 8px 24px color-mix(in srgb, var(--ink) 12%, transparent);
+  --motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 1px rgba(0, 0, 0, 0.04);
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+
+  /* Named spacing tokens live in :root (not @theme) so --spacing-xs..-xl do not override Tailwind v4 max-w-xs..-xl container widths. */
+  --spacing-xxs: 4px;
+  --spacing-xs: 8px;
+  --spacing-sm: 12px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-xxl: 48px;
 }
 
 @theme {
-  --font-sans: "Haas Groot Disp", "Haas", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
-  --font-display: "Haas Groot Disp", "Haas", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
   --text-display-md: 32px;
-  --text-display-md--line-height: 1.2;
-  --text-title-lg: 24px;
-  --text-title-lg--line-height: 1.35;
-  --text-title-lg--letter-spacing: 0.12px;
-  --text-title-md: 20px;
+  --text-display-md--line-height: 1.25;
+  --text-display-md--letter-spacing: -0.01em;
+  --text-title-lg: 22px;
+  --text-title-lg--line-height: 1.27;
+  --text-title-lg--letter-spacing: 0;
+  --text-title-md: 16px;
   --text-title-md--line-height: 1.5;
-  --text-caption: 14px;
-  --text-caption--line-height: 1.35;
-  --text-caption--letter-spacing: 0.16px;
+  --text-title-md--letter-spacing: 0;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.33;
+  --text-caption--letter-spacing: 0.01em;
   --text-caption--font-weight: 500;
 
+  --color-page-canvas: var(--page-canvas);
   --color-canvas: var(--canvas);
   --color-surface-soft: var(--surface-soft);
+  --color-surface-hover: var(--surface-hover);
   --color-surface-strong: var(--surface-strong);
+  --color-surface-container-high: var(--surface-container-high);
   --color-surface-dark: var(--surface-dark);
   --color-surface-dark-elevated: var(--surface-dark-elevated);
   --color-overlay: var(--overlay);
@@ -84,6 +133,17 @@
   --color-primary-active: var(--primary-active);
   --color-on-primary: var(--on-primary);
   --color-on-dark: var(--on-dark);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-secondary: var(--secondary);
+  --color-secondary-container: var(--secondary-container);
+  --color-on-secondary-container: var(--on-secondary-container);
+  --color-secondary-fixed-dim: var(--secondary-fixed-dim);
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-container: var(--tertiary-container);
+  --color-on-tertiary-container: var(--on-tertiary-container);
+  --color-tertiary-fixed-dim: var(--tertiary-fixed-dim);
+  --color-focus-ring: var(--focus-ring);
 
   --color-signature-coral: var(--signature-coral);
   --color-signature-forest: var(--signature-forest);
@@ -97,60 +157,148 @@
   --color-link-active: var(--link-active);
   --color-info: var(--info);
   --color-info-border: var(--info-border);
+  --color-info-surface: var(--info-surface);
+  --color-info-pill-border: var(--info-pill-border);
   --color-success: var(--success);
   --color-success-border: var(--success-border);
+  --color-success-surface: var(--success-surface);
+  --color-success-pill-border: var(--success-pill-border);
   --color-error: var(--error);
   --color-error-border: var(--error-border);
   --color-error-surface: var(--error-surface);
+  --color-error-pill-border: var(--error-pill-border);
+  --color-neutral-pill-text: var(--neutral-pill-text);
+  --color-neutral-pill-bg: var(--neutral-pill-bg);
+  --color-neutral-pill-border: var(--neutral-pill-border);
   --color-pricing-ink: var(--pricing-ink);
 
-  --radius-xs: 2px;
-  --radius-sm: 6px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 12px;
   --radius-pill: 9999px;
 
-  --spacing-xxs: 4px;
-  --spacing-xs: 8px;
-  --spacing-sm: 12px;
-  --spacing-md: 16px;
-  --spacing-lg: 24px;
-  --spacing-xl: 32px;
-  --spacing-xxl: 48px;
   --spacing-section: 40px;
 }
 
 body {
-  font-family: var(--font-sans, "Haas", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif);
-  background-color: var(--canvas);
+  font-family: var(--font-sans);
+  background-color: var(--page-canvas);
   color: var(--body);
   margin: 0;
   padding: 0;
-  -webkit-font-smoothing: antialiased;
+  letter-spacing: 0;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Shared interaction tokens; information cards remain flat. */
+/* SearchField draws its own clear button; hide the browser's built-in one. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Browser autofill (Safari/Chrome paint saved logins yellow): keep the theme's input well and ink. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink);
+  -webkit-box-shadow: 0 0 0 1000px var(--surface-soft) inset;
+  box-shadow: 0 0 0 1000px var(--surface-soft) inset;
+  caret-color: var(--ink);
+  transition: background-color 9999s ease-out 0s;
+}
+
+/* Title font (Plus Jakarta Sans) only for page and section titles (h1/h2, display-md, title-lg).
+   Everything else, including h3/h4 sub-headings, labels and values, stays Inter so a page never mixes fonts in its data. */
+h1, h2,
+.text-display-md, .text-title-lg {
+  font-family: var(--font-display);
+  word-spacing: 0.04em;
+}
+h3, h4, .text-title-md {
+  font-family: var(--font-sans);
+}
+
+/* Functional Layer — Liquid Glass (strictly reserved for floating nav & dropdown menus) */
+.apple-glass-nav {
+  background-color: var(--glass-nav-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.apple-glass-popover {
+  background-color: var(--glass-popover-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid var(--glass-popover-border);
+  box-shadow: var(--shadow-popover);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .apple-glass-nav,
+  .apple-glass-popover {
+    background-color: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --hairline: #79747e;
+    --border-strong: #49454f;
+    --muted: #49454f;
+    --primary: #4f378b;
+    --primary-active: #21005d;
+  }
+
+  .apple-glass-nav,
+  .apple-glass-popover {
+    background-color: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--border-strong);
+  }
+}
+
+/* Shared interaction tokens; grouped cards remain solid Content Layer surfaces. */
 button, input, select, textarea, a {
   transition-duration: var(--motion-fast);
   transition-timing-function: var(--motion-ease);
 }
 button, input, textarea, [role="combobox"] { touch-action: manipulation; }
 button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible {
-  outline: 2px solid var(--info-border);
-  outline-offset: 3px;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 main { scroll-margin-block-start: 80px; }
 /* Contain absolutely positioned screen-reader labels within scrolling tables. */
 main .overflow-x-auto { position: relative; }
-.skip-link { position: fixed; inset-block-start: 8px; inset-inline-start: 16px; z-index: 100; transform: translateY(-200%); padding: 12px 16px; background: var(--primary); color: var(--on-primary); border-radius: var(--radius-sm); }
-.skip-link:focus { transform: translateY(0); }
-@media (hover: hover) {
-  button:enabled:hover { filter: brightness(0.97); }
-  a[aria-current="page"] { text-decoration: underline; text-underline-offset: 6px; }
+.skip-link {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 16px;
+  z-index: 100;
+  transform: translateY(-200%);
+  padding: 12px 16px;
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: var(--radius-md);
+  font-weight: 600;
 }
+.skip-link:focus { transform: translateY(0); }
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .course-catalogue-row {
@@ -165,7 +313,7 @@ main .overflow-x-auto { position: relative; }
 @media (width >= 64rem) {
   .student-directory-table th,
   .student-directory-table td {
-    @apply min-w-0 px-2 whitespace-normal;
+    @apply min-w-0 px-2.5 whitespace-normal;
     overflow-wrap: anywhere;
   }
 
@@ -182,7 +330,7 @@ main .overflow-x-auto { position: relative; }
 
 @media (hover: hover) {
   .course-catalogue-row:hover {
-    background-color: var(--surface-soft);
+    background-color: var(--surface-hover);
   }
 }
 
@@ -195,4 +343,99 @@ main .overflow-x-auto { position: relative; }
   .course-catalogue-row {
     transition: none;
   }
+}
+
+/* Account menu (app bar avatar) and sign-out confirmation: smooth Material-style open/close transitions. */
+@keyframes sign-out-dialog-in {
+  from { opacity: 0; transform: scale(0.94) translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sign-out-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.account-menu {
+  opacity: 0;
+  transform: scale(0.94) translateY(-6px);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 150ms cubic-bezier(0.4, 0, 1, 1),
+    transform 150ms cubic-bezier(0.4, 0, 1, 1),
+    visibility 0ms linear 150ms;
+}
+.account-menu[data-open="true"] {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0ms linear 0ms;
+}
+.sign-out-dialog[open] {
+  animation: sign-out-dialog-in var(--motion-slow) var(--motion-ease);
+}
+.sign-out-dialog[open]::backdrop {
+  animation: sign-out-backdrop-in var(--motion-slow) var(--motion-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-menu,
+  .account-menu[data-open="true"] {
+    transition: none;
+    transform: none;
+  }
+  .sign-out-dialog[open],
+  .sign-out-dialog[open]::backdrop {
+    animation: none;
+  }
+}
+
+/* Notifications: unread dot with a soft purple glow that gently breathes. */
+@keyframes unread-dot-glow {
+  0%, 100% { box-shadow: 0 0 0 3px var(--primary-container), 0 0 6px 1px color-mix(in srgb, var(--primary) 45%, transparent); }
+  50% { box-shadow: 0 0 0 5px var(--primary-container), 0 0 12px 3px color-mix(in srgb, var(--primary) 55%, transparent); }
+}
+.unread-dot {
+  box-shadow: 0 0 0 3px var(--primary-container), 0 0 6px 1px color-mix(in srgb, var(--primary) 45%, transparent);
+  animation: unread-dot-glow 2.4s var(--motion-ease) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .unread-dot { animation: none; }
+}
+
+/* Loading skeletons: subtle purple-tinted shimmer using Material 3 surface tokens. */
+@keyframes skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--surface-container-high) 25%,
+    var(--surface-soft) 50%,
+    var(--surface-container-high) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+    background: var(--surface-container-high);
+  }
+}
+
+/* Navigation drawer (desktop): pushes the app bar and page right instead of covering them. */
+@media (min-width: 1024px) {
+  body {
+    transition: padding-left var(--motion-slow) var(--motion-ease);
+  }
+  html[data-nav-open] body {
+    padding-left: var(--nav-drawer-width);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body { transition: none; }
 }

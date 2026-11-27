@@ -12,8 +12,7 @@ import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
 import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
-import SectionHeading from "@/components/shared/sectionHeading";
-import OfferingSummaryCard from "@/components/course-offerings/offeringSummaryCard";
+import OfferingSummaryCard, { OFFERING_ROW_COLUMNS } from "@/components/course-offerings/offeringSummaryCard";
 import { formatSeason } from "@/utils/format.utils";
 import type { ICourseOffering, CreateCourseOfferingInput } from "@/types/courseOffering.types";
 import type { AcademicTerm } from "@/types/term.types";
@@ -428,20 +427,12 @@ export default function CourseOfferingsPage() {
 
     return (
         <PageShell>
-            <div className="space-y-section">
+            <div className="space-y-6">
                 <div>
                 <PageHeader
-                    kicker="Administrator"
-                    title="Course offerings & slots"
-                    description="Manage term deliveries, assigned faculty, and timetable slots."
+                    title="Course offerings"
                     actions={
                         <>
-                            <Link
-                                href="/admin/students"
-                                className={secondaryButtonClasses({ size: "md" })}
-                            >
-                                Student directory
-                            </Link>
                             {canCreate ? (
                                 <SecondaryButton
                                     size="md"
@@ -578,16 +569,11 @@ export default function CourseOfferingsPage() {
                 ) : null}
 
                 <section aria-labelledby="term-offerings-heading" className="space-y-4">
-                    <SectionHeading
-                        id="term-offerings-heading"
-                        title="Term course offerings"
-                        count={isLoadingList || loadError ? undefined : filteredOfferings.length}
-                        description={currentTerm ? currentTerm.name : undefined}
-                    />
+                    <h2 id="term-offerings-heading" className="sr-only">Term course offerings</h2>
 
                     {/* Filter bar: academic term and publication status */}
                     {availableTerms.length > 0 ? (
-                        <div className="flex flex-col gap-4 rounded-md border border-hairline bg-surface-soft p-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                             <div className="flex w-full flex-col gap-4 sm:flex-row sm:items-center lg:w-auto">
                                 <div className="w-full sm:w-80">
                                     <DropDown
@@ -617,9 +603,10 @@ export default function CourseOfferingsPage() {
                             </div>
 
                             {!isLoadingList && !loadError ? (
-                                <div className="whitespace-nowrap text-sm text-muted">
-                                    Showing <span className="font-medium text-ink">{filteredOfferings.length}</span> {filteredOfferings.length === 1 ? "course offering" : "course offerings"}
-                                </div>
+                                <p className="flex items-baseline gap-2 whitespace-nowrap text-sm text-muted">
+                                    <span className="font-[family-name:var(--font-display)] text-title-lg font-semibold tabular-nums text-ink">{filteredOfferings.length}</span>
+                                    {filteredOfferings.length === 1 ? "offering" : "offerings"}
+                                </p>
                             ) : null}
                         </div>
                     ) : null}
@@ -666,7 +653,12 @@ export default function CourseOfferingsPage() {
                                 : "No course offerings match this publication status."}
                         </EmptyState>
                     ) : (
-                        <div className="space-y-4">
+                        <div role="region" aria-label="Course offerings" className="overflow-x-auto rounded-lg border border-hairline bg-canvas shadow-[var(--shadow-card)]">
+                          <div className="min-w-[860px]">
+                            <div className={`${OFFERING_ROW_COLUMNS} border-b border-hairline bg-surface-hover px-4 py-3 text-caption font-semibold text-muted`} aria-hidden="true">
+                                <span>Course</span><span>Instructors</span><span>Eligible cohorts</span><span>Slots</span><span>Seats free</span><span />
+                            </div>
+                            <div className="divide-y divide-hairline">
                             {filteredOfferings.map((offering, idx) => {
                                 const offeringId =
                                     getOfferingId(offering) ||
@@ -688,9 +680,12 @@ export default function CourseOfferingsPage() {
                                         onDelete={handleDeleteOffering}
                                         isDeleting={isDeletingOffering && selectedOfferingId === offeringId}
                                         deleteError={selectedOfferingId === offeringId ? deleteOfferingError : null}
+                                        variant="row"
                                     />
                                 );
                             })}
+                            </div>
+                          </div>
                         </div>
                     )}
                 </section>

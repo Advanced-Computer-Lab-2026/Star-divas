@@ -26,7 +26,12 @@ export interface OfferingSummaryCardProps {
     isDeleting?: boolean;
     deleteError?: string | null;
     className?: string;
+    /** "row" renders as one row of a shared table (see OFFERING_ROW_COLUMNS) instead of a standalone card. */
+    variant?: "card" | "row";
 }
+
+/** Column template shared by the table header and every offering row. */
+export const OFFERING_ROW_COLUMNS = "grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)_minmax(0,1.5fr)_5rem_7rem_2rem] items-center gap-4";
 
 function ChevronDownIcon({ className = "h-4 w-4" }: { className?: string }) {
     return (
@@ -63,6 +68,7 @@ export default function OfferingSummaryCard({
     isDeleting = false,
     deleteError = null,
     className = "",
+    variant = "card",
 }: OfferingSummaryCardProps) {
     const isExpanded = isExpandedProp ?? isSelectedProp ?? false;
     const detailsId = useId();
@@ -116,9 +122,38 @@ export default function OfferingSummaryCard({
         });
     }, [offering.slots, slotTypeFilter, availableOnly]);
 
+    const isRow = variant === "row";
+    const rowHeader = (
+        <div
+            className={cx(OFFERING_ROW_COLUMNS, "cursor-pointer px-4 py-3.5 text-sm transition-colors duration-[var(--motion-fast)] hover:bg-surface-hover", isExpanded && "bg-surface-hover")}
+            onClick={(event) => {
+                if ((event.target as HTMLElement).closest("button, a")) return;
+                handleHeaderClick();
+            }}
+        >
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <h3 className="font-semibold text-ink">
+                    <DisclosureButton expanded={isExpanded} controls={detailsId} onClick={handleHeaderClick}>
+                        {offering.courseCode}
+                    </DisclosureButton>
+                </h3>
+                <StatusBadge tone={offering.isPublished ? "success" : "neutral"} dot>
+                    {offering.isPublished ? "Published" : "Draft"}
+                </StatusBadge>
+            </div>
+            <p className="min-w-0 truncate text-body" title={instructorsText}>{instructorsText}</p>
+            <p className="min-w-0 truncate text-body" title={cohortsText}>{cohortsText}</p>
+            <p className="tabular-nums text-body">{totalSlots}</p>
+            <p className="tabular-nums text-body"><span className="font-medium text-ink">{totalRemaining}</span> / {totalCapacity}</p>
+            <span aria-hidden="true" className={cx("flex h-8 w-8 items-center justify-center rounded-full text-muted transition-transform duration-[var(--motion-standard)]", isExpanded && "rotate-180 text-ink")}>
+                <ChevronDownIcon className="h-4 w-4" />
+            </span>
+        </div>
+    );
+
     return (
         <div
-            className={cx(
+            className={isRow ? cx("w-full text-left", className) : cx(
                 "w-full rounded-md border text-left transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] overflow-hidden",
                 isExpanded
                     ? "border-border-strong bg-surface-soft"
@@ -126,8 +161,9 @@ export default function OfferingSummaryCard({
                 className
             )}
         >
+            {isRow ? rowHeader : null}
             {/* Header / Clickable summary row */}
-            <div className="relative p-4 cursor-pointer select-none">
+            {isRow ? null : <div className="relative p-4 cursor-pointer select-none">
                 <div className="flex items-start justify-between gap-4 mb-2">
                     <div className="flex flex-wrap items-center gap-3">
                         <h3 className="text-title-md font-normal text-ink">
@@ -176,7 +212,7 @@ export default function OfferingSummaryCard({
                         {totalAssigned > 0 ? ` (${totalAssigned} assigned)` : ""}
                     </div>
                 </div>
-            </div>
+            </div>}
 
             {/* Smoothly animated expandable details section */}
             <div

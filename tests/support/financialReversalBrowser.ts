@@ -110,8 +110,7 @@ export async function verifyFinancialReversalBrowser(fixture: {
     const forbidden = await student.context().request.get(`${base}/api/financial-reversal-requests?studentId=98-99102`);
     assert.equal(forbidden.status(), 403);
     for (const [name, page] of [["student", student], ["coordinator", co], ["advisor", advisor]] as const) {
-      await page.getByRole("button", { name: "Refresh requests", exact: true }).click();
-      await page.getByRole("button", { name: "Refresh requests", exact: true }).waitFor();
+      await page.reload();
       await page.getByRole("heading", { name: "Request history", exact: true }).waitFor();
       for (const width of [1280, 900, 390]) {
         await page.setViewportSize({ width, height: 900 });

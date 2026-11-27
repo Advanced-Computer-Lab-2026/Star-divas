@@ -92,7 +92,7 @@ function ChevronDownIcon({ className = "w-4 h-4" }: { className?: string }) {
             viewBox="0 0 16 16"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="1.8"
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
@@ -109,7 +109,7 @@ function CheckmarkIcon({ className = "w-4 h-4" }: { className?: string }) {
             viewBox="0 0 16 16"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
@@ -157,13 +157,10 @@ function normalizeOptions(
 }
 
 /**
- * Custom Animated Dropdown Component conforming to docs/DESIGN.md & textField.tsx:
- * - Fluid animation on open/close (smooth fade and gentle slide)
- * - Keyboard-highlighted option uses `bg-surface-soft`; pointer users get the active/pressed state only (no hover)
- * - Background: `bg-canvas` (#ffffff), Text: `text-ink` (#181d26)
- * - 1px hairline border: `border-hairline` (#dddddd), 6px radius: `rounded-sm`
- * - Focus state: `focus:border-info-border focus:ring-1 focus:ring-info-border` (#458fff)
- * - Supports keyboard navigation (Enter, Space, Escape, Arrow keys) and outside clicks
+ * Apple HIG Pop-Up / Dropdown Menu:
+ * - Trigger: inset soft gray field (`rounded-[10px]`, 44px height) transitioning to crisp white + `#007AFF` focus ring
+ * - Floating Menu Panel: Functional Layer Liquid Glass (`.apple-glass-popover`, `rounded-[12px]`, `backdrop-filter: blur(28px) saturate(190%)`)
+ * - Full keyboard navigation (Enter, Space, Escape, Arrow keys) and outside clicks
  */
 export default function DropDown({
     label,
@@ -339,7 +336,7 @@ export default function DropDown({
                     id={`${dropdownId}-label`}
                     htmlFor={`${dropdownId}-trigger`}
                     onClick={() => triggerRef.current?.focus()}
-                    className="mb-2 text-sm font-medium text-ink select-none cursor-pointer"
+                    className="mb-1.5 text-sm font-medium text-ink select-none cursor-pointer"
                 >
                     {label}
                 </label>
@@ -367,19 +364,19 @@ export default function DropDown({
                 onClick={toggleOpen}
                 onKeyDown={handleKeyDown}
                 className={`
-          w-full h-11 px-4
+          w-full h-11 px-3.5
           flex items-center justify-between
-          bg-canvas text-sm text-left
-          rounded-sm border
-          transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)]
-          focus:outline-none
-          disabled:bg-surface-soft disabled:text-muted disabled:cursor-not-allowed
+          text-sm text-left
+          rounded-md border cursor-pointer
+          transition-[background-color,border-color,box-shadow] duration-[var(--motion-fast)] ease-[var(--motion-ease)]
+          hover:bg-surface-soft/75 focus:outline-none
+          disabled:bg-surface-soft disabled:text-muted disabled:opacity-70 disabled:cursor-not-allowed
           ${
               error
-                  ? "border-error-border focus-visible:ring-1 focus-visible:ring-error-border"
+                  ? "border-error-border bg-error-surface/40 focus-visible:ring-[3px] focus-visible:ring-[rgba(215,0,21,0.22)]"
                   : isOpen
-                  ? "border-info-border ring-1 ring-info-border"
-                  : "border-border-strong focus-visible:border-info-border focus-visible:ring-1 focus-visible:ring-info-border"
+                  ? "border-primary bg-canvas ring-[3px] ring-focus-ring"
+                  : "border-hairline bg-surface-soft focus-visible:bg-canvas focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-focus-ring"
           }
           ${className}
         `.trim().replace(/\s+/g, " ")}
@@ -394,115 +391,115 @@ export default function DropDown({
 
                 <span
                     className={`ml-2 inline-flex text-muted transition-transform duration-[var(--motion-standard)] ease-[var(--motion-ease)] ${
-                        isOpen ? "rotate-180 text-ink" : "rotate-0"
+                        isOpen ? "rotate-180 text-primary" : "rotate-0"
                     }`}
                 >
                     <ChevronDownIcon className="w-4 h-4" />
                 </span>
             </button>
 
-            {/* Smooth Animated Options Dropdown Panel */}
+            {/* Translucent Liquid Glass Floating Menu Panel */}
             <div
                 inert={!isOpen}
                 className={`
-          absolute left-0 right-0 top-[calc(100%+8px)] z-50
+          absolute left-0 right-0 top-[calc(100%+6px)] z-50
           transition-all duration-[var(--motion-standard)] ease-[var(--motion-ease)] origin-top
           ${
               isOpen
-                  ? "opacity-100 scale-y-100 translate-y-0 pointer-events-auto visible"
-                  : "opacity-0 scale-y-95 -translate-y-1 pointer-events-none invisible"
+                  ? "opacity-100 scale-100 translate-y-0 pointer-events-auto visible"
+                  : "opacity-0 scale-[0.98] -translate-y-1 pointer-events-none invisible"
           }
         `}
             >
-                <div className="w-full bg-canvas border border-border-strong rounded-sm shadow-(--shadow-popover)">
-                {searchable ? (
-                    <div className="border-b border-hairline p-2">
-                        <TextField
-                            ref={searchRef}
-                            id={`${dropdownId}-search`}
-                            type="text"
-                            role="combobox"
-                            aria-label={`Search ${label ?? "options"}`}
-                            aria-expanded={isOpen}
-                            aria-controls={`${dropdownId}-list`}
-                            aria-autocomplete="list"
-                            aria-activedescendant={activeOptionId}
-                            autoComplete="off"
-                            placeholder="Search…"
-                            value={search}
-                            onChange={event => {
-                                setSearch(event.target.value);
-                                setHighlightedIndex(event.target.value.trim() ? 0 : -1);
-                            }}
-                            onKeyDown={handleKeyDown}
-                            onBlur={event => {
-                                if (!containerRef.current?.contains(event.relatedTarget as Node)) {
-                                    setIsOpen(false);
-                                    setSearch("");
-                                }
-                            }}
-                        />
-                    </div>
-                ) : null}
-                <ul
-                    ref={listRef}
-                    id={`${dropdownId}-list`}
-                    role="listbox"
-                    tabIndex={-1}
-                    aria-labelledby={label ? `${dropdownId}-label` : undefined}
-                    className="w-full max-h-60 overflow-y-auto py-1 focus:outline-none"
-                >
-                    {visibleOptions.length === 0 ? (
-                        <li role="option" aria-disabled="true" aria-selected="false" className="px-4 py-3 text-sm text-muted select-none">
-                            {search.trim() ? "No matches" : "No options available"}
-                        </li>
-                    ) : (
-                        visibleOptions.map((opt, idx) => {
-                            const isSelected = String(opt.value) === String(currentValue);
-                            const isHighlighted = idx === highlightedIndex;
+                <div className="apple-glass-popover w-full overflow-hidden rounded-lg">
+                    {searchable ? (
+                        <div className="border-b border-hairline p-2">
+                            <TextField
+                                ref={searchRef}
+                                id={`${dropdownId}-search`}
+                                type="text"
+                                role="combobox"
+                                aria-label={`Search ${label ?? "options"}`}
+                                aria-expanded={isOpen}
+                                aria-controls={`${dropdownId}-list`}
+                                aria-autocomplete="list"
+                                aria-activedescendant={activeOptionId}
+                                autoComplete="off"
+                                placeholder="Search…"
+                                value={search}
+                                onChange={event => {
+                                    setSearch(event.target.value);
+                                    setHighlightedIndex(event.target.value.trim() ? 0 : -1);
+                                }}
+                                onKeyDown={handleKeyDown}
+                                onBlur={event => {
+                                    if (!containerRef.current?.contains(event.relatedTarget as Node)) {
+                                        setIsOpen(false);
+                                        setSearch("");
+                                    }
+                                }}
+                            />
+                        </div>
+                    ) : null}
+                    <ul
+                        ref={listRef}
+                        id={`${dropdownId}-list`}
+                        role="listbox"
+                        tabIndex={-1}
+                        aria-labelledby={label ? `${dropdownId}-label` : undefined}
+                        className="w-full max-h-60 overflow-y-auto p-1 focus:outline-none"
+                    >
+                        {visibleOptions.length === 0 ? (
+                            <li role="option" aria-disabled="true" aria-selected="false" className="px-3.5 py-2.5 text-sm text-muted select-none">
+                                {search.trim() ? "No matches" : "No options available"}
+                            </li>
+                        ) : (
+                            visibleOptions.map((opt, idx) => {
+                                const isSelected = String(opt.value) === String(currentValue);
+                                const isHighlighted = idx === highlightedIndex;
 
-                            return (
-                                <li
-                                    key={String(opt.value)}
-                                    id={`${dropdownId}-option-${idx}`}
-                                    role="option"
-                                    aria-selected={isSelected}
-                                    aria-disabled={opt.disabled}
-                                    onMouseDown={event => { if (searchable) event.preventDefault(); }}
-                                    onClick={() => selectOption(opt)}
-                                    className={`
+                                return (
+                                    <li
+                                        key={String(opt.value)}
+                                        id={`${dropdownId}-option-${idx}`}
+                                        role="option"
+                                        aria-selected={isSelected}
+                                        aria-disabled={opt.disabled}
+                                        onMouseDown={event => { if (searchable) event.preventDefault(); }}
+                                        onClick={() => selectOption(opt)}
+                                        className={`
                     relative flex items-center justify-between
-                    min-h-11 px-4 py-3 text-sm
+                    min-h-11 rounded-sm px-3 py-2 text-sm
                     cursor-pointer select-none
                     transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)]
                     ${
                         opt.disabled
                             ? "text-border-strong cursor-not-allowed bg-transparent"
                             : isSelected
-                            ? "bg-surface-strong text-ink font-medium"
+                            ? "bg-primary-container text-on-primary-container font-medium"
                             : isHighlighted
-                            ? "bg-surface-soft text-ink"
-                            : "text-ink active:bg-surface-soft"
+                            ? "bg-surface-strong text-ink"
+                            : "text-ink hover:bg-surface-hover active:bg-surface-strong"
                     }
                   `}
-                                >
-                                    <span className="truncate">{opt.label}</span>
+                                    >
+                                        <span className="truncate">{opt.label}</span>
 
-                                    {isSelected ? (
-                                        <CheckmarkIcon className="w-3.5 h-3.5 text-primary ml-2 shrink-0" />
-                                    ) : null}
-                                </li>
-                            );
-                        })
-                    )}
-                </ul>
+                                        {isSelected ? (
+                                            <CheckmarkIcon className="w-3.5 h-3.5 text-primary ml-2 shrink-0" />
+                                        ) : null}
+                                    </li>
+                                );
+                            })
+                        )}
+                    </ul>
                 </div>
             </div>
 
             {error ? (
-                <p id={`${dropdownId}-message`} className="mt-1 text-sm text-error">{error}</p>
+                <p id={`${dropdownId}-message`} className="mt-1.5 text-caption font-medium text-error">{error}</p>
             ) : helperText ? (
-                <p id={`${dropdownId}-message`} className="mt-1 text-sm text-muted">{helperText}</p>
+                <p id={`${dropdownId}-message`} className="mt-1.5 text-caption text-muted">{helperText}</p>
             ) : null}
         </div>
     );

@@ -1,20 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
-import StatusBadge from "@/components/ui/statusBadge";
-import { TextField } from "@/components/ui/textField";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
-import SectionHeading from "@/components/shared/sectionHeading";
 import { workflowStatusLabel } from "@/components/shared/workflowStatusBadge";
 import AssignScheduleModal, { StudentToAssign } from "@/components/coordinator/assignScheduleModal";
 import { StudentAccountStatusDialog } from "@/components/students/studentAccountStatusDialog";
-import { STUDENT_TYPE_LABELS } from "@/components/students/studentTypeLabels";
 import StudentDirectoryTable, {
+  StudentDirectoryTableSkeleton,
   type StudentDirectoryRow,
 } from "@/components/students/studentDirectoryTable";
 import {
@@ -22,13 +21,14 @@ import {
   ACCOUNT_STATUSES,
   MAJORS,
 } from "@/constants";
+import { cx } from "@/utils/classNames";
 import { humanizeLabel } from "@/utils/format.utils";
 
 type Student = StudentDirectoryRow;
 
 type StudentFilterState = {
   search: string;
-  studentType: string;
+  studentType: "" | "advisingStudent" | "normalStudent";
   assignedAdvisorId: string;
   major: string;
   semester: string;
@@ -108,6 +108,107 @@ function formatQueryString(filters: StudentFilterState) {
   return params.toString();
 }
 
+const STUDENT_TYPE_OPTIONS = [
+  { value: "", label: "All students" },
+  { value: "advisingStudent", label: "Advising" },
+  { value: "normalStudent", label: "Normal" },
+] as const;
+
+type StudentTypeOptionValue = (typeof STUDENT_TYPE_OPTIONS)[number]["value"];
+
+function StudentTypeSegmentedControl({
+  value,
+  onChange,
+}: {
+  value: StudentTypeOptionValue;
+  onChange: (next: StudentTypeOptionValue) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [indicator, setIndicator] = useState<{
+    left: number;
+    width: number;
+    animate: boolean;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const measure = (animate: boolean) => {
+      const activeButton = buttonRefs.current[value || "all"];
+      if (!activeButton) return;
+      const nextLeft = activeButton.offsetLeft;
+      const nextWidth = activeButton.offsetWidth;
+      setIndicator((prev) => {
+        if (prev && prev.left === nextLeft && prev.width === nextWidth) {
+          return prev;
+        }
+        return {
+          left: nextLeft,
+          width: nextWidth,
+          animate: animate && prev !== null,
+        };
+      });
+    };
+
+    measure(true);
+
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measure(false));
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [value]);
+
+  return (
+    <div
+      ref={containerRef}
+      role="group"
+      aria-label="Filter by student type"
+      className="relative inline-flex rounded-full bg-surface-container-high p-1"
+    >
+      {indicator ? (
+        <span
+          aria-hidden="true"
+          style={{
+            width: `${indicator.width}px`,
+            transform: `translate3d(${indicator.left}px, 0, 0)`,
+          }}
+          className={cx(
+            "pointer-events-none absolute inset-y-1 left-0 z-0 rounded-full bg-canvas shadow-[var(--shadow-segment)]",
+            indicator.animate
+              ? "transition-[transform,width] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              : "transition-none"
+          )}
+        />
+      ) : null}
+
+      {STUDENT_TYPE_OPTIONS.map((option) => {
+        const key = option.value || "all";
+        const selected = value === option.value;
+        return (
+          <button
+            key={key}
+            ref={(node) => {
+              buttonRefs.current[key] = node;
+            }}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(option.value)}
+            className={cx(
+              "relative z-10 min-h-10 cursor-pointer select-none rounded-full px-4 text-sm font-medium transition-colors duration-[var(--motion-standard)]",
+              "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring",
+              selected
+                ? cx("text-ink", !indicator && "bg-canvas shadow-[var(--shadow-segment)]")
+                : "text-muted hover:text-ink"
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 const PAGE_SIZE = 20;
 
 export default function CoordinatorStudentsPage({
@@ -132,12 +233,6 @@ export default function CoordinatorStudentsPage({
   >([]);
 
   const queryString = useMemo(() => formatQueryString(filters), [filters]);
-  const advancedFilterCount = [
-    filters.academicStanding,
-    filters.workflowStatus,
-    filters.accountStatus,
-    filters.blockingStep,
-  ].filter(Boolean).length;
   const [pageState, setPageState] = useState({ query: queryString, page: 1 });
   const totalPages = Math.max(1, Math.ceil(students.length / PAGE_SIZE));
   const currentPage = Math.min(
@@ -148,6 +243,17 @@ export default function CoordinatorStudentsPage({
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE
   );
+
+  const sharedTermLabel = useMemo(() => {
+    const terms = new Set<string>();
+    for (const student of students) {
+      if (student.academicTerm) {
+        terms.add(`${student.academicTerm.season} ${student.academicTerm.academicYear}`);
+      }
+    }
+    return terms.size === 1 ? Array.from(terms)[0] : null;
+  }, [students]);
+
 
   function goToPage(page: number) {
     setPageState({ query: queryString, page });
@@ -234,9 +340,17 @@ export default function CoordinatorStudentsPage({
     };
   }, [queryString, reloadKey]);
 
+  // Filters inside the Filters menu; clearing them keeps search text and the student-type toggle.
   function clearFilters() {
-    setFilters(defaultFilters);
+    setFilters((current) => ({
+      ...defaultFilters,
+      search: current.search,
+      studentType: current.studentType,
+    }));
   }
+  const activeFilterCount = Object.entries(filters).filter(
+    ([key, value]) => key !== "search" && key !== "studentType" && value !== ""
+  ).length;
 
   async function updateAccountStatus() {
     if (!studentToUpdate) return;
@@ -295,275 +409,258 @@ export default function CoordinatorStudentsPage({
   }
 
   return (
-    <PageShell className="lg:max-w-none">
+    <PageShell>
       <PageHeader
-        kicker={workspace === "administrator" ? "Administrator workspace" : "Coordinator workspace"}
+        kicker={workspace === "administrator" ? undefined : "Coordinator workspace"}
         title="Students"
-        description="Scheduling workflow progress and the next action for every GUC student."
       />
 
-      <div className="space-y-section py-section">
-      {accountStatusMessage ? (
-        <Alert tone="success">{accountStatusMessage}</Alert>
-      ) : null}
+      <div className="space-y-section pb-section pt-6">
+        {accountStatusMessage ? (
+          <Alert tone="success">{accountStatusMessage}</Alert>
+        ) : null}
 
-      <section
-        aria-labelledby="students-heading"
-        className="space-y-4"
-      >
-        <SectionHeading
-          id="students-heading"
-          title="All students"
-          count={loading || error ? undefined : students.length}
-          description="Workflow status is derived from schedule and request activity."
-        />
-
-        <form
-          className="rounded-md border border-hairline bg-surface-soft p-4"
-          onSubmit={(event) => event.preventDefault()}
+        <section
+          aria-label="Students"
+          className="space-y-4"
         >
-          <TextField
-            label="Search students"
-            placeholder="Student ID, full name or GUC email"
-            value={filters.search}
-            onChange={(event) =>
-              setFilters((current) => ({
-                ...current,
-                search: event.target.value,
-              }))
+
+          <form onSubmit={(event) => event.preventDefault()}>
+            <SearchField
+              aria-label="Search students"
+              placeholder="Search by student ID, full name or GUC email"
+              value={filters.search}
+              onChange={(event) =>
+                setFilters((current) => ({
+                  ...current,
+                  search: event.target.value,
+                }))
+              }
+              action={
+                <FilterMenu activeCount={activeFilterCount} onClear={clearFilters}>
+                  <DropDown
+                    searchable
+                    label="Advisor"
+                    value={filters.assignedAdvisorId}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        assignedAdvisorId: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All advisors</option>
+                    {advisors.map((advisor) => (
+                      <option key={advisor.id} value={advisor.id}>
+                        {advisor.name}
+                      </option>
+                    ))}
+                  </DropDown>
+
+                  <DropDown
+                    searchable
+                    label="Major"
+                    value={filters.major}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        major: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All majors</option>
+                    {MAJORS.map((major) => (
+                      <option key={major} value={major}>
+                        {major}
+                      </option>
+                    ))}
+                  </DropDown>
+
+                  <DropDown
+                    searchable
+                    label="Semester"
+                    value={filters.semester}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        semester: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All semesters</option>
+                    {SEMESTERS.map((semester) => (
+                      <option key={semester} value={String(semester)}>
+                        {semester}
+                      </option>
+                    ))}
+                  </DropDown>
+
+                  <DropDown
+                    searchable
+                    label="Academic standing"
+                    value={filters.academicStanding}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        academicStanding: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All standings</option>
+                    {ACADEMIC_STANDINGS.map((standing) => (
+                      <option key={standing} value={standing}>
+                        {humanizeLabel(standing)}
+                      </option>
+                    ))}
+                  </DropDown>
+
+                  <DropDown
+                    searchable
+                    label="Workflow status"
+                    value={filters.workflowStatus}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        workflowStatus: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All workflow statuses</option>
+                    {WORKFLOW_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {workflowStatusLabel(status)}
+                      </option>
+                    ))}
+                  </DropDown>
+
+                  <DropDown
+                    searchable
+                    label="Account status"
+                    value={filters.accountStatus}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        accountStatus: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All account statuses</option>
+                    {ACCOUNT_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {humanizeLabel(status)}
+                      </option>
+                    ))}
+                  </DropDown>
+
+                  <DropDown
+                    searchable
+                    label="Blocking step"
+                    value={filters.blockingStep}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        blockingStep: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">All blocking steps</option>
+                    {BLOCKING_STEPS.map((step) => (
+                      <option key={step} value={step}>
+                        {step}
+                      </option>
+                    ))}
+                  </DropDown>
+                </FilterMenu>
+              }
+            />
+
+
+          </form>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+          <StudentTypeSegmentedControl
+            value={filters.studentType}
+            onChange={(studentType) =>
+              setFilters((current) => ({ ...current, studentType }))
             }
           />
-
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <DropDown searchable
-              label="Student type"
-              value={filters.studentType}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  studentType: event.target.value,
-                }))
-              }
-            >
-              <option value="">All student types</option>
-              <option value="normalStudent">{STUDENT_TYPE_LABELS.normalStudent}</option>
-              <option value="advisingStudent">{STUDENT_TYPE_LABELS.advisingStudent}</option>
-            </DropDown>
-
-            <DropDown searchable
-              label="Advisor"
-              value={filters.assignedAdvisorId}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  assignedAdvisorId: event.target.value,
-                }))
-              }
-            >
-              <option value="">All advisors</option>
-              {advisors.map((advisor) => (
-                <option key={advisor.id} value={advisor.id}>
-                  {advisor.name}
-                </option>
-              ))}
-            </DropDown>
-
-            <DropDown searchable
-              label="Major"
-              value={filters.major}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  major: event.target.value,
-                }))
-              }
-            >
-              <option value="">All majors</option>
-              {MAJORS.map((major) => (
-                <option key={major} value={major}>
-                  {major}
-                </option>
-              ))}
-            </DropDown>
-
-            <DropDown searchable
-              label="Semester"
-              value={filters.semester}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  semester: event.target.value,
-                }))
-              }
-            >
-              <option value="">All semesters</option>
-              {SEMESTERS.map((semester) => (
-                <option key={semester} value={String(semester)}>
-                  {semester}
-                </option>
-              ))}
-            </DropDown>
+          <p className="flex items-baseline gap-2 text-sm text-muted" aria-live="polite">
+            {loading ? (
+              <span
+                aria-hidden="true"
+                className="skeleton-shimmer inline-block h-5 w-36 rounded-full"
+              />
+            ) : !error ? (
+              <>
+                <span className="font-[family-name:var(--font-display)] text-title-lg font-semibold tabular-nums text-ink">{students.length}</span>
+                <span>{students.length === 1 ? "student" : "students"}{sharedTermLabel ? ` · ${sharedTermLabel}` : ""}</span>
+              </>
+            ) : null}
+          </p>
           </div>
 
-          <details className="mt-4 rounded-sm border border-hairline bg-canvas">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-sm px-4 py-2 text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-border">
-              <span className="min-w-0">
-                More filters:
-                {" "}
-                <span className="font-normal text-muted">
-                  Standing, workflow, account and blocking step
-                </span>
-              </span>
-              {advancedFilterCount > 0 ? (
-                <StatusBadge>{`${advancedFilterCount} active`}</StatusBadge>
-              ) : null}
-            </summary>
-            <div className="grid gap-4 border-t border-hairline p-4 sm:grid-cols-2 lg:grid-cols-4">
-            <DropDown searchable
-              label="Academic standing"
-              value={filters.academicStanding}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  academicStanding: event.target.value,
-                }))
-              }
-            >
-              <option value="">All standings</option>
-              {ACADEMIC_STANDINGS.map((standing) => (
-                <option key={standing} value={standing}>
-                  {humanizeLabel(standing)}
-                </option>
-              ))}
-            </DropDown>
+          {error ? (
+            <Alert tone="error">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <span>{error}</span>
+                <SecondaryButton
+                  size="sm"
+                  onClick={() => setReloadKey((value) => value + 1)}
+                >
+                  Retry
+                </SecondaryButton>
+              </div>
+            </Alert>
+          ) : loading ? (
+            <StudentDirectoryTableSkeleton
+              studentTypeFilter={filters.studentType}
+              canManageAccounts={canManageAccounts}
+            />
+          ) : students.length === 0 ? (
+            <EmptyState title="No matching students">
+              No students match the current search and filters.
+            </EmptyState>
+          ) : (
+            <StudentDirectoryTable
+              students={visibleStudents}
+              directoryBasePath={directoryBasePath}
+              workspace={workspace}
+              studentTypeFilter={filters.studentType}
+              sharedTermLabel={sharedTermLabel}
+              canManageAccounts={canManageAccounts}
+              onAssignGroup={setAssignModalStudent}
+              onToggleAccountStatus={(student) => {
+                setAccountStatusError("");
+                setStudentToUpdate(student);
+              }}
+            />
+          )}
 
-            <DropDown searchable
-              label="Workflow status"
-              value={filters.workflowStatus}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  workflowStatus: event.target.value,
-                }))
-              }
+          {!loading && !error && totalPages > 1 ? (
+            <nav
+              aria-label="Student pages"
+              className="flex items-center justify-between gap-4 rounded-lg border border-hairline bg-canvas px-4 py-3 shadow-[var(--shadow-card)]"
             >
-              <option value="">All workflow statuses</option>
-              {WORKFLOW_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {workflowStatusLabel(status)}
-                </option>
-              ))}
-            </DropDown>
-
-            <DropDown searchable
-              label="Account status"
-              value={filters.accountStatus}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  accountStatus: event.target.value,
-                }))
-              }
-            >
-              <option value="">All account statuses</option>
-              {ACCOUNT_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {humanizeLabel(status)}
-                </option>
-              ))}
-            </DropDown>
-
-            <DropDown searchable
-              label="Blocking step"
-              value={filters.blockingStep}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  blockingStep: event.target.value,
-                }))
-              }
-            >
-              <option value="">All blocking steps</option>
-              {BLOCKING_STEPS.map((step) => (
-                <option key={step} value={step}>
-                  {step}
-                </option>
-              ))}
-            </DropDown>
-            </div>
-          </details>
-
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-            <p className="text-sm text-muted" role="status" aria-live="polite">
-              {loading ? "Updating results…" : error ? "Results unavailable" : `${students.length} ${students.length === 1 ? "student" : "students"} found`}
-            </p>
-            <SecondaryButton
-              type="button"
-              onClick={clearFilters}
-              disabled={Object.values(filters).every(
-                (value) => value === ""
-              )}
-            >
-              Clear filters
-            </SecondaryButton>
-          </div>
-        </form>
-
-        {error ? (
-          <Alert tone="error">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <span>{error}</span>
               <SecondaryButton
                 size="sm"
-                onClick={() => setReloadKey((value) => value + 1)}
+                disabled={currentPage <= 1}
+                onClick={() => goToPage(currentPage - 1)}
               >
-                Retry
+                Previous
               </SecondaryButton>
-            </div>
-          </Alert>
-        ) : loading ? (
-          <Alert>Loading students…</Alert>
-        ) : students.length === 0 ? (
-          <EmptyState>
-            No students match the current search and filters.
-          </EmptyState>
-        ) : (
-          <StudentDirectoryTable
-            students={visibleStudents}
-            directoryBasePath={directoryBasePath}
-            workspace={workspace}
-            canManageAccounts={canManageAccounts}
-            onAssignGroup={setAssignModalStudent}
-            onToggleAccountStatus={(student) => {
-              setAccountStatusError("");
-              setStudentToUpdate(student);
-            }}
-          />
-        )}
-
-        {!loading && !error && totalPages > 1 ? (
-          <nav
-            aria-label="Student pages"
-            className="flex items-center justify-between gap-4 border-t border-hairline pt-4"
-          >
-            <SecondaryButton
-              disabled={currentPage <= 1}
-              onClick={() => goToPage(currentPage - 1)}
-            >
-              Previous
-            </SecondaryButton>
-            <p className="text-sm text-muted">
-              Page {currentPage} of {totalPages}
-            </p>
-            <SecondaryButton
-              disabled={currentPage >= totalPages}
-              onClick={() => goToPage(currentPage + 1)}
-            >
-              Next
-            </SecondaryButton>
-          </nav>
-        ) : null}
-      </section>
+              <p className="text-sm font-medium text-muted tabular-nums">
+                Page {currentPage} of {totalPages}
+              </p>
+              <SecondaryButton
+                size="sm"
+                disabled={currentPage >= totalPages}
+                onClick={() => goToPage(currentPage + 1)}
+              >
+                Next
+              </SecondaryButton>
+            </nav>
+          ) : null}
+        </section>
       </div>
 
       <AssignScheduleModal

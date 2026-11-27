@@ -27,7 +27,7 @@ export default function CourseSlotDetails({ course }: CourseSlotDetailsProps) {
       aria-live="polite"
       className="space-y-4 rounded-md border border-hairline bg-canvas p-6"
     >
-      <SectionHeading id="course-slot-details-title" title="Assigned course slots" />
+      <SectionHeading id="course-slot-details-title" title="Assigned meetings" level="h3" />
 
       {!course ? (
         <EmptyState title="No course selected">
@@ -38,7 +38,7 @@ export default function CourseSlotDetails({ course }: CourseSlotDetailsProps) {
           <div className="border-b border-hairline pb-4">
             <p className="text-base font-medium text-ink">{course.courseCode}</p>
             <p className="mt-1 text-sm text-body">{course.courseName}</p>
-            <p className="mt-2 text-sm text-muted">
+            <p className="mt-2 text-sm text-muted tabular-nums">
               {course.assignedSlots.length} assigned {course.assignedSlots.length === 1 ? "meeting" : "meetings"}
             </p>
           </div>
@@ -52,7 +52,9 @@ export default function CourseSlotDetails({ course }: CourseSlotDetailsProps) {
                     {TYPE_HEADINGS[type]}
                   </h3>
                   {meetings.length === 0 ? (
-                    <EmptyState className="p-4">No {type} assigned.</EmptyState>
+                    <p className="rounded-md border border-hairline bg-surface-soft p-4 text-sm text-muted">
+                      No {type} assigned.
+                    </p>
                   ) : (
                     <ul className="space-y-2">
                       {meetings.map((meeting) => (

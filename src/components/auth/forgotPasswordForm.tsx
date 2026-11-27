@@ -212,11 +212,13 @@ export default function ForgotPasswordForm() {
                     label="New password"
                     type={showPasswords ? "text" : "password"}
                     trailing={
-                        <PasswordToggle
-                            shown={showPasswords}
-                            onToggle={() => setShowPasswords((shown) => !shown)}
-                            fieldLabel="new passwords"
-                        />
+                        newPassword ? (
+                            <PasswordToggle
+                                shown={showPasswords}
+                                onToggle={() => setShowPasswords((shown) => !shown)}
+                                fieldLabel="new passwords"
+                            />
+                        ) : undefined
                     }
                     name="newPassword"
                     autoComplete="new-password"

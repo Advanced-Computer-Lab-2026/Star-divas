@@ -7,8 +7,8 @@ export default function ScheduleActivityPage() {
   return <PageShell>
     <div className="space-y-section">
       <PageHeader
+        className="mb-6"
         title="Schedule activity history"
-        description="Every processing and reopening action on advising students' schedules, recorded automatically. Filter, search and export the list."
       />
       <ScheduleActivityHistory />
     </div>

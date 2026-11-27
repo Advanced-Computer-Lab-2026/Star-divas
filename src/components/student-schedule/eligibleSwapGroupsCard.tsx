@@ -19,9 +19,10 @@ export default function EligibleSwapGroupsCard({ groups }: { groups: EligibleSwa
     <section aria-labelledby="swap-groups-title" className="space-y-4">
       <SectionHeading
         id="swap-groups-title"
-        title="Eligible destination groups"
+        title="Compare destination groups"
         count={groups.length}
-        description="Each group is in this term and has exactly the same registered subjects as your current schedule."
+        description="Start here. Every option has exactly the same courses as your current schedule."
+        level="h3"
       />
 
       {groups.length === 0 ? (
@@ -30,11 +31,12 @@ export default function EligibleSwapGroupsCard({ groups }: { groups: EligibleSwa
         </EmptyState>
       ) : (
         <div className="space-y-4 rounded-md border border-hairline bg-canvas p-6">
-          <ChipGroup role="group" aria-label="Destination groups" framed={false}>
+          <ChipGroup role="tablist" aria-label="Destination groups" framed={false}>
             {groups.map((group) => (
               <FilterChip
                 key={group.templateId}
-                aria-pressed={selected?.templateId === group.templateId}
+                role="tab"
+                aria-selected={selected?.templateId === group.templateId}
                 aria-controls="swap-group-panel"
                 selected={selected?.templateId === group.templateId}
                 onClick={() => setSelectedTemplateId(group.templateId)}
@@ -45,13 +47,21 @@ export default function EligibleSwapGroupsCard({ groups }: { groups: EligibleSwa
           </ChipGroup>
 
           {selected ? (
-            <div id="swap-group-panel" aria-live="polite" className="space-y-4">
-              <p className="text-sm text-muted">
-                {selected.major} · Semester {selected.semester} · Days off:{" "}
-                <span className="font-medium text-ink">
-                  {selected.daysOff.length ? selected.daysOff.join(", ") : "None"}
-                </span>
-              </p>
+            <div id="swap-group-panel" role="tabpanel" aria-live="polite" className="space-y-4">
+              <dl className="grid rounded-md border border-hairline bg-surface-soft sm:grid-cols-3">
+                <div className="border-b border-hairline p-4 sm:border-b-0 sm:border-r">
+                  <dt className="text-caption text-muted">Group</dt>
+                  <dd className="mt-1 text-sm font-medium text-ink tabular-nums">{selected.studyGroup}</dd>
+                </div>
+                <div className="border-b border-hairline p-4 sm:border-b-0 sm:border-r">
+                  <dt className="text-caption text-muted">Cohort</dt>
+                  <dd className="mt-1 text-sm font-medium text-ink">{selected.major} · Semester {selected.semester}</dd>
+                </div>
+                <div className="p-4">
+                  <dt className="text-caption text-muted">Days off</dt>
+                  <dd className="mt-1 text-sm font-medium text-ink">{selected.daysOff.length ? selected.daysOff.join(", ") : "None"}</dd>
+                </div>
+              </dl>
               <WeeklySchedule
                 slots={selected.slots}
                 title={`Group ${selected.studyGroup} weekly schedule`}

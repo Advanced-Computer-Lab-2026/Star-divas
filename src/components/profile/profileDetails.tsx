@@ -9,8 +9,8 @@ type CardSurface = "canvas" | "coral" | "cream";
 
 const cardSurfaces: Record<CardSurface, string> = {
   canvas: "border-hairline bg-canvas text-ink",
-  coral: "border-signature-coral bg-signature-coral text-on-primary",
-  cream: "border-signature-cream bg-signature-cream text-ink",
+  coral: "border-primary bg-primary text-on-primary",
+  cream: "border-info-pill-border bg-primary-container text-ink",
 };
 
 /** Signature color belongs to the whole card, as in the schedule reference. */

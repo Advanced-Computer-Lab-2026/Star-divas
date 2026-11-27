@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import SearchField from "@/components/ui/searchField";
+import FilterMenu from "@/components/ui/filterMenu";
 import { useEffect, useState, type FormEvent } from "react";
 import PageShell from "@/components/shared/pageShell";
 import PageHeader from "@/components/shared/pageHeader";
@@ -90,14 +92,14 @@ export default function ExitExamWorkspace({ mode, initialStudent = "", requestsO
     </form>}
   </>;
   return <PageShell>
-    <PageHeader kicker="Graduation" title={mode === "student" ? "My exit-exam requests" : requestsOnly ? "Active exit-exam requests" : "Exit-exam requests"}
-      description={mode === "advisor" ? requestsOnly ? "Track your exit-exam requests and Coordinator responses." : "Request an exit exam for the single remaining failed course that cannot be repeated before graduation." : mode === "coordinator" ? "Assess why the failed course cannot be placed in the next three seasons, then record your decision and response." : "View the status and Coordinator response for requests submitted for you."}
+    <PageHeader title={mode === "student" ? "My exit-exam requests" : requestsOnly ? "Active exit-exam requests" : "Exit-exam requests"}
+      description={mode === "student" ? "View the status and Coordinator response for requests submitted for you." : undefined}
       actions={mode === "advisor" ? <Link className={secondaryButtonClasses({ size: "sm" })} href={requestsOnly ? "/advisor/exit-exams" : "/advisor/exit-exams/requests"}>{requestsOnly ? "Request an exit exam" : "Active requests"}</Link> : undefined} />
-    <div className="space-y-section py-section">
+    <div className="space-y-section pb-section pt-6">
       {error && <Alert tone="error"><p>{error}</p><SecondaryButton size="sm" className="mt-3" onClick={() => setRefresh(value => value + 1)}>Retry</SecondaryButton></Alert>}
       {message && <Alert tone="success">{message}</Alert>}
       {showRequestForm && <section className="space-y-4" aria-labelledby="new-exit-heading"><SectionHeading id="new-exit-heading" title="Request an exit exam" />
-        <TextField label="Search eligible students" placeholder="Student ID, name or GUC email" maxLength={100} value={studentId} disabled={busy} onChange={event => {
+        <SearchField label="Search eligible students" placeholder="Student ID, name or GUC email" maxLength={100} value={studentId} disabled={busy} onChange={event => {
           setStudentId(event.target.value); setContext(null); setSelectedStudent(""); setReason(""); setCandidatePage(1); setCandidates(null); setCandidateError(""); setEligibilityError(""); setPage(1); setData(null);
         }} />
         {candidateError && <Alert tone="error"><p>{candidateError}</p><SecondaryButton size="sm" className="mt-3" onClick={() => setRefresh(value => value + 1)}>Retry eligible students</SecondaryButton></Alert>}
@@ -121,10 +123,16 @@ export default function ExitExamWorkspace({ mode, initialStudent = "", requestsO
         {selectedStudent && candidates && !candidates.entries.some(student => student.studentId === selectedStudent) && <div className="space-y-4 rounded-md border border-hairline p-4">{requestDetails}</div>}
         {!context && feedback?.action === "request" && feedback.phase === "success" && <SecondaryButton disabled aria-live="polite">Submitted</SecondaryButton>}
       </section>}
-      {showRequests && <>{mode !== "student" && <section className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" aria-label="Filter exit-exam requests">
-        <TextField label="Search students" placeholder="Student ID, name or GUC email" maxLength={100} value={studentId} onChange={event => { setStudentId(event.target.value); setPage(1); setData(null); setError(""); }} />
-        {mode === "coordinator" && <TextField label="Search Advisor name" placeholder="Advisor name" maxLength={100} value={advisorName} onChange={event => { setAdvisorName(event.target.value); setPage(1); setData(null); setError(""); }} />}
-        <DropDown label="Request status" value={status} onChange={event => { setStatus(event.target.value); setPage(1); setData(null); }} options={[{ value: "", label: "All statuses" }, ...Object.entries(EXIT_EXAM_LABELS).map(([value, label]) => ({ value, label }))]} />
+      {showRequests && <>{mode !== "student" && <section className="space-y-4" aria-label="Search and filter exit-exam requests">
+        <SearchField label="Search students" placeholder="Student ID, name or GUC email" maxLength={100} value={studentId} onChange={event => { setStudentId(event.target.value); setPage(1); setData(null); setError(""); }}
+          action={<FilterMenu
+            columns={mode === "coordinator" ? 2 : 1}
+            activeCount={[status, mode === "coordinator" ? advisorName : ""].filter(Boolean).length}
+            onClear={() => { setStatus(""); setAdvisorName(""); setPage(1); setData(null); setError(""); }}
+          >
+            {mode === "coordinator" && <TextField label="Advisor name" placeholder="Any part of the Advisor's name" maxLength={100} value={advisorName} onChange={event => { setAdvisorName(event.target.value); setPage(1); setData(null); setError(""); }} />}
+            <DropDown label="Request status" value={status} onChange={event => { setStatus(event.target.value); setPage(1); setData(null); }} options={[{ value: "", label: "All statuses" }, ...Object.entries(EXIT_EXAM_LABELS).map(([value, label]) => ({ value, label }))]} />
+          </FilterMenu>} />
       </section>}
       {!data && !error && <Alert>Loading exit-exam requests…</Alert>}
       {data && <section id="exit-exam-requests" className="scroll-mt-40 space-y-4" aria-label="Exit-exam results">{mode !== "student" && <p className="text-sm text-muted" role="status">{data.total} requests</p>}
