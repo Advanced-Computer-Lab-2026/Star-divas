@@ -220,7 +220,7 @@ export default function AcademicHistoryView({
     return (
       <PageShell>
         <PageHeader kicker={kicker} title="Academic history" description="Completed, current and remaining courses." back={back} />
-        <section className="py-section">
+        <section className="pb-section pt-6">
           {unavailable ? (
             <Alert tone="info">{unavailable}</Alert>
           ) : recordIncomplete ? (
@@ -245,13 +245,13 @@ export default function AcademicHistoryView({
   return (
     <PageShell>
       <PageHeader
-        kicker={kicker}
+        kicker={staffView ? `${history.student.fullName} · ${history.student.studentId}` : kicker}
         title="Academic history"
         back={back}
-        description={`${history.student.fullName} · ${history.student.studentId}`}
+        description={staffView ? undefined : `${history.student.fullName} · ${history.student.studentId}`}
       />
 
-      <div className="space-y-section py-section">
+      <div className="space-y-section pb-section pt-6">
         <section aria-label="Academic summary" className="overflow-hidden rounded-xl border border-hairline bg-canvas shadow-[var(--shadow-card)]">
           <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <div className="space-y-4 bg-gradient-to-br from-primary-container/70 via-primary-container/30 to-canvas p-6 md:p-8">

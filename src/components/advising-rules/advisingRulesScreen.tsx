@@ -140,12 +140,11 @@ export default function AdvisingRulesScreen({
   return (
     <PageShell>
       <PageHeader
-        kicker={`Advising rules · ${studentId}`}
-        title={view?.student.fullName || "Schedule rules"}
-        description="Credit allowance, bachelor project, mandatory courses, eligible courses, and draft validation."
+        kicker={view?.student.fullName ? `${view.student.fullName} · ${studentId}` : studentId}
+        title="Schedule rules"
         back={{ href: backHref }}
       />
-      <div className="space-y-section py-section">
+      <div className="space-y-section pb-section pt-6">
         {error ? <Alert tone="error">{error}</Alert> : null}
         {message ? <Alert tone="success">{message}</Alert> : null}
         {!view && !error ? <Alert>Loading advising rules…</Alert> : null}
