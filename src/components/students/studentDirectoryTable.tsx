@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import StatusBadge from "@/components/ui/statusBadge";
-import WorkflowStatusBadge, { workflowStatusLabel } from "@/components/shared/workflowStatusBadge";
+import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 import type { StudentType } from "@/components/students/studentTypeLabels";
 import type { AccountStatus } from "@/constants";
 import { formatCairoDateTime } from "@/utils/format.utils";
@@ -180,6 +180,7 @@ export default function StudentDirectoryTable({
   directoryBasePath,
   workspace,
   studentTypeFilter = "",
+  sharedTermLabel = null,
   canManageAccounts,
   onAssignGroup,
   onToggleAccountStatus,
@@ -188,6 +189,7 @@ export default function StudentDirectoryTable({
   directoryBasePath: string;
   workspace: "coordinator" | "administrator";
   studentTypeFilter?: "" | StudentType;
+  sharedTermLabel?: string | null;
   canManageAccounts: boolean;
   onAssignGroup: (student: StudentDirectoryRow) => void;
   onToggleAccountStatus: (student: StudentDirectoryRow) => void;
@@ -267,17 +269,10 @@ export default function StudentDirectoryTable({
               Boolean(student.scheduleStatus && student.academicTerm);
             const hasAnyAction = hasAssignGroup || canManageAccounts || hasViewSchedule;
             const isLastRow = index === students.length - 1 && students.length > 1;
-
-            const scheduleMeta: string[] = [
-              student.academicTerm
-                ? `${student.academicTerm.season} ${student.academicTerm.academicYear}`
-                : "No current term",
-            ];
-            if (student.scheduleStatus && student.scheduleStatus !== student.workflowStatus) {
-              scheduleMeta.push(`Schedule: ${workflowStatusLabel(student.scheduleStatus)}`);
-            } else if (!student.scheduleStatus) {
-              scheduleMeta.push("No schedule");
-            }
+            const rowTermLabel = student.academicTerm
+              ? `${student.academicTerm.season} ${student.academicTerm.academicYear}`
+              : null;
+            const showRowTerm = !sharedTermLabel || (rowTermLabel !== null && rowTermLabel !== sharedTermLabel);
 
             return (
               <tr
@@ -405,27 +400,28 @@ export default function StudentDirectoryTable({
                 )}
 
                 <td className={CELL}>
-                  <WorkflowStatusBadge status={student.workflowStatus} />
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <WorkflowStatusBadge status={student.workflowStatus} />
+                    {student.lastUpdatedAt ? (
+                      <time
+                        dateTime={student.lastUpdatedAt}
+                        title={`Updated ${formatCairoDateTime(student.lastUpdatedAt)}`}
+                        className="whitespace-nowrap text-caption text-muted tabular-nums underline decoration-dotted decoration-hairline underline-offset-2"
+                      >
+                        {formatShortCairoDate(student.lastUpdatedAt)}
+                      </time>
+                    ) : null}
+                  </div>
                   {student.blockingStep ? (
-                    <p className="mt-1.5 max-w-[18rem] text-sm text-body">
+                    <p className="mt-1 max-w-[18rem] text-caption text-body">
                       {student.blockingStep}
                     </p>
                   ) : null}
-                  <p className="mt-1 text-caption text-muted tabular-nums">
-                    {scheduleMeta.join(" · ")}
-                    {student.lastUpdatedAt ? (
-                      <>
-                        {" · "}
-                        <time
-                          dateTime={student.lastUpdatedAt}
-                          title={`Updated ${formatCairoDateTime(student.lastUpdatedAt)}`}
-                          className="cursor-help underline decoration-dotted decoration-hairline underline-offset-2"
-                        >
-                          {formatShortCairoDate(student.lastUpdatedAt)}
-                        </time>
-                      </>
-                    ) : null}
-                  </p>
+                  {showRowTerm && rowTermLabel ? (
+                    <p className="mt-0.5 text-caption text-muted tabular-nums">
+                      {rowTermLabel}
+                    </p>
+                  ) : null}
                 </td>
 
               <td className={CELL}>
