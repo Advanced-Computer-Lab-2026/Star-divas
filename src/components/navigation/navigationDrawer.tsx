@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { NavigationLink } from "@/utils/navigation.utils";
 import { cx } from "@/utils/classNames";
@@ -16,7 +16,65 @@ interface NavigationDrawerProps {
     isCurrent: (href: string) => boolean;
 }
 
+const itemClasses = (active: boolean, nested = false) => cx(
+    "flex min-h-12 shrink-0 items-center rounded-full text-sm font-medium transition-colors duration-[var(--motion-fast)]",
+    "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring",
+    nested ? "min-h-11 pl-8 pr-4" : "px-4",
+    active ? "bg-secondary-container text-on-secondary-container" : "text-body active:bg-surface-strong"
+);
+
+function DrawerLink({ link, active, onNavigate, nested = false }: { link: NavigationLink; active: boolean; onNavigate: () => void; nested?: boolean }) {
+    return (
+        <Link href={link.href} onClick={onNavigate} aria-current={active ? "page" : undefined} className={itemClasses(active, nested)}>
+            {link.label}
+        </Link>
+    );
+}
+
+/** A collapsible section (Material 3 drawer headline with a chevron). */
+function DrawerGroup({ label, links, expanded, onToggle, isCurrent, onNavigate }: {
+    label: string; links: NavigationLink[]; expanded: boolean; onToggle: () => void;
+    isCurrent: (href: string) => boolean; onNavigate: () => void;
+}) {
+    const id = `nav-group-${label.toLowerCase().replace(/\W+/g, "-")}`;
+    const containsActive = links.some((link) => isCurrent(link.href));
+    return (
+        <div className="flex flex-col gap-1">
+            <button
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={id}
+                onClick={onToggle}
+                className={cx(itemClasses(false), "w-full cursor-pointer justify-between", containsActive && !expanded && "text-on-secondary-container")}
+            >
+                <span className="flex items-center gap-2">
+                    {label}
+                    {containsActive && !expanded ? <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" /> : null}
+                </span>
+                <svg aria-hidden="true" viewBox="0 0 24 24" className={cx("h-5 w-5 transition-transform duration-[var(--motion-fast)]", expanded && "rotate-180")} fill="currentColor"><path d="M7 10l5 5 5-5z" /></svg>
+            </button>
+            <div id={id} hidden={!expanded} className="flex flex-col gap-1">
+                {links.map((link) => <DrawerLink key={link.href} link={link} active={isCurrent(link.href)} onNavigate={onNavigate} nested />)}
+            </div>
+        </div>
+    );
+}
+
+/** Keeps the role's order: an ungrouped link is its own section; a group appears where its first link is. */
+function toSections(links: NavigationLink[]) {
+    const sections: { group?: string; links: NavigationLink[] }[] = [];
+    for (const link of links) {
+        const existing = link.group ? sections.find((section) => section.group === link.group) : undefined;
+        if (existing) existing.links.push(link);
+        else sections.push({ group: link.group, links: [link] });
+    }
+    return sections;
+}
+
 function DrawerBody({ onClose, onNavigate, links, portalLabel, homeHref, isCurrent }: Omit<NavigationDrawerProps, "open" | "pushMode"> & { onNavigate: () => void }) {
+    const sections = toSections(links);
+    /** undefined = follow the current page (open when it contains the active link). */
+    const [expanded, setExpanded] = useState<Record<string, boolean>>({});
     return (
         <div className="flex h-full flex-col">
             {/* 64px row, same height and icon inset as the app bar, so the two line up. */}
@@ -42,27 +100,23 @@ function DrawerBody({ onClose, onNavigate, links, portalLabel, homeHref, isCurre
                 </button>
             </div>
             <div className="mx-4 border-t border-hairline" />
-            <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
-                {links.map((link) => {
-                    const active = isCurrent(link.href);
-                    return (
-                        <Link
-                            key={link.href}
-                            href={link.href}
-                            onClick={onNavigate}
-                            aria-current={active ? "page" : undefined}
-                            className={cx(
-                                "flex min-h-12 shrink-0 items-center rounded-full px-4 text-sm font-medium transition-colors duration-[var(--motion-fast)]",
-                                "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring",
-                                active
-                                    ? "bg-secondary-container text-on-secondary-container"
-                                    : "text-body active:bg-surface-strong"
-                            )}
-                        >
-                            {link.label}
-                        </Link>
-                    );
-                })}
+            <nav aria-label="Main navigation" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-3 py-3">
+                {sections.map((section) => section.group ? (
+                    <DrawerGroup
+                        key={section.group}
+                        label={section.group}
+                        links={section.links}
+                        expanded={expanded[section.group] ?? section.links.some((link) => isCurrent(link.href))}
+                        onToggle={() => setExpanded((current) => ({
+                            ...current,
+                            [section.group!]: !(current[section.group!] ?? section.links.some((link) => isCurrent(link.href))),
+                        }))}
+                        isCurrent={isCurrent}
+                        onNavigate={onNavigate}
+                    />
+                ) : (
+                    <DrawerLink key={section.links[0].href} link={section.links[0]} active={isCurrent(section.links[0].href)} onNavigate={onNavigate} />
+                ))}
             </nav>
         </div>
     );

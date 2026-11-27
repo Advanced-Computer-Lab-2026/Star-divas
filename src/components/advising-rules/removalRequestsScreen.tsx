@@ -96,13 +96,11 @@ export default function RemovalRequestsScreen() {
       <PageHeader
         kicker="Coordinator"
         title="Mandatory-course removal requests"
-        description="Search by student ID, course code, or advisor name or email. Filter by advisor, status, and submission date."
       />
-      <div className="space-y-section py-section">
+      <div className="space-y-section pb-section pt-6">
         {error ? <Alert tone="error">{error}</Alert> : null}
         {message ? <Alert tone="success">{message}</Alert> : null}
         <form
-          className="rounded-md border border-hairline bg-canvas p-6"
           onSubmit={(event) => {
             event.preventDefault();
             setAppliedSearch(search.trim());

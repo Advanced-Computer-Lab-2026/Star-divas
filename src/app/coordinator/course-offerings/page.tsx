@@ -130,9 +130,9 @@ export default function CoordinatorCourseOfferingsPage() {
     <PageShell>
       <div className="space-y-section">
         <PageHeader
+          className="-mb-4"
           kicker="Coordinator workspace"
           title="Course offerings and slots"
-          description="Select a chosen course to inspect its available lecture, tutorial, and lab slots with remaining capacities for the active term."
         />
 
         {termsStatus === "error" ? (
@@ -151,7 +151,6 @@ export default function CoordinatorCourseOfferingsPage() {
           <SectionHeading
             id="selection-filter-heading"
             title="Term & course selection"
-            description="Choose an academic term and select a course offering to view its slots and remaining capacities."
           />
 
           <div className="flex flex-col gap-4 rounded-md border border-hairline bg-surface-soft p-4 lg:flex-row lg:items-center lg:justify-between">
@@ -215,7 +214,6 @@ export default function CoordinatorCourseOfferingsPage() {
               id="course-offerings-list-heading"
               title="Available courses in term"
               count={offerings.length}
-              description="Click any course below to inspect all its lecture, tutorial, and lab slots."
             />
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -270,7 +268,6 @@ export default function CoordinatorCourseOfferingsPage() {
                   <SectionHeading
                     id="slots-detail-heading"
                     title={`Timetable slots & capacities: ${selectedOffering?.courseCode || ""}`}
-                    description="Inspect available lecture, tutorial, and lab meeting times, group numbers, rooms, and remaining seat counts."
                   />
 
                   <CourseSlotsViewer

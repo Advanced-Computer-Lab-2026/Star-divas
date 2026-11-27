@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import type { KeyboardEvent } from "react";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
@@ -9,7 +8,7 @@ import SectionHeading from "@/components/shared/sectionHeading";
 import Alert from "@/components/ui/alert";
 import EmptyState from "@/components/ui/emptyState";
 import FilterChip, { ChipGroup } from "@/components/ui/filterChip";
-import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
+import SecondaryButton from "@/components/ui/secondaryButton";
 import StatusBadge from "@/components/ui/statusBadge";
 import type {
   AcademicHistoryResponse,
@@ -215,16 +214,12 @@ export default function AcademicHistoryView({
   };
 
   const kicker = staffView ? "Advising student" : "My academics";
-  const backAction = backHref && (
-    <Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>
-      Back to student
-    </Link>
-  );
+  const back = backHref ? { href: backHref } : undefined;
 
   if (!history || recordIncomplete || unavailable) {
     return (
       <PageShell>
-        <PageHeader kicker={kicker} title="Academic history" description="Completed, current and remaining courses." actions={backAction} />
+        <PageHeader kicker={kicker} title="Academic history" description="Completed, current and remaining courses." back={back} />
         <section className="py-section">
           {unavailable ? (
             <Alert tone="info">{unavailable}</Alert>
@@ -252,7 +247,7 @@ export default function AcademicHistoryView({
       <PageHeader
         kicker={kicker}
         title="Academic history"
-        actions={backAction}
+        back={back}
         description={`${history.student.fullName} · ${history.student.studentId}`}
       />
 

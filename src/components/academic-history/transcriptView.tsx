@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import SectionHeading from "@/components/shared/sectionHeading";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
-import SecondaryButton, { secondaryButtonClasses } from "@/components/ui/secondaryButton";
+import SecondaryButton from "@/components/ui/secondaryButton";
 import { TRANSCRIPT_SEASONS } from "@/constants";
 import type { FullTranscriptResponse } from "@/types/academicHistory.types";
 import { SEASON_LABELS } from "@/utils/format.utils";
@@ -130,6 +129,7 @@ export default function TranscriptView({
   return (
     <PageShell>
       <PageHeader
+        back={backHref ? { href: backHref } : undefined}
         kicker={staffView ? "Advising student" : "My academics"}
         title="Transcript"
         actions={(
@@ -147,7 +147,6 @@ export default function TranscriptView({
                 </p>
               </div>
             ) : null}
-            {backHref ? <Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>Back to student</Link> : null}
           </div>
         )}
         description={transcript ? `${transcript.student.fullName} · ${transcript.student.studentId}` : undefined}

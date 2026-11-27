@@ -105,9 +105,9 @@ export default function ExtraHoursHistoryView({ staff = false }: { staff?: boole
     return () => controller.abort();
   }, [ready, query, key]);
   return <PageShell>
-    <PageHeader kicker={staff ? "Advising" : "My account"} title="Extra-hours decision history" description="Coordinator decisions, recorded notes and current settlement outcomes."
+    <PageHeader kicker={staff ? "Advising" : "My account"} title="Extra-hours decision history"
       actions={<SecondaryButton size="sm" onClick={refresh} disabled={!ready || !current}>Refresh</SecondaryButton>} />
-    <section aria-label="History filters" className="space-y-4 py-section">
+    <section aria-label="History filters" className="space-y-4 pb-section pt-6">
       {!staff && <Link href="/student/extra-hours" className={secondaryButtonClasses({ size: "sm" })}>Approved extra hours and payments</Link>}
       {staff && <form className="flex flex-wrap items-end gap-4" onSubmit={event => { event.preventDefault(); setStudentId(studentInput.trim()); refresh(); }}>
         <TextField label="Student ID" placeholder="64-10001" value={studentInput} onChange={event => setStudentInput(event.target.value)} required />

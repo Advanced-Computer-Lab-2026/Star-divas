@@ -92,10 +92,10 @@ export default function ExitExamWorkspace({ mode, initialStudent = "", requestsO
     </form>}
   </>;
   return <PageShell>
-    <PageHeader kicker="Graduation" title={mode === "student" ? "My exit-exam requests" : requestsOnly ? "Active exit-exam requests" : "Exit-exam requests"}
-      description={mode === "advisor" ? requestsOnly ? "Track your exit-exam requests and Coordinator responses." : "Request an exit exam for the single remaining failed course that cannot be repeated before graduation." : mode === "coordinator" ? "Assess why the failed course cannot be placed in the next three seasons, then record your decision and response." : "View the status and Coordinator response for requests submitted for you."}
+    <PageHeader title={mode === "student" ? "My exit-exam requests" : requestsOnly ? "Active exit-exam requests" : "Exit-exam requests"}
+      description={mode === "student" ? "View the status and Coordinator response for requests submitted for you." : undefined}
       actions={mode === "advisor" ? <Link className={secondaryButtonClasses({ size: "sm" })} href={requestsOnly ? "/advisor/exit-exams" : "/advisor/exit-exams/requests"}>{requestsOnly ? "Request an exit exam" : "Active requests"}</Link> : undefined} />
-    <div className="space-y-section py-section">
+    <div className="space-y-section pb-section pt-6">
       {error && <Alert tone="error"><p>{error}</p><SecondaryButton size="sm" className="mt-3" onClick={() => setRefresh(value => value + 1)}>Retry</SecondaryButton></Alert>}
       {message && <Alert tone="success">{message}</Alert>}
       {showRequestForm && <section className="space-y-4" aria-labelledby="new-exit-heading"><SectionHeading id="new-exit-heading" title="Request an exit exam" />

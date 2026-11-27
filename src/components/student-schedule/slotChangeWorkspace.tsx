@@ -53,15 +53,13 @@ export default function SlotChangeWorkspace({ staff = false, initialTerm = "" }:
   }
   return <PageShell><div className="space-y-section">
     <PageHeader title={staff ? "Slot-change requests" : "My slot-change requests"}
-      description={staff ? "Review the request queue, compare safe alternatives, and record a decision." : "Follow each request from submission to the final staff response."}
-      actions={<div className="flex flex-wrap gap-2">
-        <Link className={secondaryButtonClasses()} href={staff ? "/" : `/student/schedule${initialTerm ? `?term=${encodeURIComponent(initialTerm)}` : ""}`}>{staff ? "Back to students" : "Back to schedule"}</Link>
-      </div>} />
+      description={staff ? undefined : "Follow each request from submission to the final staff response."}
+      className="-mb-4"
+      back={staff ? undefined : { href: `/student/schedule${initialTerm ? `?term=${encodeURIComponent(initialTerm)}` : ""}`, label: "Back to schedule" }} />
     {staff && !selected ? <section aria-labelledby="review-queue-title" className="space-y-4">
       <SectionHeading
         id="review-queue-title"
         title="Review queue"
-        description="Search by student or course. Use Filters for status, Advisor, course, and submission dates."
       />
       <form onSubmit={event => { event.preventDefault(); setApplied(filters); setPage(1); setSelected(null); }}>
       <fieldset disabled={busy} className="min-w-0 space-y-4">

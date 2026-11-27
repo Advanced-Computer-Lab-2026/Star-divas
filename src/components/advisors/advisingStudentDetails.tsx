@@ -73,12 +73,12 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
     : Boolean(student?.scheduleStatus);
   return <PageShell>
     <PageHeader
+      back={{ href: backHref }}
       kicker={`Advising student · ${studentId}`}
       title={student?.fullName || "Student details"}
       description={student?.email}
       meta={options?.demoMode && <p>Local demo using {options.actor.fullName} · {options.actor.email}</p>}
       actions={<>
-        <Link href={backHref} className={secondaryButtonClasses({ size: "sm" })}>{isAdministrator || isCoordinator ? "Back to students" : "Back to advising students"}</Link>
         {student && !isAdministrator && <>
           <Link href={`/advising/students/${encodeURIComponent(studentId)}/rules`} className={secondaryButtonClasses({ size: "sm" })}>Schedule rules</Link>
           <Link href={`/advising/students/${encodeURIComponent(studentId)}/academic-history`} className={secondaryButtonClasses({ size: "sm" })}>Academic history</Link>

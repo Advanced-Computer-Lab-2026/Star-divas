@@ -99,12 +99,10 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
     <PageHeader
       kicker={coordinator ? "Coordinator workspace" : "Advisor workspace"}
       title={coordinator ? "Manage advisors" : "Advising students"}
-      description={coordinator ? "Manage advisor membership. Assign or reassign advisors from student details in the Student directory." : "Find any advising student and review their academic and advising details."}
-      actions={coordinator ? <Link className={secondaryButtonClasses({ size: "md" })} href="/coordinator/students">Student directory</Link> : undefined}
       meta={options?.demoMode ? <p>Local demo using {options.actor.fullName} · {options.actor.email}</p> : undefined}
     />
 
-    <div className="space-y-section py-section">
+    <div className="space-y-section pb-section pt-6">
     {(options?.demoMode || error) && <div className="space-y-3">
       {options?.demoMode && <Alert tone="info">
         Local-only demo data: changes stay in this development server&apos;s memory, reset when it restarts, and never reach MongoDB or send email.
@@ -113,21 +111,19 @@ export function AdvisorWorkspace({ coordinator = false }: { coordinator?: boolea
     </div>}
 
     {coordinator && !denied && <section className="space-y-4" aria-labelledby="membership-heading">
-      <SectionHeading id="membership-heading" title="Add or remove an advisor"
-        description="Search by any part of an advisor's name or GUC email, then add or remove them beside the matching result. Previous advising activity stays preserved." />
-      <div className="rounded-md border border-hairline bg-surface-soft p-6">
+      <SectionHeading id="membership-heading" title="Add or remove an advisor" />
+      <div>
         <form onSubmit={event => event.preventDefault()}>
           <SearchField label="Search advisors" placeholder="Advisor name or GUC email" value={email} disabled={busy}
-            helperText="Matches appear as you type. Clear the search to see all advisors."
             onChange={event => { setEmail(event.target.value); setActionError(""); setMessage(""); setMembershipFeedback(""); }} />
         </form>
         <div className="mt-4 space-y-3 empty:hidden">
           {actionError && <Alert tone="error">{actionError}</Alert>}
           {message && <Alert tone="success">{message}</Alert>}
         </div>
-        {canManage && <div className="mt-6 border-t border-hairline pt-6">
-          <h3 className="text-base font-medium text-ink">{advisorSearch ? "Matching advisors" : "Advisor directory"}</h3>
-          <div aria-live="polite" className="mt-3">
+        {canManage && <div className="mt-4">
+          <h3 className="sr-only">{advisorSearch ? "Matching advisors" : "Advisor directory"}</h3>
+          <div aria-live="polite" className="overflow-hidden rounded-lg border border-hairline bg-canvas px-5 shadow-[var(--shadow-card)]">
           {matchingAdvisors.length === 0 ? <EmptyState>No advisors match your search.</EmptyState> : <ul id="advisor-directory-list" className="divide-y divide-hairline">
             {matchingAdvisors.map(advisor => <li key={advisor._id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
               <div>

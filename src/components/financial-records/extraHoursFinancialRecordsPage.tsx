@@ -7,7 +7,6 @@ export default function ExtraHoursFinancialRecordsPage({ canReverseDirectly = fa
     <PageHeader
       kicker="Financial operations"
       title="Extra-hours financial records"
-      description="Review payments and deferred charges linked to extra-hours requests."
     />
     <ExtraHoursFinancialRecordList canReverseDirectly={canReverseDirectly} />
   </PageShell>;

@@ -172,7 +172,6 @@ export default function ScheduleActivityHistory({ studentId }: ScheduleActivityH
       id={`${idPrefix}-heading`}
       title="Schedule activity history"
       count={data?.total}
-      description="Processing and reopening actions on this student's advising schedule, recorded automatically, newest first."
     />}
     <form onSubmit={submitSearch}>
       <SearchField
@@ -180,9 +179,6 @@ export default function ScheduleActivityHistory({ studentId }: ScheduleActivityH
         value={searchInput}
         onChange={(event) => setSearchInput(event.target.value)}
         placeholder={studentId ? "Staff name or GUC email" : "Student ID, staff name or GUC email"}
-        helperText={studentId
-          ? "Matches any part of the staff member's name or email, ignoring case."
-          : "Student IDs match from the start; staff names and emails match any part, ignoring case."}
         maxLength={100}
         action={<>
           <FilterMenu columns={1} activeCount={Object.values(filters).filter(Boolean).length} onClear={clearFilters} onApply={() => applyFilters()}>

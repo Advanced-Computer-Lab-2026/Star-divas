@@ -49,12 +49,12 @@ export default function GraduationPlanList({ mode, initialStudent = "" }: { mode
     setPage(1); setData(null); setError("");
   }
   return <PageShell>
-    <PageHeader kicker="Graduation" title={mode === "student" ? "My graduation plan" : "Graduation plans"}
-      description={mode === "advisor" ? "Create a private roadmap, then submit it for Coordinator review." : mode === "coordinator" ? "Review submitted plans. Rejected plans return to their Advisor as private drafts." : "Your plans appear here after Coordinator acceptance."}
+    <PageHeader back={initialStudent && mode !== "student" ? { href: `/${mode}/students/${encodeURIComponent(initialStudent)}` } : undefined} title={mode === "student" ? "My graduation plan" : "Graduation plans"}
+      description={mode === "student" ? "Your plans appear here after Coordinator acceptance." : undefined}
       actions={mode === "advisor" ? <Link className={secondaryButtonClasses({ size: "sm" })} href="/advisor/graduation-plans/new">Create graduation plan</Link> : undefined} />
-    <div className="space-y-section py-section">
+    <div className="space-y-section pb-section pt-6">
       {notice && <Alert tone="success">{notice}</Alert>}
-      {mode !== "student" && <section className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" aria-label="Search and filter graduation plans">
+      {mode !== "student" && <section className="space-y-4" aria-label="Search and filter graduation plans">
         <SearchField label={mode === "advisor" ? "Search student ID, name or GUC email" : "Search student ID, Advisor name or GUC email"} value={filters.search} maxLength={100} onChange={event => changeFilter("search", event.target.value)}
           action={<FilterMenu
             activeCount={[filters.status, filters.advisorId, filters.fromDate, filters.toDate].filter(Boolean).length}

@@ -178,9 +178,9 @@ export default function CoordinatorScheduleTemplatesPage() {
     <PageShell>
       <div className="space-y-section">
         <PageHeader
+          className="-mb-4"
           kicker="Coordinator workspace"
           title="Schedule templates"
-          description="Create and organize fixed weekly timetable templates for normal student cohorts by major, semester, and study group."
           actions={
             <div
               inert={isFormOpen}
