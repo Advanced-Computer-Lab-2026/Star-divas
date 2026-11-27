@@ -89,7 +89,7 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
         {selectedTermHasSchedule ? <Link href={selectedScheduleHref} className={secondaryButtonClasses({ size: "sm" })}>View schedule</Link> : null}
       </>}
     />
-    <div className="space-y-section py-section">
+    <div className="space-y-section pb-section pt-6">
     {(options?.demoMode || error || message || !student) && <div className="space-y-3">
       {options?.demoMode && <Alert tone="info">
         Local-only demo data: changes stay in this development server&apos;s memory, reset when it restarts, and never reach MongoDB or send email.
@@ -100,7 +100,7 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
     </div>}
     {student && <>
       <section className="space-y-4" aria-labelledby="schedule-progress-heading">
-        <SectionHeading id="schedule-progress-heading" title="Schedule and requests" description="Schedule progress and requests for each academic term, newest first." />
+        <SectionHeading id="schedule-progress-heading" title="Schedule and requests" />
         {termHistory.map((progress, index) => <div key={progress.academicTerm?.id ?? index} className="rounded-md border border-hairline bg-canvas p-6">
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div><dt className="text-caption text-muted">Academic term</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.academicTerm ? `${progress.academicTerm.season} ${progress.academicTerm.academicYear}` : "No academic term"}</dd></div>
@@ -134,8 +134,7 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
       </section>
       <ProbationStandingPanel studentId={studentId} onSaved={() => setRefresh(value => value + 1)} />
       {!isAdministrator && isCoordinator && <section className="space-y-4" aria-labelledby="assignment-heading">
-        <SectionHeading id="assignment-heading" title="Assign or reassign advisor"
-          description="Changing the advisor preserves this student's schedules, requests, plans and assignment history." />
+        <SectionHeading id="assignment-heading" title="Assign or reassign advisor" />
         <form onSubmit={assign} className="rounded-md border border-hairline bg-surface-soft p-6">
           <DropDown searchable label="Active advisor" value={advisorId} disabled={busy} onChange={event => { setAdvisorId(event.target.value); setSavedAdvisorId(null); setMessage(""); }}>
             <option value="">Choose an advisor</option>{options.advisors.filter(advisor => advisor.inAdvisingSystem && advisor.accountStatus === "active").map(advisor => <option key={advisor._id} value={advisor._id}>{`${advisor.fullName} · ${advisor.email}`}</option>)}

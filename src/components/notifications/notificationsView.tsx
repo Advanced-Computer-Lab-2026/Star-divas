@@ -162,9 +162,8 @@ export default function NotificationsView() {
   }
 
   return <PageShell>
-    <PageHeader kicker="My account" title="Notifications"
-      description="Your university updates, all in one place." />
-    <div className="py-section">
+    <PageHeader kicker="My account" title="Notifications" />
+    <div className="pb-section pt-6">
       <section aria-labelledby="notification-feed-heading" className="min-w-0 space-y-4">
         <SectionHeading id="notification-feed-heading" title="Your updates" />
         <div className="grid gap-4 rounded-md border border-hairline bg-surface-soft p-4 sm:grid-cols-[max-content_minmax(0,1fr)] sm:items-end">

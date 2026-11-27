@@ -5,8 +5,26 @@ import { ExtraHoursHistoryError, type ExtraHoursHistoryService } from "@/service
 import type { HistoryActor } from "@/types/extraHoursHistory.types";
 import { extraHoursHistoryParamsSchema, extraHoursHistoryQuerySchema, extraHoursHistoryRecordsQuerySchema } from "@/validators/extraHoursHistory.validator";
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
-export function createExtraHoursHistoryHandler(getActor: (request: Request) => Promise<HistoryActor | null>, service: ExtraHoursHistoryService, detail = false) {
-  return async (request: Request, context?: { params: Promise<{ id?: string }> }) => {
+type HistoryListHandler = (request: Request) => Promise<NextResponse>;
+type HistoryDetailContext = { params: Promise<{ id: string }> };
+type HistoryDetailHandler = (request: Request, context: HistoryDetailContext) => Promise<NextResponse>;
+
+export function createExtraHoursHistoryHandler(
+  getActor: (request: Request) => Promise<HistoryActor | null>,
+  service: ExtraHoursHistoryService,
+  detail: true,
+): HistoryDetailHandler;
+export function createExtraHoursHistoryHandler(
+  getActor: (request: Request) => Promise<HistoryActor | null>,
+  service: ExtraHoursHistoryService,
+  detail?: false,
+): HistoryListHandler;
+export function createExtraHoursHistoryHandler(
+  getActor: (request: Request) => Promise<HistoryActor | null>,
+  service: ExtraHoursHistoryService,
+  detail = false,
+): HistoryListHandler | HistoryDetailHandler {
+  const handle = async (request: Request, context?: HistoryDetailContext) => {
     const failure = (error: string, status: number) => NextResponse.json({ error }, { status, headers });
     try {
       const actor = await getActor(request);
@@ -25,4 +43,8 @@ export function createExtraHoursHistoryHandler(getActor: (request: Request) => P
       return failure("Internal server error", 500);
     }
   };
+
+  return detail
+    ? (handle as HistoryDetailHandler)
+    : ((request: Request) => handle(request));
 }

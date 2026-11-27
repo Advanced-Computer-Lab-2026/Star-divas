@@ -16,7 +16,7 @@ export const ROLE_HOME_PATHS: Record<UserRole, string> = {
   advisingStudent: "/student/schedule",
   advisor: "/advisor/students",
   coordinator: "/coordinator/students",
-  administrator: "/admin/course-offerings",
+  administrator: "/admin/students",
 };
 
 /** Page prefixes and the roles allowed to open them. */

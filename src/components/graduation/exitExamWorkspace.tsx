@@ -123,7 +123,7 @@ export default function ExitExamWorkspace({ mode, initialStudent = "", requestsO
         {selectedStudent && candidates && !candidates.entries.some(student => student.studentId === selectedStudent) && <div className="space-y-4 rounded-md border border-hairline p-4">{requestDetails}</div>}
         {!context && feedback?.action === "request" && feedback.phase === "success" && <SecondaryButton disabled aria-live="polite">Submitted</SecondaryButton>}
       </section>}
-      {showRequests && <>{mode !== "student" && <section className="space-y-4 rounded-md border border-hairline bg-surface-soft p-4" aria-label="Search and filter exit-exam requests">
+      {showRequests && <>{mode !== "student" && <section className="space-y-4" aria-label="Search and filter exit-exam requests">
         <SearchField label="Search students" placeholder="Student ID, name or GUC email" maxLength={100} value={studentId} onChange={event => { setStudentId(event.target.value); setPage(1); setData(null); setError(""); }}
           action={<FilterMenu
             columns={mode === "coordinator" ? 2 : 1}

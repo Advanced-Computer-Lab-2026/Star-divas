@@ -46,8 +46,8 @@ export default function AccountMenu({ viewer, isProfileCurrent }: AccountMenuPro
         };
         document.addEventListener("pointerdown", onPointer);
         document.addEventListener("keydown", onKey);
-        // Move focus into the menu so keyboard users land on the first item.
-        rootRef.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+        // Focus the menu itself (no item outlined on open); arrow keys then move to the items.
+        rootRef.current?.querySelector<HTMLElement>("[role=menu]")?.focus();
         return () => {
             document.removeEventListener("pointerdown", onPointer);
             document.removeEventListener("keydown", onKey);
@@ -94,10 +94,13 @@ export default function AccountMenu({ viewer, isProfileCurrent }: AccountMenuPro
             <div
                 id={menuId}
                 role="menu"
+                tabIndex={-1}
                 aria-label="Account"
-                hidden={!open}
+                aria-hidden={!open}
+                inert={!open}
+                data-open={open ? "true" : "false"}
                 onKeyDown={onMenuKeyDown}
-                className="account-menu absolute right-0 top-14 z-50 w-[min(18rem,calc(100vw_-_1rem))] origin-top-right overflow-hidden rounded-2xl border border-hairline bg-canvas shadow-[var(--shadow-popover)]"
+                className="account-menu absolute right-0 top-14 z-50 focus:outline-none w-[min(18rem,calc(100vw_-_1rem))] origin-top-right overflow-hidden rounded-2xl border border-hairline bg-canvas shadow-[var(--shadow-popover)]"
             >
                 {/* Identity header: a soft primary-container band with a larger avatar. */}
                 <div className="flex items-center gap-3 bg-primary-container p-4">
