@@ -17,6 +17,7 @@ import DropDown from "@/components/ui/dropDown";
 import SecondaryButton from "@/components/ui/secondaryButton";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
+import StudentScheduleSkeleton from "./studentScheduleSkeleton";
 import StudentScheduleView from "./studentScheduleView";
 
 function errorTitle(status: number): string {
@@ -186,9 +187,16 @@ export default function StudentScheduleScreen({
               back={backHref ? { href: backHref } : undefined}
               title={title}
               description="View the latest timetable for the selected academic term."
-              actions={headerAction}
+              actions={headerAction ?? (
+                <div aria-hidden="true" className="flex items-center gap-2">
+                  <span className="skeleton-shimmer inline-block h-7 w-28 rounded-full" />
+                  {isStaffView ? (
+                    <span className="skeleton-shimmer inline-block h-9 w-32 rounded-full" />
+                  ) : null}
+                </div>
+              )}
             />
-            <Alert>Loading the latest schedule…</Alert>
+            <StudentScheduleSkeleton isStaffView={isStaffView} />
           </>
         ) : error ? (
           <>
