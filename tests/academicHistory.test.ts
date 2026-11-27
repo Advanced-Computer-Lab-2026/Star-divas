@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PDFDocument } from "pdf-lib";
+import { inflateSync } from "node:zlib";
+import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
 import { Types } from "mongoose";
 import {
   buildCourseMap,
@@ -185,6 +186,22 @@ test("creates a valid PDF from the transcript DTO", async () => {
     parsed.getSubject(),
     "Mariam Hassan academic transcript for 2025/2026"
   );
+  const pdfText = [...parsed.context.enumerateIndirectObjects()]
+    .map(([, obj]) => obj)
+    .filter((obj): obj is PDFRawStream => obj instanceof PDFRawStream)
+    .flatMap((stream) => {
+      const filter = stream.dict.get(PDFName.of("Filter"));
+      const raw = (
+        filter?.toString() === "/FlateDecode"
+          ? inflateSync(stream.contents)
+          : Buffer.from(stream.contents)
+      ).toString("latin1");
+      return [...raw.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)].map((match) =>
+        Buffer.from(match[1], "hex").toString("latin1")
+      );
+    })
+    .join("\n");
+  assert.match(pdfText, /Cumulative GPA: 1\.50/);
 });
 
 test("creates one PDF covering every attended year and accepts academicYear=all", async () => {
