@@ -148,6 +148,16 @@ export default function CoordinatorStudentsPage({
     currentPage * PAGE_SIZE
   );
 
+  const sharedTermLabel = useMemo(() => {
+    const terms = new Set<string>();
+    for (const student of students) {
+      if (student.academicTerm) {
+        terms.add(`${student.academicTerm.season} ${student.academicTerm.academicYear}`);
+      }
+    }
+    return terms.size === 1 ? Array.from(terms)[0] : null;
+  }, [students]);
+
   const summaryMetrics = useMemo(() => {
     const ready = !loading && !error;
     const advisingCount = students.filter(
@@ -396,7 +406,11 @@ export default function CoordinatorStudentsPage({
             id="students-heading"
             title="All students"
             count={loading || error ? undefined : students.length}
-            description="Workflow status is derived from schedule and request activity."
+            description={
+              sharedTermLabel
+                ? `${sharedTermLabel} · Workflow status is derived from schedule and request activity.`
+                : "Workflow status is derived from schedule and request activity."
+            }
           />
 
           <form
@@ -619,6 +633,7 @@ export default function CoordinatorStudentsPage({
               directoryBasePath={directoryBasePath}
               workspace={workspace}
               studentTypeFilter={filters.studentType}
+              sharedTermLabel={sharedTermLabel}
               canManageAccounts={canManageAccounts}
               onAssignGroup={setAssignModalStudent}
               onToggleAccountStatus={(student) => {
