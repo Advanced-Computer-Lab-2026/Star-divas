@@ -27,8 +27,8 @@ export default function SectionHeading({
                         id={id}
                         className={
                             level === "h2"
-                                ? "text-title-lg font-semibold tracking-[-0.015em] text-ink"
-                                : "text-title-md font-semibold tracking-[-0.011em] text-ink"
+                                ? "text-title-lg font-semibold text-ink"
+                                : "text-title-md font-semibold text-ink"
                         }
                     >
                         {title}
@@ -40,7 +40,7 @@ export default function SectionHeading({
                     ) : null}
                 </div>
                 {description ? (
-                    <p className="mt-1 text-sm leading-[1.45] tracking-[-0.008em] text-body">
+                    <p className="mt-1 text-sm leading-[1.45] text-body">
                         {description}
                     </p>
                 ) : null}

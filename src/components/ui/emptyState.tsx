@@ -19,13 +19,13 @@ export default function EmptyState({
     return (
         <div
             className={cx(
-                "rounded-lg border border-hairline bg-canvas p-7 text-sm leading-[1.45] tracking-[-0.008em] text-muted shadow-[var(--shadow-card)]",
+                "rounded-lg border border-hairline bg-canvas p-7 text-sm leading-[1.45] text-muted shadow-[var(--shadow-card)]",
                 align === "center" && "flex flex-col items-center text-center",
                 className
             )}
         >
             {title ? (
-                <p className="text-title-md font-semibold tracking-[-0.011em] text-ink">
+                <p className="text-title-md font-semibold text-ink">
                     {title}
                 </p>
             ) : null}

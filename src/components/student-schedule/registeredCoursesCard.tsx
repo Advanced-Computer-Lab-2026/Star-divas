@@ -26,6 +26,7 @@ export default function RegisteredCoursesCard({
         <SectionHeading
           id="registered-courses-title"
           title="Registered courses"
+          level="h3"
           count={courses.length}
           description="Select a course to inspect its assigned meetings."
           actions={

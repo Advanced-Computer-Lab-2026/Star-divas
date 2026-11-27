@@ -52,7 +52,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                 {label ? (
                     <label
                         htmlFor={inputId}
-                        className="mb-1.5 text-sm font-medium tracking-[-0.008em] text-ink select-none"
+                        className="mb-1.5 text-sm font-medium text-ink select-none"
                     >
                         {label}
                     </label>
@@ -67,7 +67,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                         aria-describedby={message ? messageId : undefined}
                         className={`
             w-full h-11 px-3.5 py-2.5
-            bg-surface-soft text-ink text-sm tracking-[-0.008em]
+            bg-surface-soft text-ink text-sm
             rounded-md border
             transition-[background-color,border-color,box-shadow] duration-[var(--motion-fast)] ease-[var(--motion-ease)]
             placeholder:text-muted

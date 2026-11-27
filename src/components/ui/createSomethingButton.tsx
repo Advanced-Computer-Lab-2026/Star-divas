@@ -95,7 +95,7 @@ export default function CreateSomethingButton({
             aria-busy={isLoading || undefined}
             className={cx(
                 "inline-flex min-h-12 min-w-0 max-w-full items-center justify-center gap-2 rounded-md px-5 py-3 text-center",
-                "bg-primary text-[15px] font-semibold leading-none tracking-[-0.008em] text-on-primary shadow-[var(--shadow-card)]",
+                "bg-primary text-[15px] font-semibold leading-none text-on-primary shadow-[var(--shadow-card)]",
                 "cursor-pointer select-none transition-[transform,background-color,box-shadow] duration-[var(--motion-fast)] ease-out",
                 "hover:bg-primary-active active:scale-[0.985] active:bg-primary-active motion-reduce:active:scale-100",
                 "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring focus-visible:ring-offset-2",

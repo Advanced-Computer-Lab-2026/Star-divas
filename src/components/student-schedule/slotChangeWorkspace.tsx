@@ -55,7 +55,6 @@ export default function SlotChangeWorkspace({ staff = false, initialTerm = "" }:
     <PageHeader title={staff ? "Slot-change requests" : "My slot-change requests"}
       description={staff ? "Review the request queue, compare safe alternatives, and record a decision." : "Follow each request from submission to the final staff response."}
       actions={<div className="flex flex-wrap gap-2">
-        {(!staff || !selected) ? <SecondaryButton disabled={loading || busy} onClick={refresh}>{loading ? "Refreshing…" : "Refresh requests"}</SecondaryButton> : null}
         <Link className={secondaryButtonClasses()} href={staff ? "/" : `/student/schedule${initialTerm ? `?term=${encodeURIComponent(initialTerm)}` : ""}`}>{staff ? "Back to students" : "Back to schedule"}</Link>
       </div>} />
     {staff && !selected ? <section aria-labelledby="review-queue-title" className="space-y-4">

@@ -54,7 +54,7 @@ export function ReadOnlyPreferences({
                   {preference.priority}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold tracking-[-0.008em] text-ink">
+                  <p className="text-sm font-semibold text-ink">
                     {PREFERENCE_KIND_LABELS[preference.kind]}
                   </p>
                   <p className="mt-0.5 text-sm text-body tabular-nums">{formatPreference(preference)}</p>

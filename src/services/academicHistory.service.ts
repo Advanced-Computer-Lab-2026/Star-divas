@@ -18,15 +18,19 @@ import {
 } from "@/repositories/user.repository";
 import type {
   AcademicHistoryResponse,
+  CompletedCourseAttempt,
   CourseCatalogueRecord,
+  GpaBasis,
   CourseHistorySection,
   PreferencesResponse,
   RankedPreference,
+  FullTranscriptResponse,
   TranscriptResponse,
 } from "@/types/academicHistory.types";
 import type { UpdatePreferencesInput } from "@/validators/academicHistory.validator";
 import {
   buildCourseMap,
+  calculateCumulativeGpa,
   buildMandatoryCandidates,
   enrichCompletedCourse,
   enrichCourse,
@@ -104,6 +108,17 @@ function requireStudentFields(target: IUserDocument) {
   };
 }
 
+/** Calculated GPA from grades when possible, otherwise the stored record value. */
+function resolveGpa(
+  attempts: CompletedCourseAttempt[],
+  courseMap: Map<string, CourseCatalogueRecord>,
+  stored: number | undefined
+): { gpa: number | null; gpaBasis: GpaBasis } {
+  const calculated = calculateCumulativeGpa(attempts, courseMap);
+  if (calculated) return { gpa: calculated.gpa, gpaBasis: { source: "grades", hours: calculated.hours, courses: calculated.courses } };
+  return { gpa: typeof stored === "number" ? stored : null, gpaBasis: { source: "record" } };
+}
+
 export class AcademicHistoryService {
   constructor(
     private readonly users: UserRepository = userRepository,
@@ -166,7 +181,7 @@ export class AcademicHistoryService {
       authorizedActor.role === "advisor" ||
       authorizedActor.role === "coordinator";
     const allCodes = [
-      ...completedPage.map((attempt) => attempt.code),
+      ...record.completed.map((attempt) => attempt.code),
       ...currentPage,
       ...remainingPage,
       ...(mayViewMandatory ? record.failed : []),
@@ -195,7 +210,10 @@ export class AcademicHistoryService {
         studentId: id,
         fullName: target.fullName,
         major,
-        gpa,
+        ...(() => {
+          const resolved = resolveGpa(record.completed, courseMap, gpa);
+          return { gpa: resolved.gpa ?? gpa, gpaBasis: resolved.gpaBasis };
+        })(),
         completedHours: record.completedHours,
         currentSemester,
         advisor: advisor
@@ -252,14 +270,14 @@ export class AcademicHistoryService {
       (attempt) => attempt.academicYear === academicYear
     );
     const courseDocs = await this.courses.findByCodes(
-      attempts.map((attempt) => attempt.code)
+      record.completed.map((attempt) => attempt.code)
     );
     const courseMap = buildCourseMap(
       courseDocs.map((course) => course.toObject() as CourseCatalogueRecord)
     );
 
     return {
-      student: { studentId: id, fullName: target.fullName, major },
+      student: { studentId: id, fullName: target.fullName, major, ...resolveGpa(record.completed, courseMap, target.gpa) },
       academicYear,
       attendedYears,
       seasons: groupTranscriptBySeason(
@@ -267,6 +285,25 @@ export class AcademicHistoryService {
         academicYear,
         courseMap
       ),
+    };
+  }
+
+  /** Every attended year in one response, newest year first. */
+  async getFullTranscript(studentId: string, actor: IUserDocument | null): Promise<FullTranscriptResponse> {
+    const { target } = await this.targetForRead(studentId, actor, { allowNormalStudent: true });
+    const { studentId: id, major, record } = requireStudentFields(target);
+    const attendedYears = [...new Set(record.completed.map((attempt) => attempt.academicYear))]
+      .sort((a, b) => b.localeCompare(a));
+    if (attendedYears.length === 0) throw new AcademicNotFoundError("No transcript exists for that academic year");
+    const courseDocs = await this.courses.findByCodes(record.completed.map((attempt) => attempt.code));
+    const courseMap = buildCourseMap(courseDocs.map((course) => course.toObject() as CourseCatalogueRecord));
+    return {
+      student: { studentId: id, fullName: target.fullName, major, ...resolveGpa(record.completed, courseMap, target.gpa) },
+      attendedYears,
+      years: attendedYears.map((academicYear) => ({
+        academicYear,
+        seasons: groupTranscriptBySeason(record.completed, academicYear, courseMap),
+      })),
     };
   }
 

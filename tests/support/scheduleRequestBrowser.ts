@@ -91,7 +91,7 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     assert.ok((await PDFDocument.load(await pdf.body())).getPageCount() > 0);
     await writeFile(path.join(screenshots, "normal-schedule.pdf"), await pdf.body());
     const download = normal.waitForEvent("download");
-    await normal.getByRole("button", { name: "Download schedule PDF", exact: true }).click();
+    await normal.getByRole("button", { name: "Download schedule as PDF", exact: true }).click();
     assert.match((await download).suggestedFilename(), /\.pdf$/);
     const preview = normal.getByRole("tablist", { name: "Destination groups", exact: true });
     await preview.getByRole("tab", { name: "Group 3", exact: true }).click();
@@ -165,7 +165,7 @@ export async function verifyScheduleRequestBrowser(fixture: BrowserFixture) {
     await visible(student, "Approved replacement: REQUEST-L4");
     await student.goto(`/student/schedule?term=${fixture.term}`);
     await student.getByRole("combobox", { name: "Meeting to change", exact: true }).click();
-    assert.equal(await student.getByRole("button", { name: "Download schedule PDF", exact: true }).count(), 0, "Review-ready schedules cannot download a final PDF");
+    assert.equal(await student.getByRole("button", { name: "Download schedule as PDF", exact: true }).count(), 0, "Review-ready schedules cannot download a final PDF");
     assert.equal((await student.context().request.get(`/api/schedules/weekly/pdf?term=${fixture.term}`)).status(), 404);
     await student.getByRole("option", { name: /CSEN 901 · lecture/ }).click();
     await student.getByLabel("Preference note (optional)", { exact: true }).fill("Browser request then withdrawal");

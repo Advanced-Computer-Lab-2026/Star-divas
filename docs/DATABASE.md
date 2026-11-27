@@ -1093,3 +1093,18 @@ Added 26 Nov 2026. Self-edited profile card, kept out of the shared `users` mode
 | `createdAt` / `updatedAt` | Date | Mongoose timestamps |
 
 Documents are created by upsert on the first save; a missing document reads as an empty card. The unique `userId` index is declared on the model and needs no seed.
+
+## academic_standing_records
+
+Requirement 118 (27 November 2026). One document per Advising Student per regular semester (Winter or Spring; Summer is not a semester), recorded by a Coordinator from the student's advising details page. Unique `{ studentId, term }`; also indexed `{ studentId, semesterIndex: -1 }`.
+
+| Field | Meaning |
+| --- | --- |
+| `studentId`, `studentUserId` | The student (immutable). |
+| `term`, `academicYear`, `season` | The semester (`terms._id`, Winter or Spring only). |
+| `semesterIndex` | Start year × 2, plus 1 for Spring. Consecutive semesters differ by exactly 1 (Spring 2025/2026 → Winter 2026/2027). |
+| `standing` | `good` or `probation`. Saving re-points `users.academicStanding` to the latest recorded semester. |
+| `recordedBy`, `recordedByName`, `recordedAt` | Coordinator who last saved it. |
+| `probationWarning` | `null`, or set once on the later semester of the first consecutive probation pair in a run: `previousTerm`, `previousTermLabel`, `notifiedAt`, `emailStatus` (`pending`, `sending`, `sent`, `failed`, `notConfigured`), `emailClaimedAt`, `emailSentAt`, `emailMessageId`, `emailError`. Never cleared, even if a semester is later corrected. |
+
+The record, warning flag, in-app `academic` notification (event key `student:probationWarning:<recordId>`) and `users.academicStanding` change commit in one transaction. The email goes to the student's GUC email after commit, through an atomic `emailStatus` claim so concurrent saves send it once. A failed or not-configured email stays retryable: the Coordinator presses Retry email (re-saves the same standing).

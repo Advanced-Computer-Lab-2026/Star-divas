@@ -361,7 +361,7 @@ export default function CoordinatorStudentsPage({
                     {metric.label}
                   </p>
                 </div>
-                <p className="mt-2 text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink tabular-nums">
+                <p className="mt-2 text-[28px] font-semibold leading-tight text-ink tabular-nums">
                   {metric.value}
                 </p>
                 <p className="mt-1 text-caption text-muted">{metric.note}</p>

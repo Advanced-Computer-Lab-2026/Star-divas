@@ -17,6 +17,7 @@ import { formatCairoDate, formatCairoDateTime, formatSeason, humanizeLabel } fro
 import { getAdminScheduleHref, getAdvisingScheduleHref } from "@/utils/schedule.utils";
 import { advisorRequest, isRetryableRequestError } from "./advisorUi";
 import ScheduleActivityHistory from "@/components/schedule-activity/scheduleActivityHistory";
+import ProbationStandingPanel from "@/components/academic-standing/probationStandingPanel";
 
 /** The administrator workspace is read-only and links to its own directory and schedule view. */
 export function AdvisingStudentDetailsView({ studentId, termId, workspace = "advising" }: { studentId: string; termId?: string; workspace?: "advising" | "administrator" }) {
@@ -131,6 +132,7 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
           {student.assignedAdvisorId && !student.assignedAdvisorId.inAdvisingSystem && <div className="mt-6"><Alert tone="error">The assigned advisor has been removed from the advising system. A coordinator can reassign this student.</Alert></div>}
         </div>
       </section>
+      <ProbationStandingPanel studentId={studentId} onSaved={() => setRefresh(value => value + 1)} />
       {!isAdministrator && isCoordinator && <section className="space-y-4" aria-labelledby="assignment-heading">
         <SectionHeading id="assignment-heading" title="Assign or reassign advisor"
           description="Changing the advisor preserves this student's schedules, requests, plans and assignment history." />

@@ -548,3 +548,8 @@ Merged current main's advising-rules and graduation changes into the financial-r
 ## Timetable orientation and calendar card (23 Nov 2026)
 
 `weeklySchedule.tsx` now puts the days (Saturday–Thursday, with "Day off") as rows down the left and the meeting start times as column headers across the top. Cells, slot cards, day-off shading and scrolling are unchanged. Because this is the one shared timetable, the change applies to the student, staff, swap-group and eligible-group views. The Calendar sync card was removed from `studentScheduleView.tsx` and now lives on `/profile` (see `docs/PROFILE.md`).
+
+
+## Student page cleanup (27 Nov 2026, branch `template`)
+
+At the user's request: the student `/student/schedule` header shows only term kicker, "My schedule" and name · ID. The workflow status badge and the study group / registered load / days off / version strip are staff-only (students see the four facts on `/profile` under Current schedule; requirement 4 shows status there). "Refresh schedule" is removed for everyone, and "Refresh requests" is removed from `scheduleSwapsPanel.tsx` and `slotChangeWorkspace.tsx`. For students the "Your week at a glance" heading and meeting-type legend are hidden (`WeeklySchedule` `title={null}` keeps a screen-reader heading), and a smaller "Download PDF" button (`DownloadIcon`, accessible name "Download schedule as PDF") sits above the timetable. Staff views keep the "Weekly timetable" heading and legend. Browser-verified as a normal student; PDF still 200.

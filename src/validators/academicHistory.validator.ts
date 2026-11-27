@@ -23,23 +23,18 @@ export const academicHistoryQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(25).optional().default(10),
 });
 
+/** "all" returns every attended year at once. */
+const transcriptYearSchema = z.union([
+  z.literal("all"),
+  z.string().regex(FORMAT_PATTERNS.ACADEMIC_YEAR, "academicYear must use YYYY/YYYY or all"),
+]);
+
 export const transcriptQuerySchema = z.object({
-  academicYear: z
-    .string()
-    .regex(
-      FORMAT_PATTERNS.ACADEMIC_YEAR,
-      "academicYear must use YYYY/YYYY"
-    )
-    .optional(),
+  academicYear: transcriptYearSchema.optional(),
 });
 
 export const transcriptPdfQuerySchema = z.object({
-  academicYear: z
-    .string()
-    .regex(
-      FORMAT_PATTERNS.ACADEMIC_YEAR,
-      "academicYear must use YYYY/YYYY"
-    ),
+  academicYear: transcriptYearSchema,
 });
 
 const dayPreferenceSchema = z.object({
