@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 
 const BASE_URL = "http://localhost:3000";
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb+srv://ahmedsalahnegmeldin_db_user:Il768Bh57EUHM5oQ@acl.dg5ajiv.mongodb.net/aclmongodb?appName=ACL";
+const MONGODB_URI = process.env.MONGODB_URI?.trim();
+if (!MONGODB_URI) throw new Error("MONGODB_URI is required. Load the root .env.local before running this verification script.");
 const TEST_STUDENT_ID = "64-10004";
 const TERM_ID = "6ae4beb7e943ef3b1b133976";
 

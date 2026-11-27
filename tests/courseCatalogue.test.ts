@@ -7,6 +7,7 @@ import { SESSION_COOKIE_NAME, createSessionToken } from "@/lib/session";
 import { userRepository } from "@/repositories/user.repository";
 import { formatCourseOfferingSeason, normalizeCourseOfferingSeasons } from "@/constants";
 import type { IUserDocument } from "@/models/User";
+import { Course } from "@/models/Course";
 import type { CourseCatalogueInput, CourseCatalogueItem } from "@/types/course.types";
 import {
   COURSE_CODE_ARRAY_REFERENCES,
@@ -86,6 +87,15 @@ const validCsv = [
   'CSV 101,"CSV, Fundamentals",3,core,MET,CS,1,Winter,',
   "CSV 202,Advanced CSV,4,elective,MET,CS|DMET,2|3,Winter|Spring,CSV 101",
 ].join("\n");
+
+test("course code declares one unique schema index", () => {
+  const codeIndexes = Course.schema.indexes().filter(
+    ([keys]) => Object.keys(keys).length === 1 && keys.code === 1
+  );
+
+  assert.equal(codeIndexes.length, 1);
+  assert.equal(codeIndexes[0][1].unique, true);
+});
 
 test("requirement 128 validates quoted CSV rows and required catalogue fields", () => {
   const result = validateCourseCsv(validCsv);

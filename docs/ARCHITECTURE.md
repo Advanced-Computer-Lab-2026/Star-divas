@@ -8,18 +8,18 @@ Before significant application work, read [root instructions](../AGENTS.md), [re
 
 ## Technology stack
 
-Versions below were checked against package.json and installed packages on 1 October 2026. Ranges are declarations; installed versions are a local snapshot.
+Versions below were checked against package.json and installed packages on 27 November 2026. Ranges are declarations; installed versions are a local snapshot.
 
 | Area | Package / technology | package.json | Installed |
 | --- | --- | --- | --- |
-| Frontend / framework | Next.js App Router | 16.3.8 | 16.3.8 |
+| Frontend / framework | Next.js App Router | 16.4.6 | 16.4.6 |
 | Frontend | React / React DOM | 19.2.8 | 19.2.8 |
 | Language | TypeScript | ^5 | 5.9.3 |
 | Styling | Tailwind CSS / @tailwindcss/postcss | ^4 | 4.3.3 |
-| Database ODM | Mongoose | ^9.10.3 | 9.10.3 |
-| Validation | Zod | ^4.6.5 | 4.6.5 |
+| Database ODM | Mongoose | 9.12.0 | 9.12.0 |
+| Validation | Zod | 4.6.6 | 4.6.6 |
 | Lint | ESLint | ^9 | 9.39.5 |
-| Lint configuration | eslint-config-next | 16.3.8 | 16.3.8 |
+| Lint configuration | eslint-config-next | 16.4.6 | 16.4.6 |
 | Compiler | babel-plugin-react-compiler | 1.0.0 | 1.0.0 |
 
 Backend: Next.js Route Handlers using the Node.js runtime. No separate backend server is introduced. Database: MongoDB through the cached Mongoose connection helper in `src/lib/db.ts`. Implemented models include course offerings plus the shared user, course, term, and mandatory-course-removal records required by Academic History. The student directory is `/coordinator/students` for Coordinators and `/admin/students` for Administrators (the page guard redirects Administrators away from every `/coordinator` page); only Administrators see account controls. Requirement 10 uses `PATCH /api/students/[studentId]/account-status`, `StudentAccountService`, and `UserRepository` to update only student-account status and clear pending reset OTPs on deactivation, retaining academic, scheduling, workflow, and audit history. Administrator term management uses `/admin/terms`, `/api/terms`, `TermService`, and `TermRepository`; term APIs authorize using the active user resolved from the signed `guc_session` cookie, and the admin page sends same-origin session credentials without caching term data. Administrators can update the six term dates at any time, with retroactive deadline changes taking effect immediately. Term dates are date-only and deadlines are inclusive through the selected calendar day in Cairo. Administrator course catalogue management uses `/admin/courses`, `/api/courses`, `CourseService`, and `CourseRepository`; course-code changes update all structured references, including historical records, in one MongoDB transaction, and deletion is blocked while references exist. Requirement 128 uses `POST /api/courses/import`: the administrator selects a CSV in the catalogue UI, every row and prerequisite is validated before persistence, and one transaction upserts existing/new course codes without duplicates. Multi-value CSV cells use `|`; any row error prevents every write. The catalogue presents a responsive table with code/name, type, recommended majors, and credit hours; search combines with a single exact recommended-semester filter, and results are sorted by earliest recommended semester, then course code. Selecting a row opens the full details and course actions. Rows have a scoped token-based hover affordance and keyboard focus/activation. `npm run import:curriculum` remains a guarded developer loader for the built-in curriculum. MongoDB transactions require a replica set or sharded deployment. The MongoDB server version is not established by package.json.
@@ -213,7 +213,9 @@ Sign-out is enforced on the server. `POST /api/auth/logout` and its `GET` fallba
 
 Database DNS (10 November 2026): `src/lib/db.ts` uses Node's system-configured DNS resolution. Do not force public DNS servers globally: the previous Google DNS override caused Atlas SRV lookup `ECONNREFUSED` on this network while the configured system resolver succeeded. Connection caching, URI handling, errors and repository boundaries are unchanged.
 
-For local development, prefer the localhost URL printed by `npm run dev`. When opening the app through a LAN IP or another hostname, put that exact hostname in `DEV_ALLOWED_ORIGINS` in the ignored `.env.local` (comma-separated, no scheme or port) and restart the dev server. `next.config.ts` passes this explicit list to Next.js `allowedDevOrigins`; localhost remains allowed by default. Without this entry, Next.js 16.3.8 can serve the login HTML while blocking development resources, leaving the form non-interactive. Do not replace the list with a blanket wildcard. This setting applies only to development assets; it does not bypass login or change database permissions.
+Course model index verification (27 November 2026): `Course.code` declares `unique: true` on the field only. Do not add a second `CourseSchema.index({ code: 1 })`; Mongoose 9.12 warns about the duplicate and may ignore options on one definition. The existing MongoDB unique index is unchanged, and `tests/courseCatalogue.test.ts` asserts one schema-level unique code index.
+
+For local development, prefer the localhost URL printed by `npm run dev`. When opening the app through a LAN IP or another hostname, put that exact hostname in `DEV_ALLOWED_ORIGINS` in the ignored `.env.local` (comma-separated, no scheme or port) and restart the dev server. `next.config.ts` passes this explicit list to Next.js `allowedDevOrigins`; localhost remains allowed by default. Without this entry, Next.js 16.4.6 can serve the login HTML while blocking development resources, leaving the form non-interactive. Do not replace the list with a blanket wildcard. This setting applies only to development assets; it does not bypass login or change database permissions.
 
 From the repository root, run npm run lint. For a TypeScript check with generated App Router types, run node node_modules/next/dist/bin/next typegen, then node node_modules/typescript/bin/tsc --noEmit --incremental false. The production build command is npm run build; the existing layout uses next/font/google, which may require network access during a build.
 # Advisor directory display
