@@ -45,7 +45,11 @@ export default async function AdvisingScheduleWorkspacePage({
           title="Course slots & remaining capacities"
           description="Select a chosen course to inspect its available lecture, tutorial, and lab slots with real-time seat capacities."
         />
-        <StaffCourseSlotsPanel termId={termId} studentId={studentId} />
+        <StaffCourseSlotsPanel
+          termId={termId}
+          studentId={studentId}
+          filterByStudentEligibility={actor?.role === "coordinator"}
+        />
       </section>
     </StudentScheduleScreen>
   );

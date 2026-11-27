@@ -8,6 +8,8 @@ import SecondaryButton from "@/components/ui/secondaryButton";
 import CourseSlotsViewer from "@/components/course-offerings/courseSlotsViewer";
 import type { CourseOfferingSummary } from "@/types/courseOffering.types";
 import { pickDefaultTerm } from "@/utils/termDates";
+import { filterCourseOfferingsForStudent } from "@/utils/courseOfferingEligibility.utils";
+import type { AdvisingScheduleBuilderSnapshot } from "@/types/advisingScheduleBuilder.types";
 
 interface TermOption {
   id: string;
@@ -21,11 +23,13 @@ interface TermOption {
 interface StaffCourseSlotsPanelProps {
   termId?: string;
   studentId?: string;
+  filterByStudentEligibility?: boolean;
 }
 
 export default function StaffCourseSlotsPanel({
   termId: propTermId,
   studentId,
+  filterByStudentEligibility = false,
 }: StaffCourseSlotsPanelProps) {
   const [terms, setTerms] = useState<TermOption[]>([]);
   const [termsLoading, setTermsLoading] = useState(!propTermId);
@@ -81,44 +85,76 @@ export default function StaffCourseSlotsPanel({
       if (!isCancelled) {
         setIsLoading(true);
         setError(null);
+        setOfferings([]);
+        setSelectedOfferingId("");
       }
     });
 
-    const url = `/api/course-offerings?term=${encodeURIComponent(selectedTermId)}&isPublished=true`;
+    const offeringsUrl = `/api/course-offerings?term=${encodeURIComponent(selectedTermId)}&isPublished=true`;
+    const eligibilityUrl = filterByStudentEligibility && studentId
+      ? `/api/advising-schedules/${encodeURIComponent(studentId)}?termId=${encodeURIComponent(selectedTermId)}`
+      : null;
 
-    fetch(url, { cache: "no-store", credentials: "same-origin" })
-      .then(async (res) => {
-        const json = await res.json().catch(() => null);
-        if (isCancelled) return;
-
-        if (!res.ok || !Array.isArray(json?.data)) {
-          throw new Error(json?.error || "Unable to load course offerings for this term.");
+    void (async () => {
+      try {
+        if (filterByStudentEligibility && !eligibilityUrl) {
+          throw new Error("Cannot load eligible courses without a student context.");
+        }
+        const [offeringsResponse, eligibilityResponse] = await Promise.all([
+          fetch(offeringsUrl, { cache: "no-store", credentials: "same-origin" }),
+          eligibilityUrl
+            ? fetch(eligibilityUrl, { cache: "no-store", credentials: "same-origin" })
+            : Promise.resolve(null),
+        ]);
+        const offeringsJson = await offeringsResponse.json().catch(() => null);
+        if (!offeringsResponse.ok || !Array.isArray(offeringsJson?.data)) {
+          throw new Error(offeringsJson?.error || "Unable to load course offerings for this term.");
         }
 
-        const data: CourseOfferingSummary[] = json.data;
+        let data = offeringsJson.data as CourseOfferingSummary[];
+        if (eligibilityResponse) {
+          const eligibilityJson = await eligibilityResponse.json().catch(() => null);
+          if (!eligibilityResponse.ok || !eligibilityJson?.success || !eligibilityJson.data) {
+            throw new Error(eligibilityJson?.error || "Unable to load this student's eligible courses.");
+          }
+          const snapshot = eligibilityJson.data as AdvisingScheduleBuilderSnapshot;
+          if (!Array.isArray(snapshot.eligibleCourses) || (snapshot.schedule && !Array.isArray(snapshot.schedule.selectedCourseDetails))) {
+            throw new Error("The student's eligible-course data is incomplete.");
+          }
+          data = filterCourseOfferingsForStudent(
+            data,
+            snapshot.eligibleCourses,
+            snapshot.schedule?.selectedCourseDetails ?? [],
+          );
+        }
+        if (isCancelled) return;
         setOfferings(data);
         setIsLoading(false);
-
-        // Retain or select first offering
-        setSelectedOfferingId((prev) => {
-          if (prev && data.some((o) => o.id === prev)) return prev;
-          return data.length > 0 ? data[0].id : "";
+        setSelectedOfferingId((previous) => {
+          if (previous && data.some((offering) => offering.id === previous)) return previous;
+          return data[0]?.id ?? "";
         });
-      })
-      .catch((err: unknown) => {
+      } catch (caught: unknown) {
         if (isCancelled) return;
-        setError(err instanceof Error ? err.message : "Unable to load course offerings.");
+        setError(caught instanceof Error ? caught.message : "Unable to load course offerings.");
         setIsLoading(false);
-      });
+      }
+    })();
 
     return () => {
       isCancelled = true;
     };
-  }, [selectedTermId, reloadToken]);
+  }, [selectedTermId, reloadToken, studentId, filterByStudentEligibility]);
 
   const handleRetry = () => {
     setReloadToken((prev) => prev + 1);
   };
+
+  useEffect(() => {
+    const handleScheduleUpdated = () => setReloadToken((prev) => prev + 1);
+    window.addEventListener("schedule-updated", handleScheduleUpdated);
+    return () => window.removeEventListener("schedule-updated", handleScheduleUpdated);
+  }, []);
 
   if (!propTermId && termsLoading) return <Alert>Loading academic terms…</Alert>;
   if (!propTermId && termsError) return <Alert tone="error" title="Academic terms unavailable">
@@ -150,8 +186,10 @@ export default function StaffCourseSlotsPanel({
 
   if (offerings.length === 0) {
     return (
-      <EmptyState title="No course offerings">
-        No published course offerings found for this academic term.
+      <EmptyState title={filterByStudentEligibility ? "No eligible course offerings" : "No course offerings"}>
+        {filterByStudentEligibility
+          ? "No published course offerings match this student's eligible or already-selected draft courses for this term."
+          : "No published course offerings found for this academic term."}
       </EmptyState>
     );
   }
