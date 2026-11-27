@@ -216,3 +216,6 @@ Shared visuals live in `src/components/academic-history/academicVisuals.tsx`: `G
 ## Back link (27 Nov 2026)
 
 `PageHeader` takes `back={{ href, label? }}` and renders a small "← Back" link (`src/components/shared/backLink.tsx`) above the kicker. It returns to the previous in-app page (`useTrackNavigation` in `TopNav` counts page changes in `sessionStorage`) and otherwise follows `href`. Use it instead of "Back to student(s)" buttons; it is on staff schedule (advising and admin), academic history, transcript, advising rules, both student details pages and graduation plans opened with `?studentId`.
+
+
+Note: `space-y-*` in Tailwind v4 sets the gap as `margin-bottom` on earlier children. To shrink the gap under a `PageHeader` inside such a wrapper use a positive margin (`className="mb-6"`), never a negative one, or the next element overlaps the title.

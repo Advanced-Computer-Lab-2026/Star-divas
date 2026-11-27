@@ -7,7 +7,7 @@ export default function ScheduleActivityPage() {
   return <PageShell>
     <div className="space-y-section">
       <PageHeader
-        className="-mb-4"
+        className="mb-6"
         title="Schedule activity history"
       />
       <ScheduleActivityHistory />

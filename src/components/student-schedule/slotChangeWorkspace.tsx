@@ -54,13 +54,10 @@ export default function SlotChangeWorkspace({ staff = false, initialTerm = "" }:
   return <PageShell><div className="space-y-section">
     <PageHeader title={staff ? "Slot-change requests" : "My slot-change requests"}
       description={staff ? undefined : "Follow each request from submission to the final staff response."}
-      className="-mb-4"
+      className="mb-6"
       back={staff ? undefined : { href: `/student/schedule${initialTerm ? `?term=${encodeURIComponent(initialTerm)}` : ""}`, label: "Back to schedule" }} />
     {staff && !selected ? <section aria-labelledby="review-queue-title" className="space-y-4">
-      <SectionHeading
-        id="review-queue-title"
-        title="Review queue"
-      />
+      <h2 id="review-queue-title" className="sr-only">Review queue</h2>
       <form onSubmit={event => { event.preventDefault(); setApplied(filters); setPage(1); setSelected(null); }}>
       <fieldset disabled={busy} className="min-w-0 space-y-4">
       {(() => {
@@ -80,9 +77,8 @@ export default function SlotChangeWorkspace({ staff = false, initialTerm = "" }:
           </>}
         </SlotChangeFilters>;
         return <SearchField
-          label="Search requests"
-          placeholder="Student ID, student name, or course code"
-          helperText="Press Enter or choose Search to apply the text and selected filters."
+          aria-label="Search requests"
+          placeholder="Search by student ID, student name or course code"
           value={filters.search}
           maxLength={100}
           onChange={event => setFilters({ ...filters, search: event.target.value })}

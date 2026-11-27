@@ -130,7 +130,7 @@ export default function CoordinatorCourseOfferingsPage() {
     <PageShell>
       <div className="space-y-section">
         <PageHeader
-          className="-mb-4"
+          className="mb-6"
           kicker="Coordinator workspace"
           title="Course offerings and slots"
         />
