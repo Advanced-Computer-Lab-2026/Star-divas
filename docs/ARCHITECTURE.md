@@ -1,5 +1,7 @@
 # Application architecture
 
+Bundler setup (27 November): `npm run dev` and `npm run build` explicitly select Webpack to avoid the reported Turbopack Google-font URL/import-map parsing failure. The installed Next.js CLI supports `--webpack` for both commands. Inter/Plus Jakarta Sans font loading and theme settings are unchanged. Restart an existing dev process to use the new command. Package JSON/diff checks passed; no full build/browser verification was run for this workaround.
+
 The Next.js application root is the repository root. This guide defines the intended layer boundaries. Implemented vertical slices include Course Offerings, Academic History, Advising Rules, Academic Terms, Course Catalogue, Login, Student Schedule, the student/advisor directories, and Own Profile; folder README examples remain documentation only and do not define additional features.
 
 Before significant application work, read [root instructions](../AGENTS.md), [requirements](REQUIREMENTS.md), [database specifications](DATABASE.md), and [team assignments](TODO.md). These remain the project specifications. Folder README examples do not authorize new features or change those specifications.
