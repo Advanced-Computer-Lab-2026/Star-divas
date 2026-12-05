@@ -11,6 +11,7 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
   ],
   advisingStudent: [
     { label: "Schedule", href: "/student/schedule" },
+    { label: "Meet your advisor", href: "/student/advising" },
     { label: "Academic history", href: "/student/academic-history", group: "Academics" },
     { label: "Transcript", href: "/student/transcript", group: "Academics" },
     { label: "Preferences", href: "/student/preferences", group: "Academics" },
@@ -23,6 +24,7 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
   ],
   advisor: [
     { label: "Advising students", href: "/advisor/students" },
+    { label: "Office hours", href: "/advisor/office-hours" },
     { label: "Graduation plans", href: "/advisor/graduation-plans" },
     { label: "Slot-change requests", href: "/advising/slot-changes", group: "Requests" },
     { label: "Refund requests", href: "/advisor/financial-reversals", group: "Requests" },
