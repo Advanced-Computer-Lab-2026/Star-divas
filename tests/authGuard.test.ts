@@ -58,6 +58,17 @@ test("each role is kept out of the other portals", () => {
   assert.equal(redirectTarget(visit("/students/64-12345/schedule", "normalStudent")), "/student/schedule");
 });
 
+test("Sprint 3 office-hours and chat pages are restricted to their portal roles", () => {
+  const chat = "/advising/students/64-12345/chat";
+  assert.equal(redirectTarget(visit("/student/advising", "advisingStudent")), null);
+  assert.equal(redirectTarget(visit("/student/advising", "normalStudent")), "/student/schedule");
+  assert.equal(redirectTarget(visit("/advisor/office-hours", "advisor")), null);
+  assert.equal(redirectTarget(visit("/advisor/office-hours", "coordinator")), "/coordinator/students");
+  assert.equal(redirectTarget(visit(chat, "advisor")), null);
+  assert.equal(redirectTarget(visit(chat, "coordinator")), null);
+  assert.equal(redirectTarget(visit(chat, "administrator")), "/admin/students");
+});
+
 test("a tampered or missing session never reaches a page", () => {
   const forged = new Headers({ cookie: `${SESSION_COOKIE_NAME}=not-a-real-token` });
   const response = proxy(new NextRequest(`${ORIGIN}/admin/course-offerings`, { headers: forged }));

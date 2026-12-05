@@ -8,8 +8,10 @@
  * and match the original wording in profileDetails.tsx.
  */
 import React, { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import WorkflowStatusBadge from "@/components/shared/workflowStatusBadge";
 import Alert from "@/components/ui/alert";
+import { secondaryButtonClasses } from "@/components/ui/secondaryButton";
 import type { ProfileResponse } from "@/types/profile.types";
 import type { WeeklySchedule } from "@/types/schedule.types";
 import type { AdvisorProfileCard } from "@/types/userProfile.types";
@@ -121,6 +123,11 @@ function AdvisorPanel({ advisor }: { advisor: NonNullable<StudentProfile["studen
                         </div>
                     </dl>
                 ) : null}
+                {advisor.state === "assigned" && (
+                    <Link href="/student/advising" className={secondaryButtonClasses({ size: "sm" })}>
+                        Book office hours or chat
+                    </Link>
+                )}
             </div>
         </Section>
     );

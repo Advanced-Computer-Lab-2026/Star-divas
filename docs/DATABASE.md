@@ -1094,6 +1094,18 @@ Added 26 Nov 2026. Self-edited profile card, kept out of the shared `users` mode
 
 Documents are created by upsert on the first save; a missing document reads as an empty card. The unique `userId` index is declared on the model and needs no seed.
 
+## advisor_availability
+
+Sprint 3 office-hours slots. `advisorId` references `users`, `termId` references `terms`, and `startAt`/`endAt` are UTC instants for a concrete 30-minute Cairo-time slot. `status` is `open`, `booked`, or `withdrawn`; `appointmentId` references `advising_appointments` only while booked. Standard timestamps apply. Unique `{ advisorId, startAt }` applies across terms; `{ advisorId, termId, startAt }` supports listing. Weekly publishing writes concrete occurrences atomically. These documents are separate from informational `user_profiles.freeHours`.
+
+## advising_appointments
+
+`studentId` and `advisorId` reference `users`; `termId` references `terms`, and `slotId` references `advisor_availability`. Stores `startAt`, `endAt`, display snapshots `studentName`/`advisorName`, `status` (`booked`/`cancelled`), `version`, and standard timestamps. The booked-only unique `{ studentId, startAt }` index prevents simultaneous appointments even across advisors. Owner-and-date indexes support list reads. Slot claims, versioned appointment updates and counterpart notification records commit together. Cancellation retains the history row.
+
+## advising_messages
+
+Append-only plain-text messages store `studentUserId`, `termId`, `advisorId`, `assignmentStartedAt` (nullable for legacy assignments), `senderId`, `senderName`, `senderRole`, `text`, and `createdAt`. User fields reference `users`; `termId` references `terms`. Cursor reads use `{ studentUserId, termId, createdAt, _id }` and the assignment-scoped counterpart index with `advisorId` and `assignmentStartedAt`. Student/Coordinator reads span the term; current Advisor reads include the exact assignment segment. See [the feature walkthrough](ADVISING-OFFICE-HOURS.md).
+
 ## academic_standing_records
 
 Requirement 118 (27 November 2026). One document per Advising Student per regular semester (Winter or Spring; Summer is not a semester), recorded by a Coordinator from the student's advising details page. Unique `{ studentId, term }`; also indexed `{ studentId, semesterIndex: -1 }`.
