@@ -4,26 +4,26 @@ Specification for the Sprint 3 extra features of the **GUC Advising — Universi
 
 - **Sprint 3 deadline:** `10/12/2026 11:59pm`
 - **Course requirement:** Five new full-stack features (frontend + backend + MongoDB), demoed during the final presentation, with zero regressions across the 128 Sprint 1–2 requirements.
-- **Scope note:** Six candidate features are specified below (five core + one buffer/stretch feature so the team can either ship all six or prioritize five for the final demo).
 
 ---
 
 ## Summary Table
 
-| # | Feature | Target Roles | Primary Collections | Status |
-| ---: | --- | --- | --- | --- |
-| 1 | Smart Auto-Schedule Generator | Advisor, Coordinator | `schedules`, `course_offerings`, `users` | Planned |
-| 2 | 3-Way Cycle Group Swap Matcher | Normal Student | `schedule_swap_requests`, `multi_way_swap_proposals`, `schedules`, `notifications` | Planned |
-| 3 | Interactive Prerequisite Graph & "What-If" GPA / Probation Simulator | Normal Student, Advising Student, Advisor | `courses`, `users`, `gpa_scenarios` | Planned |
-| 4 | Advising Office-Hours Booking & Contextual Advising Chat | Advising Student, Advisor | `advisor_availability`, `advising_appointments`, `advising_messages`, `notifications` | Planned |
-| 5 | Course-Linked Pomodoro Study Timer & Focus Log | Normal Student, Advising Student | `pomodoro_sessions`, `schedules` | Planned |
-| 6 | AI Advising Assistant (Grounded Q&A) | Normal Student, Advising Student, Advisor | `assistant_conversations`, `users`, `courses`, `schedules` | Planned |
+| # | Feature | Owner | Target Roles | Primary Collections | Status |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | Smart Auto-Schedule Generator | Ahmed Salah | Advisor, Coordinator | `schedules`, `course_offerings`, `users` | Planned |
+| 2 | 3-Way Cycle Group Swap Matcher | Mazen | Normal Student | `schedule_swap_requests`, `multi_way_swap_proposals`, `schedules`, `notifications` | Planned |
+| 3 | Interactive Prerequisite Graph & "What-If" GPA / Probation Simulator | Seif | Normal Student, Advising Student, Advisor | `courses`, `users`, `gpa_scenarios` | Planned |
+| 4 | Advising Office-Hours Booking & Contextual Advising Chat | Tawfik & Yahia | Advising Student, Advisor | `advisor_availability`, `advising_appointments`, `advising_messages`, `notifications` | Planned |
+| 5 | Verified Public Professor Ratings & Reviews | Omar Khaled | Normal Student, Advising Student, Advisor, Coordinator, Administrator | `professor_reviews`, `course_offerings`, `users` | Planned |
 
 ---
 
 ## Feature Specifications
 
 ### 1. Smart Auto-Schedule Generator
+
+**Owner:** Ahmed Salah
 
 **Problem:** Advisors currently build advising drafts manually—reading each student's ranked preferences (`users.preferences.ranked`) and assigning lecture, tutorial, and lab slots one by one while checking clashes and seat capacities.
 
@@ -41,6 +41,8 @@ Specification for the Sprint 3 extra features of the **GUC Advising — Universi
 
 ### 2. 3-Way Cycle Group Swap Matcher
 
+**Owner:** Mazen
+
 **Problem:** Requirements 34–39 only support direct 2-way whole-schedule swaps (`A ↔ B`). In practice, many swaps stall in 3-way cycles (`Group 1 → Group 2 → Group 3 → Group 1`).
 
 **Solution:**
@@ -57,6 +59,8 @@ Specification for the Sprint 3 extra features of the **GUC Advising — Universi
 ---
 
 ### 3. Interactive Prerequisite Graph & "What-If" GPA / Probation Simulator
+
+**Owner:** Seif
 
 **Problem:** Academic history (Req 54) is a paginated table; students and advisors cannot visually trace how failing or deferring a course blocks downstream semesters, nor simulate how expected grades this term affect GUC probation (`GPA >= 3.70`).
 
@@ -77,6 +81,8 @@ Specification for the Sprint 3 extra features of the **GUC Advising — Universi
 
 ### 4. Advising Office-Hours Booking & Contextual Advising Chat
 
+**Owner:** Tawfik & Yahia
+
 **Problem:** Students can only view their assigned advisor's name/email (Req 15) and attach static preference/slot-change notes. Scheduling meetings and asking follow-up questions still leaks to external emails or physical office queues.
 
 **Solution:**
@@ -91,34 +97,27 @@ Specification for the Sprint 3 extra features of the **GUC Advising — Universi
 
 ---
 
-### 5. Course-Linked Pomodoro Study Timer & Focus Log
+### 5. Verified Public Professor Ratings & Reviews
 
-**Problem:** Once schedules are processed, students have no built-in study-time management linked to their actual registered courses—especially helpful for advising/probation students balancing heavy credit loads.
+**Owner:** Omar Khaled
 
-**Solution:**
-- Dedicated focus timer widget/page (`/student/focus`) populated directly from the student's **registered courses** in their active processed schedule.
-- Supports customizable focus/break presets (e.g., `25/5`, `50/10`, or custom durations), start/pause/reset controls, and automatic logging when a focus block completes.
-- Displays weekly study hours broken down by course, recent session log, and daily focus streak.
-
-**Persistence & API:**
-- Collection: `pomodoro_sessions` (`studentId`, `term`, `courseCode`, `durationMinutes`, `breakMinutes`, `completedAt`, `note`).
-- `GET / POST / DELETE /api/student/pomodoro` — Lists study sessions + per-course weekly aggregates, logs a completed session, or deletes an entry.
-
----
-
-### 6. AI Advising Assistant (Grounded Q&A)
-
-**Problem:** Students repeatedly ask advisors routine rule questions (*"Why can't I take CSEN 702?"*, *"How many extra hours can I request and how much will they cost?"*, *"What is blocking my schedule?"*).
+**Problem:** Course offerings list assigned instructors (`course_offerings.instructors`), but students have no way to view peer feedback on teaching clarity, grading fairness, or workload when choosing electives or slot preferences, and there is no structured, spam-resistant review space inside the advising platform.
 
 **Solution:**
-- A read-only slide-over/page chat assistant for Students (scoped strictly to their own record) and Advisors (scoped to the advising student they are currently viewing).
-- Powered by a server-side LLM API (e.g., Gemini API via server-only env key in `.env.local`) grounded in a **live MongoDB context snapshot** built from existing services (academic record, GPA/probation, credit-hour allowance, prerequisites, schedule validation blockers, pending requests, and GUC advising rules).
-- Includes a **deterministic fallback responder** for core intents (course eligibility, credit-hour limits, extra-hours cost, schedule blockers) so the feature remains functional even if the external LLM API is unavailable or rate-limited during the demo.
-- Strictly read-only: never mutates schedules, approvals, or financial records.
+- **Public Professor Directory & Profile View:** Accessible to all signed-in roles (e.g., `/professors`). Aggregates professor names and the courses they teach directly from `course_offerings.instructors`, supporting search by professor name or course code, filtering by course or minimum rating, and sorting by highest rated or most reviewed.
+- **Professor Summary & Breakdown:** Displays overall average star rating (`1–5`), total review count, **"Would Take Again %"**, sub-score averages (**Teaching Clarity**, **Grading Fairness**, **Workload Balance**), per-course breakdown, and the list of published reviews.
+- **Verified Student Submissions:** Normal and Advising Students can submit, edit, or delete their own review for a `(professorName, courseCode)` pair only if `courseCode` appears in their `users.academicRecord.completed` or `users.academicRecord.current` and that professor taught the course in `course_offerings`. Enforces **one review per student per `(professorName, courseCode)`**.
+- **Optional Anonymity & Helpful Votes:** Students may choose to display their full name or `"Anonymous GUC Student"` publicly (the backend always stores `studentId` for uniqueness and moderation). Students can toggle a "Helpful" upvote on published reviews.
+- **Coordinator / Administrator Moderation:** Coordinators and Administrators can hide or restore inappropriate reviews with a required `moderationReason` while preserving the audit record.
+- **Scheduling Integration:** Displays a compact rating badge (e.g., `★ 4.6 (12)`) next to instructor names on Course Offerings (and advising schedule views), linking directly to that professor's profile.
 
 **Persistence & API:**
-- Collection: `assistant_conversations` (`userId`, `targetStudentId`, `messages[]` with `role`, `content`, `createdAt`, `updatedAt`).
-- `GET / POST / DELETE /api/assistant/conversations` — Load persisted conversation history, send a question and receive a grounded answer, or clear chat history.
+- Collection: `professor_reviews` (`professorName`, `courseCode`, `academicYear`, `season`, `studentId`, `isAnonymous`, `ratings`: `{ overall, clarity, fairness, workload }`, `wouldTakeAgain`, `comment`, `helpfulBy[]`, `status`: `published` | `hidden`, `moderationReason`, `createdAt`, `updatedAt`). Unique index on `{ studentId: 1, professorName: 1, courseCode: 1 }`.
+- `GET /api/professors` — Lists professors derived from `course_offerings` with aggregated rating stats, course list, search, filter, and sort.
+- `GET /api/professors/[professorName]` — Returns detailed rating breakdown, courses taught, and published reviews (plus hidden reviews for Coordinators/Administrators).
+- `POST /api/professors/[professorName]/reviews` — Creates a verified student review (validates `academicRecord` + offering match and uniqueness).
+- `PATCH / DELETE /api/professors/reviews/[reviewId]` — Owning student edits/deletes their review, or toggles helpful vote (`POST /api/professors/reviews/[reviewId]/helpful`).
+- `PATCH /api/professors/reviews/[reviewId]/moderate` — Coordinator/Administrator hides or restores a review with a reason.
 
 ---
 
