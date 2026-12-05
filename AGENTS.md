@@ -27,6 +27,7 @@ Agent context for CSEN 704 / DMET 706 (GUC, Winter 2026). Course rules below wer
 | `docs/PROFILE-VERIFICATION.md` | Combined Profile/Notifications/Wallet final test results, guarded local persistence command, money fix, inherited test failures and teammate handoffs |
 | `docs/GRADUATION.md` | Mazen's requirements 103–115: graduation plans, private drafts, exit exams, approval rules, APIs, shared-file handoff and verification |
 | `docs/SPRINT-3-FEATURES.md` | Sprint 3 extra features specification (5 finalized features with owners: auto-schedule generator, 3-way swaps, prerequisite graph & GPA simulator, office-hours booking & chat, verified public professor ratings & reviews) |
+| `docs/ADVISING-OFFICE-HOURS.md` | Sprint 3 Feature 4: office-hours booking, reassignment-scoped chat, role walkthrough, and browser/replica-set verification |
 | `.cursor/skills/ui-design-audit/` | UI consistency audit: `SKILL.md` workflow, `reference.md` rules and shared primitives, `scripts/audit.sh` drift scan. Use it before and after UI work |
 | `.agents/skills/impeccable/` | Impeccable UI/UX skill for coding agents: `SKILL.md`, reference playbooks and project-local CLI. Installed without auto-run hooks |
 | `.cursor/skills/requirement-qa-swarm/` | End-to-end QA of `docs/TODO.md` requirements: one Haiku 5.5 tester per member in parallel, each with its own `next start` server and Playwright browser, across all roles. `SKILL.md` workflow, `reference.md` brief/prompt/report templates, `scripts/setup-qa-tools.sh` |
@@ -177,6 +178,8 @@ Verification completed:
 External integration note: the Login requirement still owns credential verification and issuing the signed session cookie, while later draft-schedule requirements own the full course/slot editor. Academic History provides the secure session integration seam and reusable staff preference panel for those features.
 
 ## Recent context
+
+- 5 Dec 2026 (branch `advising-office-hours-booking-and-chat`, Sprint 3 Feature 4): Added Advisor availability publishing (one-time/weekly), transactional Student booking/rescheduling/cancellation with in-app Advisor notices, and term-scoped Student–Advisor messages with Coordinator read-only audit. Wired student/advisor navigation, profile entry and staff student details. Preserve live assignment checks, per-episode chat visibility, conditional slot claims, appointment versions, and transactional notice writes. Documented APIs/collections in `docs/ADVISING-OFFICE-HOURS.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md` and `docs/SPRINT-3-FEATURES.md`. Verification: production Webpack build, TypeScript, lint (93 existing warnings), 584 default passes/12 opt-in skips, five Jest passes, seven explicit isolated MongoDB checks, and production Chromium role walkthrough with screenshots and 390px Student layout check. Only disposable local data was used.
 
 - 5 Dec 2026 (branch `main`, Sprint 3 final features & team split): Updated `docs/SPRINT-3-FEATURES.md` to the finalized 5 Sprint 3 extra features (replaced Pomodoro Timer and AI Advising Assistant with Feature #5: Verified Public Professor Ratings & Reviews, and added feature owners). Added the Sprint 3 ownership table to `docs/TODO.md` and updated the `AGENTS.md` context map. Documentation-only change; no application code or database data modified.
 

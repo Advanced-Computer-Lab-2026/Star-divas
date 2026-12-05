@@ -14,7 +14,7 @@ Specification for the Sprint 3 extra features of the **GUC Advising — Universi
 | 1 | Smart Auto-Schedule Generator | Ahmed Salah | Advisor, Coordinator | `schedules`, `course_offerings`, `users` | Planned |
 | 2 | 3-Way Cycle Group Swap Matcher | Mazen | Normal Student | `schedule_swap_requests`, `multi_way_swap_proposals`, `schedules`, `notifications` | Planned |
 | 3 | Interactive Prerequisite Graph & "What-If" GPA / Probation Simulator | Seif | Normal Student, Advising Student, Advisor | `courses`, `users`, `gpa_scenarios` | Planned |
-| 4 | Advising Office-Hours Booking & Contextual Advising Chat | Tawfik & Yahia | Advising Student, Advisor | `advisor_availability`, `advising_appointments`, `advising_messages`, `notifications` | Planned |
+| 4 | Advising Office-Hours Booking & Contextual Advising Chat | Tawfik & Yahia | Advising Student, Advisor, Coordinator (chat audit) | `advisor_availability`, `advising_appointments`, `advising_messages`, `notifications` | Implemented and verified on feature branch |
 | 5 | Verified Public Professor Ratings & Reviews | Omar Khaled | Normal Student, Advising Student, Advisor, Coordinator, Administrator | `professor_reviews`, `course_offerings`, `users` | Planned |
 
 ---
@@ -82,6 +82,8 @@ Specification for the Sprint 3 extra features of the **GUC Advising — Universi
 ### 4. Advising Office-Hours Booking & Contextual Advising Chat
 
 **Owner:** Tawfik & Yahia
+
+Implementation, data boundaries, and browser walkthrough: [Advising office hours and chat](ADVISING-OFFICE-HOURS.md).
 
 **Problem:** Students can only view their assigned advisor's name/email (Req 15) and attach static preference/slot-change notes. Scheduling meetings and asking follow-up questions still leaks to external emails or physical office queues.
 
