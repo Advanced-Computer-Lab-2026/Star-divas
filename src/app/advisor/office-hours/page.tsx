@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import OfficeHoursPanel from "@/components/advising-booking/officeHoursPanel";
+import AdvisorChatInboxPanel from "@/components/advising-chat/advisorChatInboxPanel";
 import PageHeader from "@/components/shared/pageHeader";
 import PageShell from "@/components/shared/pageShell";
 import { ROLE_HOME_PATHS } from "@/constants/auth";
@@ -18,8 +19,9 @@ export default async function AdvisorOfficeHoursPage() {
   return (
     <PageShell>
       <PageHeader title="Office hours" />
-      <div className="pt-6">
+      <div className="space-y-section pt-6">
         <OfficeHoursPanel mode="advisor" />
+        <AdvisorChatInboxPanel />
       </div>
     </PageShell>
   );
