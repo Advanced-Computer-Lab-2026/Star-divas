@@ -7,12 +7,14 @@ const linksByRole: Record<UserRole, NavigationLink[]> = {
   normalStudent: [
     { label: "Schedule", href: "/student/schedule" },
     { label: "Academic history", href: "/student/academic-history" },
+    { label: "Roadmap & GPA lab", href: "/student/academic-planner" },
     { label: "Transcript", href: "/student/transcript" },
   ],
   advisingStudent: [
     { label: "Schedule", href: "/student/schedule" },
     { label: "Meet your advisor", href: "/student/advising" },
     { label: "Academic history", href: "/student/academic-history", group: "Academics" },
+    { label: "Roadmap & GPA lab", href: "/student/academic-planner", group: "Academics" },
     { label: "Transcript", href: "/student/transcript", group: "Academics" },
     { label: "Preferences", href: "/student/preferences", group: "Academics" },
     { label: "Graduation plan", href: "/student/graduation-plan", group: "Academics" },

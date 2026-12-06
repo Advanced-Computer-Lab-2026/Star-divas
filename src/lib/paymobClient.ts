@@ -8,7 +8,8 @@ export function paymobConfig() {
   const secret = process.env.PAYMOB_SECRET_KEY ?? "", publicKey = process.env.PAYMOB_PUBLIC_KEY ?? "";
   const integration = Number(process.env.PAYMOB_INTEGRATION_ID), hmac = process.env.PAYMOB_HMAC_SECRET;
   const origin = process.env.PAYMOB_APP_ORIGIN ?? "";
-  if (!secret.startsWith("sk_test_") || !publicKey.startsWith("pk_test_") || !Number.isSafeInteger(integration) || integration <= 0 || !hmac || !/^https:\/\//.test(origin)) {
+  // if (!secret.startsWith("sk_test_") || !publicKey.startsWith("pk_test_") || !Number.isSafeInteger(integration) || integration <= 0 || !hmac || !/^https:\/\//.test(origin)) {
+  if (!/^(?:egy_)?sk_test_[A-Za-z0-9_-]+$/.test(secret) || !/^(?:egy_)?pk_test_[A-Za-z0-9_-]+$/.test(publicKey) || !Number.isSafeInteger(integration) || integration <= 0 || !hmac || !/^https:\/\//.test(origin)) {
     throw new ExtraHoursPaymentError("unavailable", "Paymob sandbox isn't configured. Wallet payment is available when your balance is sufficient.");
   }
   const url = new URL(origin);
