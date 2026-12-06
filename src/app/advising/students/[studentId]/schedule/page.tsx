@@ -4,6 +4,7 @@ import { getActorFromSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
 import StaffPreferencesPanel from "@/components/academic-history/staffPreferencesPanel";
 import StaffCourseSlotsPanel from "@/components/course-offerings/staffCourseSlotsPanel";
 import AdvisingScheduleBuilder from "@/components/student-schedule/advisingScheduleBuilder";
+import AutoScheduleGeneratorPanel from "@/components/student-schedule/autoScheduleGeneratorPanel";
 import SectionHeading from "@/components/shared/sectionHeading";
 import StudentScheduleScreen from "@/components/student-schedule/studentScheduleScreen";
 
@@ -27,8 +28,14 @@ export default async function AdvisingScheduleWorkspacePage({
   const studentBase = actor?.role === "coordinator" ? "/coordinator/students" : "/advisor/students";
   const backHref = `${studentBase}/${encodeURIComponent(studentId)}${termId ? `?term=${encodeURIComponent(termId)}` : ""}`;
 
+  const canAutoGenerate = actor?.role === "advisor" || actor?.role === "coordinator";
+
   return (
     <StudentScheduleScreen studentId={studentId} term={termId} termParam="termId" backHref={backHref}>
+      {canAutoGenerate ? (
+        <AutoScheduleGeneratorPanel studentId={studentId} termId={termId} />
+      ) : null}
+
       <AdvisingScheduleBuilder studentId={studentId} termId={termId} canSubmitExtraHours={actor?.role === "advisor"} />
 
       <section aria-labelledby="course-slots-heading" className="space-y-4">

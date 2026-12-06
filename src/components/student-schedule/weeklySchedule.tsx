@@ -12,6 +12,8 @@ import ScheduleSlotCard from "./scheduleSlotCard";
 
 interface WeeklyScheduleProps {
   slots: WeeklyScheduleSlot[];
+  /** Optional baseline start times (e.g. all 5 GUC slots) always shown as columns even when empty. */
+  extraStartTimes?: readonly string[];
   /** null hides the visible heading (kept for screen readers); actions then sit alone on the right. */
   title?: string | null;
   description?: string;
@@ -23,6 +25,7 @@ interface WeeklyScheduleProps {
 
 export default function WeeklySchedule({
   slots,
+  extraStartTimes,
   title = "Your week at a glance",
   description = "Days down the side, start times across the top. All times are local to Cairo.",
   regionLabel = "Weekly schedule, scroll horizontally to see all start times",
@@ -31,7 +34,12 @@ export default function WeeklySchedule({
   actions,
 }: WeeklyScheduleProps) {
   const ordered = sortScheduleSlots(slots);
-  const startTimes = [...new Set(ordered.map((slot) => slot.startTime))].sort();
+  const startTimes = [
+    ...new Set([
+      ...(extraStartTimes ?? []),
+      ...ordered.map((slot) => slot.startTime),
+    ]),
+  ].sort();
   const daysOff = getDaysOff(slots);
 
   return (
