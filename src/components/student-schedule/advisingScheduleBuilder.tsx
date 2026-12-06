@@ -122,6 +122,12 @@ export default function AdvisingScheduleBuilder({ studentId, termId, canSubmitEx
   }, [selectedTermId, studentId, reloadToken]);
 
   useEffect(() => {
+    const handleScheduleUpdated = () => setReloadToken((token) => token + 1);
+    window.addEventListener("schedule-updated", handleScheduleUpdated);
+    return () => window.removeEventListener("schedule-updated", handleScheduleUpdated);
+  }, []);
+
+  useEffect(() => {
     if (!selectedTermId) return;
     let cancelled = false;
     fetch(`/api/advising-students/${encodeURIComponent(studentId)}/rules?termId=${encodeURIComponent(selectedTermId)}`, {
