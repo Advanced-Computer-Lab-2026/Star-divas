@@ -45,6 +45,20 @@ const scheduleSchema = new Schema({
     },
   },
   assignedSlots: { type: [assignedSlotSchema], default: [] },
+  autoScheduleSummary: {
+    type: new Schema(
+      {
+        appliedAt: { type: Date, required: true },
+        appliedBy: { type: Schema.Types.ObjectId, ref: "users", required: true },
+        candidateRank: { type: Number, min: 1, default: 1 },
+        preferenceMatchPercent: { type: Number, min: 0, max: 100, default: null },
+        satisfiedCount: { type: Number, min: 0, default: 0 },
+        applicableCount: { type: Number, min: 0, default: 0 },
+      },
+      { _id: false },
+    ),
+    default: null,
+  },
 }, { timestamps: true, collection: "schedules" });
 
 scheduleSchema.index({ studentId: 1, term: 1 }, { unique: true });

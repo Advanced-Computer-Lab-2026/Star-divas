@@ -439,3 +439,126 @@ main .overflow-x-auto { position: relative; }
 @media (prefers-reduced-motion: reduce) {
   body { transition: none; }
 }
+
+/* Smart Auto-Schedule Generator: 60fps 3D flip & float-up card inspection */
+@keyframes auto-schedule-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes auto-schedule-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes auto-schedule-flip-in {
+  0% {
+    transform: translate3d(var(--flip-from-x, 0px), var(--flip-from-y, 24px), 0)
+      scale(var(--flip-from-scale, 0.36))
+      rotateY(0deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1) rotateY(180deg);
+  }
+}
+@keyframes auto-schedule-flip-out {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1) rotateY(180deg);
+  }
+  100% {
+    transform: translate3d(var(--flip-from-x, 0px), var(--flip-from-y, 24px), 0)
+      scale(var(--flip-from-scale, 0.36))
+      rotateY(0deg);
+  }
+}
+.auto-schedule-backdrop[data-state="open"] {
+  animation: auto-schedule-backdrop-in 320ms cubic-bezier(0.33, 0, 0.2, 1) forwards;
+}
+.auto-schedule-backdrop[data-state="closing"] {
+  animation: auto-schedule-backdrop-out 720ms cubic-bezier(0.33, 0, 0.2, 1) forwards;
+}
+.auto-schedule-flip-scene[data-phase="opening"],
+.auto-schedule-flip-scene[data-phase="closing"] {
+  perspective: 1800px;
+}
+.auto-schedule-flip-card {
+  position: relative;
+}
+.auto-schedule-flip-card[data-phase="opening"],
+.auto-schedule-flip-card[data-phase="closing"] {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+}
+.auto-schedule-flip-card[data-phase="opening"] {
+  animation: auto-schedule-flip-in 720ms cubic-bezier(0.33, 0, 0.2, 1) forwards;
+}
+.auto-schedule-flip-card[data-phase="landed"] {
+  transform: none;
+  transform-style: flat;
+  will-change: auto;
+}
+.auto-schedule-flip-card[data-phase="closing"] {
+  animation: auto-schedule-flip-out 760ms cubic-bezier(0.22, 0.85, 0.32, 1) forwards;
+}
+.auto-schedule-flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.auto-schedule-flip-face-front {
+  transform: rotateY(0deg) translateZ(1px);
+}
+.auto-schedule-flip-face-back {
+  transform: rotateY(180deg) translateZ(1px);
+}
+@keyframes auto-schedule-front-settle {
+  0%, 50% {
+    border-color: var(--primary);
+    background-color: var(--canvas);
+    box-shadow: var(--shadow-popover);
+  }
+  100% {
+    border-color: var(--hairline);
+    background-color: var(--surface-soft);
+    box-shadow: none;
+  }
+}
+.auto-schedule-flip-card[data-phase="closing"] .auto-schedule-front-surface {
+  animation: auto-schedule-front-settle 760ms ease-out forwards;
+}
+.auto-schedule-flip-card[data-phase="landed"] .auto-schedule-flip-face-front {
+  display: none;
+}
+.auto-schedule-flip-card[data-phase="landed"] .auto-schedule-flip-face-back {
+  transform: none;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+}
+.auto-schedule-drawer {
+  overflow: hidden;
+  transition:
+    height 650ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 550ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .auto-schedule-drawer {
+    transition: none;
+  }
+  .auto-schedule-backdrop[data-state="open"],
+  .auto-schedule-backdrop[data-state="closing"] {
+    animation: none;
+  }
+  .auto-schedule-flip-card[data-phase="opening"],
+  .auto-schedule-flip-card[data-phase="closing"] {
+    animation: none;
+    transform: none;
+    transform-style: flat;
+  }
+  .auto-schedule-flip-card[data-phase="opening"] .auto-schedule-flip-face-front,
+  .auto-schedule-flip-card[data-phase="closing"] .auto-schedule-flip-face-front {
+    display: none;
+  }
+  .auto-schedule-flip-card[data-phase="opening"] .auto-schedule-flip-face-back,
+  .auto-schedule-flip-card[data-phase="closing"] .auto-schedule-flip-face-back {
+    transform: none;
+    backface-visibility: visible;
+  }
+}
