@@ -153,7 +153,7 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
         </form>
       </section>}
       <section className="space-y-4" aria-labelledby="courses-heading">
-        <SectionHeading id="courses-heading" title="Academic record" />
+        <SectionHeading id="courses-heading" title="Academic record" actions={options?.actor.role === "advisor" ? <Link href={`/advising/students/${encodeURIComponent(studentId)}/academic-planner`} className={secondaryButtonClasses({ size: "sm" })}>Open roadmap & GPA lab</Link> : undefined} />
         <div className="grid gap-4 sm:grid-cols-2">{[
           ["Current courses", student.academicRecord?.current], ["Remaining courses", student.academicRecord?.remaining],
           ["Failed courses", student.academicRecord?.failed], ["Unattended courses", student.academicRecord?.unattended],
