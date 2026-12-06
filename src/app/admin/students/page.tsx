@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import CoordinatorStudentsPage from "@/app/coordinator/students/page";
+import StudentDirectoryWorkspace from "@/components/students/studentDirectoryWorkspace";
 
 export const metadata: Metadata = { title: "Student directory | GUC Advising" };
 
 export default function AdminStudentsPage() {
-  return <CoordinatorStudentsPage workspace="administrator" />;
+  return <StudentDirectoryWorkspace workspace="administrator" />;
 }
