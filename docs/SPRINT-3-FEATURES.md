@@ -12,7 +12,7 @@ Specification for the Sprint 3 extra features of the **GUC Advising — Universi
 | # | Feature | Owner | Target Roles | Primary Collections | Status |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | Smart Auto-Schedule Generator | Ahmed Salah | Advisor, Coordinator | `schedules`, `course_offerings`, `users` | Implemented and verified on feature branch |
-| 2 | 3-Way Cycle Group Swap Matcher | Mazen | Normal Student | `schedule_swap_requests`, `multi_way_swap_proposals`, `schedules`, `notifications` | Planned |
+| 2 | 3-Way Cycle Group Swap Matcher | Mazen | Normal Student | `schedule_swap_requests`, `multi_way_swap_proposals`, `schedules`, `notifications` | Backend implemented; UI unchanged by user request |
 | 3 | Interactive Prerequisite Graph & "What-If" GPA / Probation Simulator | Seif | Normal Student, Advising Student, Advisor | `courses`, `users`, `gpa_scenarios` | Planned |
 | 4 | Advising Office-Hours Booking & Contextual Advising Chat | Tawfik & Yahia | Advising Student, Advisor, Coordinator (chat audit) | `advisor_availability`, `advising_appointments`, `advising_messages`, `notifications` | Implemented and verified on feature branch |
 | 5 | Verified Public Professor Ratings & Reviews | Omar Khaled | Normal Student, Advising Student, Advisor, Coordinator, Administrator | `professor_reviews`, `course_offerings`, `users` | Planned |
@@ -42,6 +42,8 @@ Specification for the Sprint 3 extra features of the **GUC Advising — Universi
 ### 2. 3-Way Cycle Group Swap Matcher
 
 **Owner:** Mazen
+
+Implementation (7 Dec 2026): the backend automatically matches on existing swap submissions, invalidates affected proposals on withdrawals/direct swaps, and exposes authenticated confirmation APIs. Per the user's explicit scope, no frontend component, style, or navigation was changed; confirmations currently use the API. See [Student Schedule](STUDENT-SCHEDULE.md#three-way-group-swap-backend-7-dec-2026) for contracts, invariants and verification.
 
 **Problem:** Requirements 34–39 only support direct 2-way whole-schedule swaps (`A ↔ B`). In practice, many swaps stall in 3-way cycles (`Group 1 → Group 2 → Group 3 → Group 1`).
 
