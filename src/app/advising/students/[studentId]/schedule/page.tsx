@@ -30,14 +30,6 @@ export default async function AdvisingScheduleWorkspacePage({
   return (
     <StudentScheduleScreen studentId={studentId} term={termId} termParam="termId" backHref={backHref}>
       <AdvisingScheduleBuilder studentId={studentId} termId={termId} canSubmitExtraHours={actor?.role === "advisor"} />
-      <section aria-labelledby="preferences-heading" className="space-y-4">
-        <SectionHeading
-          id="preferences-heading"
-          title="Scheduling preferences"
-          description="Preferences are read-only here and never override academic or scheduling rules."
-        />
-        <StaffPreferencesPanel studentId={studentId} termId={termId} />
-      </section>
 
       <section aria-labelledby="course-slots-heading" className="space-y-4">
         <SectionHeading
@@ -48,8 +40,17 @@ export default async function AdvisingScheduleWorkspacePage({
         <StaffCourseSlotsPanel
           termId={termId}
           studentId={studentId}
-          filterByStudentEligibility={actor?.role === "coordinator"}
+          filterToSelectedDraftCourses
         />
+      </section>
+
+      <section aria-labelledby="preferences-heading" className="space-y-4">
+        <SectionHeading
+          id="preferences-heading"
+          title="Scheduling preferences"
+          description="Preferences are read-only here and never override academic or scheduling rules."
+        />
+        <StaffPreferencesPanel studentId={studentId} termId={termId} />
       </section>
     </StudentScheduleScreen>
   );

@@ -1,15 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import EmptyState from "@/components/ui/emptyState";
 import SecondaryButton from "@/components/ui/secondaryButton";
+import StatusBadge from "@/components/ui/statusBadge";
 import SectionHeading from "@/components/shared/sectionHeading";
 import { pickDefaultTerm } from "@/utils/termDates";
-import { formatSeason } from "@/utils/format.utils";
+import { cx } from "@/utils/classNames";
+import { formatSeason, humanizeLabel } from "@/utils/format.utils";
 import type { AcademicTerm } from "@/types/term.types";
+import type { AdvisingRulesView } from "@/types/advisingRules.types";
 import type { AdvisingScheduleBuilderSnapshot } from "@/types/advisingScheduleBuilder.types";
 import ExtraHoursRequestsPanel from "./extraHoursRequestsPanel";
 
@@ -44,6 +48,9 @@ export default function AdvisingScheduleBuilder({ studentId, termId, canSubmitEx
   const [isCreating, setIsCreating] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
+  const [rulesView, setRulesView] = useState<AdvisingRulesView | null>(null);
+  const [mandatoryCodes, setMandatoryCodes] = useState<string[]>([]);
+  const [isSavingMandatory, setIsSavingMandatory] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -110,6 +117,29 @@ export default function AdvisingScheduleBuilder({ studentId, termId, canSubmitEx
       })
       .finally(() => {
         if (!cancelled) setSnapshotLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [selectedTermId, studentId, reloadToken]);
+
+  useEffect(() => {
+    if (!selectedTermId) return;
+    let cancelled = false;
+    fetch(`/api/advising-students/${encodeURIComponent(studentId)}/rules?termId=${encodeURIComponent(selectedTermId)}`, {
+      cache: "no-store",
+      credentials: "same-origin",
+    })
+      .then(async (response) => {
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result?.data) return null;
+        return result.data as AdvisingRulesView;
+      })
+      .then((data) => {
+        if (cancelled || !data) return;
+        setRulesView(data);
+        setMandatoryCodes(data.mandatoryCourses.filter((course) => course.selected).map((course) => course.code));
+      })
+      .catch(() => {
+        if (!cancelled) setRulesView(null);
       });
     return () => { cancelled = true; };
   }, [selectedTermId, studentId, reloadToken]);
@@ -214,7 +244,41 @@ export default function AdvisingScheduleBuilder({ studentId, termId, canSubmitEx
     setIsSaving(false);
   }
 
-  const busy = isCreating || isAdding || isRemoving || isSaving;
+  async function saveMandatoryCourses() {
+    if (!selectedTermId) return;
+    setIsSavingMandatory(true);
+    setActionError("");
+    setActionSuccess("");
+    try {
+      const response = await fetch(`/api/advising-students/${encodeURIComponent(studentId)}/rules/mandatory`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ termId: selectedTermId, courseCodes: mandatoryCodes }),
+      });
+      if (response.status === 401) {
+        window.location.replace("/api/auth/logout");
+        return;
+      }
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.data) {
+        throw new Error(result?.error ?? "Mandatory courses could not be saved.");
+      }
+      const updated = result.data as AdvisingRulesView;
+      setRulesView(updated);
+      setMandatoryCodes(updated.mandatoryCourses.filter((course) => course.selected).map((course) => course.code));
+      setActionSuccess("Mandatory courses saved on the draft.");
+      setReloadToken((value) => value + 1);
+      window.dispatchEvent(new Event("schedule-updated"));
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : "Mandatory courses could not be saved.");
+    } finally {
+      setIsSavingMandatory(false);
+    }
+  }
+
+  const busy = isCreating || isAdding || isRemoving || isSaving || isSavingMandatory;
+  const canEditMandatory = Boolean(rulesView?.canEdit) && (!snapshot?.schedule || Boolean(canEdit));
   const eligibleCourseOptions = snapshot?.eligibleCourses.map((course) => ({
     label: `${course.code} · ${course.creditHours} hours — ${course.title}`,
     value: course.code,
@@ -225,7 +289,7 @@ export default function AdvisingScheduleBuilder({ studentId, termId, canSubmitEx
       <SectionHeading
         id="schedule-builder-heading"
         title="Advising schedule draft"
-        description="Create or continue a term draft, choose eligible non-mandatory courses, and keep an incomplete version saved while assigning its meeting slots."
+        description="Create or continue a term draft, select mandatory and eligible non-mandatory courses, and save an incomplete version while assigning meeting slots."
       />
       {termsLoading ? <Alert>Loading academic terms…</Alert> : null}
       {termsError ? (
@@ -301,8 +365,89 @@ export default function AdvisingScheduleBuilder({ studentId, termId, canSubmitEx
             ))}
           </div>
 
+          {rulesView ? (
+            <div className="rounded-md border border-hairline bg-canvas p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-ink">
+                    1. Mandatory courses ({rulesView.mandatoryCourses.length})
+                  </h3>
+                  <p className="mt-0.5 text-caption text-muted">
+                    Failed and unattended courses must be selected before other courses and consume allowed hours.
+                  </p>
+                </div>
+                <Link
+                  href={`/advising/students/${encodeURIComponent(studentId)}/rules`}
+                  className="text-caption font-medium text-link hover:underline"
+                >
+                  Open full schedule rules
+                </Link>
+              </div>
+              {rulesView.mandatoryCourses.length === 0 ? (
+                <p className="text-sm text-muted">No failed or unattended courses are mandatory for this term.</p>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    {rulesView.mandatoryCourses.map((course) => {
+                      const checked = mandatoryCodes.includes(course.code);
+                      return (
+                        <label
+                          key={course.code}
+                          className={cx(
+                            "flex min-h-11 cursor-pointer items-start justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm transition-colors duration-[var(--motion-fast)]",
+                            checked
+                              ? "border-primary/40 bg-primary-container/40 text-ink"
+                              : "border-hairline bg-canvas text-ink hover:bg-surface-hover",
+                            (!canEditMandatory || busy) && "cursor-not-allowed opacity-70"
+                          )}
+                        >
+                          <span className="flex min-w-0 items-start gap-3">
+                            <input
+                              type="checkbox"
+                              className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                              checked={checked}
+                              disabled={!canEditMandatory || busy}
+                              onChange={(event) => {
+                                setMandatoryCodes((current) =>
+                                  event.target.checked
+                                    ? [...current, course.code]
+                                    : current.filter((code) => code !== course.code)
+                                );
+                              }}
+                            />
+                            <span className="min-w-0">
+                              <span className="font-medium text-ink">{course.code}</span>
+                              <span className="ml-2 text-body">{course.title}</span>
+                              <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                                {course.reasons?.map((reason) => (
+                                  <StatusBadge key={reason} tone="error">{humanizeLabel(reason)}</StatusBadge>
+                                ))}
+                                {course.removalPending ? <StatusBadge dot tone="info">Removal pending</StatusBadge> : null}
+                              </span>
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-caption tabular-nums text-muted">
+                            {course.creditHours ?? "—"} h
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {canEditMandatory ? (
+                    <div className="flex justify-end pt-1">
+                      <SecondaryButton size="sm" onClick={saveMandatoryCourses} disabled={busy}>
+                        {isSavingMandatory ? "Saving mandatory courses…" : "Save mandatory courses"}
+                      </SecondaryButton>
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </div>
+          ) : null}
+
           {snapshot.schedule && canEdit ? (
             <div className="rounded-md border border-hairline bg-canvas p-4">
+              <h3 className="mb-3 text-sm font-semibold text-ink">2. Eligible non-mandatory courses</h3>
               <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
                 <DropDown
                   label="Eligible non-mandatory course"
