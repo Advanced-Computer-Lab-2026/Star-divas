@@ -260,11 +260,11 @@ export default function StudentDirectoryTable({
             const studentHref = getStudentHref(directoryBasePath, student);
             const hasAssignGroup =
               workspace === "coordinator" && student.studentType === "normalStudent";
-            const hasViewSchedule =
+            const hasScheduleAction =
               (workspace === "coordinator" || workspace === "advisor") &&
               student.studentType === "advisingStudent" &&
-              Boolean(student.scheduleStatus && student.academicTerm);
-            const hasAnyAction = hasAssignGroup || canManageAccounts || hasViewSchedule;
+              Boolean(student.academicTerm);
+            const hasAnyAction = hasAssignGroup || canManageAccounts || hasScheduleAction;
             const isLastRow = index === students.length - 1 && students.length > 1;
             const rowTermLabel = student.academicTerm
               ? `${student.academicTerm.season} ${student.academicTerm.academicYear}`
@@ -444,25 +444,44 @@ export default function StudentDirectoryTable({
                       </button>
                     ) : null}
 
-                    {hasViewSchedule && student.academicTerm ? (
+                    {hasScheduleAction && student.academicTerm ? (
                       <Link
-                        className={`${ROW_ACTION_BASE} text-primary hover:bg-primary-container/60 active:bg-primary-container`}
+                        className={`${ROW_ACTION_BASE} ${
+                          student.scheduleStatus
+                            ? "text-primary hover:bg-primary-container/60 active:bg-primary-container"
+                            : "bg-primary text-on-primary hover:bg-primary-active"
+                        }`}
                         href={getAdvisingScheduleHref(student.studentId, student.academicTerm.id)}
                       >
-                        <svg
-                          aria-hidden="true"
-                          viewBox="0 0 20 20"
-                          className="h-4 w-4 shrink-0"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <rect x="3" y="4.5" width="14" height="12.5" rx="2" />
-                          <path d="M6.5 2.75v3M13.5 2.75v3M3 8.5h14" />
-                        </svg>
-                        View schedule
+                        {student.scheduleStatus ? (
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 20 20"
+                            className="h-4 w-4 shrink-0"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <rect x="3" y="4.5" width="14" height="12.5" rx="2" />
+                            <path d="M6.5 2.75v3M13.5 2.75v3M3 8.5h14" />
+                          </svg>
+                        ) : (
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 20 20"
+                            className="h-4 w-4 shrink-0"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M10 4.5v11M4.5 10h11" />
+                          </svg>
+                        )}
+                        {student.scheduleStatus ? "View schedule" : "Create schedule"}
                         <span className="sr-only"> for {student.fullName}</span>
                       </Link>
                     ) : null}

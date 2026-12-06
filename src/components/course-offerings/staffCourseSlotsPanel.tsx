@@ -24,12 +24,14 @@ interface StaffCourseSlotsPanelProps {
   termId?: string;
   studentId?: string;
   filterByStudentEligibility?: boolean;
+  filterToSelectedDraftCourses?: boolean;
 }
 
 export default function StaffCourseSlotsPanel({
   termId: propTermId,
   studentId,
   filterByStudentEligibility = false,
+  filterToSelectedDraftCourses = false,
 }: StaffCourseSlotsPanelProps) {
   const [terms, setTerms] = useState<TermOption[]>([]);
   const [termsLoading, setTermsLoading] = useState(!propTermId);
@@ -90,14 +92,15 @@ export default function StaffCourseSlotsPanel({
       }
     });
 
+    const shouldFilterByStudent = filterByStudentEligibility || filterToSelectedDraftCourses;
     const offeringsUrl = `/api/course-offerings?term=${encodeURIComponent(selectedTermId)}&isPublished=true`;
-    const eligibilityUrl = filterByStudentEligibility && studentId
+    const eligibilityUrl = shouldFilterByStudent && studentId
       ? `/api/advising-schedules/${encodeURIComponent(studentId)}?termId=${encodeURIComponent(selectedTermId)}`
       : null;
 
     void (async () => {
       try {
-        if (filterByStudentEligibility && !eligibilityUrl) {
+        if (shouldFilterByStudent && !eligibilityUrl) {
           throw new Error("Cannot load eligible courses without a student context.");
         }
         const [offeringsResponse, eligibilityResponse] = await Promise.all([
@@ -123,7 +126,7 @@ export default function StaffCourseSlotsPanel({
           }
           data = filterCourseOfferingsForStudent(
             data,
-            snapshot.eligibleCourses,
+            filterToSelectedDraftCourses ? [] : snapshot.eligibleCourses,
             snapshot.schedule?.selectedCourseDetails ?? [],
           );
         }
@@ -144,7 +147,7 @@ export default function StaffCourseSlotsPanel({
     return () => {
       isCancelled = true;
     };
-  }, [selectedTermId, reloadToken, studentId, filterByStudentEligibility]);
+  }, [selectedTermId, reloadToken, studentId, filterByStudentEligibility, filterToSelectedDraftCourses]);
 
   const handleRetry = () => {
     setReloadToken((prev) => prev + 1);
@@ -186,10 +189,20 @@ export default function StaffCourseSlotsPanel({
 
   if (offerings.length === 0) {
     return (
-      <EmptyState title={filterByStudentEligibility ? "No eligible course offerings" : "No course offerings"}>
-        {filterByStudentEligibility
-          ? "No published course offerings match this student's eligible or already-selected draft courses for this term."
-          : "No published course offerings found for this academic term."}
+      <EmptyState
+        title={
+          filterToSelectedDraftCourses
+            ? "No chosen courses in draft yet"
+            : filterByStudentEligibility
+              ? "No eligible course offerings"
+              : "No course offerings"
+        }
+      >
+        {filterToSelectedDraftCourses
+          ? "Create a draft and select mandatory or eligible non-mandatory courses above to view and assign their meeting slots."
+          : filterByStudentEligibility
+            ? "No published course offerings match this student's eligible or already-selected draft courses for this term."
+            : "No published course offerings found for this academic term."}
       </EmptyState>
     );
   }

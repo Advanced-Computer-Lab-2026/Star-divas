@@ -62,7 +62,7 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
   const isCoordinator = options?.actor.role === "coordinator";
   const backHref = isAdministrator ? "/admin/students" : isCoordinator ? "/coordinator/students" : "/advisor/students";
   const scheduleHref = isAdministrator ? getAdminScheduleHref : getAdvisingScheduleHref;
-  const selectedScheduleHref = scheduleHref(studentId, termId);
+  const selectedScheduleHref = scheduleHref(studentId, termId ?? student?.academicTerm?.id);
   const termHistory = student?.termHistory?.length ? student.termHistory : student ? [{
     academicTerm: student.academicTerm ?? null, scheduleStatus: student.scheduleStatus ?? null,
     workflowStatus: student.workflowStatus ?? "notStarted", blockingStep: student.blockingStep ?? null,
@@ -89,7 +89,11 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
           <Link href={`/${isCoordinator ? "coordinator" : "advisor"}/graduation-plans?studentId=${encodeURIComponent(studentId)}`} className={secondaryButtonClasses({ size: "sm" })}>Graduation plans</Link>
         </>}
         {student && isAdministrator ? <Link href={`/admin/students/${encodeURIComponent(studentId)}/rules`} className={secondaryButtonClasses({ size: "sm" })}>Advising rules</Link> : null}
-        {selectedTermHasSchedule ? <Link href={selectedScheduleHref} className={secondaryButtonClasses({ size: "sm" })}>View schedule</Link> : null}
+        {student && (selectedTermHasSchedule || !isAdministrator) ? (
+          <Link href={selectedScheduleHref} className={secondaryButtonClasses({ size: "sm" })}>
+            {selectedTermHasSchedule ? "View schedule" : "Create schedule"}
+          </Link>
+        ) : null}
       </>}
     />
     <div className="space-y-section pb-section pt-6">
@@ -113,12 +117,12 @@ export function AdvisingStudentDetailsView({ studentId, termId, workspace = "adv
           <div><dt className="text-caption text-muted">Blocking step</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.blockingStep ?? "—"}</dd></div>
           <div><dt className="text-caption text-muted">Last workflow update</dt><dd className="mt-1 text-sm font-medium text-ink">{progress.workflowUpdatedAt ? formatCairoDateTime(progress.workflowUpdatedAt) : "—"}</dd></div>
           </dl>
-          {progress.scheduleStatus && progress.academicTerm ? <div className="mt-4 border-t border-hairline pt-4">
+          {progress.academicTerm && (progress.scheduleStatus || !isAdministrator) ? <div className="mt-4 border-t border-hairline pt-4">
             <Link
               href={scheduleHref(studentId, progress.academicTerm.id)}
               className={secondaryButtonClasses({ size: "sm" })}
             >
-              View {formatSeason(progress.academicTerm.season)} schedule
+              {progress.scheduleStatus ? "View" : "Create"} {formatSeason(progress.academicTerm.season)} schedule
             </Link>
           </div> : null}
         </div>)}
