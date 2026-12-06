@@ -5,7 +5,8 @@ import { ScheduleRequestError } from "./scheduleRequest.errors";
 import { completeSchedule, courseCodes, deadlineOpen, requestPerson, requireDeadline, requireValue, validateSlots } from "./scheduleRequestRules.service";
 
 export class ScheduleSwapService {
-  constructor(private readonly repository: ScheduleRequestStore, private readonly clock = () => new Date()) {}
+  constructor(private readonly repository: ScheduleRequestStore, private readonly clock = () => new Date(),
+    private readonly onSwapChanged?: (store: ScheduleRequestStore, term: string) => Promise<void>) {}
   private effective(record: SwapRecord, term: RequestTerm): SwapRecord {
     return record.status === "open" && !deadlineOpen(term, "swapDeadline", this.clock()) ? { ...record, status: "expired" } : record;
   }
@@ -42,6 +43,7 @@ export class ScheduleSwapService {
       await store.lockTerm(term.id);
       await store.touchPerson(student);
       await store.insertSwap(record);
+      await this.onSwapChanged?.(store, term.id);
       return record;
     });
   }
@@ -87,6 +89,7 @@ export class ScheduleSwapService {
         await store.lockTerm(term.id);
         await store.touchPerson(student);
         await store.updateSwap({ ...record, status: "withdrawn" }, "open");
+        await this.onSwapChanged?.(store, term.id);
         return { id, status: "withdrawn" };
       }
       if (record.requesterStudentId === student.studentId) throw new ScheduleRequestError("You cannot complete your own request.", 403);
@@ -108,6 +111,7 @@ export class ScheduleSwapService {
       }
       await store.updateSwap({ ...record, status: "completed", matchedWithStudentId: student.studentId!,
         matchedScheduleId: second.schedule.id, matchedGroup: second.schedule.studyGroup, completedAt: this.clock().toISOString() }, "open");
+      await this.onSwapChanged?.(store, term.id);
       return { id, status: "completed" };
     });
   }
