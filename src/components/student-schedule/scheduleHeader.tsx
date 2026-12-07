@@ -57,12 +57,15 @@ export default function ScheduleHeader({ schedule, title, action, backHref }: Sc
             {action}
           </>
         ) : schedule.status === "processed" ? (
+          <>
+          {action}
           <ScheduleDownloadAction
             studentId={schedule.student.studentId}
             academicYear={schedule.term.academicYear}
             season={schedule.term.season}
             termId={schedule.term.id}
           />
+          </>
         ) : action}
       />
       {schedule.status === "readyForStudentReview" ? (

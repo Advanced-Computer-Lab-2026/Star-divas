@@ -221,7 +221,7 @@ for (const role of USER_ROLES) {
     assert.ok(navigation.links.some(link => link.href === "/professors"));
     if (role === "normalStudent") assert.deepEqual(navigation.links.map(link => link.href), [
       "/student/schedule", "/student/academic-history", "/student/academic-planner",
-      "/student/transcript", "/professors", "/profile", "/notifications",
+      "/student/transcript", "/student/swaps", "/professors", "/profile", "/notifications",
     ]);
   });
 }
