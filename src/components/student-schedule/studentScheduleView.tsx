@@ -50,6 +50,7 @@ export default function StudentScheduleView({ schedule, title, headerAction, bac
       ) : (
         <WeeklySchedule
           slots={schedule.slots}
+          lectureReviewTermId={schedule.term.id}
           title={null}
         />
       )}

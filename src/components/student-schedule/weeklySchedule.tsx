@@ -12,6 +12,7 @@ import ScheduleSlotCard from "./scheduleSlotCard";
 
 interface WeeklyScheduleProps {
   slots: WeeklyScheduleSlot[];
+  lectureReviewTermId?: string;
   /** Optional baseline start times (e.g. all 5 GUC slots) always shown as columns even when empty. */
   extraStartTimes?: readonly string[];
   /** null hides the visible heading (kept for screen readers); actions then sit alone on the right. */
@@ -25,6 +26,7 @@ interface WeeklyScheduleProps {
 
 export default function WeeklySchedule({
   slots,
+  lectureReviewTermId,
   extraStartTimes,
   title = "Your week at a glance",
   description = "Days down the side, start times across the top. All times are local to Cairo.",
@@ -104,7 +106,7 @@ export default function WeeklySchedule({
                       >
                         <div className="space-y-2">
                           {meetings.map((slot, index) => (
-                            <ScheduleSlotCard key={`${slot.courseCode}:${slot.slotId}:${index}`} slot={slot} />
+                            <ScheduleSlotCard key={`${slot.courseCode}:${slot.slotId}:${index}`} slot={slot} lectureReviewTermId={lectureReviewTermId} />
                           ))}
                         </div>
                       </td>

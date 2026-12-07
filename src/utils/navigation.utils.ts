@@ -72,6 +72,7 @@ export function navigationForRole(role: UserRole, pathname: string) {
     portalLabel: portalLabels[role],
     links: [
       ...linksByRole[role],
+      { label: "Lecture reviews", href: "/professors" },
       { label: "My profile", href: "/profile" },
       { label: "Notifications", href: "/notifications" },
     ],
