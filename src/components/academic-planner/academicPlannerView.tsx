@@ -23,7 +23,7 @@ import { cx } from "@/utils/classNames";
 const STATUS: Record<RoadmapCourseStatus, { label: string; classes: string }> = {
   completed: { label: "Completed", classes: "border-success-border bg-success-surface text-success" },
   current: { label: "Current", classes: "border-primary bg-primary-container text-on-primary-container" },
-  eligible: { label: "Eligible now", classes: "border-info-border bg-info-surface text-info" },
+  eligible: { label: "Prerequisites met", classes: "border-info-border bg-info-surface text-info" },
   blocked: { label: "Blocked", classes: "border-hairline bg-surface-soft text-body" },
   failedMandatory: { label: "Failed / mandatory", classes: "border-error-border bg-error-surface text-error" },
 };
@@ -231,7 +231,7 @@ export default function AcademicPlannerView({ studentId, staffView = false, back
         {error ? <Alert tone="error">{error}</Alert> : null}
         {message ? <Alert tone="success">{message}</Alert> : null}
         <section aria-labelledby="roadmap-heading" className="space-y-4">
-          <SectionHeading id="roadmap-heading" title="Course dependency graph" description={`${counts.completed} completed · ${counts.eligible} eligible now · ${counts.blocked} blocked`} />
+          <SectionHeading id="roadmap-heading" title="Course dependency graph" description={`${counts.completed} completed · ${counts.eligible} prerequisites met · ${counts.blocked} blocked. Registration also depends on offerings, season, progression and credit limits.`} />
           <Graph nodes={roadmap.nodes} edges={roadmap.edges} />
         </section>
 
