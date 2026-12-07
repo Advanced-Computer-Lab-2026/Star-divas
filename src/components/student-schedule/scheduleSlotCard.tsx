@@ -3,6 +3,7 @@
  * room, instructor, and visual type treatment.
  */
 import SlotTypeBadge from "@/components/shared/slotTypeBadge";
+import Link from "next/link";
 import type { WeeklyScheduleSlot } from "@/types/schedule.types";
 
 const ACCENT_BY_TYPE: Record<string, string> = {
@@ -11,7 +12,7 @@ const ACCENT_BY_TYPE: Record<string, string> = {
   lab: "border-l-tertiary",
 };
 
-export default function ScheduleSlotCard({ slot }: { slot: WeeklyScheduleSlot }) {
+export default function ScheduleSlotCard({ slot, lectureReviewTermId }: { slot: WeeklyScheduleSlot; lectureReviewTermId?: string }) {
   const normalizedType = (slot.type || "").toLowerCase().trim();
   const accentClass = ACCENT_BY_TYPE[normalizedType] ?? "border-l-border-strong";
 
@@ -28,6 +29,14 @@ export default function ScheduleSlotCard({ slot }: { slot: WeeklyScheduleSlot })
         <time>{slot.startTime}</time> – <time>{slot.endTime}</time>
       </p>
       <p className="mt-1 break-words text-caption text-muted">Room {slot.room}</p>
+      {normalizedType === "lecture" && lectureReviewTermId ? (
+        <Link
+          href={{ pathname: "/professors", query: { course: slot.courseCode, offeringTerm: lectureReviewTermId } }}
+          prefetch={false}
+          className="mt-1 inline-flex min-h-11 items-center rounded-md text-sm font-medium text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus-ring"
+          aria-label={`Lecture reviews for ${slot.courseCode}`}
+        >Lecture reviews</Link>
+      ) : null}
     </article>
   );
 }
