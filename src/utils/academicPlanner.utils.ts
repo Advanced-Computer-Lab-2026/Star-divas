@@ -71,14 +71,37 @@ export function buildRoadmap(input: {
   major: string;
   record: AcademicRecord;
 }): { nodes: RoadmapNode[]; edges: RoadmapEdge[] } {
-  const applicable = input.courses.filter((course) =>
-    course.placements.some((placement) => placement.major === input.major));
+  const recorded = new Set([
+    ...input.record.completed.map((attempt) => attempt.code), ...input.record.current,
+    ...input.record.remaining, ...input.record.failed, ...input.record.unattended,
+  ]);
+  const included = new Set(input.courses.filter((course) =>
+    (course.placements.some((placement) => placement.major === input.major)
+      && !/^(DEMO|GPLN)\s/i.test(course.code)) || recorded.has(course.code)).map((course) => course.code));
+  const byCode = new Map(input.courses.map((course) => [course.code, course]));
+  // Include the full prerequisite closure, even when a prerequisite belongs to another major.
+  const includePrerequisites = (code: string) => {
+    for (const prerequisite of byCode.get(code)?.prerequisites ?? []) {
+      if (prerequisite === "X" || included.has(prerequisite) || !byCode.has(prerequisite)) continue;
+      included.add(prerequisite);
+      includePrerequisites(prerequisite);
+    }
+  };
+  for (const code of included) includePrerequisites(code);
+  const applicable = input.courses.filter((course) => included.has(course.code));
   const applicableCodes = new Set(applicable.map((course) => course.code));
   const latest = latestAttempts(input.record.completed);
-  const completed = new Set([...latest.values()].filter((attempt) =>
-    !FAILING_GRADES.has(attempt.grade.trim().toUpperCase())).map((attempt) => attempt.code));
+  const completed = new Set([...latest.values()].filter((attempt) => {
+    const grade = attempt.grade.trim().toUpperCase();
+    const points = gradePoints(grade);
+    return !FAILING_GRADES.has(grade) && ((points !== null && points <= 4) || grade === "PASS" || grade === "P");
+  }).map((attempt) => attempt.code));
   const current = new Set(input.record.current);
   const failed = new Set([...input.record.failed, ...input.record.unattended]);
+  for (const attempt of latest.values()) {
+    const points = gradePoints(attempt.grade);
+    if (FAILING_GRADES.has(attempt.grade.trim().toUpperCase()) || (points !== null && points > 4)) failed.add(attempt.code);
+  }
   const unlocks = new Map<string, string[]>();
   const edges: RoadmapEdge[] = [];
   for (const course of applicable) {
@@ -88,7 +111,7 @@ export function buildRoadmap(input: {
     }
   }
   const nodes = applicable.map((course): RoadmapNode => {
-    const placement = course.placements.find((row) => row.major === input.major)!;
+    const placement = course.placements.find((row) => row.major === input.major) ?? course.placements[0];
     const prerequisites = course.prerequisites.filter((code) => code !== "X");
     const status = completed.has(course.code) ? "completed"
       : current.has(course.code) ? "current"
@@ -98,7 +121,7 @@ export function buildRoadmap(input: {
       code: course.code,
       title: course.title,
       creditHours: course.creditHours,
-      semester: placement.semester,
+      semester: placement?.semester ?? 1,
       status,
       grade: latest.get(course.code)?.grade ?? null,
       prerequisites,
