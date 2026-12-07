@@ -12,7 +12,7 @@ Specification for the Sprint 3 extra features of the **GUC Advising — Universi
 | # | Feature | Owner | Target Roles | Primary Collections | Status |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | Smart Auto-Schedule Generator | Ahmed Salah | Advisor, Coordinator | `schedules`, `course_offerings`, `users` | Implemented and verified on feature branch |
-| 2 | 3-Way Cycle Group Swap Matcher | Mazen | Normal Student | `schedule_swap_requests`, `multi_way_swap_proposals`, `schedules`, `notifications` | Planned |
+| 2 | 3-Way Cycle Group Swap Matcher | Mazen | Normal Student | `schedule_swap_requests`, `multi_way_swap_proposals`, `schedules`, `notifications` | Implemented with student page; browser/transaction verified |
 | 3 | Interactive Prerequisite Graph & "What-If" GPA / Probation Simulator | Seif | Normal Student, Advising Student, Advisor | `courses`, `users`, `gpa_scenarios` | Planned |
 | 4 | Advising Office-Hours Booking & Contextual Advising Chat | Tawfik & Yahia | Advising Student, Advisor, Coordinator (chat audit) | `advisor_availability`, `advising_appointments`, `advising_messages`, `notifications` | Implemented and verified on feature branch |
 | 5 | Verified Public Professor Ratings & Reviews | Omar Khaled | Normal Student, Advising Student, Advisor, Coordinator, Administrator | `professor_reviews`, `course_offerings`, `users` | Planned |
@@ -43,24 +43,28 @@ Specification for the Sprint 3 extra features of the **GUC Advising — Universi
 
 **Owner:** Mazen
 
+Implementation (7 Dec 2026): automatic matching on swap submissions, invalidation on withdrawal/direct swaps, and atomic final confirmation are now available through `/student/swaps`, labelled **Switch groups** directly below Transcript for Normal Students. The user's follow-up explicitly authorized this UI addition. The page uses the existing purple theme/shared components, supports academic-term selection, reuses existing swap-request controls, and shows anonymous match details, confirmation counts, Confirm/Decline and history. New notifications deep-link to the page's term. The three dedicated testers have different day/time layouts with identical subjects; switching transfers the other participant's full timetable. See [Student Schedule](STUDENT-SCHEDULE.md#three-way-group-swap-backend-7-dec-2026) for contracts, invariants and verification.
+
 **Problem:** Requirements 34–39 only support direct 2-way whole-schedule swaps (`A ↔ B`). In practice, many swaps stall in 3-way cycles (`Group 1 → Group 2 → Group 3 → Group 1`).
 
 **Solution:**
 - Runs a directed-graph cycle detector over open `schedule_swap_requests` whose participants share the exact same term and registered course-code set.
 - When a 3-way cycle (`A → B → C → A`) is detected, creates a `multi_way_swap_proposals` document (preserving participant anonymity), notifies all 3 students, and displays the proposal in their Swap screen.
 - Each participant can **Confirm** or **Decline** before the swap deadline.
+- **Switch groups → Swap requests** opens with the original destination-group selector and complete weekly timetable preview, moved from My Schedule using the same components/theme. My Schedule retains the student's own timetable and course details; three-way confirmations are in the adjacent **Three-way matches** tab.
 - Once all 3 confirm, the backend revalidates deadlines, processed schedules, and exact course-set equality, then executes the full 3-way rotation **atomically in a single MongoDB transaction**.
 
 **Persistence & API:**
 - Collection: `multi_way_swap_proposals` (`term`, `participants[]`, `confirmations[]`, `status`: `pending` | `completed` | `declined` | `expired`, `createdAt`, `completedAt`).
 - `GET /api/student/swaps/multi-way` — Lists active 3-way proposals for the signed-in Normal Student.
+- `GET /api/student/swaps/multi-way/terms` — Lists only the owning Normal Student's processed-schedule terms and swap-window status.
 - `POST /api/student/swaps/multi-way/[proposalId]/respond` — Records `confirm` or `decline` and triggers the atomic 3-way swap on the final confirmation.
 
 ---
 
 ### 3. Interactive Prerequisite Graph & "What-If" GPA / Probation Simulator
 
-Minimal accuracy patch (7 December): prerequisite closure includes cross-major courses; student-record courses remain visible regardless of major, while unrelated DEMO/GPLN fixtures are excluded. Numeric grades above 4 fail; unknown grades do not unlock prerequisites. The label Prerequisites met explicitly excludes offering/season/progression/credit registration checks. Student self-access and Advisor selected-student scoping remain unchanged. No database edits.
+Minimal accuracy patch (7 December): prerequisite closure includes cross-major courses; student-record courses remain visible regardless of major, while unrelated DEMO/GPLN fixtures are excluded. Numeric grades above 4 fail; unknown grades do not unlock prerequisites. The label Prerequisites met explicitly excludes offering/season/progression/credit registration checks. Student self-access and Advisor selected-student scoping remain unchanged. No database edits. Verification: five focused tests passed before and after merging latest main; pre-merge TypeScript passed. Only documentation overlap required merge resolution, preserving both histories.
 
 Implemented 7 December 2026. Student entry: navigation drawer → Roadmap & GPA lab (`/student/academic-planner`). Advisor entry: student details → Academic record → Open roadmap & GPA lab (`/advising/students/[studentId]/academic-planner`). Students access themselves; active Advisors access advising students. Scenarios are shared for the student, saved per creator/name, and deletable only by their creator. Latest attempts and repeat replacement follow the transcript GPA convention. Existing 64-10001 data requires no seed. Verification: five focused tests, TypeScript, scoped ESLint, production build, UI audit (0 findings), and production student browser read passed; all B projects 2.05 GPA / 24h next term. Scenario CRUD and Advisor browser acceptance remain unverified end-to-end. Official academic records are unchanged.
 

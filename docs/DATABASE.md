@@ -421,6 +421,14 @@ One document per student weekly schedule per academic term (requirements 30–33
 
 Compound unique lookup index is `{ studentId: 1, term: 1 }` (along with `{ studentId: 1, academicYear: 1, season: 1 }`).
 
+## multi_way_swap_proposals
+
+Sprint 3 Feature 2 (7 Dec 2026). `MultiWaySwapProposal` registers `multi_way_swap_proposals`. Each document stores `term` (ObjectId ref `terms`), unique directed `cycleKey`, exactly three `participants` (`studentId`, `requestId` ref `schedule_swap_requests`, `scheduleId` ref `schedules`, `scheduleVersion`, `fromGroup`, `toGroup`), `confirmations` (distinct confirming student IDs), `status` (`pending`, `completed`, `declined`, `expired`), optimistic `version`, `createdAt`, nullable `completedAt`, and `updatedAt`. Participants form a directed three-group cycle and remain private. No duplicated course-code snapshot is stored: source requests retain their existing registered course-code contract.
+
+Indexes: unique `{ cycleKey: 1 }`, `{ "participants.studentId": 1, term: 1, createdAt: -1 }`, and `{ term: 1, status: 1 }`. Cycle keys canonicalize cyclic rotations of the three request IDs and include the term; reversed directions are separate proposals. Declined/expired keys remain retained, so the same source-request cycle is not offered repeatedly. Pending stale/deadline expiration is also derived on reads without GET writes.
+
+Final confirmation atomically rotates the three schedules' complete slots/groups, increments schedule versions, updates user groups, completes all three original swap requests, completes the proposal and publishes notifications. No seat counts change. Each original request records its own destination `matchedGroup`/`matchedScheduleId`, while `matchedWithStudentId` remains null for this three-way operation. This preserves own-request history without inventing a two-way accepter. The matching-theme student workspace is `/student/swaps`; new notifications use its term-specific URL. Its term reader joins only the owning Normal Student's processed schedules to existing term metadata. No existing-row migration accompanies the feature. See [Student Schedule](STUDENT-SCHEDULE.md#three-way-group-swap-backend-7-dec-2026).
+
 ## schedule_swap_requests
 
 One document per normal student whole-schedule swap request (requirements 34–39). A normal student can submit one active request by choosing desired groups for their term. Requesters remain anonymous to other students browsing open requests. Completing a swap atomically exchanges both students' group assignments and slots.
