@@ -1122,6 +1122,20 @@ Requirement 118 (27 November 2026). One document per Advising Student per regula
 The record, warning flag, in-app `academic` notification (event key `student:probationWarning:<recordId>`) and `users.academicStanding` change commit in one transaction. The email goes to the student's GUC email after commit, through an atomic `emailStatus` claim so concurrent saves send it once. A failed or not-configured email stays retryable: the Coordinator presses Retry email (re-saves the same standing).
 
 
+## professors
+
+Professor identity records for [Lecture Reviews](LECTURE-REVIEWS.md). Each stores a stable string `_id`, a `displayName`, and normalized `aliases[]` matching published offering instructor strings. A unique multikey index on `aliases` reserves each alias for one professor. The first review of an uncatalogued instructor initializes the record.
+
+## professor_reviews
+
+Each review has a UUID `_id`, `professorId`, `courseId`, `termId`, and snapshots of the professor name, course code/title, and term label. The private `authorId` links to `users._id`. Feedback contains attendance frequency, optional `lectureScore` from 1 to 5, `teachingTags[]`, `assessmentTags[]`, and optional `comment`. Status is `published`, `hidden`, or `deleted`. Moderation history records the action, reason, staff account, and decision time. Public reads include published feedback and omit account references, moderation history, and exact timestamps. Delete clears the author and feedback fields and leaves a moderation tombstone.
+
+The unique partial index on `{ authorId, professorId, courseId }` applies when `authorId` is an ObjectId. An index on `{ status, professorId, courseId, termId, createdAt }` supports profile lookups and aggregates.
+
+## professor_review_reports
+
+Each report stores a UUID `_id`, `reviewId`, private `reporterId`, a reason code, timestamps, and `pending` or `resolved` status. The unique index `{ reviewId, reporterId }` limits an account to one report per review. The queue uses `{ status, reviewId }`. A moderation action records its reason on the review and resolves pending reports in a transaction.
+
 ## Evaluation demo data (27 Nov 2026)
 
 `scripts/seed-evaluation-demo.ts` fills the gaps found when the shared database was checked against the course's evaluation checklist (Paymob excluded). It is add-only: ten demo advising students `99-96001`…`99-96010` (names start with "Demo", emails `demo.eval1…10@student.guc.edu.eg`, the usual development password) plus records tagged `fixtureTag: "evaluation-demo-v1"`. It never updates or deletes existing data, validates every document against the app's Mongoose models, refuses to run if any demo record already exists, and inserts everything in one transaction.
