@@ -1,11 +1,9 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import EmptyState from "@/components/ui/emptyState";
-import SecondaryButton from "@/components/ui/secondaryButton";
-import { TextField } from "@/components/ui/textField";
+import SearchField from "@/components/ui/searchField";
 import PageHeader from "@/components/shared/pageHeader";
 import type { ProfessorEntry } from "@/types/professorReview.types";
 import {
@@ -17,13 +15,22 @@ export default function ProfessorDirectory({ query, student, moderator }: {
   student: boolean;
   moderator: boolean;
 }) {
-  const router = useRouter();
-  const { data, error, reload } = useReviewResource<{ entries: ProfessorEntry[]; pageCount: number }>(reviewHref("", query));
-  function search(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    router.push(reviewHref("/professors", { ...query, q: String(form.get("q")).trim(), sort: String(form.get("sort")), page: 1 }));
-  }
+  const [search, setSearch] = useState(query.q);
+  const [activeQuery, setActiveQuery] = useState(query);
+  const { data, error, reload } = useReviewResource<{ entries: ProfessorEntry[]; pageCount: number }>(reviewHref("", activeQuery));
+
+  useEffect(() => {
+    const q = search.trim();
+    if (q === activeQuery.q) return;
+    const timer = window.setTimeout(() => setActiveQuery((current) => ({ ...current, q, page: 1 })), 200);
+    return () => window.clearTimeout(timer);
+  }, [search, activeQuery.q]);
+
+  useEffect(() => {
+    if (activeQuery !== query) {
+      window.history.replaceState(null, "", reviewHref("/professors", activeQuery));
+    }
+  }, [activeQuery, query]);
 
   const scoped = Boolean(query.course);
   return (
@@ -39,21 +46,26 @@ export default function ProfessorDirectory({ query, student, moderator }: {
         </>}
       />
       {!query.offeringTerm ? (
-        <form onSubmit={search} className={`${REVIEW_PANEL} flex flex-wrap items-end gap-4`}>
-          <div className="min-w-0 flex-1">
-            <TextField label="Professor or course" type="search" name="q" defaultValue={query.q} maxLength={100} placeholder="Name, course code, or title" />
-          </div>
+        <div role="search" aria-label="Lecture reviews" className={`${REVIEW_PANEL} grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_auto]`}>
+          <SearchField label="Professor or course" value={search} maxLength={100}
+            placeholder="Name, course code, or title" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            onChange={(event) => setSearch(event.target.value)} />
           <label className="space-y-2 text-sm font-medium text-ink">
             <span className="block">Sort by</span>
-            <select name="sort" defaultValue={query.sort} className={REVIEW_FIELD}>
+            <select value={activeQuery.sort} className={REVIEW_FIELD} onChange={(event) => {
+              const sort = event.target.value;
+              setActiveQuery((current) => ({ ...current, q: search.trim(), sort, page: 1 }));
+            }}>
               <option value="name">Professor name</option>
               <option value="rating">Lecture usefulness</option>
               <option value="reviews">Most reviewed</option>
             </select>
           </label>
-          <SecondaryButton type="submit">Search</SecondaryButton>
-        </form>
+        </div>
       ) : null}
+      <p role="status" className="sr-only">
+        {data ? `${data.entries.length} ${data.entries.length === 1 ? "professor" : "professors"} on this page.` : ""}
+      </p>
       {!data ? <ReviewLoading error={error} retry={reload} /> : <>
         {data.entries.length === 0 ? (
           <EmptyState title={query.offeringTerm ? "No instructors listed for this offering" : "No professors found"}>
@@ -76,7 +88,7 @@ export default function ProfessorDirectory({ query, student, moderator }: {
             ))}
           </ul>
         )}
-        <ReviewPagination page={query.page} pageCount={data.pageCount} href={(page) => reviewHref("/professors", { ...query, page })} />
+        <ReviewPagination page={activeQuery.page} pageCount={data.pageCount} href={(page) => reviewHref("/professors", { ...activeQuery, page })} />
       </>}
     </div>
   );
