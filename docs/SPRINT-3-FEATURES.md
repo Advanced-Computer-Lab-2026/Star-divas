@@ -60,6 +60,10 @@ Specification for the Sprint 3 extra features of the **GUC Advising — Universi
 
 ### 3. Interactive Prerequisite Graph & "What-If" GPA / Probation Simulator
 
+Minimal accuracy patch (7 December): prerequisite closure includes cross-major courses; student-record courses remain visible regardless of major, while unrelated DEMO/GPLN fixtures are excluded. Numeric grades above 4 fail; unknown grades do not unlock prerequisites. The label Prerequisites met explicitly excludes offering/season/progression/credit registration checks. Student self-access and Advisor selected-student scoping remain unchanged. No database edits.
+
+Implemented 7 December 2026. Student entry: navigation drawer → Roadmap & GPA lab (`/student/academic-planner`). Advisor entry: student details → Academic record → Open roadmap & GPA lab (`/advising/students/[studentId]/academic-planner`). Students access themselves; active Advisors access advising students. Scenarios are shared for the student, saved per creator/name, and deletable only by their creator. Latest attempts and repeat replacement follow the transcript GPA convention. Existing 64-10001 data requires no seed. Verification: five focused tests, TypeScript, scoped ESLint, production build, UI audit (0 findings), and production student browser read passed; all B projects 2.05 GPA / 24h next term. Scenario CRUD and Advisor browser acceptance remain unverified end-to-end. Official academic records are unchanged.
+
 **Owner:** Seif
 
 **Problem:** Academic history (Req 54) is a paginated table; students and advisors cannot visually trace how failing or deferring a course blocks downstream semesters, nor simulate how expected grades this term affect GUC probation (`GPA >= 3.70`).
