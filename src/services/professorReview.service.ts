@@ -101,10 +101,14 @@ export class ProfessorReviewService {
   async directory(query: DirectoryQuery, actor: IUserDocument | null) {
     signedIn(actor);
     const entries = await this.directoryEntries(query);
-    const search = query.q.toLowerCase();
-    const matches = entries.filter((entry) =>
-      [entry.name, ...entry.courses.map((course) => `${course.code} ${course.title}`)]
-        .some((value) => value.toLowerCase().includes(search)));
+    const terms = query.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = entries.filter((entry) => {
+      const name = entry.name.toLowerCase();
+      return terms.every((term) => name.includes(term)) || entry.courses.some((course) => {
+        const searchable = `${name} ${course.code} ${course.code.replace(/\s/g, "")} ${course.title}`.toLowerCase();
+        return terms.every((term) => searchable.includes(term));
+      });
+    });
     matches.sort((a, b) => {
       const delta = query.sort === "rating" ? (b.average ?? -1) - (a.average ?? -1)
         : query.sort === "reviews" ? b.reviewCount - a.reviewCount : 0;
