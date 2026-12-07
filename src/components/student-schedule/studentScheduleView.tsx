@@ -1,6 +1,7 @@
 /**
  * File overview: Composes requirements 31 through 34: the weekly timetable,
- * registered courses, selectable slot details, and destination group previews.
+ * registered courses and selectable slot details. Normal-student group switching
+ * and destination timetable previews live on the dedicated Switch groups page.
  */
 "use client";
 
@@ -9,11 +10,9 @@ import { SLOT_TYPES } from "@/constants";
 import SlotTypeBadge from "@/components/shared/slotTypeBadge";
 import type { WeeklySchedule as WeeklyScheduleData } from "@/types/schedule.types";
 import CourseSlotDetails from "./courseSlotDetails";
-import EligibleSwapGroupsCard from "./eligibleSwapGroupsCard";
 import RegisteredCoursesCard from "./registeredCoursesCard";
 import ScheduleHeader from "./scheduleHeader";
 import WeeklySchedule from "./weeklySchedule";
-import ScheduleSwapsPanel from "./scheduleSwapsPanel";
 import SlotChangeRequestForm from "./slotChangeRequestForm";
 import SectionHeading from "@/components/shared/sectionHeading";
 
@@ -75,17 +74,6 @@ export default function StudentScheduleView({ schedule, title, headerAction, bac
               </div>
             ) : null}
           </div>
-        </section>
-      ) : null}
-      {!schedule.isStaffView && schedule.student.role === "normalStudent" && schedule.eligibleSwapGroups ? (
-        <section aria-labelledby="schedule-changes-title" className="space-y-8 rounded-md border border-hairline bg-surface-soft p-4 md:p-6">
-          <SectionHeading
-            id="schedule-changes-title"
-            title="Change your schedule"
-            description="Compare compatible groups first, then request or complete a whole-schedule swap."
-          />
-          <EligibleSwapGroupsCard groups={schedule.eligibleSwapGroups} />
-          <ScheduleSwapsPanel key={schedule.term.id} schedule={schedule} />
         </section>
       ) : null}
       {!schedule.isStaffView && schedule.student.role === "advisingStudent" ? (

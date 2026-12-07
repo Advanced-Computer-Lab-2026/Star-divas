@@ -5,6 +5,10 @@ import { MemoryRequestStore, requestFixture } from "./scheduleRequestStore";
 export class MemoryMultiWayStore extends MemoryRequestStore implements MultiWaySwapStore {
   proposalRows: MultiWayProposal[] = [];
   notices: string[] = [];
+  async swapTerms(studentId: string) {
+    return this.terms.filter(term => this.schedules.some(schedule => schedule.studentId === studentId
+      && schedule.term === term.id && schedule.studentType === "normalStudent" && schedule.status === "processed"));
+  }
   override async transaction<T>(work: (store: ScheduleRequestStore) => Promise<T>): Promise<T> {
     return this.multiTransaction(work);
   }

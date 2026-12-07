@@ -6,6 +6,8 @@ import { createMultiWaySwapHandlers } from "../src/lib/multiWaySwapApi";
 import type { MultiWaySwapStore } from "../src/types/multiWaySwap.types";
 import { findThreeWayCycles } from "../src/utils/multiWaySwap.utils";
 import { multiWayFixture } from "./support/multiWaySwapStore";
+import { navigationForRole } from "../src/utils/navigation.utils";
+import { PROTECTED_PATH_ROLES } from "../src/constants/auth";
 
 async function setup() {
   const fixture = multiWayFixture();
@@ -156,4 +158,32 @@ test("HTTP rejects absent sessions, wrong roles, outsiders, forged fields, inval
   assert.equal((await outsider.respond(request({ action: "confirm" }), context)).status, 404);
   store.people[0].role = "advisingStudent";
   assert.equal((await handlers.respond(request({ action: "confirm" }), context)).status, 403);
+});
+
+test("swap workspace terms expose only own processed schedules and reject account selectors", async () => {
+  const { store, service, actor, term } = await setup();
+  store.terms.push({ ...term, id: "670000000000000000000099" });
+  const terms = await service.terms(actor(0));
+  assert.deepEqual(terms.map(item => item.id), [term.id]);
+  assert.equal(terms[0].isOpen, true);
+  assert.doesNotMatch(JSON.stringify(terms), /studentId|advisingDeadline|email/);
+  const url = "http://localhost/api/student/swaps/multi-way/terms";
+  const handlers = createMultiWaySwapHandlers(async () => actor(0), service);
+  assert.equal((await handlers.terms(new Request(`${url}?studentId=99-90002`))).status, 400);
+  assert.equal((await createMultiWaySwapHandlers(async () => null, service).terms(new Request(url))).status, 401);
+  store.schedules[0].status = "draft";
+  assert.deepEqual(await service.terms(actor(0)), []);
+  store.people[0].role = "advisingStudent";
+  assert.equal((await handlers.terms(new Request(url))).status, 403);
+});
+
+test("Switch groups appears directly below Transcript for Normal Students only and has a specific page guard", () => {
+  const links = navigationForRole("normalStudent", "/student/swaps").links;
+  const transcript = links.findIndex(link => link.href === "/student/transcript");
+  assert.equal(links[transcript + 1].href, "/student/swaps");
+  assert.equal(links[transcript + 1].label, "Switch groups");
+  for (const role of ["advisingStudent", "advisor", "coordinator", "administrator"] as const) {
+    assert.ok(!navigationForRole(role, "/student/swaps").links.some(link => link.href === "/student/swaps"));
+  }
+  assert.deepEqual(PROTECTED_PATH_ROLES.find(rule => "/student/swaps" === rule.prefix)?.roles, ["normalStudent"]);
 });

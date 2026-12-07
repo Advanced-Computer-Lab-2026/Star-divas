@@ -1,5 +1,5 @@
 import type { MultiWaySwapStatus } from "@/constants/multiWaySwap";
-import type { ScheduleRequestStore } from "./scheduleRequest.types";
+import type { RequestTerm, ScheduleRequestStore } from "./scheduleRequest.types";
 
 export interface MultiWayParticipant {
   studentId: string;
@@ -35,6 +35,7 @@ export interface MultiWayProposalView {
   completedAt: string | null;
 }
 export interface MultiWaySwapStore extends ScheduleRequestStore {
+  swapTerms(studentId: string): Promise<RequestTerm[]>;
   multiTransaction<T>(work: (store: MultiWaySwapStore) => Promise<T>): Promise<T>;
   proposals(term: string): Promise<MultiWayProposal[]>;
   ownProposals(studentId: string, term: string | undefined, page: number): Promise<MultiWayProposal[]>;

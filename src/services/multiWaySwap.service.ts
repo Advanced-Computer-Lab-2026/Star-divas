@@ -8,6 +8,13 @@ import { completeSchedule, courseCodes, deadlineOpen, requestPerson, requireValu
 export class MultiWaySwapService {
   constructor(private readonly repository: MultiWaySwapStore, private readonly clock = () => new Date()) {}
 
+  async terms(actor: RequestActor) {
+    const student = await requestPerson(this.repository, actor, ["normalStudent"]);
+    return (await this.repository.swapTerms(student.studentId!)).map(term => ({ id: term.id,
+      academicYear: term.academicYear, season: term.season, swapDeadline: term.swapDeadline,
+      isOpen: deadlineOpen(term, "swapDeadline", this.clock()) }));
+  }
+
   private async eligibleRequest(store: MultiWaySwapStore, record: SwapRecord, term: RequestTerm) {
     const student = requireValue(await store.person(record.requesterStudentId, true), "Participant unavailable.");
     if (student.role !== "normalStudent" || student.accountStatus !== "active" || record.status !== "open") {

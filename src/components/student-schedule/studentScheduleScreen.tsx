@@ -11,7 +11,7 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useStudentSchedule } from "@/hooks/useStudentSchedule";
-import type { ScheduleQuery } from "@/types/schedule.types";
+import type { ScheduleQuery, ScheduleTerm } from "@/types/schedule.types";
 import Alert from "@/components/ui/alert";
 import DropDown from "@/components/ui/dropDown";
 import SecondaryButton from "@/components/ui/secondaryButton";
@@ -32,8 +32,9 @@ export default function StudentScheduleScreen({
   children,
   termParam = "term",
   backHref,
+  availableTerms = [],
   ...query
-}: ScheduleQuery & { children?: ReactNode; termParam?: "term" | "termId"; backHref?: string }) {
+}: ScheduleQuery & { children?: ReactNode; termParam?: "term" | "termId"; backHref?: string; availableTerms?: ScheduleTerm[] }) {
   const router = useRouter();
   const { isLoading, isRefreshing, data, error, refresh } = useStudentSchedule(query);
   const [selectedTerm, setSelectedTerm] = useState("");
@@ -142,8 +143,21 @@ export default function StudentScheduleScreen({
     data.status === "readyForStudentReview"
   );
 
-  const headerAction = canMarkReady || canProcess ? (
+  const headerAction = canMarkReady || canProcess || availableTerms.length > 0 ? (
     <div className="flex flex-wrap items-center gap-2">
+      {availableTerms.length > 0 && <div className="w-full md:w-64">
+        <DropDown label="Academic term" value={data?.term.id ?? query.term ?? ""} disabled={isBusy || isMarkingReady || isProcessing}
+          options={[
+            ...(!query.term && !data ? [{ value: "", label: "Current academic term" }] : []),
+            ...availableTerms.map(term => ({ value: term.id, label: `${term.season} ${term.academicYear}` })),
+          ]}
+          onChange={event => {
+            const url = new URL(window.location.href);
+            if (event.target.value) url.searchParams.set(termParam, event.target.value);
+            else url.searchParams.delete(termParam);
+            router.push(`${url.pathname}?${url.searchParams.toString()}`);
+          }} />
+      </div>}
       {canMarkReady && (
         <SecondaryButton size="sm"
           disabled={isBusy || isMarkingReady || (data?.slots.length ?? 0) === 0}
