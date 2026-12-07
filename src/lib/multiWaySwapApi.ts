@@ -6,6 +6,13 @@ import { requestActor, requestFailure, requestQuery, requestSignedOut, requestSu
 
 export function createMultiWaySwapHandlers(getActor: (request: Request) => Promise<RequestActor | null>, service: MultiWaySwapService) {
   return {
+    terms: async (request: Request) => {
+      try {
+        const actor = await requestActor(request, getActor); if (!actor) return requestSignedOut();
+        emptyScheduleRequestQuerySchema.parse(requestQuery(request));
+        return requestSuccess(await service.terms(actor));
+      } catch (error) { return requestFailure(error); }
+    },
     GET: async (request: Request) => {
       try {
         const actor = await requestActor(request, getActor); if (!actor) return requestSignedOut();

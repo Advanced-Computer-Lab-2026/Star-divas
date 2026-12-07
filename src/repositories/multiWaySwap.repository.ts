@@ -5,9 +5,11 @@ import { MultiWaySwapProposal } from "@/models/MultiWaySwapProposal";
 import { ScheduleSwapRequest } from "@/models/ScheduleSwapRequest";
 import { SlotChangeRequest } from "@/models/SlotChangeRequest";
 import { User } from "@/models/User";
+import { Schedule } from "@/models/Schedule";
+import { Term } from "@/models/Term";
 import { ScheduleRequestError } from "@/services/scheduleRequest.errors";
 import type { MultiWayProposal, MultiWaySwapStore } from "@/types/multiWaySwap.types";
-import type { ScheduleRequestStore } from "@/types/scheduleRequest.types";
+import type { RequestTerm, ScheduleRequestStore } from "@/types/scheduleRequest.types";
 import { notificationPublishSchema } from "@/validators/notification.validator";
 import { notificationRepository } from "./notification.repository";
 import { ScheduleRequestRepository } from "./scheduleRequest.repository";
@@ -37,6 +39,16 @@ export class MultiWaySwapRepository extends ScheduleRequestRepository implements
   async proposals(term: string) {
     await connectToDatabase();
     return (await MultiWaySwapProposal.find({ term }).session(this.cycleSession).lean().exec()).map(plain);
+  }
+  async swapTerms(studentId: string): Promise<RequestTerm[]> {
+    await connectToDatabase();
+    const schedules = await Schedule.find({ studentId, studentType: "normalStudent", status: "processed" })
+      .select("term").session(this.cycleSession).lean().exec();
+    const terms = await Term.find({ _id: { $in: schedules.map(schedule => schedule.term) } })
+      .select("academicYear season swapDeadline advisingDeadline").sort({ swapDeadline: -1, _id: -1 })
+      .session(this.cycleSession).lean().exec();
+    return terms.map(term => ({ id: String(term._id), academicYear: term.academicYear, season: term.season,
+      swapDeadline: new Date(term.swapDeadline).toISOString(), advisingDeadline: new Date(term.advisingDeadline).toISOString() }));
   }
   async ownProposals(studentId: string, term: string | undefined, page: number) {
     await connectToDatabase();
@@ -75,7 +87,7 @@ export class MultiWaySwapRepository extends ScheduleRequestRepository implements
       const recipient = { id: String(user._id), email: user.email, role: user.role };
       await notificationRepository.publishOnce(notificationPublishSchema.parse({
         recipientId: recipient.id, eventKey: `multi-way-swap:${record.id}:${status}`,
-        title, message, category: "swap", actionUrl: "/student/schedule",
+        title, message, category: "swap", actionUrl: `/student/swaps?term=${record.term}`,
         relatedEntity: { entityType: "multi_way_swap_proposal", entityId: record.id },
       }), recipient, this.sessionForWrite());
     }
