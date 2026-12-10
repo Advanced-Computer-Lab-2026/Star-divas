@@ -218,7 +218,11 @@ for (const role of USER_ROLES) {
     const navigation = navigationForRole(role, "/profile");
     assert.equal(navigation.homeHref, ROLE_HOME_PATHS[role]);
     assert.ok(navigation.links.some(link => link.href === "/profile"));
-    if (role === "normalStudent") assert.deepEqual(navigation.links.map(link => link.href), ["/student/schedule", "/student/academic-history", "/student/transcript", "/student/swaps", "/profile", "/notifications"]);
+    assert.ok(navigation.links.some(link => link.href === "/professors"));
+    if (role === "normalStudent") assert.deepEqual(navigation.links.map(link => link.href), [
+      "/student/schedule", "/student/academic-history", "/student/academic-planner",
+      "/student/transcript", "/student/swaps", "/professors", "/profile", "/notifications",
+    ]);
   });
 }
 

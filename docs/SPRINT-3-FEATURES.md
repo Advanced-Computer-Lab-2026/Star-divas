@@ -15,7 +15,7 @@ Specification for the Sprint 3 extra features of the **GUC Advising — Universi
 | 2 | 3-Way Cycle Group Swap Matcher | Mazen | Normal Student | `schedule_swap_requests`, `multi_way_swap_proposals`, `schedules`, `notifications` | Implemented with student page; browser/transaction verified |
 | 3 | Interactive Prerequisite Graph & "What-If" GPA / Probation Simulator | Seif | Normal Student, Advising Student, Advisor | `courses`, `users`, `gpa_scenarios` | Planned |
 | 4 | Advising Office-Hours Booking & Contextual Advising Chat | Tawfik & Yahia | Advising Student, Advisor, Coordinator (chat audit) | `advisor_availability`, `advising_appointments`, `advising_messages`, `notifications` | Implemented and verified on feature branch |
-| 5 | Verified Public Professor Ratings & Reviews | Omar Khaled | Normal Student, Advising Student, Advisor, Coordinator, Administrator | `professor_reviews`, `course_offerings`, `users` | Planned |
+| 5 | Anonymous Lecture Reviews | Omar Khaled | Normal Student, Advising Student, Advisor, Coordinator, Administrator | `professors`, `professor_reviews`, `professor_review_reports` | Implemented on feature branch |
 
 ---
 
@@ -107,27 +107,13 @@ Implementation, data boundaries, and browser walkthrough: [Advising office hours
 
 ---
 
-### 5. Verified Public Professor Ratings & Reviews
+### 5. Anonymous Lecture Reviews
 
 **Owner:** Omar Khaled
 
-**Problem:** Course offerings list assigned instructors (`course_offerings.instructors`), but students have no way to view peer feedback on teaching clarity, grading fairness, or workload when choosing electives or slot preferences, and there is no structured, spam-resistant review space inside the advising platform.
+Students can make an informed choice about attending optional lectures and preparing for course assessments. The signed-in directory and student timetable lead to professor and course feedback. Both student roles can submit anonymous feedback after the offering's teaching period ends in Cairo. The service verifies enrollment in the same course and term, and students select their instructor from the published offering. Coordinators and Administrators can act on reports without access to reviewer identities.
 
-**Solution:**
-- **Public Professor Directory & Profile View:** Accessible to all signed-in roles (e.g., `/professors`). Aggregates professor names and the courses they teach directly from `course_offerings.instructors`, supporting search by professor name or course code, filtering by course or minimum rating, and sorting by highest rated or most reviewed.
-- **Professor Summary & Breakdown:** Displays overall average star rating (`1–5`), total review count, **"Would Take Again %"**, sub-score averages (**Teaching Clarity**, **Grading Fairness**, **Workload Balance**), per-course breakdown, and the list of published reviews.
-- **Verified Student Submissions:** Normal and Advising Students can submit, edit, or delete their own review for a `(professorName, courseCode)` pair only if `courseCode` appears in their `users.academicRecord.completed` or `users.academicRecord.current` and that professor taught the course in `course_offerings`. Enforces **one review per student per `(professorName, courseCode)`**.
-- **Optional Anonymity & Helpful Votes:** Students may choose to display their full name or `"Anonymous GUC Student"` publicly (the backend always stores `studentId` for uniqueness and moderation). Students can toggle a "Helpful" upvote on published reviews.
-- **Coordinator / Administrator Moderation:** Coordinators and Administrators can hide or restore inappropriate reviews with a required `moderationReason` while preserving the audit record.
-- **Scheduling Integration:** Displays a compact rating badge (e.g., `★ 4.6 (12)`) next to instructor names on Course Offerings (and advising schedule views), linking directly to that professor's profile.
-
-**Persistence & API:**
-- Collection: `professor_reviews` (`professorName`, `courseCode`, `academicYear`, `season`, `studentId`, `isAnonymous`, `ratings`: `{ overall, clarity, fairness, workload }`, `wouldTakeAgain`, `comment`, `helpfulBy[]`, `status`: `published` | `hidden`, `moderationReason`, `createdAt`, `updatedAt`). Unique index on `{ studentId: 1, professorName: 1, courseCode: 1 }`.
-- `GET /api/professors` — Lists professors derived from `course_offerings` with aggregated rating stats, course list, search, filter, and sort.
-- `GET /api/professors/[professorName]` — Returns detailed rating breakdown, courses taught, and published reviews (plus hidden reviews for Coordinators/Administrators).
-- `POST /api/professors/[professorName]/reviews` — Creates a verified student review (validates `academicRecord` + offering match and uniqueness).
-- `PATCH / DELETE /api/professors/reviews/[reviewId]` — Owning student edits/deletes their review, or toggles helpful vote (`POST /api/professors/reviews/[reviewId]/helpful`).
-- `PATCH /api/professors/reviews/[reviewId]/moderate` — Coordinator/Administrator hides or restores a review with a reason.
+See [Lecture reviews](LECTURE-REVIEWS.md) for the workflow, eligibility, API and database contracts, and demo.
 
 ---
 

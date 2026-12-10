@@ -42,7 +42,7 @@
 | 2. 3-Way Cycle Group Swap Matcher | Mazen | Detects 3-way swap loops (`A → B → C → A`), notifies all 3 students, and executes atomic 3-way rotation |
 | 3. Interactive Prerequisite Graph & "What-If" GPA / Probation Simulator | Seif | Visual dependency graph (completed/eligible/blocked) + GUC inverted-scale GPA/probation & credit-hour simulator with saved scenarios |
 | 4. Advising Office-Hours Booking & Contextual Advising Chat | Tawfik & Yahia | Advisor availability slot publishing, student booking/reschedule/cancel, and persistent per-term advisor–student chat |
-| 5. Verified Public Professor Ratings & Reviews | Omar Khaled | Public professor directory linked to `course_offerings.instructors`, verified student reviews with optional anonymity, rating badges, and moderation |
+| 5. Anonymous Lecture Reviews | Omar Khaled | Timetable-linked professor directory, verified post-teaching feedback, reporting and moderation |
 | Presentation (Slides & Demo Deck) | Nouran & Omar Shereef | Sprint 3 presentation slides, demo flow, and storytelling deck (not uploaded on code deadline) |
 
 See `docs/SPRINT-3-FEATURES.md` for full technical specifications of the five software features.
